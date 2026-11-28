@@ -98,6 +98,7 @@ export function settingsHandler(
     const peer = request.socket.remoteAddress?.replace(/^::ffff:/, "") ?? "";
     const knownPaths = [
       "/internal/settings/status",
+      "/internal/cache/v1/identity",
       "/internal/settings/apply",
       "/internal/cache/v1/status",
       "/internal/cache/v1/apply",
@@ -158,6 +159,18 @@ export function settingsHandler(
     if (!isCurrent()) {
       reply(503, { error: "receiver_restart_required" });
       request.resume();
+      return;
+    }
+    if (
+      identity &&
+      request.method === "GET" &&
+      request.url === "/internal/cache/v1/identity"
+    ) {
+      request.resume();
+      reply(200, {
+        node_id: identity.node_id,
+        source_epoch: identity.source_epoch,
+      });
       return;
     }
     if (

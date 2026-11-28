@@ -1,3 +1,5 @@
+import { createPluginRegistry } from "../../src/core/plugins/create-registry";
+import type { FrontendPlugin } from "../../src/core/plugins/types";
 import type { PluginManagementReport } from "../../src/core/contracts/settings";
 import { configurationEnvironment } from "../../src/core/config/deployment";
 import { randomUUID } from "node:crypto";
@@ -48,6 +50,25 @@ async function registration(
   }
 }
 
+function workspaceDeclaration(plugin: FrontendPlugin) {
+  const registry = createPluginRegistry([plugin]);
+  return {
+    pages: registry.adminPages.map(({ id, label, permission, menu }) => ({
+      id,
+      label,
+      permission,
+      menu: menu !== false,
+      ...(menu ? { group: menu.group, order: menu.order } : {}),
+    })),
+    groups: registry.adminMenuGroups.map(({ id, label, parent, order }) => ({
+      id,
+      label,
+      parent,
+      order,
+    })),
+  };
+}
+
 export async function readInventory(root: string, pluginDirectory?: string) {
   const themes = JSON.parse(
     await readFile(
@@ -62,7 +83,10 @@ export async function readInventory(root: string, pluginDirectory?: string) {
   return {
     protocol: "extensions-1",
     themes,
-    plugins: installed.packages.map(({ manifest: p }) => ({
+    plugins: installed.packages.map(({ manifest: p, plugin }) => ({
+      ...(p.surface === "admin"
+        ? { workspace: workspaceDeclaration(plugin) }
+        : {}),
       id: p.id,
       title: p.title,
       description: p.description,

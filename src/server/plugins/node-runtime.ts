@@ -2,6 +2,7 @@ import path from "node:path";
 import type { FrontendConfiguration } from "@/core/config/schema";
 import { pluginEnabled } from "@/core/settings/plugin-activation";
 import type { CachePolicy, PublicSettings } from "@/core/contracts/settings";
+import { effectivePluginOptions } from "@/core/plugins/runtime/catalog-scope";
 import { FileSettingsStore } from "../settings/store";
 import { runtimeLog } from "../runtime-log";
 import { readInstalledPlugins } from "./packages";
@@ -69,18 +70,19 @@ export async function nodePluginRuntime(
       path.resolve(root, config.plugins.directory),
       path.join(root, "var/cache/plugin-packages"),
     );
-    const legacy = policy
-      ? null
-      : ((await store?.read("public-settings"))?.value as
-          PublicSettings | undefined);
+    const site = (await store?.read("public-settings"))?.value as
+      PublicSettings | undefined;
+    const options = policy
+      ? effectivePluginOptions(packages, policy, site?.cdn)
+      : undefined;
     let enabled: string[] = [];
     let services: readonly string[] = [];
     if (policy) {
       enabled = policy.enabled ?? [];
       services = policy.services ?? [];
-    } else if (item && legacy) {
+    } else if (item && site) {
       enabled = packages
-        .filter(({ manifest }) => pluginEnabled(legacy.extensions, manifest.id))
+        .filter(({ manifest }) => pluginEnabled(site.extensions, manifest.id))
         .map(({ manifest }) => manifest.id);
       services = config.plugins.serverEnabled;
     } else if (!store) {
@@ -100,22 +102,12 @@ export async function nodePluginRuntime(
     }
     const builds = packages
       .filter((p) => services.includes(p.manifest.id))
-      .map((p) => [
-        p.manifest.id,
-        p.manifest.build,
-        policy?.options?.[p.manifest.id],
-      ]);
+      .map((p) => [p.manifest.id, p.manifest.build, options?.[p.manifest.id]]);
     const next = JSON.stringify(builds);
     const candidate =
       signature === next
         ? routes
-        : await loadPluginHttpRoutes(
-            root,
-            config,
-            write,
-            services,
-            policy?.options,
-          );
+        : await loadPluginHttpRoutes(root, config, write, services, options);
     routes = candidate;
     signature = next;
     report = {
@@ -128,7 +120,13 @@ export async function nodePluginRuntime(
           .map((p) => [p.manifest.id, p.manifest.build]),
       ),
     };
-    if (policy && epoch) publishNodePolicy({ node, epoch, revision, policy });
+    if (policy && epoch)
+      publishNodePolicy({
+        node,
+        epoch,
+        revision,
+        policy: { ...policy, options },
+      });
     announce();
   }
   async function cycle() {

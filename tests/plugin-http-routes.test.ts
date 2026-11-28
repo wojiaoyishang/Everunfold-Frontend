@@ -18,7 +18,14 @@ const token = "fixture-abcdefghijklmnopqrstuvwxyz1234";
 const namespace = "/internal/plugins/example.http/v1";
 const declaration = `
 import { defineServerPlugin } from '@everunfold/plugin-sdk/server';
-export default defineServerPlugin(({ routes, readEnvironment }) => {
+export default defineServerPlugin(({ routes, readEnvironment, requestBackend }) => {
+  routes.register({ methods: ['GET'], path: '${namespace}/identify', listener: 'internal',
+    internalAuth: { allowedPeerIps: ['127.0.0.0/8'], token: '${token}' },
+    async handler({ response }) {
+      const result = await requestBackend('/v1/sample/identity', {method:'POST', json:{check:true}});
+      response.writeHead(result.status).end(await result.text());
+    }
+  });
   routes.register({ methods: ['GET'], path: '/export/:record', handler({ response, params, url }) {
     response.end(params.record + ':' + url.searchParams.get('format'));
   }});
@@ -42,10 +49,11 @@ test("SDK 2 packages register private and public HTTP routes on their own listen
   const root = await mkdtemp(path.join(tmpdir(), "everunfold-plugin-routes-"));
   const source = path.join(root, "src/plugins/http");
   const configPath = path.join(root, "config.yaml");
+  let backendUrl: string;
   const configure = (prefix: string, enabled = "['example.http']") =>
     writeFile(
       configPath,
-      `version: 1\ncomponent: frontend\nenvironment:\n  PLUGIN_TEST_PREFIX: '${prefix}'\napplication:\n  FRONTEND_NODE_ID: example\n  BACKEND_BASE_URL: http://localhost:8000\n  plugins:\n    server_enabled: ${enabled}\n`,
+      `version: 1\ncomponent: frontend\nenvironment:\n  PLUGIN_TEST_PREFIX: '${prefix}'\n  TEST_NODE_AUTH: '${token}'\napplication:\n  FRONTEND_NODE_ID: example\n  BACKEND_BASE_URL: https://public.invalid\n  backend:\n    base_url: ${backendUrl}\n    nextjs_to_fastapi_token_env: TEST_NODE_AUTH\n  plugins:\n    server_enabled: ${enabled}\n`,
     );
   const servers: Server[] = [];
   function start(server: Server) {
@@ -67,6 +75,20 @@ test("SDK 2 packages register private and public HTTP routes on their own listen
       `export default {id: 'example.http', title: 'HTTP', version: '1.0.0', setup() {}};`,
     );
     await writeFile(path.join(source, "server.ts"), declaration);
+    backendUrl = await start(
+      createServer(async (request, response) => {
+        const chunks: Buffer[] = [];
+        for await (const chunk of request) chunks.push(Buffer.from(chunk));
+        const verified =
+          request.method === "POST" &&
+          request.url === "/v1/sample/identity" &&
+          request.headers.authorization === "Bearer " + token &&
+          Buffer.concat(chunks).toString() === '{"check":true}';
+        response
+          .writeHead(verified ? 200 : 403)
+          .end(verified ? request.headers["x-everunfold-node-id"] : "");
+      }),
+    );
     await configure("/uploads/files");
     const manifest = await buildPlugin(root, "http");
     assert.equal(manifest.protocol, "plugin-package-2");
@@ -96,6 +118,11 @@ test("SDK 2 packages register private and public HTTP routes on their own listen
           response.writeHead(404).end();
       }),
     );
+    const identified = await fetch(internal + namespace + "/identify", {
+      headers: { Authorization: "Bearer " + token },
+    });
+    assert.equal(identified.status, 200);
+    assert.equal(await identified.text(), "example");
     assert.equal(
       await (await fetch(web + "/export/hello?format=json")).text(),
       "hello:json",

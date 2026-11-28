@@ -1,4 +1,5 @@
 "use client";
+import { useNodeSwitchGuard } from "@/core/admin/node-switch-guard";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useManagedNode } from "@/core/admin/managed-node";
@@ -55,6 +56,7 @@ export function useCacheManagement(localNode: string) {
   const siteRequest = useRef<AbortController | null>(null);
   const operation = useRef<AbortController | null>(null);
   const [busy, setBusy] = useState<Action | "policy">();
+  useNodeSwitchGuard(drafts.size > 0, !!busy);
   const [watch, setWatch] = useState(0);
   const policy = selected
     ? nodes?.find((item) => item.node_id === selected)

@@ -1,4 +1,5 @@
 "use client";
+import { useNodeSwitchGuard } from "@/core/admin/node-switch-guard";
 import { useEffect } from "react";
 import { requestEmbeddedLeave } from "@/core/preview/bridge";
 
@@ -8,6 +9,7 @@ export function useEditorNavigation(
   busy: boolean,
   request: (href: string) => void,
 ) {
+  useNodeSwitchGuard(active, busy);
   useEffect(() => {
     if (!active && !busy) return;
     const intercept = (event: MouseEvent) => {

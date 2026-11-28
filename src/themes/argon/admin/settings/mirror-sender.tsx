@@ -17,6 +17,7 @@ import { Switch } from "@/themes/argon/components/ui/switch";
 import { Select } from "@/themes/argon/components/ui/select";
 import { useToast } from "@/themes/argon/components/ui/toast/toast-provider";
 import { RouteLink } from "@/themes/argon/components/ui/route-link";
+import { useNodeSwitchGuard } from "@/core/admin/node-switch-guard";
 import { useAdminRequest } from "@/core/admin/account-context";
 import {
   readMediaMirrorSettings,
@@ -236,6 +237,7 @@ function SenderEditor({ initial }: { initial: Settings }) {
   const [selected, setSelected] = useState("");
   const next = available.includes(selected) ? selected : available[0];
   const dirty = JSON.stringify(draft) !== JSON.stringify(settingsValue(saved));
+  useNodeSwitchGuard(dirty, Boolean(busy));
   const valid =
     timeout !== undefined &&
     Number.isInteger(timeout) &&

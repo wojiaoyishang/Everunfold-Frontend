@@ -267,6 +267,42 @@ export async function loadPluginHttpRoutes(
       environment: configurationEnvironment(configuration),
       readEnvironment: () =>
         configurationEnvironment(currentPluginConfiguration(id)),
+      async requestBackend(path, options = {}) {
+        if (
+          path.length > 2048 ||
+          !/^\/v1\/[\w-]+(?:\.[\w-]+)*(?:\/[\w-]+(?:\.[\w-]+)*)*\/?$/.test(path)
+        )
+          throw new Error("请输入后端业务接口路径");
+        const current = currentPluginConfiguration(id);
+        const token =
+          configurationEnvironment(current)[
+            current.backend.nextjsToFastapiTokenEnv ?? ""
+          ];
+        if (!token) throw new Error("前端节点凭据未配置");
+        const signal = AbortSignal.timeout(
+          current.backend.requestTimeoutSeconds * 1000,
+        );
+        return fetch(current.backend.baseUrl + path, {
+          method: options.method ?? "GET",
+          redirect: "error",
+          cache: "no-store",
+          credentials: "omit",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "X-Everunfold-Node-Id": current.frontendNodeId,
+            ...(options.json === undefined
+              ? {}
+              : { "Content-Type": "application/json" }),
+          },
+          body:
+            options.json === undefined
+              ? undefined
+              : JSON.stringify(options.json),
+          signal: options.signal
+            ? AbortSignal.any([signal, options.signal])
+            : signal,
+        });
+      },
       readPluginSettings: () => ({ ...options?.[id] }),
       async readNodePolicy() {
         if (!policyStore) return null;

@@ -1,3 +1,5 @@
+import { nodePluginFields } from "../node-management";
+import type { CdnFrontend, NodePluginPolicy } from "@/core/contracts/settings";
 import type { PluginPackage, RuntimeCatalog } from "./types";
 
 export function scopePluginCatalog<T extends { manifest: PluginPackage }>(
@@ -21,6 +23,26 @@ export function scopePluginCatalog<T extends { manifest: PluginPackage }>(
       : publicDirectories.has(directory),
   );
   return { packages, disabled: disabled.filter((id) => ids.has(id)), errors };
+}
+
+/** Keep raw overrides in storage so a temporarily unavailable field can reappear. */
+export function effectivePluginOptions(
+  packages: readonly { manifest: Pick<PluginPackage, "id" | "management"> }[],
+  policy: NodePluginPolicy,
+  defaults?: CdnFrontend | null,
+) {
+  const result: NonNullable<NodePluginPolicy["options"]> = {};
+  for (const { manifest } of packages) {
+    const raw = policy.options?.[manifest.id] ?? {};
+    for (const field of nodePluginFields(manifest.management, policy.enabled)) {
+      const inherited = field.inherit_from
+        ? defaults?.[field.inherit_from.slice(4) as keyof CdnFrontend]
+        : undefined;
+      const value = Object.hasOwn(raw, field.key) ? raw[field.key] : inherited;
+      if (value !== undefined) (result[manifest.id] ??= {})[field.key] = value;
+    }
+  }
+  return result;
 }
 
 /** Only explicitly public values owned by enabled packages can leave the worker. */

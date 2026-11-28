@@ -1,4 +1,5 @@
 "use client";
+import { NodeSiteFields } from "./node-site-fields";
 import { SitePublishingSettings } from "./site-publishing";
 import { DiscoverySettings } from "./discovery";
 import { UiText, useT } from "@/core/i18n/provider";
@@ -25,7 +26,7 @@ import { Icon } from "../../components/icon";
 import { defaultFooterHtml } from "../../footer-credits";
 import AdminSourceEditor from "../components/source-editor";
 export function SiteSettingsPage() {
-  const { draft, setDraft } = useSettingsEditor();
+  const { draft, setDraft, saved } = useSettingsEditor();
   const writable = can(useAdminAccount(), "settings:write");
   const t = useT();
   const footerId = useId();
@@ -304,6 +305,7 @@ export function SiteSettingsPage() {
               onChange={(allow_indexing) => update({ allow_indexing })}
             />
           </SettingsSection>
+          {saved && <NodeSiteFields site={saved.value.site} />}
           <SitePublishingSettings site={site} update={update} />
           <DiscoverySettings />
           <SettingsSection

@@ -4,18 +4,10 @@ import { can } from "@/core/accounts/permissions";
 import { useAdminAccount } from "@/core/admin/account-context";
 import { useT } from "@/core/i18n/provider";
 import { Select } from "../../components/ui/select";
+import { presenceLabels as labels } from "../settings/node-status-dots";
 import type { NodePresence } from "@/core/contracts/settings";
 import styles from "./node-switcher.module.css";
 
-const labels: Record<NodePresence["state"], string> = {
-  online: "在线",
-  stale: "待复核",
-  offline: "离线",
-  rejected: "鉴权异常",
-  disabled: "已停用",
-  unknown: "尚未确认",
-  unconfigured: "未绑定",
-};
 export function NodeSwitcher() {
   const context = useManagedNode(),
     user = useAdminAccount(),
@@ -24,6 +16,8 @@ export function NodeSwitcher() {
   const { selected, select, local, nodes, error } = context;
   const entries: { value: string; label: string; node?: NodePresence }[] =
     nodes.map((n) => ({ value: n.node_id, label: n.node_id, node: n }));
+  if (!entries.some((e) => e.value === local))
+    entries.unshift({ value: local, label: local });
   if (!entries.some((e) => e.value === selected))
     entries.unshift({ value: selected, label: selected, node: undefined });
   return (

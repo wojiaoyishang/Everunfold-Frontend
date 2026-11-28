@@ -1,0 +1,84 @@
+.group {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  max-width: 100%;
+}
+.stack {
+  display: inline-flex;
+  align-items: center;
+  padding-inline-start: 3px;
+}
+.dot {
+  display: inline-grid;
+  place-items: center;
+  appearance: none;
+  border: 2px solid var(--admin-card, Canvas);
+  border-radius: 50%;
+  padding: 0;
+  width: 1.32rem;
+  height: 1.32rem;
+  margin-inline-start: -3px;
+  background: var(--tone, #81909c);
+  cursor: pointer;
+  position: relative;
+}
+.dot[data-tone="good"] {
+  --tone: #32947c;
+}
+.dot[data-tone="waiting"] {
+  --tone: #c58b35;
+}
+.dot[data-tone="failed"] {
+  --tone: #c45960;
+}
+.dot[data-selected]::after {
+  content: "";
+  width: 0.34rem;
+  height: 0.34rem;
+  border-radius: 50%;
+  background: white;
+}
+.dot:hover,
+.dot:focus-visible {
+  z-index: 1;
+  outline: 2px solid var(--tone, #81909c);
+}
+.summary {
+  background: transparent;
+  color: inherit;
+  border: 0;
+  padding: 0.35rem 0.15rem;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.popover {
+  position: absolute;
+  inset-inline-start: 0;
+  bottom: calc(100% + 5px);
+  z-index: 15;
+  width: max-content;
+  max-width: min(21rem, 80vw);
+  max-height: 16rem;
+  overflow: auto;
+  padding: 0.6rem 0.85rem;
+  text-align: start;
+  border: 1px solid var(--admin-border, #d8dee8);
+  border-radius: 0.65rem;
+  background: var(--admin-surface, Canvas);
+  color: var(--admin-text, CanvasText);
+  box-shadow: 0 5px 22px #17203320;
+}
+.popover > div {
+  display: grid;
+  gap: 0.18rem;
+  padding: 0.3rem 0;
+  overflow-wrap: anywhere;
+}
+.popover small {
+  font-weight: 400;
+  white-space: pre-line;
+  opacity: 0.8;
+}

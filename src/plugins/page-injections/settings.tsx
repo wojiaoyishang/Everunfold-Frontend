@@ -13,6 +13,7 @@ import {
   randomUUID,
   readPageInjectionSettings,
   savePageInjectionSettings,
+  useNodeSwitchGuard,
   useAdminRequest,
   useT,
   useToast,
@@ -105,6 +106,7 @@ function RuleEditor({ initial }: { initial: PageInjectionState }) {
   const [error, setError] = useState("");
   const rule = rules.find((item) => item.id === selection) ?? rules[0];
   const dirty = JSON.stringify(saved.rules ?? []) !== JSON.stringify(rules);
+  useNodeSwitchGuard(dirty, saving);
   const invalid = rules.some(
     (item) =>
       !item.name.trim() ||

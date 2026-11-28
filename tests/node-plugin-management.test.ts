@@ -82,6 +82,12 @@ test("matrix groups complementary packages once even when only the remote node i
       ["test.sender", "paired"],
     ],
   );
+  const unpaired = pluginGroups({ nodes: [a, b], backend_plugins: [] }).find(
+    (group) => group.id === "test.sender",
+  );
+  assert.equal(unpaired?.kind, "paired");
+  assert.equal(unpaired?.backend, undefined);
+  assert.equal(unpaired?.frontend.get(receiver.id)?.id, receiver.id);
   assert.equal(nodePluginState(a, receiver.id).status, "未安装");
   assert.equal(nodePluginState(b, receiver.id).status, "等待应用");
 });

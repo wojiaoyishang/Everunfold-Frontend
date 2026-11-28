@@ -393,6 +393,30 @@ export async function buildPlugin(
     path.join(target, "manifest.json"),
     JSON.stringify(result, null, 2) + "\n",
   );
+  if (result.surface === "admin") {
+    // A locally compiled renderer can manage the same build on another node even
+    // when this host's active plugin directory omits it.
+    const uiDirectory = path.join(
+      root,
+      "var/cache/build/workspace-ui",
+      directory,
+    );
+    await mkdir(uiDirectory, { recursive: true });
+    const { management: _management, entries, ...metadata } = result;
+    const { node: _node, server: _server, ...browserEntries } = entries;
+    void _management;
+    void _node;
+    void _server;
+    for (const name of Object.keys(result.assets))
+      await writeArtifact(
+        path.join(uiDirectory, name),
+        await readFile(path.join(target, name)),
+      );
+    await writeArtifact(
+      path.join(uiDirectory, "catalog.json"),
+      JSON.stringify({ ...metadata, entries: browserEntries }),
+    );
+  }
   return result;
 }
 export async function buildPlugins(root = projectRoot, options = {}) {

@@ -10,6 +10,7 @@ import {
   Switch,
   TextField,
   randomUUID,
+  useNodeSwitchGuard,
   useAdminRequest,
 } from "@everunfold/plugin-sdk/client";
 import { refreshAvailability } from "./availability";
@@ -313,6 +314,7 @@ function ConfigurationForm({
       ? jobError(test.status.error)
       : "";
   const disabled = saving || test.busy;
+  useNodeSwitchGuard(dirty, disabled);
   const generalSection = page ? "ai-writing-general" : `${id}-general`;
   const providerSection = page ? "ai-writing-providers" : `${id}-providers`;
   const fieldSection = page ? "ai-writing-fields" : `${id}-fields`;

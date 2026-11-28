@@ -44,7 +44,5 @@ export const useAdminPluginRuntime = () =>
 export function usePluginSettings(id: string) {
   const publicRuntime = usePluginRuntime();
   const admin = useAdminPluginRuntime();
-  return (
-    admin.catalog?.options?.[id] ?? publicRuntime.catalog?.options?.[id] ?? {}
-  );
+  return (admin.catalog ?? publicRuntime.catalog)?.options?.[id] ?? {};
 }

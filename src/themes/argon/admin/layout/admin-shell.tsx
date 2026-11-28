@@ -23,6 +23,7 @@ import { adminRoutePermission, can } from "@/core/accounts/permissions";
 import { Avatar } from "../../components/ui/avatar";
 import { adminSidebarScrollKey } from "@/core/admin/sidebar-scroll";
 import { useSidebarScrollPosition } from "./use-sidebar-scroll-position";
+import { useManagedNode } from "@/core/admin/managed-node";
 import { NodeSwitcher } from "./node-switcher";
 import { NotificationCenter } from "../notifications/center";
 import { pluginAdminRoute } from "@/core/plugins/admin-routes";
@@ -65,7 +66,23 @@ export function AdminShell({
 
   const destination = adminDestination(pathname);
   const route = pluginAdminRoute(pathname);
-  const { adminPages } = useAdminPluginRuntime();
+  const { adminPages, catalog } = useAdminPluginRuntime();
+  const managed = useManagedNode();
+  const viewingRemote = managed && managed.local !== managed.selected;
+  const presence = managed?.nodes.find((n) => n.node_id === managed.selected);
+  const nodeNotice =
+    viewingRemote &&
+    (!catalog
+      ? "暂时无法读取节点工作区"
+      : catalog.workspaceStatus === "unreported"
+        ? "节点尚未上报扩展"
+        : catalog.workspaceStatus === "disabled"
+          ? "节点已停用"
+          : catalog.workspaceStatus === "pending"
+            ? "正在等待节点确认插件版本"
+            : managed.error || (presence && presence.state !== "online")
+              ? "正在显示节点最近上报的工作区"
+              : "");
   const pluginPage =
     route &&
     adminPages.find(
@@ -206,6 +223,11 @@ export function AdminShell({
           </header>
           <main id="admin-main" tabIndex={-1} className="admin-main">
             <div className="admin-page">
+              {nodeNotice && (
+                <p role="status" className="admin-settings-message">
+                  {managed.selected} · <UiText text={nodeNotice} />
+                </p>
+              )}
               {allowed ? (
                 children
               ) : (

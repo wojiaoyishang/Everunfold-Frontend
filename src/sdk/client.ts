@@ -45,6 +45,9 @@ export {
 } from "@/core/contracts/pages";
 export { resourceUrl, taxonomyHref } from "@/core/content/urls";
 export { parseSiteMediaReference } from "@/core/media/references";
+export { useNodeSwitchGuard } from "@/core/admin/node-switch-guard";
+export { readFrontendIdentity } from "@/core/admin/frontend-identity";
+export { useManagedNode } from "@/core/admin/managed-node";
 export { useAdminRequest } from "@/core/admin/account-context";
 export { useCacheManagement } from "@/core/settings/use-cache-management";
 export { randomUUID } from "@/core/browser/crypto";

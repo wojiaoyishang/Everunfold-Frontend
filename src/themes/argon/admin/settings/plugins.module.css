@@ -70,6 +70,19 @@
   object-fit: cover;
 }
 
+.scopeSummary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.65rem 1rem;
+}
+.scopeSummary > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
 .row {
   width: 100%;
   min-width: 0;

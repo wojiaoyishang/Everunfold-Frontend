@@ -5,15 +5,21 @@ import {
   useContext,
   useEffect,
   useState,
+  Fragment,
   type ReactNode,
 } from "react";
 import { readNodePresence, type NodePresence } from "@/core/contracts/settings";
 import { useAdminAccount, useAdminRequest } from "./account-context";
 import { can } from "@/core/accounts/permissions";
 
+import { AdminLoadingState } from "@/themes/argon/admin/components/loading-state";
+import { ConfirmDialog } from "@/themes/argon/components/ui/confirm-dialog";
+import { nodeSwitchGuard } from "./node-switch-guard";
+
 type Selection = {
   local: string;
   selected: string;
+  switchedPath: string | null;
   nodes: NodePresence[];
   select: (id: string) => void;
   error: boolean;
@@ -32,17 +38,23 @@ export function ManagedNodeProvider({
   const { baseUrl } = useAdminRequest();
   const allowed = can(useAdminAccount(), "settings:read");
   const key = storageKey + ".managed-node";
-  const [selected, setSelected] = useState(local);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [pending, setPending] = useState("");
+  const [switchedPath, setSwitchedPath] = useState<string | null>(null);
   const [nodes, setNodes] = useState<NodePresence[]>([]);
   const [error, setError] = useState(false);
   useEffect(() => {
+    let initial = local;
     try {
-      const saved = sessionStorage.getItem(key);
-      if (saved) queueMicrotask(() => setSelected(saved));
+      const saved = allowed && sessionStorage.getItem(key);
+      if (saved && /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(saved))
+        initial = saved;
     } catch {}
-  }, [key]);
-  const select = useCallback(
+    queueMicrotask(() => setSelected(initial));
+  }, [key, local, allowed]);
+  const apply = useCallback(
     (id: string) => {
+      setSwitchedPath(window.location.pathname);
       setSelected(id);
       try {
         sessionStorage.setItem(key, id);
@@ -76,9 +88,36 @@ export function ManagedNodeProvider({
       clearTimeout(timer);
     };
   }, [baseUrl, allowed]);
+  const select = (id: string) => {
+    if (
+      id === selected ||
+      !allowed ||
+      (!nodes.some((n) => n.node_id === id) && id !== local)
+    )
+      return;
+    const guard = nodeSwitchGuard();
+    if (guard.busy) return;
+    if (guard.dirty) setPending(id);
+    else apply(id);
+  };
+  if (!selected) return <AdminLoadingState label="正在打开管理节点…" />;
   return (
-    <ManagedNode value={{ local, selected, nodes, select, error }}>
-      {children}
+    <ManagedNode
+      value={{ local, selected, nodes, select, error, switchedPath }}
+    >
+      <Fragment key={selected}>{children}</Fragment>
+      <ConfirmDialog
+        open={!!pending}
+        title="切换管理节点？"
+        description="当前页面有未保存的修改。切换后会在目标节点重新打开此页面。"
+        confirmLabel="放弃修改并切换"
+        onConfirm={() => true}
+        onCancel={() => setPending("")}
+        onConfirmed={() => {
+          apply(pending);
+          setPending("");
+        }}
+      />
     </ManagedNode>
   );
 }

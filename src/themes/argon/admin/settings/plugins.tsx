@@ -1,4 +1,5 @@
 "use client";
+import { useNodeSwitchGuard } from "@/core/admin/node-switch-guard";
 import { useState } from "react";
 import { useAdminAccount, useAdminRequest } from "@/core/admin/account-context";
 import { useManagedNode } from "@/core/admin/managed-node";
@@ -48,6 +49,7 @@ export function PluginsSettingsPage() {
     plugin: FrontendPluginInfo;
   }>();
   const [drafts, setDrafts] = useState(() => new Map<string, PluginDraft>());
+  useNodeSwitchGuard(drafts.size > 0, change.busy);
   const [notice, setNotice] = useState("");
   const groups = catalog ? pluginGroups(catalog) : [];
   const nodes = catalog?.nodes ?? [];

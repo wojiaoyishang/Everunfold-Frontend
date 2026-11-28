@@ -20,6 +20,12 @@ function ownedGroupId(pluginId: string, group: string) {
   return `plugins.${pluginId}.group.${group}`;
 }
 
+function coreMenuGroup(id?: string) {
+  return id && adminNavigationGroups.some((group) => group.id === id)
+    ? id
+    : "core.settings";
+}
+
 export function createAdminPluginRegistry(
   pages: readonly RegisteredPluginAdminPage[],
   groups: readonly RegisteredPluginAdminMenuGroup[],
@@ -43,7 +49,7 @@ export function createAdminPluginRegistry(
                 id: ownedGroupId(group.pluginId, group.id),
                 label: group.label,
                 order: group.order ?? 80,
-                group: group.parent,
+                group: coreMenuGroup(group.parent),
                 icon: group.icon ?? "extension",
               },
             ]
@@ -66,11 +72,9 @@ export function createAdminPluginRegistry(
             page.menu === false
               ? null
               : {
-                  group:
-                    group?.parent ??
-                    groupId ??
-                    page.menu?.group ??
-                    "core.settings",
+                  group: group?.parent
+                    ? coreMenuGroup(group.parent)
+                    : (groupId ?? coreMenuGroup(page.menu?.group)),
                   branch: group?.parent ? groupId : undefined,
                   order: page.menu?.order ?? 80,
                 },

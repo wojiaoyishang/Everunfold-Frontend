@@ -34,6 +34,15 @@ export interface ServerPluginContext {
   configuration: FrontendConfiguration;
   environment: Environment;
   readEnvironment(): Environment;
+  /** Call a paired backend plugin from this physical node. Only server code can use the credential. */
+  requestBackend(
+    path: string,
+    options?: {
+      method?: "GET" | "POST" | "PATCH" | "DELETE";
+      json?: unknown;
+      signal?: AbortSignal;
+    },
+  ): Promise<Response>;
   readPluginSettings(): Readonly<Record<string, string | boolean>>;
   readNodePolicy(): Promise<Readonly<CachePolicy> | null>;
   routes: { register(route: PluginHttpRoute): void };

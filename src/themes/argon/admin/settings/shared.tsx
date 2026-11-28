@@ -1,4 +1,5 @@
 "use client";
+import { DeliveryDots } from "./node-status-dots";
 import { AdminLoadingState } from "@/themes/argon/admin/components/loading-state";
 import { UiText } from "@/core/i18n/provider";
 
@@ -281,13 +282,7 @@ export function SettingsFrame({
             busy={editor.busy}
             checking={editor.checkingPlugins}
             status={`已读取版本 ${editor.saved?.revision ?? ""}`}
-            delivery={editor.saved?.delivery
-              .filter((node) => node.enabled)
-              .map((node) => (
-                <span key={node.node_id} title={node.node_id}>
-                  <DeliveryBadge value={node} />
-                </span>
-              ))}
+            delivery={<DeliveryDots rows={editor.saved?.delivery ?? []} />}
             onReset={editor.reset}
           />
         </Form>

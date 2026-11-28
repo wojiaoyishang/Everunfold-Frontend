@@ -22,6 +22,14 @@ export const readAppliedSettings = cache(async () => {
   const policy = (policyValue?.value as CachePolicy | undefined) ?? null;
   let publicSettings =
     (publicValue?.value as PublicSettings | undefined) ?? null;
+  if (publicSettings && policy?.site_overrides) {
+    const site = { ...publicSettings.site };
+    for (const key of ["author_tagline", "notice_title", "notice"] as const) {
+      const override = policy.site_overrides[key];
+      if (override != null) site[key] = override;
+    }
+    publicSettings = { ...publicSettings, site };
+  }
   if (
     publicSettings?.page_injections?.length &&
     policy?.plugins &&

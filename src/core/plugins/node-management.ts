@@ -3,8 +3,18 @@ import type {
   ExtensionCatalog,
   FrontendPluginInfo,
   NodeExtensionInventory,
+  NodePluginForm,
 } from "@/core/contracts/settings";
 
+export function nodePluginFields(
+  form?: NodePluginForm | null,
+  enabled: readonly string[] = [],
+) {
+  return (form?.fields ?? []).filter(
+    (field) =>
+      !field.requires_plugin || enabled.includes(field.requires_plugin),
+  );
+}
 export type PluginKind = "frontend" | "backend" | "paired";
 export interface ManagedPlugin {
   id: string;
@@ -23,18 +33,14 @@ export function pluginGroups(catalog: ExtensionCatalog): ManagedPlugin[] {
     });
   for (const node of catalog.nodes)
     for (const plugin of node.inventory?.plugins ?? []) {
-      const id =
-        plugin.management?.companion &&
-        groups.get(plugin.management.companion)?.backend
-          ? plugin.management.companion
-          : plugin.id;
+      const id = plugin.management?.companion ?? plugin.id;
       const group = groups.get(id) ?? {
         id,
         kind: "frontend",
         frontend: new Map<string, FrontendPluginInfo>(),
       };
       group.frontend.set(plugin.id, plugin);
-      if (group.backend) group.kind = "paired";
+      if (group.backend || plugin.management?.companion) group.kind = "paired";
       groups.set(id, group);
     }
   return [...groups.values()].sort((a, b) => a.id.localeCompare(b.id));

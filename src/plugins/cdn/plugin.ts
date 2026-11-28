@@ -12,10 +12,25 @@ export default definePlugin({
   surface: "admin",
   management: {
     fields: [
-      { key: "javascript", label: "JavaScript 前缀", kind: "url" },
-      { key: "css", label: "CSS 前缀", kind: "url" },
-      { key: "fonts", label: "前端字体前缀", kind: "url" },
-      { key: "images", label: "前端图片前缀", kind: "url" },
+      {
+        key: "javascript",
+        label: "JavaScript 前缀",
+        kind: "url",
+        inherit_from: "cdn.javascript",
+      },
+      { key: "css", label: "CSS 前缀", kind: "url", inherit_from: "cdn.css" },
+      {
+        key: "fonts",
+        label: "前端字体前缀",
+        kind: "url",
+        inherit_from: "cdn.fonts",
+      },
+      {
+        key: "images",
+        label: "前端图片前缀",
+        kind: "url",
+        inherit_from: "cdn.images",
+      },
     ],
   },
   setup({ components, adminPages }) {

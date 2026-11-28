@@ -118,6 +118,7 @@ export function usePluginChange(
           applied++;
         }
       }
+      window.dispatchEvent(new Event("everunfold:workspace-updated"));
       await refresh();
       return true;
     } catch (e) {

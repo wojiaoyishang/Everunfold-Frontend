@@ -1,4 +1,5 @@
 "use client";
+import { useNodeSwitchGuard } from "@/core/admin/node-switch-guard";
 import {
   createContext,
   useContext,
@@ -115,6 +116,7 @@ function useEditor() {
   const dirty = Boolean(
     saved && draft && JSON.stringify(saved.value) !== JSON.stringify(draft),
   );
+  useNodeSwitchGuard(dirty, busy);
   useEffect(() => {
     if (!dirty) return;
     const warn = (event: BeforeUnloadEvent) => {
