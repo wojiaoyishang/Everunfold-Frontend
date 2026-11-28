@@ -38,6 +38,8 @@ const reasons: Record<string, string> = {
     "后端拒绝恢复同步；检查节点是否启用、实际来源 IP 和前端到后端令牌",
   recovery_invalid_response: "后端未确认恢复同步请求；检查两端版本与代理路径",
   backend_http: "后端内部请求返回失败状态；检查内部地址、代理与后端日志",
+  inventory_endpoint_not_found:
+    "插件上报接口返回 404，请核对实际目标地址、内网代理的 /internal/extensions/ 转发及后端版本",
   backend_invalid: "后端健康响应格式不正确；检查内部地址是否指向 FastAPI",
   backend_network: "无法连接后端内部地址",
   inventory_config_invalid:
@@ -157,6 +159,7 @@ type SyncContext = {
   node_id?: string;
   peer?: string;
   target?: string;
+  target_source?: string;
   status?: number;
   config_file?: string;
   token_env?: string;

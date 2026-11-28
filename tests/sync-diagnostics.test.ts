@@ -155,7 +155,7 @@ test("inventory reporting logs HTTP rejection, refuses false acknowledgments and
     assert.equal(request.url, "/internal/extensions/test");
     assert.equal(request.headers.authorization, "Bearer " + token);
     response.setHeader("Content-Type", "application/json");
-    response.statusCode = phase === 0 ? 403 : 200;
+    response.statusCode = phase === 0 ? 403 : phase === 3 ? 404 : 200;
     response.end(
       JSON.stringify(
         phase === 0
@@ -211,6 +211,7 @@ test("inventory reporting logs HTTP rejection, refuses false acknowledgments and
     errors.some((line) => line.includes("inventory_forbidden")),
   );
   assert.match(errors[0], /"status":403/);
+  assert.match(errors[0], /"target_source":"backend.base_url"/);
   assert.ok(errors[0].includes(url + "/internal/extensions/test"));
   assert.match(errors[0], /节点已启用/);
   phase = 1;
@@ -218,6 +219,14 @@ test("inventory reporting logs HTTP rejection, refuses false acknowledgments and
     errors.some((line) => line.includes("inventory_invalid_response")),
   );
   assert.equal(info.length, 0);
+  phase = 3;
+  await until(() =>
+    errors.some(
+      (line) =>
+        line.includes("inventory_endpoint_not_found") &&
+        line.includes('"status":404'),
+    ),
+  );
   phase = 2;
   await until(() => info.some((line) => line.includes("inventory_registered")));
   assert.match(info[0], /已恢复/);

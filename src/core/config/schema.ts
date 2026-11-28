@@ -22,6 +22,7 @@ export interface FrontendConfiguration {
   };
   publicSiteUrl: string | undefined;
   backendBaseUrl: string;
+  internalBackendUrlSource: "backend.base_url" | "BACKEND_BASE_URL";
   browserLoopbackOrigin: string | undefined;
   frontendNodeId: string;
   nodesMonitor: {
@@ -478,6 +479,8 @@ export function parseConfiguration(
     },
     publicSiteUrl,
     backendBaseUrl: publicUrl,
+    internalBackendUrlSource:
+      backend.base_url === undefined ? "BACKEND_BASE_URL" : "backend.base_url",
     browserLoopbackOrigin: loopbackOrigin?.origin,
     frontendNodeId: nodeId,
     nodesMonitor: monitorConfig(

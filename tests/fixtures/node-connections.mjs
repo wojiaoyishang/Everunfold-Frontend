@@ -239,6 +239,7 @@ try {
     ...draft,
     id: "backup",
     nodeId: "second-node",
+    internalUrl: "",
     sourceEpoch: "00000000-0000-0000-0000-000000000002",
     inboundToken: randomBytes(32).toString("base64url"),
     outboundToken: randomBytes(32).toString("base64url"),
@@ -257,7 +258,11 @@ try {
   list = await (await call({ action: "connections" }, cookie)).json();
   assert.equal(list.active, "backup");
   assert.equal(list.profiles.length, 2);
+  assert.equal(list.profiles.find((p) => p.id === "backup").internalUrl, "");
   doc = parse(await fs.readFile(configFile, "utf8"));
+  assert.ok(
+    !Object.hasOwn(doc.connection_profiles.profiles.backup.backend, "base_url"),
+  );
   assert.equal(
     doc.connection_profiles.profiles.main.FRONTEND_NODE_ID,
     "web-main",

@@ -12,6 +12,13 @@ import {
   SyncValidationError,
 } from "../../src/server/sync-diagnostics";
 
+const inventoryErrors: Partial<Record<number, string>> = {
+  403: "inventory_forbidden",
+  404: "inventory_endpoint_not_found",
+  413: "inventory_too_large",
+  422: "inventory_schema_invalid",
+};
+
 async function registration(
   response: Response,
   node: string,
@@ -108,6 +115,7 @@ export function watchInventory(
       context.token_env = config.backend.nextjsToFastapiTokenEnv;
       const url = `${config.backend.baseUrl}/internal/extensions/${encodeURIComponent(config.frontendNodeId)}`;
       context.target = syncTarget(url);
+      context.target_source = config.internalBackendUrlSource;
       context.node_id = config.frontendNodeId;
       context.operation = "POST /internal/extensions/{node_id}";
       const token =
@@ -160,14 +168,7 @@ export function watchInventory(
         });
         context.status = response.status;
         if (!response.ok) {
-          failure =
-            response.status === 403
-              ? "inventory_forbidden"
-              : response.status === 422
-                ? "inventory_schema_invalid"
-                : response.status === 413
-                  ? "inventory_too_large"
-                  : "backend_http";
+          failure = inventoryErrors[response.status] ?? "backend_http";
           await response.body?.cancel();
           throw new SyncValidationError(failure);
         }

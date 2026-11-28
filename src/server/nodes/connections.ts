@@ -88,7 +88,7 @@ export function listConnections(config: Config): ConnectionList {
         value.FRONTEND_NODE_ID ?? application.FRONTEND_NODE_ID ?? "",
       ),
       publicUrl: String(value.BACKEND_BASE_URL ?? ""),
-      internalUrl: String(backend.base_url ?? value.BACKEND_BASE_URL ?? ""),
+      internalUrl: String(backend.base_url ?? ""),
       sourceEpoch: String(value.source_epoch ?? ""),
       allowedPeerIps: (backend.allowed_peer_ips ?? []) as string[],
       hasInboundToken:
@@ -167,7 +167,7 @@ export async function saveConnection(
       if (create && Object.keys(state.profiles).length >= 16)
         throw new ConfigurationError("最多保存 16 个后端连接");
       const old = exists ? configObject(state.profiles[draft.id], "连接") : {};
-      const backend = configObject(old.backend ?? {}, "backend");
+      const backend = { ...configObject(old.backend ?? {}, "backend") };
       const environment = configurationEnvironment(fresh);
       const inbound =
         draft.inboundToken ||
@@ -190,6 +190,8 @@ export async function saveConnection(
         fastapi = prefix + "_OUTBOUND";
       state.environment[nextjs] = inbound;
       state.environment[fastapi] = outbound;
+      if (draft.internalUrl) backend.base_url = draft.internalUrl;
+      else delete backend.base_url;
       state.profiles[draft.id] = {
         ...old,
         FRONTEND_NODE_ID: draft.nodeId,
@@ -197,7 +199,6 @@ export async function saveConnection(
         source_epoch: draft.sourceEpoch,
         backend: {
           ...backend,
-          base_url: draft.internalUrl || draft.publicUrl,
           allowed_peer_ips: draft.allowedPeerIps,
           nextjs_to_fastapi_token_env: nextjs,
           fastapi_to_nextjs_token_env: fastapi,
