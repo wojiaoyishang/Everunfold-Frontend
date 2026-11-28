@@ -138,7 +138,12 @@ export function NodeStatusPage({ runtime }: { runtime: DeploymentSummary }) {
   const editable = can(useAdminAccount(), "settings:write");
   const localNode = runtime.nodeId;
   const cache = useCacheManagement(localNode);
-  const [action, setAction] = useState<CacheAction>();
+  const [confirmation, setConfirmation] = useState<{
+    action: CacheAction;
+    node: string;
+  }>();
+  const action =
+    confirmation?.node === cache.node ? confirmation?.action : undefined;
   const focus = useRef<HTMLButtonElement>(null);
   const state = cache.state;
   const disk = state?.storage;
@@ -164,7 +169,7 @@ export function NodeStatusPage({ runtime }: { runtime: DeploymentSummary }) {
   const open = (operation: CacheAction, button: HTMLButtonElement) => {
     focus.current = button;
     cache.clearActionError();
-    setAction(operation);
+    setConfirmation({ action: operation, node: cache.node });
   };
   return (
     <SettingsLayout>
@@ -199,9 +204,7 @@ export function NodeStatusPage({ runtime }: { runtime: DeploymentSummary }) {
               options={cache.nodes.map(({ node_id }) => ({
                 value: node_id,
                 label:
-                  node_id === localNode
-                    ? `${node_id} · ${t("当前节点")}`
-                    : node_id,
+                  node_id === localNode ? `${node_id} · ${t("本机")}` : node_id,
               }))}
               onValueChange={cache.select}
               disabled={cache.busy}
@@ -429,8 +432,8 @@ export function NodeStatusPage({ runtime }: { runtime: DeploymentSummary }) {
         error={cache.actionError}
         returnFocus={focus}
         onConfirm={() => (action ? cache.run(action) : false)}
-        onConfirmed={() => setAction(undefined)}
-        onCancel={() => setAction(undefined)}
+        onConfirmed={() => setConfirmation(undefined)}
+        onCancel={() => setConfirmation(undefined)}
       />
     </SettingsLayout>
   );

@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
+  type ReactNode,
 } from "react";
 import { Icon } from "../icon";
 import { Button, Popover } from "./primitives";
@@ -17,6 +18,7 @@ import { LanguageFlag } from "../language-flag";
 
 export function Select({
   name,
+  renderOption,
   label: sourceLabel,
   options: sourceOptions,
   defaultValue,
@@ -33,6 +35,7 @@ export function Select({
   name: string;
   label: string;
   options: readonly SelectOption[];
+  renderOption?: (option: SelectOption, compact: boolean) => ReactNode;
   defaultValue?: string;
   value?: string;
   onValueChange?: (value: string) => void;
@@ -175,7 +178,9 @@ export function Select({
           {options[selectedIndex]?.flag && (
             <LanguageFlag value={options[selectedIndex].flag ?? ""} />
           )}
-          {options[selectedIndex]?.label ?? <UiText text="请选择" />}
+          {(options[selectedIndex] &&
+            renderOption?.(options[selectedIndex], true)) ??
+            options[selectedIndex]?.label ?? <UiText text="请选择" />}
         </span>
         <Icon name="chevron" />
       </Button>
@@ -207,7 +212,7 @@ export function Select({
           >
             <span>
               {option.flag && <LanguageFlag value={option.flag} />}
-              {option.label}
+              {renderOption?.(option, false) ?? option.label}
             </span>
             {selected === option.value && <Icon name="check" />}
           </Button>

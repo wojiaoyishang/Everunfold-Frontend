@@ -245,3 +245,92 @@
     width: 76px;
   }
 }
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 16px;
+}
+.tabs button,
+.expand {
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  padding: 8px 12px;
+  cursor: pointer;
+  color: var(--admin-muted);
+  font: inherit;
+  transition:
+    background 0.18s,
+    color 0.18s;
+}
+.tabs button:hover,
+.expand:hover {
+  background: var(--admin-subtle);
+}
+.tabs button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.cardHeader,
+.cardTitle,
+.nodeRow,
+.expand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.cardHeader,
+.nodeRow,
+.expand {
+  justify-content: space-between;
+}
+.cardTitle {
+  flex-wrap: wrap;
+  margin-bottom: 5px;
+}
+.cardTitle strong {
+  font-size: 1.05rem;
+}
+.nodeRow {
+  padding: 12px 14px;
+  background: var(--admin-subtle);
+  border-radius: 8px;
+}
+.nodeRow strong,
+.nodeRow small {
+  display: block;
+}
+.nodeRow small {
+  margin-top: 3px;
+}
+.nodes {
+  display: grid;
+  gap: 6px;
+}
+.expand {
+  text-align: start;
+  color: var(--accent);
+  background: var(--admin-subtle);
+}
+.expand[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.row > button {
+  justify-self: start;
+}
+@media (max-width: 580px) {
+  .nodeRow {
+    flex-wrap: wrap;
+  }
+  .cardHeader {
+    align-items: flex-start;
+  }
+  .cardHeader .summary {
+    min-width: 0;
+  }
+  .tabs button {
+    padding: 6px 9px;
+  }
+}

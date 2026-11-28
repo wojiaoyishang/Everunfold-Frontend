@@ -53,6 +53,19 @@ export function PluginDetails({
           </dt>
           <dd>{plugin.author || "—"}</dd>
           <dt>
+            <UiText text="注册内容" />
+          </dt>
+          <dd>
+            <UiText
+              text="{pages} 个页面、{codes} 个短代码、{components} 个组件"
+              values={{
+                pages: plugin.page_ids?.length ?? 0,
+                codes: plugin.shortcodes?.length ?? 0,
+                components: plugin.components?.length ?? 0,
+              }}
+            />
+          </dd>
+          <dt>
             <UiText text="许可证" />
           </dt>
           <dd>{plugin.license || "—"}</dd>

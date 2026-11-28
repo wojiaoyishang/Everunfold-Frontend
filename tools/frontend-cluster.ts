@@ -29,6 +29,10 @@ export function superviseFrontend(
   recovery: Recovery,
   finish: (code: number) => void,
   collectMetrics?: () => Promise<string>,
+  pluginReports?: Pick<
+    ReturnType<typeof import("./plugins/worker-reports").pluginWorkerReports>,
+    "message" | "remove"
+  >,
 ) {
   const workers = new Set<Worker>();
   const queue: Array<{ worker: Worker; id: number }> = [];
@@ -77,6 +81,11 @@ export function superviseFrontend(
       listening = true;
       recovery.start();
     });
+    if (pluginReports && worker.process.pid) {
+      const pid = worker.process.pid;
+      worker.on("message", (message) => pluginReports.message(pid, message));
+      worker.once("exit", () => pluginReports.remove(pid));
+    }
     worker.on("message", (request: Request | null) => {
       if (!request) return;
       switch (request.kind) {

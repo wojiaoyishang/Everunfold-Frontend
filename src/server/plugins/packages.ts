@@ -62,9 +62,11 @@ async function localBytes(
 }
 export function publicPackage(manifest: PluginPackage): PublicPluginPackage {
   const { node, server, ...entries } = manifest.entries;
+  const { management: _privateManagement, ...metadata } = manifest;
+  void _privateManagement;
   void node;
   void server;
-  return { ...manifest, entries };
+  return { ...metadata, entries };
 }
 export function pluginAssetCache(
   cacheDirectory: string,
@@ -157,6 +159,8 @@ async function scanInstalledPlugins(directory: string, cacheDirectory: string) {
       if (
         plugin.id !== manifest.id ||
         plugin.surface !== manifest.surface ||
+        JSON.stringify(plugin.management) !==
+          JSON.stringify(manifest.management) ||
         !packageFontsMatch(registry.fonts, manifest) ||
         JSON.stringify(registry.componentNames) !==
           JSON.stringify(manifest.components) ||

@@ -6,6 +6,7 @@ import {
   readPageConfiguration,
   projectRoot,
 } from "@/core/config/server";
+import { activeNodePolicy } from "./worker-state";
 import { readAppliedSettings } from "@/server/settings/current";
 import { installRuntimePlugins } from "@/core/plugins/runtime/store";
 import {
@@ -16,7 +17,10 @@ import {
 } from "./packages";
 import { themeRegistry } from "@/core/extensions/themes";
 import type { RuntimeCatalog } from "@/core/plugins/runtime/types";
-import { scopePluginCatalog } from "@/core/plugins/runtime/catalog-scope";
+import {
+  scopePluginCatalog,
+  publicPluginOptions,
+} from "@/core/plugins/runtime/catalog-scope";
 import { pluginEnabled } from "@/core/settings/plugin-activation";
 
 export const readRuntimeCatalog = cache(
@@ -44,10 +48,23 @@ export const readRuntimeCatalog = cache(
       }
     }
     const preferences = applied.publicSettings?.extensions;
+    const local = activeNodePolicy(
+      config.frontendNodeId,
+      config.settings.sourceEpoch,
+    );
+    const managed = Boolean(
+      local ||
+      applied.policy?.plugins ||
+      (config.settings.sourceEpoch && !applied.policy),
+    );
     const disabled = installed.packages
       .map(({ manifest }) => manifest.id)
       .filter(
-        (id) => !applied.publicSettings || !pluginEnabled(preferences, id),
+        (id) =>
+          !applied.publicSettings ||
+          (managed
+            ? !local?.policy.enabled?.includes(id)
+            : !pluginEnabled(preferences, id)),
       );
     const theme = preferences?.theme || config.theme.active;
     themeRegistry.chain(theme);
@@ -61,8 +78,14 @@ export const readRuntimeCatalog = cache(
       surface,
     );
     const plugins = packages.map((item) => publicPackage(item.manifest));
+    const options = publicPluginOptions(
+      packages,
+      disabledForSurface,
+      local?.policy.options,
+    );
     const revision = sha256(
       JSON.stringify({
+        options,
         builds: plugins.map((item) => item.build),
         disabled: disabledForSurface,
         theme,
@@ -77,6 +100,7 @@ export const readRuntimeCatalog = cache(
       );
     return {
       protocol: "plugin-catalog-2",
+      options,
       revision,
       theme,
       disabled: disabledForSurface,

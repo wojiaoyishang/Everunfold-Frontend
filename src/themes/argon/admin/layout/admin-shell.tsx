@@ -23,6 +23,7 @@ import { adminRoutePermission, can } from "@/core/accounts/permissions";
 import { Avatar } from "../../components/ui/avatar";
 import { adminSidebarScrollKey } from "@/core/admin/sidebar-scroll";
 import { useSidebarScrollPosition } from "./use-sidebar-scroll-position";
+import { NodeSwitcher } from "./node-switcher";
 import { NotificationCenter } from "../notifications/center";
 import { pluginAdminRoute } from "@/core/plugins/admin-routes";
 import { useAdminPluginRuntime } from "@/core/plugins/runtime/context";
@@ -158,6 +159,7 @@ export function AdminShell({
             </div>
             <div className="admin-header-dock" data-admin-header-dock />
             <nav className="admin-header-actions" aria-label="工作空间操作">
+              <NodeSwitcher />
               <NotificationCenter />
               <InterfaceLanguage />
               <TextLink

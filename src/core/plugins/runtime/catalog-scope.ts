@@ -22,3 +22,21 @@ export function scopePluginCatalog<T extends { manifest: PluginPackage }>(
   );
   return { packages, disabled: disabled.filter((id) => ids.has(id)), errors };
 }
+
+/** Only explicitly public values owned by enabled packages can leave the worker. */
+export function publicPluginOptions(
+  packages: readonly { manifest: Pick<PluginPackage, "id" | "management"> }[],
+  disabled: readonly string[],
+  options?: Record<string, Record<string, string | boolean>>,
+) {
+  const result: Record<string, Record<string, string | boolean>> = {};
+  for (const { manifest } of packages) {
+    if (disabled.includes(manifest.id) || !options?.[manifest.id]) continue;
+    const values = options[manifest.id];
+    for (const field of manifest.management?.fields ?? []) {
+      if (field.public && Object.hasOwn(values, field.key))
+        (result[manifest.id] ??= {})[field.key] = values[field.key];
+    }
+  }
+  return result;
+}

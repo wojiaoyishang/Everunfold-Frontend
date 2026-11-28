@@ -43,6 +43,7 @@ export interface PluginShortcode {
 }
 
 export interface FrontendPlugin {
+  management?: import("@/core/contracts/settings").NodePluginForm;
   surface?: "admin";
   author?: string;
   homepage?: string;

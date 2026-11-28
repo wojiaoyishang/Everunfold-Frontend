@@ -1,0 +1,148 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import type {
+  FrontendPluginInfo,
+  NodeExtensionInventory,
+} from "../src/core/contracts/settings";
+import {
+  nodePluginState,
+  pluginGroups,
+} from "../src/core/plugins/node-management";
+import { publicPluginOptions } from "../src/core/plugins/runtime/catalog-scope";
+import { pluginWorkerReports } from "../tools/plugins/worker-reports";
+
+const receiver: FrontendPluginInfo = {
+  id: "test.receiver",
+  title: "Receiver",
+  build: "b".repeat(64),
+  server_entry: true,
+  management: {
+    companion: "test.sender",
+    fields: [
+      { key: "caption", label: "Caption", public: true },
+      { key: "private_note", label: "Operator note" },
+    ],
+  },
+};
+const standalone = {
+  id: "test.gallery",
+  title: "Gallery",
+  build: "a".repeat(64),
+};
+const epoch = "00000000-0000-4000-8000-000000000001";
+function node(
+  id: string,
+  plugins: FrontendPluginInfo[],
+): NodeExtensionInventory {
+  return {
+    node_id: id,
+    enabled: true,
+    reported_at: null,
+    revision: 3,
+    source_epoch: epoch,
+    policy: { enabled: [receiver.id], services: [receiver.id] },
+    inventory: {
+      pages: { pages: [] },
+      plugins,
+      management: {
+        source_epoch: epoch,
+        server_allowed: [receiver.id],
+        expected_workers: 2,
+        workers: [],
+      },
+    },
+  };
+}
+
+test("matrix groups complementary packages once even when only the remote node installed a receiver", () => {
+  const a = node("a", [standalone]),
+    b = node("b", [receiver]);
+  const rows = pluginGroups({
+    nodes: [a, b],
+    backend_plugins: [
+      {
+        id: "test.sender",
+        title: "Sender",
+        version: "1.2.0",
+        build: "c".repeat(64),
+      },
+      {
+        id: "test.back",
+        title: "Only backend",
+        version: "1.0.0",
+        build: "d".repeat(64),
+      },
+    ],
+  });
+  assert.deepEqual(
+    rows.map((r) => [r.id, r.kind]),
+    [
+      ["test.back", "backend"],
+      ["test.gallery", "frontend"],
+      ["test.sender", "paired"],
+    ],
+  );
+  assert.equal(nodePluginState(a, receiver.id).status, "未安装");
+  assert.equal(nodePluginState(b, receiver.id).status, "等待应用");
+});
+
+test("only listening workers with the current node, epoch, revision, build and routes acknowledge a change", () => {
+  const b = node("b", [receiver]),
+    reports = pluginWorkerReports(2);
+  const state = {
+    revision: 3,
+    enabled: [receiver.id],
+    services: [receiver.id],
+    builds: { [receiver.id]: receiver.build },
+  };
+  const message = { kind: "plugin-worker", node: "b", epoch, state };
+  function refresh() {
+    Object.assign(b.inventory!.management!, reports.snapshot("b", epoch));
+    return nodePluginState(b, receiver.id);
+  }
+  reports.message(10, message);
+  reports.message(11, { ...message, epoch: "previous" });
+  assert.equal(refresh().done, 0);
+  for (const pid of [10, 11])
+    reports.message(pid, { kind: "plugin-listening" });
+  assert.equal(refresh().done, 1);
+  reports.message(11, {
+    ...message,
+    state: { ...state, builds: { [receiver.id]: "obsolete" } },
+  });
+  assert.equal(refresh().done, 1);
+  reports.message(11, message);
+  assert.equal(refresh().status, "已启用");
+  reports.message(10, {
+    ...message,
+    state: { ...state, error: "reload_failed" },
+  });
+  assert.equal(refresh().status, "重载失败");
+  reports.remove(10);
+  assert.equal(refresh().done, 1);
+  b.source_epoch = "fresh";
+  assert.equal(refresh().done, 0);
+});
+
+test("catalog exposes only active packages' explicitly public options", () => {
+  const packages = [
+    {
+      manifest: {
+        id: receiver.id,
+        management: receiver.management ?? undefined,
+      },
+    },
+  ];
+  const options: Record<string, Record<string, string | boolean>> = {
+    [receiver.id]: {
+      caption: "Visible",
+      private_note: "hidden",
+      other: "undeclared",
+    },
+    [standalone.id]: { x: true },
+  };
+  assert.deepEqual(publicPluginOptions(packages, [], options), {
+    [receiver.id]: { caption: "Visible" },
+  });
+  assert.deepEqual(publicPluginOptions(packages, [receiver.id], options), {});
+});

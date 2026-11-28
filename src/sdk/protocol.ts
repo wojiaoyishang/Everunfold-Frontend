@@ -2,6 +2,9 @@
 export const SDK_CLIENT_EXPORTS = [
   "AdminLoadingState",
   "AdminSourceEditor",
+  "usePluginSettings",
+  "CdnSettingsPage",
+  "SenderSettings",
   "readCdnSettings",
   "readMediaMirrorSettings",
   "readPageInjectionSettings",

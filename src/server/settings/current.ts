@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { readPageConfiguration } from "../../core/config/server";
+import { activeNodePolicy } from "../plugins/worker-state";
 import { FileSettingsStore } from "./store";
 import type { CachePolicy, PublicSettings } from "@/core/contracts/settings";
 
@@ -18,9 +19,21 @@ export const readAppliedSettings = cache(async () => {
     store.read("public-settings"),
     store.read("cache-policy"),
   ]);
+  const policy = (policyValue?.value as CachePolicy | undefined) ?? null;
+  let publicSettings =
+    (publicValue?.value as PublicSettings | undefined) ?? null;
+  if (
+    publicSettings?.page_injections?.length &&
+    policy?.plugins &&
+    !activeNodePolicy(config.frontendNodeId, epoch)?.policy.enabled?.includes(
+      "core.page-injections",
+    )
+  ) {
+    publicSettings = { ...publicSettings, page_injections: [] };
+  }
   return {
-    publicSettings: (publicValue?.value as PublicSettings | undefined) ?? null,
-    policy: (policyValue?.value as CachePolicy | undefined) ?? null,
+    publicSettings,
+    policy,
     revision: publicValue?.revision ?? 0,
   };
 });

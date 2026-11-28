@@ -228,7 +228,15 @@ export function SettingsFrame({
   const editable = can(useAdminAccount(), "settings:write");
   return (
     <SettingsLayout fullWidth={fullWidth}>
-      <AdminPageHeading title={title} description={description} />
+      <AdminPageHeading
+        title={title}
+        description={description}
+        action={
+          <span className="admin-muted">
+            <UiText text="全站设置" />
+          </span>
+        }
+      />
       {editor.loading ? (
         <AdminLoadingState label="正在读取设置…" />
       ) : !editor.draft ? (

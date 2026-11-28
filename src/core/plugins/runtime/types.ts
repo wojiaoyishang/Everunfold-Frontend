@@ -4,6 +4,7 @@ import type { FontDefinition } from "@/core/fonts/types";
 import type { BuilderComponentDefinition } from "@/core/builder/types";
 
 export interface PluginPackage {
+  management?: import("@/core/contracts/settings").NodePluginForm;
   surface?: "admin";
   author?: string;
   homepage?: string;
@@ -33,11 +34,17 @@ export interface PluginPackage {
   fonts?: readonly FontDefinition[];
   builderComponents?: readonly BuilderComponentDefinition[];
 }
-export type PublicPluginPackage = Omit<PluginPackage, "entries" | "assets"> & {
+export type PublicPluginPackage = Omit<
+  PluginPackage,
+  "entries" | "assets" | "management"
+> & {
   entries: Omit<PluginPackage["entries"], "node" | "server">;
   assets: Record<string, { sha256: string; bytes: number }>;
 };
 export interface RuntimeCatalog {
+  options?: Readonly<
+    Record<string, Readonly<Record<string, string | boolean>>>
+  >;
   protocol: "plugin-catalog-2";
   revision: string;
   theme: string;

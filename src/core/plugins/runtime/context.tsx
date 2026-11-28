@@ -39,3 +39,12 @@ export const AdminPluginRuntimeContext = createContext<{
 
 export const useAdminPluginRuntime = () =>
   useContext(AdminPluginRuntimeContext);
+
+/** Browser plugins opt individual setting fields into their surface catalog. */
+export function usePluginSettings(id: string) {
+  const publicRuntime = usePluginRuntime();
+  const admin = useAdminPluginRuntime();
+  return (
+    admin.catalog?.options?.[id] ?? publicRuntime.catalog?.options?.[id] ?? {}
+  );
+}

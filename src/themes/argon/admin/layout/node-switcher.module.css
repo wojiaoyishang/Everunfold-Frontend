@@ -1,0 +1,57 @@
+.switcher {
+  min-width: 0;
+  max-width: 15rem;
+}
+.switcher :global(.ui-select-trigger) {
+  min-height: 34px;
+  padding-block: 4px;
+}
+.item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  text-align: start;
+}
+.item strong {
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+.item small {
+  display: block;
+  color: var(--admin-muted);
+  font-size: 0.72rem;
+  overflow-wrap: anywhere;
+}
+.item .compact {
+  display: inline;
+  margin-inline-start: 6px;
+}
+.dot {
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--admin-muted);
+}
+.dot[data-state="online"] {
+  background: var(--admin-success, #238561);
+}
+.dot[data-state="stale"] {
+  background: var(--admin-warning, #b47616);
+}
+.dot:is([data-state="offline"], [data-state="rejected"]) {
+  background: var(--admin-danger, #c74a55);
+}
+@media (max-width: 700px) {
+  .item .compact {
+    display: none;
+  }
+  .switcher {
+    max-width: 8rem;
+  }
+  .switcher :global(.ui-select-trigger) {
+    padding-inline: 6px;
+  }
+}

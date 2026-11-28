@@ -343,7 +343,7 @@ export function RequestIPPage({ nodeId }: { nodeId: string }) {
             )}
             <div className={styles.diagnostics} aria-live="polite">
               <ConnectionReport
-                title="Node.js"
+                title={"Node.js · " + nodeId}
                 report={sample?.node ?? null}
                 unavailable={sample?.unavailable}
                 revision={policy.revision ?? 0}

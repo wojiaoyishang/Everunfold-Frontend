@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useManagedNode } from "@/core/admin/managed-node";
 import { useAdminRequest } from "@/core/admin/account-context";
 import {
   clearNodeCache,
@@ -36,7 +37,9 @@ export function useCacheManagement(localNode: string) {
     type: "saved" | "error";
     text: string;
   }>();
-  const [selected, select] = useState("");
+  const management = useManagedNode();
+  const [fallback, selectLocal] = useState("");
+  const selected = management?.selected || fallback;
   const [snapshot, setSnapshot] = useState<CacheNodeState>();
   const [observedAt, setObservedAt] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -53,10 +56,9 @@ export function useCacheManagement(localNode: string) {
   const operation = useRef<AbortController | null>(null);
   const [busy, setBusy] = useState<Action | "policy">();
   const [watch, setWatch] = useState(0);
-  const policy =
-    nodes?.find((item) => item.node_id === selected) ??
-    nodes?.find((item) => item.node_id === localNode) ??
-    nodes?.[0];
+  const policy = selected
+    ? nodes?.find((item) => item.node_id === selected)
+    : (nodes?.find((item) => item.node_id === localNode) ?? nodes?.[0]);
   const node = policy?.node_id ?? "";
   const draft = drafts.get(node);
   const policyConflict = Boolean(
@@ -152,11 +154,20 @@ export function useCacheManagement(localNode: string) {
   useEffect(() => {
     let disposed = false;
     queueMicrotask(() => {
-      if (!disposed) void refresh();
+      if (!disposed) {
+        setBusy(undefined);
+        setResult(undefined);
+        setPolicyNotice(undefined);
+        setReadError(false);
+        setActionError("");
+        void refresh();
+      }
     });
     return () => {
       disposed = true;
       current.current?.abort();
+      operation.current?.abort();
+      operation.current = null;
     };
   }, [refresh]);
   useEffect(() => () => operation.current?.abort(), []);
@@ -369,7 +380,8 @@ export function useCacheManagement(localNode: string) {
       setResult(undefined);
       setReadError(false);
       setPolicyNotice(undefined);
-      select(id);
+      if (management) management.select(id);
+      else selectLocal(id);
     },
   };
 }

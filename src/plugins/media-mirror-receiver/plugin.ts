@@ -10,6 +10,17 @@ export default definePlugin({
   readme:
     "启用后，从「设置 → 媒体镜像」或本插件的「配置」按钮设置发送目标与接收节点的公开路径。节点独立接收监听、镜像目录和令牌由部署配置管理。",
   surface: "admin",
+  management: {
+    companion: "core.media-mirror-sender",
+    fields: [
+      {
+        key: "public_prefix",
+        label: "公开访问路径",
+        kind: "text",
+        hint: "清空关闭直读，恢复部署默认值可沿用节点 YAML。",
+      },
+    ],
+  },
   setup({ adminPages, components }) {
     components.register("core.media-mirror.settings");
     adminPages.register({

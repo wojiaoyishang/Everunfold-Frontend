@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useState, type ReactNode } from "react";
+import { ManagedNodeProvider } from "@/core/admin/managed-node";
 import { useAdminAccess } from "@/core/admin/use-admin-access";
 import {
   AdminAccountContext,
@@ -24,11 +25,13 @@ import { pageInjectionPluginId } from "@/core/page-injections/matching";
 
 export function AdminWorkspace({
   baseUrl,
+  localNode,
   initialBrand,
   seo,
   children,
 }: {
   baseUrl: string;
+  localNode: string;
   initialBrand: AdminSiteBrand | null;
   seo: AdminSeo;
   children: ReactNode;
@@ -65,6 +68,7 @@ export function AdminWorkspace({
     <SiteBrandContext value={brand}>
       <ConfirmedWorkspace
         key={storageKey}
+        localNode={localNode}
         storageKey={storageKey}
         baseUrl={baseUrl}
         csrfToken={access.csrfToken}
@@ -81,6 +85,7 @@ export function AdminWorkspace({
 }
 function ConfirmedWorkspace({
   baseUrl,
+  localNode,
   csrfToken,
   storageKey,
   user,
@@ -90,6 +95,7 @@ function ConfirmedWorkspace({
 }: {
   storageKey: string;
   baseUrl: string;
+  localNode: string;
   csrfToken: string;
   user: AuthUser;
   siteBrand: AdminSiteBrand | null;
@@ -100,18 +106,20 @@ function ConfirmedWorkspace({
   return (
     <AdminRequestContext value={{ baseUrl, csrfToken }}>
       <AdminAccountContext value={user}>
-        <AdminPluginRuntimeProvider>
-          <AdminShell
-            user={user}
-            siteBrand={siteBrand}
-            preferences={preferences}
-            onPreferencesChange={update}
-            onSignOut={onSignOut}
-          >
-            {children}
-            <WorkspacePageInjections />
-          </AdminShell>
-        </AdminPluginRuntimeProvider>
+        <ManagedNodeProvider local={localNode} storageKey={storageKey}>
+          <AdminPluginRuntimeProvider>
+            <AdminShell
+              user={user}
+              siteBrand={siteBrand}
+              preferences={preferences}
+              onPreferencesChange={update}
+              onSignOut={onSignOut}
+            >
+              {children}
+              <WorkspacePageInjections />
+            </AdminShell>
+          </AdminPluginRuntimeProvider>
+        </ManagedNodeProvider>
       </AdminAccountContext>
     </AdminRequestContext>
   );

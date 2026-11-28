@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { readBrowserBackendBaseUrl } from "@/core/config/server";
+import {
+  readBrowserBackendBaseUrl,
+  readPageConfiguration,
+} from "@/core/config/server";
 import { readAppliedSiteBrand } from "@/server/settings/current";
 import { readAdminSeo } from "@/server/settings/seo";
 import { AdminWorkspace } from "./workspace";
@@ -20,7 +23,12 @@ export default async function AdminLayout({
     readAdminSeo(),
   ]);
   return (
-    <AdminWorkspace baseUrl={baseUrl} initialBrand={initialBrand} seo={seo}>
+    <AdminWorkspace
+      localNode={readPageConfiguration().frontendNodeId}
+      baseUrl={baseUrl}
+      initialBrand={initialBrand}
+      seo={seo}
+    >
       {children}
     </AdminWorkspace>
   );

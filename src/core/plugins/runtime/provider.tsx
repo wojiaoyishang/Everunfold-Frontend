@@ -133,7 +133,6 @@ function usePackageRuntime(initial: RuntimeCatalog | null, surface?: "admin") {
         throw new Error("插件目录与当前运行时不兼容");
       if (catalog.revision === accepted) return;
       if (
-        !surface &&
         accepted &&
         !catalog.development &&
         isPluginEditingRoute(location.pathname) &&
@@ -405,10 +404,18 @@ export function AdminPluginRuntimeProvider({
 }: {
   children: React.ReactNode;
 }) {
-  const { value, diagnostics, setDismissed } = usePackageRuntime(null, "admin");
+  const { value, updatePending, diagnostics, setDismissed } = usePackageRuntime(
+    null,
+    "admin",
+  );
   return (
     <AdminPluginRuntimeContext.Provider value={value}>
       {children}
+      {updatePending && (
+        <aside className={styles.error} role="status">
+          <client.UiText text="后台插件已更新，重新打开编辑器后应用。当前编辑内容已保留。" />
+        </aside>
+      )}
       <PluginRuntimeDiagnostics
         message={diagnostics}
         onDismiss={setDismissed}

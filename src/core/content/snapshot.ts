@@ -73,12 +73,22 @@ export const readPublicSnapshot = cache(async (): Promise<PublicSnapshot> => {
         .filter((plugin) => catalog.disabled.includes(plugin.id))
         .flatMap((plugin) => plugin.pages.map((page) => page.registration.id)),
     );
+    const localPageIds = new Set(
+      catalog.plugins
+        .filter((p) => !catalog.disabled.includes(p.id))
+        .flatMap((p) => p.pages.map((page) => page.registration.id)),
+    );
+    const cachePolicy = applied.policy ? { ...applied.policy } : null;
+    if (cachePolicy) delete cachePolicy.plugins;
     const value = applied.publicSettings;
     return {
       ...snapshot,
       pages: snapshot.pages?.filter(
         (page) =>
-          !page.implementation_id || !disabledPages.has(page.implementation_id),
+          !page.implementation_id ||
+          (applied.policy?.plugins
+            ? localPageIds.has(page.implementation_id)
+            : !disabledPages.has(page.implementation_id)),
       ),
       glossary:
         value && pluginEnabled(value.extensions, "everunfold.glossary")
@@ -105,7 +115,7 @@ export const readPublicSnapshot = cache(async (): Promise<PublicSnapshot> => {
               settingsRevision: applied.revision,
             }
           : {}),
-        ...(applied.policy ? { cachePolicy: applied.policy } : {}),
+        ...(cachePolicy ? { cachePolicy } : {}),
       },
     };
   } catch (error) {

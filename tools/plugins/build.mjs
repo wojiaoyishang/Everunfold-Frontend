@@ -345,6 +345,7 @@ export async function buildPlugin(
     sdk: 2,
     directory,
     id: plugin.id,
+    ...(plugin.management ? { management: plugin.management } : {}),
     ...(plugin.surface ? { surface: plugin.surface } : {}),
     title: plugin.title ?? plugin.id,
     description: plugin.description ?? "",

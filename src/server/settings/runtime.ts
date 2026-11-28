@@ -14,8 +14,9 @@ import {
 } from "./receiver";
 import { replicaRecovery } from "./recovery";
 import { FileContentStore } from "../content/store";
+import { activeNodePolicy } from "../plugins/worker-state";
 import { frontendCdn } from "../cdn";
-import type { PublicSettings } from "@/core/contracts/settings";
+import type { CachePolicy, PublicSettings } from "@/core/contracts/settings";
 
 function configuredReplicas(root: string) {
   const { settings: config, connections } = readConfigurationFiles(root);
@@ -127,7 +128,23 @@ export function configuredSettingsRuntime(
     cdn: frontendCdn(root, async () => {
       if (!currentConfiguration()) return null;
       const applied = await store.read("public-settings");
-      return (applied?.value as PublicSettings | undefined)?.cdn ?? null;
+      const defaults = (applied?.value as PublicSettings | undefined)?.cdn;
+      const local = activeNodePolicy(
+        config.frontendNodeId,
+        config.settings.sourceEpoch,
+      );
+      if (!local) {
+        const received = (await store.read("cache-policy"))?.value as
+          CachePolicy | undefined;
+        return received?.plugins ? null : (defaults ?? null);
+      }
+      if (!local.policy.enabled?.includes("core.cdn")) return null;
+      const choices = local.policy.options?.["core.cdn"] ?? {};
+      return Object.fromEntries(
+        Object.entries({ ...defaults, ...choices }).filter(
+          (entry): entry is [string, string] => typeof entry[1] === "string",
+        ),
+      );
     }),
     visit: () => control.visit(),
     start: () => {

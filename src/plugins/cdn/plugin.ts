@@ -10,6 +10,14 @@ export default definePlugin({
   readme:
     "在「设置 → CDN 分发」填写各类资源的 HTTPS 地址。留空的类型继续由原站提供。启用前请确认 CDN 能回源至 /_cdn/origin/。若前端脚本加载失败，访问 /_cdn/local 可临时使用本机资源进入后台。",
   surface: "admin",
+  management: {
+    fields: [
+      { key: "javascript", label: "JavaScript 前缀", kind: "url" },
+      { key: "css", label: "CSS 前缀", kind: "url" },
+      { key: "fonts", label: "前端字体前缀", kind: "url" },
+      { key: "images", label: "前端图片前缀", kind: "url" },
+    ],
+  },
   setup({ components, adminPages }) {
     components.register("core.cdn.settings");
     adminPages.register({

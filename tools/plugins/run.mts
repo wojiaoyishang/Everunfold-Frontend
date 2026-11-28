@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import { pluginWorkerReports } from "./worker-reports";
 import { watchInventory } from "./inventory.mts";
 import { configurationEnvironment } from "../../src/core/config/deployment";
 import { readConfigurationFiles } from "../../src/core/config/files";
@@ -27,7 +28,8 @@ if (dev) {
   await exportThemes(root);
   stopCompile = await watchPlugins(root, output);
 }
-const stopInventory = watchInventory(root, output);
+const reports = pluginWorkerReports(count);
+const stopInventory = watchInventory(root, output, reports.snapshot, project);
 const server = path.join(root, "tools/server.mts");
 const args = [...(dev ? ["--dev"] : []), ...process.argv.slice(3)];
 if (count > 1) {
@@ -50,13 +52,19 @@ if (count > 1) {
       process.exitCode = code;
     },
     registry ? () => registry.clusterMetrics() : undefined,
+    reports,
   );
 } else {
   const next = spawn(process.execPath, ["--import", "tsx", server, ...args], {
     cwd: root,
-    stdio: "inherit",
+    stdio: ["inherit", "inherit", "inherit", "ipc"],
     env: { ...process.env, ...(output ? { PLUGINS_DIRECTORY: output } : {}) },
   });
+  if (next.pid) {
+    const pid = next.pid;
+    next.on("message", (message) => reports.message(pid, message));
+    next.once("exit", () => reports.remove(pid));
+  }
   let ending = false;
   function stop(signal: NodeJS.Signals = "SIGTERM") {
     if (ending) return;

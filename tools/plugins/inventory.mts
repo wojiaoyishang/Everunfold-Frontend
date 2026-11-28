@@ -1,3 +1,4 @@
+import type { PluginManagementReport } from "../../src/core/contracts/settings";
 import { configurationEnvironment } from "../../src/core/config/deployment";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -64,6 +65,8 @@ export async function readInventory(root: string, pluginDirectory?: string) {
       preview: p.preview ?? "",
       readme: p.readme ?? "",
       build: p.build,
+      server_entry: Boolean(p.entries.server),
+      ...(p.management ? { management: p.management } : {}),
       page_ids: p.pages.map((page) => page.registration.id),
       components: p.components,
       shortcodes: p.shortcodes.map((shortcode) => shortcode.definition.name),
@@ -77,7 +80,15 @@ export async function readInventory(root: string, pluginDirectory?: string) {
   };
 }
 /** Metadata only: no executable code, configuration secrets or private page data leave Node. */
-export function watchInventory(root: string, pluginDirectory?: string) {
+export function watchInventory(
+  root: string,
+  pluginDirectory?: string,
+  runtime?: (
+    node: string,
+    epoch: string,
+  ) => Pick<PluginManagementReport, "workers" | "expected_workers">,
+  project = root,
+) {
   let stopped = false,
     timer: ReturnType<typeof setTimeout>,
     accepted = "",
@@ -92,7 +103,7 @@ export function watchInventory(root: string, pluginDirectory?: string) {
     };
     let failure = "inventory_config_invalid";
     try {
-      const { settings: config, file } = readConfigurationFiles(root);
+      const { settings: config, file } = readConfigurationFiles(project);
       context.config_file = file.filename;
       context.token_env = config.backend.nextjsToFastapiTokenEnv;
       const url = `${config.backend.baseUrl}/internal/extensions/${encodeURIComponent(config.frontendNodeId)}`;
@@ -110,7 +121,18 @@ export function watchInventory(root: string, pluginDirectory?: string) {
         root,
         pluginDirectory ?? path.resolve(root, config.plugins.directory),
       );
-      const body = JSON.stringify(inventory);
+      const body = JSON.stringify({
+        ...inventory,
+        ...(runtime && config.settings.sourceEpoch
+          ? {
+              management: {
+                source_epoch: config.settings.sourceEpoch,
+                server_allowed: config.plugins.serverEnabled,
+                ...runtime(config.frontendNodeId, config.settings.sourceEpoch),
+              },
+            }
+          : {}),
+      });
       const destination = [
         config.frontendNodeId,
         config.backend.baseUrl,

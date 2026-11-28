@@ -74,3 +74,6 @@ export {
   saveMediaMirrorSettings,
   savePageInjectionSettings,
 } from "@/core/contracts/settings";
+
+export { usePluginSettings } from "@/core/plugins/runtime/context";
+export { CdnSettingsPage, SenderSettings } from "./site-settings";

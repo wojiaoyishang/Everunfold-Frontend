@@ -1,5 +1,7 @@
 # Everunfold 文档入口
 
+[跨前端节点管理插件](development/node-plugin-management.md)说明节点选择、逐节点设置和 worker 重载。[ADR 0194](decisions/0194-node-plugin-management.md)
+
 [媒体库同步](development/media-mirror.md)说明前端插件升级、节点鉴权、直读路径和单向推送。
 
 [配置 CDN 分发](development/cdn-delivery.md)说明资源分类、CDN 回源和应急访问后台。

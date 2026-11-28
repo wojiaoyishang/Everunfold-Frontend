@@ -8,6 +8,7 @@ import { configurationEnvironment } from "@/core/config/deployment";
 import { readConfigurationFiles } from "@/core/config/files";
 import type { FrontendConfiguration } from "@/core/config/schema";
 import type { PluginHttpRoute, SetupServerPlugin } from "@/sdk/server";
+import type { NodePluginPolicy } from "@/core/contracts/settings";
 import { readInstalledPlugins } from "./packages";
 import { runtimeLog } from "../runtime-log";
 import { FileSettingsStore } from "../settings/store";
@@ -188,9 +189,11 @@ export async function loadPluginHttpRoutes(
   root: string,
   configuration: FrontendConfiguration,
   sharedWrite?: <T>(action: () => Promise<T>) => Promise<T>,
+  services: readonly string[] = configuration.plugins.serverEnabled,
+  options?: NodePluginPolicy["options"],
 ) {
   const routes: CompiledRoute[] = [];
-  if (!configuration.plugins.serverEnabled.length) return undefined;
+  if (!services.length) return undefined;
   const policyStore = configuration.settings.sourceEpoch
     ? new FileSettingsStore(
         path.resolve(root, configuration.settings.directory),
@@ -249,7 +252,7 @@ export async function loadPluginHttpRoutes(
       throw new Error("服务端插件配置已更改，需要重启");
     return current;
   };
-  for (const id of configuration.plugins.serverEnabled) {
+  for (const id of services) {
     const item = installed.packages.find(({ manifest }) => manifest.id === id);
     if (!item?.serverEntry) throw new Error(`未安装可用的服务端插件 ${id}`);
     const setup = (
@@ -264,6 +267,7 @@ export async function loadPluginHttpRoutes(
       environment: configurationEnvironment(configuration),
       readEnvironment: () =>
         configurationEnvironment(currentPluginConfiguration(id)),
+      readPluginSettings: () => ({ ...options?.[id] }),
       async readNodePolicy() {
         if (!policyStore) return null;
         const current = currentPluginConfiguration(id);
@@ -275,7 +279,10 @@ export async function loadPluginHttpRoutes(
         const policy = await policyStore.read("cache-policy");
         if (!policy && (await policyStore.hasClearedRevision("cache-policy")))
           throw new Error("Server plugin node policy has not been restored");
-        return policy && !("site" in policy.value) ? policy.value : null;
+        if (!policy || "site" in policy.value) return null;
+        const cachePolicy = { ...policy.value };
+        delete cachePolicy.plugins;
+        return cachePolicy;
       },
       validatePublicPrefix: (prefix) => {
         const pattern = publicPrefix(prefix);

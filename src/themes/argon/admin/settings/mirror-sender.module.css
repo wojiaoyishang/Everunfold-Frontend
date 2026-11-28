@@ -1,0 +1,62 @@
+.fields {
+  display: grid;
+  gap: var(--admin-field-gap);
+}
+
+.target {
+  min-inline-size: 0;
+  margin: 0;
+  padding: var(--admin-panel-padding);
+  display: grid;
+  gap: var(--admin-field-gap);
+  background: var(--admin-canvas);
+  border: 1px solid var(--admin-border);
+  border-radius: 8px;
+}
+
+.targetHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--admin-label-gap) var(--admin-field-gap);
+  flex-wrap: wrap;
+}
+
+.targetTitle {
+  margin: 0;
+  min-inline-size: 0;
+  color: var(--admin-text);
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px var(--admin-field-gap);
+  margin: 0;
+  color: var(--admin-muted);
+  font-size: 12px;
+  line-height: 1.8;
+}
+
+.status div {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 7px;
+}
+
+.status dd {
+  margin: 0;
+  color: var(--admin-text);
+}
+
+.node {
+  max-inline-size: 26rem;
+}
+
+.notice {
+  margin: 0;
+}

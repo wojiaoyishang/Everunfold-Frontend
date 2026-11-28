@@ -34,6 +34,7 @@ export interface ServerPluginContext {
   configuration: FrontendConfiguration;
   environment: Environment;
   readEnvironment(): Environment;
+  readPluginSettings(): Readonly<Record<string, string | boolean>>;
   readNodePolicy(): Promise<Readonly<CachePolicy> | null>;
   routes: { register(route: PluginHttpRoute): void };
   validatePublicPrefix(prefix: string): void;
