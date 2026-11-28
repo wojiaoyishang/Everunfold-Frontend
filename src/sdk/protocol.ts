@@ -101,4 +101,4 @@ export const REACT_EXPORTS = [
   "useTransition",
   "version",
 ] as const;
-export const SDK_RUNTIME_KEY = "everunfold.plugin-sdk.1";
+export const SDK_RUNTIME_KEY = "everunfold.plugin-sdk.2";

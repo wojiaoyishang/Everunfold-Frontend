@@ -56,7 +56,9 @@ test("hot publication validates the whole inbox before replacing any live manife
     await writeFile(entry, declaration("Version one"));
     const first = await buildPlugin(data, "runtime", { output: installed });
     await writeFile(entry, declaration("Version two"));
+    await writeFile(path.join(source, "server.ts"), "export default () => {};");
     const next = await buildPlugin(data, "runtime", { output: inbox });
+    assert.ok(next.entries.server);
     await rm(source, { force: true, recursive: true });
     const broken = path.join(inbox, "broken");
     await mkdir(broken);
@@ -70,6 +72,7 @@ test("hot publication validates the whole inbox before replacing any live manife
     await publish();
     assert.equal(JSON.parse(await readFile(current, "utf8")).build, next.build);
     await stat(path.join(installed, "runtime", first.entries.shared));
+    await stat(path.join(installed, "runtime", next.entries.server));
     assert.match((await publish()).stdout, /均已安装/);
   } finally {
     await rm(data, { force: true, recursive: true });
@@ -155,7 +158,7 @@ test("independent packages load without source, preserve last good build, and di
       path.join(target, first.entries.browser!),
       "utf8",
     );
-    assert.match(js, /everunfold\.plugin-sdk\.1/);
+    assert.match(js, /everunfold\.plugin-sdk\.2/);
     for (const name of [
       "PageComments",
       "usePageComments",

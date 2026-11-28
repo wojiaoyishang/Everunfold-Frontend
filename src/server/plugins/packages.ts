@@ -32,6 +32,7 @@ export const sha256 = (value: string | Uint8Array) =>
 export interface AcceptedPlugin {
   manifest: PluginPackage;
   plugin: FrontendPlugin;
+  serverEntry?: string;
   files: ReadonlyMap<string, Uint8Array>;
 }
 interface ReaderState {
@@ -60,8 +61,9 @@ async function localBytes(
   return readFile(file);
 }
 export function publicPackage(manifest: PluginPackage): PublicPluginPackage {
-  const { node, ...entries } = manifest.entries;
+  const { node, server, ...entries } = manifest.entries;
   void node;
+  void server;
   return { ...manifest, entries };
 }
 export function pluginAssetCache(
@@ -131,16 +133,19 @@ async function scanInstalledPlugins(directory: string, cacheDirectory: string) {
           bytes,
         );
       }
-      const node = await localBytes(source, manifest.entries.node);
-      if (!manifest.entries.node.includes(sha256(node)))
-        throw new Error("Plugin Node digest mismatch");
       // Execute only an immutable verified copy; copying a new release cannot alter old requests.
-      const nodeFile = path.resolve(
-        cacheDirectory,
-        entry.name,
-        manifest.entries.node,
-      );
-      await immutableFile(nodeFile, node);
+      const verifyEntry = async (name: string) => {
+        const bytes = await localBytes(source, name);
+        if (!name.includes(`.${sha256(bytes)}.`))
+          throw new Error("Plugin Node digest mismatch");
+        const target = path.resolve(cacheDirectory, entry.name, name);
+        await immutableFile(target, bytes);
+        return target;
+      };
+      const nodeFile = await verifyEntry(manifest.entries.node);
+      const serverEntry = manifest.entries.server
+        ? await verifyEntry(manifest.entries.server)
+        : undefined;
       delete nativeModuleCache[nodeFile];
       const plugin = (
         nativeRequire(/* turbopackIgnore: true */ nodeFile) as {
@@ -167,7 +172,7 @@ async function scanInstalledPlugins(directory: string, cacheDirectory: string) {
           JSON.stringify(manifest.shortcodes.map((item) => item.definition))
       )
         throw new Error("Plugin declaration mismatch");
-      const candidate = { manifest, plugin, files };
+      const candidate = { manifest, plugin, files, serverEntry };
       const proposed = [...state.accepted]
         .filter(([name]) => name !== entry.name)
         .map(([, item]) => item.plugin);

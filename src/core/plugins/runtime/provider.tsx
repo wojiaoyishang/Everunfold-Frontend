@@ -124,6 +124,13 @@ function usePackageRuntime(initial: RuntimeCatalog | null, surface?: "admin") {
       loaded = new Map<string, Loaded>();
     let accepted = "";
     const apply = async (catalog: RuntimeCatalog) => {
+      if (
+        catalog.protocol !== "plugin-catalog-2" ||
+        catalog.plugins.some(
+          (item) => item.protocol !== "plugin-package-2" || item.sdk !== 2,
+        )
+      )
+        throw new Error("插件目录与当前运行时不兼容");
       if (catalog.revision === accepted) return;
       if (
         !surface &&

@@ -12,8 +12,8 @@ export function parsePluginPackage(
   const item = value as PluginPackage;
   if (
     !item ||
-    item.protocol !== "plugin-package-1" ||
-    item.sdk !== 1 ||
+    item.protocol !== "plugin-package-2" ||
+    item.sdk !== 2 ||
     (item.surface !== undefined && item.surface !== "admin") ||
     item.directory !== directory ||
     !/^[a-z][a-z0-9-]*$/.test(directory) ||
@@ -29,8 +29,9 @@ export function parsePluginPackage(
   )
     throw new Error("Invalid or incompatible plugin package");
   if (
-    !/^[a-z0-9.-]+\.cjs$/.test(item.entries.node) ||
-    !validAssetName(item.entries.node)
+    !/^shared\.[a-f0-9]{64}\.cjs$/.test(item.entries.node) ||
+    (item.entries.server !== undefined &&
+      !/^server\.[a-f0-9]{64}\.cjs$/.test(item.entries.server))
   )
     throw new Error("Invalid Node plugin entry");
   for (const entry of [
@@ -67,7 +68,6 @@ export function parsePluginPackage(
     if (!defineBuilderComponent(definition).type.startsWith(item.id + "."))
       throw new Error("Invalid builder component namespace");
   }
-  // Preserve the original object: normalizing before digest verification would reject old packages.
   return item;
 }
 

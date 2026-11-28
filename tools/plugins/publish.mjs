@@ -67,7 +67,7 @@ async function publish(dataDirectory) {
       ]),
     );
     const updates = [];
-    for (const { manifest, files } of pending.packages) {
+    for (const { manifest, files, serverEntry } of pending.packages) {
       if (builds.get(manifest.directory) === manifest.build) continue;
       const target = path.join(installed, manifest.directory);
       const existing = await lstat(target).catch((error) => {
@@ -85,6 +85,11 @@ async function publish(dataDirectory) {
       );
       for (const [name, bytes] of files)
         await writeFile(path.join(staging, name), bytes);
+      if (serverEntry)
+        await copyFile(
+          serverEntry,
+          path.join(staging, path.basename(serverEntry)),
+        );
       await writeFile(
         path.join(staging, "manifest.json"),
         JSON.stringify(manifest, null, 2) + "\n",
@@ -93,7 +98,12 @@ async function publish(dataDirectory) {
         staging,
         target,
         existing,
-        assets: [node, ...files.keys()],
+        hasServerEntry: Boolean(serverEntry),
+        assets: [
+          node,
+          ...(manifest.entries.server ? [manifest.entries.server] : []),
+          ...files.keys(),
+        ],
       });
     }
     // Keep previous hashed assets so already-open pages can finish using them.
@@ -114,6 +124,8 @@ async function publish(dataDirectory) {
         ? `已热更新 ${updates.length} 个前端插件。浏览器将在下次插件检查时获取更新。`
         : "待发布的插件版本均已安装。",
     );
+    if (updates.some(({ hasServerEntry }) => hasServerEntry))
+      console.log("服务端插件路由在前端 Node 重启后加载。");
   } finally {
     await rm(work, { force: true, recursive: true });
   }

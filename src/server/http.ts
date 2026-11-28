@@ -29,9 +29,14 @@ export function frontendHandler(
     request: IncomingMessage,
     response: ServerResponse,
   ) => Promise<boolean>,
+  plugin?: (
+    request: IncomingMessage,
+    response: ServerResponse,
+  ) => Promise<boolean>,
 ) {
   return async (request: IncomingMessage, response: ServerResponse) => {
     try {
+      if (plugin && (await plugin(request, response))) return;
       if (cdn && (await cdn(request, response))) return;
       const path = new URL(request.url ?? "/", "http://localhost").pathname;
       if (path === "/internal" || path.startsWith("/internal/"))

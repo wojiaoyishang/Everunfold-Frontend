@@ -1,0 +1,49 @@
+import type { IncomingMessage, ServerResponse } from "node:http";
+import type { FrontendConfiguration } from "@/core/config/schema";
+
+export interface PluginRouteContext {
+  request: IncomingMessage;
+  response: ServerResponse;
+  params: Readonly<Record<string, string>>;
+  url: URL;
+}
+
+export type PublicPluginPrefix = () =>
+  string | undefined | Promise<string | undefined>;
+
+interface RouteDefinition {
+  methods: readonly string[];
+  path: string;
+  handler(context: PluginRouteContext): void | Promise<void>;
+}
+
+export type PluginHttpRoute = RouteDefinition &
+  (
+    | { listener?: "web"; publicPrefix?: PublicPluginPrefix }
+    | {
+        listener: "internal";
+        internalAuth: { allowedPeerIps: readonly string[]; token: string };
+      }
+  );
+
+type Environment = Readonly<Record<string, string | undefined>>;
+
+export interface ServerPluginContext {
+  root: string;
+  configuration: FrontendConfiguration;
+  environment: Environment;
+  readEnvironment(): Environment;
+  routes: { register(route: PluginHttpRoute): void };
+  validatePublicPrefix(prefix: string): void;
+  write<T>(action: () => Promise<T>): Promise<T>;
+}
+
+export type SetupServerPlugin = (
+  context: ServerPluginContext,
+) => void | Promise<void>;
+
+export function defineServerPlugin(
+  setup: SetupServerPlugin,
+): SetupServerPlugin {
+  return setup;
+}

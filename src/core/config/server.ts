@@ -46,7 +46,10 @@ export function readConfiguration() {
       ...settings,
       file,
       connections,
-      plugins: { directory: path.resolve(root, settings.plugins.directory) },
+      plugins: {
+        ...settings.plugins,
+        directory: path.resolve(root, settings.plugins.directory),
+      },
       settings: {
         ...settings.settings,
         directory: path.resolve(root, settings.settings.directory),

@@ -11,15 +11,21 @@ export interface PluginPackage {
   preview?: string;
   readme?: string;
   version?: string;
-  protocol: "plugin-package-1";
-  sdk: 1;
+  protocol: "plugin-package-2";
+  sdk: 2;
   directory: string;
   id: string;
   title: string;
   description: string;
   build: string;
   development: boolean;
-  entries: { node: string; shared: string; browser?: string; css?: string };
+  entries: {
+    node: string;
+    server?: string;
+    shared: string;
+    browser?: string;
+    css?: string;
+  };
   assets: Record<string, { sha256: string; bytes: number }>;
   components: readonly string[];
   pages: readonly CustomPageDefinition[];
@@ -28,11 +34,11 @@ export interface PluginPackage {
   builderComponents?: readonly BuilderComponentDefinition[];
 }
 export type PublicPluginPackage = Omit<PluginPackage, "entries" | "assets"> & {
-  entries: Omit<PluginPackage["entries"], "node">;
+  entries: Omit<PluginPackage["entries"], "node" | "server">;
   assets: Record<string, { sha256: string; bytes: number }>;
 };
 export interface RuntimeCatalog {
-  protocol: "plugin-catalog-1";
+  protocol: "plugin-catalog-2";
   revision: string;
   theme: string;
   disabled: readonly string[];

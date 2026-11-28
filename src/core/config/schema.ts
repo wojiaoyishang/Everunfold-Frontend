@@ -11,7 +11,15 @@ export class ConfigurationError extends Error {
 export interface FrontendConfiguration {
   listener: { host: string; port: number };
   theme: { active: string };
-  plugins: { directory: string };
+  plugins: {
+    directory: string;
+    serverEnabled: string[];
+    internalListener?: {
+      host: string;
+      port: number;
+      requestTimeoutSeconds: number;
+    };
+  };
   publicSiteUrl: string | undefined;
   backendBaseUrl: string;
   browserLoopbackOrigin: string | undefined;
@@ -80,6 +88,52 @@ function number(value: unknown, fallback: number, field: string): number {
     throw new ConfigurationError(`${field} 必须为正整数`);
   }
   return value;
+}
+
+function pluginServerConfiguration(plugins: Record<string, unknown>) {
+  const enabled = plugins.server_enabled ?? [];
+  if (
+    !Array.isArray(enabled) ||
+    enabled.length > 64 ||
+    !enabled.every(
+      (id): id is string =>
+        typeof id === "string" &&
+        /^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+$/.test(id),
+    ) ||
+    new Set(enabled).size !== enabled.length
+  )
+    throw new ConfigurationError(
+      "plugins.server_enabled 必须为不重复的插件 ID 列表",
+    );
+  if (plugins.internal_listener === undefined)
+    return { serverEnabled: enabled };
+  const listener = configObject(
+    plugins.internal_listener,
+    "plugins.internal_listener",
+  );
+  configKeys(
+    listener,
+    ["host", "port", "request_timeout_seconds"],
+    "plugins.internal_listener",
+  );
+  const host = string(
+    listener.host ?? "127.0.0.1",
+    "plugins.internal_listener.host",
+  );
+  const port = number(listener.port, 0, "plugins.internal_listener.port");
+  const requestTimeoutSeconds = number(
+    listener.request_timeout_seconds,
+    300,
+    "plugins.internal_listener.request_timeout_seconds",
+  );
+  if (!isIP(host) || port < 1 || port > 65535 || requestTimeoutSeconds > 3600)
+    throw new ConfigurationError(
+      "plugins.internal_listener 的监听地址、端口或超时无效",
+    );
+  return {
+    serverEnabled: enabled,
+    internalListener: { host, port, requestTimeoutSeconds },
+  };
 }
 
 export function baseUrl(value: unknown, field: string): string {
@@ -312,7 +366,11 @@ export function parseConfiguration(
     "根配置",
   );
   const plugins = configObject(root.plugins ?? {}, "plugins");
-  configKeys(plugins, ["directory"], "plugins");
+  configKeys(
+    plugins,
+    ["directory", "server_enabled", "internal_listener"],
+    "plugins",
+  );
   const pluginDirectory = string(
     environment.PLUGINS_DIRECTORY ?? plugins.directory ?? "./plugins",
     "plugins.directory",
@@ -407,7 +465,10 @@ export function parseConfiguration(
   return {
     listener: listenerConfiguration(environment),
     theme: { active: activeTheme },
-    plugins: { directory: pluginDirectory },
+    plugins: {
+      directory: pluginDirectory,
+      ...pluginServerConfiguration(plugins),
+    },
     settings: {
       directory: string(
         settings.directory ?? "./var/settings",

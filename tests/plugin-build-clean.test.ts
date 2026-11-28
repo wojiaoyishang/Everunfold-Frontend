@@ -64,7 +64,8 @@ test("standalone plugin builds prepare generated contracts before loading the re
       await readFile(path.join(root, "plugins/book/manifest.json"), "utf8"),
     );
     assert.equal(manifest.directory, "book");
-    assert.equal(manifest.protocol, "plugin-package-1");
+    assert.equal(manifest.protocol, "plugin-package-2");
+    assert.equal(manifest.sdk, 2);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

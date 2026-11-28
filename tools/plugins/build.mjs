@@ -63,6 +63,37 @@ function sourceBoundary(root, directory, shared = false) {
           },
         ],
       }));
+      if (shared !== "server") {
+        builder.onResolve(
+          { filter: /^@everunfold\/plugin-sdk\/server$/ },
+          () => ({
+            errors: [
+              { text: "The plugin server SDK requires a Node server entry." },
+            ],
+          }),
+        );
+        builder.onLoad({ filter: /[/\\]server\.ts$/ }, (args) => {
+          if (
+            args.path === path.join(root, "src/plugins", directory, "server.ts")
+          )
+            return {
+              errors: [
+                {
+                  text: "A plugin server entry cannot be imported into client or shared code.",
+                },
+              ],
+            };
+        });
+      }
+      if (shared === "server")
+        builder.onResolve(
+          { filter: /^@everunfold\/plugin-sdk\/client$/ },
+          () => ({
+            errors: [
+              { text: "Node plugin entries cannot use the browser SDK." },
+            ],
+          }),
+        );
       if (shared)
         builder.onResolve(
           {
@@ -232,6 +263,22 @@ export async function buildPlugin(
     [sharedFile]: { sha256: digest(sharedCode), bytes: sharedCode.length },
   };
   const entries = { node: nodeFile, shared: sharedFile };
+  const serverFile = path.join(source, "server.ts");
+  if ((await lstat(serverFile).catch(() => null))?.isFile()) {
+    const server = await build({
+      ...options,
+      entryPoints: [serverFile],
+      platform: "node",
+      format: "cjs",
+      plugins: [sourceBoundary(root, directory, "server")],
+    });
+    const contents = server.outputFiles[0].contents;
+    entries.server = `server.${digest(contents)}.cjs`;
+    await writeArtifact(
+      path.join(target, entries.server),
+      Buffer.from(contents).toString(),
+    );
+  }
   const componentFile = path.join(source, "components.tsx");
   if ((await lstat(componentFile).catch(() => null))?.isFile()) {
     const client = await build({
@@ -294,8 +341,8 @@ export async function buildPlugin(
   }
   const manifest = {
     fonts: await bundleFonts(source, directory, registry.fonts, target, assets),
-    protocol: "plugin-package-1",
-    sdk: 1,
+    protocol: "plugin-package-2",
+    sdk: 2,
     directory,
     id: plugin.id,
     ...(plugin.surface ? { surface: plugin.surface } : {}),

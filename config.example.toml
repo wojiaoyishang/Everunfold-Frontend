@@ -78,3 +78,9 @@ active = "argon"
 [plugins]
 directory = "./plugins"
 # PLUGINS_DIRECTORY 可覆盖；不配置源码目录或远程URL。
+server_enabled = []
+# 可选，设置后插件内部路由使用独立监听。
+# [plugins.internal_listener]
+# host = "127.0.0.1"
+# port = 3436
+# request_timeout_seconds = 300

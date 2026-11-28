@@ -34,6 +34,8 @@ dev绑定0.0.0.0，可追加-- --port PORT。首次启动准备契约和主题�
 
 build:host只构建主体和已有主题，不读取插件源码；plugins:build默认单独构建全部插件，也可重复--plugin指定多个目录。默认输出根plugins，--output可指定另一个部署根；--dev仅用于开发包，生产拒绝它。build是两次独立构建的串联。check包含插件独立类型检查和测试前包构建；CI不依赖未提交的本地产物。
 
+宿主使用 `plugin-package-2` 和 SDK 2。升级时运行 `npm run plugins:build` 重新编译仓库插件及本地插件源码，再与新版宿主一起部署。沿用既有插件 ID 以保留页面和设置关联。
+
 ## 注册声明
 
 plugin.ts及其共享依赖不能使用DOM、React、Node专有模块或SDK/client；它们同时进入浏览器和Node。只使用公共SDK，不导入@/私有源码或跨出本插件目录。
@@ -59,6 +61,32 @@ export default definePlugin({
 只调用需要的register。setup必须同步，不能稍后追加。页面/短代码定义只是对象，通过插件setup注册，不写顶层自注册副作用。包内及前端插件间的身份、调用名冲突会拒绝该包；后端部署登记另行检查已安装后端插件的调用名。前端主体不再保存后端内置名称表。数据库自定义短代码保留custom:命名空间，调用格式仍是`{{< name key="value" >}}`及容器结束标记。
 
 版本用于语义兼容，不出现在目录名中；资源和构建摘要自动变化。页面registration.version变化后须核对已有发布快照及数据兼容，再显式保存/应用，不用改版本号触发缓存刷新。
+
+## 注册服务端 HTTP 路由
+
+插件可在目录中加入 `server.ts`。在节点 TOML 的 `[plugins].server_enabled` 或部署 YAML 的 `application.plugins.server_enabled` 列出要启用的插件 ID，然后启动前端 Node。此列表默认空，由节点运维控制。包内共享声明仍走 `plugin.ts`，服务端代码由独立的 Node 入口提供。
+
+```ts
+import { defineServerPlugin } from "@everunfold/plugin-sdk/server";
+
+export default defineServerPlugin(({ routes }) => {
+  routes.register({
+    methods: ["GET", "HEAD"],
+    path: "/example/:item",
+    handler({ response, params }) {
+      const body = JSON.stringify({ item: params.item });
+      response.writeHead(200, { "Content-Type": "application/json" });
+      response.end(body);
+    },
+  });
+});
+```
+
+固定段须使用字母、数字、点、下划线、短横线或 `~`。`:name` 匹配一个路径段，末尾的 `*name` 匹配一段或多段，参数已经按段解码。公开路径首段须固定。注册时拒绝宿主保留路径、`public/` 下已有项目及同监听、同方法的重复匹配。公开路由优先于 Next.js 的通用内容回退，部署时请避开已有内容地址。处理函数使用 Node 的请求与响应对象，可流式读取或发送内容。
+
+运行时可变公开入口可登记相对规则 `path: "/*object_key"` 并提供 `publicPrefix()`，返回实际前缀或 `undefined` 停用。保存前可调用 `validatePublicPrefix()` 检查路径。内部路由设置 `listener: "internal"`，使用 `/internal/plugins/<ID>/` 下的路径，并提供 `internalAuth: { allowedPeerIps, token }`。宿主检查真实连接来源和 Bearer 令牌后才执行处理函数。可配置 `plugins.internal_listener` 的 `host`、`port` 和 `request_timeout_seconds`，让内部插件路由使用独立监听。
+
+使用 `write()` 在多个 Node worker 间串行提交共享状态。文件接收和耗时准备应在提交前完成，缩短持有写入协调权的时间。服务端入口的启用、监听配置与代码更新随 Node 重启生效。
 
 ## 页面、模型和额外数据
 

@@ -9,6 +9,7 @@ import { configurationEnvironment } from "../src/core/config/deployment";
 import { frontendMetrics } from "./frontend-metrics";
 import { frontendHTTPAccess } from "../src/server/http-access";
 import { runtimeLog } from "../src/server/runtime-log";
+import { loadPluginHttpRoutes } from "../src/server/plugins/routes";
 
 const { values } = parseArgs({
   options: {
@@ -27,6 +28,30 @@ if (environment.EVERUNFOLD_LOG_FORMAT !== undefined)
 const { host, port } = config.listener;
 const cluster = frontendClusterClient();
 const runtime = configuredSettingsRuntime(root, cluster);
+const pluginRoutes = await loadPluginHttpRoutes(root, config, cluster?.write);
+const internalListener = config.plugins.internalListener;
+const pluginServer =
+  internalListener &&
+  createServer({
+    maxHeaderSize: 8192,
+    requestTimeout: internalListener.requestTimeoutSeconds * 1000,
+    headersTimeout: 5000,
+  });
+if (pluginServer && internalListener) {
+  pluginServer.on("request", async (request, response) => {
+    if (!(await pluginRoutes?.internal(request, response))) {
+      response.writeHead(404, { "Cache-Control": "no-store" }).end();
+    }
+  });
+  pluginServer.on("error", () => {
+    runtimeLog(
+      "error",
+      "listen_failed",
+      "前端插件内部监听失败，请检查绑定地址和端口。",
+    );
+    process.exit(1);
+  });
+}
 const access = frontendHTTPAccess({
   baseUrl: config.backend.baseUrl,
   nodeId: config.frontendNodeId,
@@ -60,6 +85,12 @@ const handler = frontendHandler(
   runtime.handler,
   runtime.visit,
   values.dev ? undefined : runtime.cdn,
+  pluginRoutes &&
+    (async (request, response) => {
+      if (!pluginServer && (await pluginRoutes.internal(request, response)))
+        return true;
+      return pluginRoutes.web(request, response);
+    }),
 );
 server.on("request", (request, response) => {
   const path = (request.url ?? "/").split("?", 1)[0];
@@ -86,6 +117,13 @@ server.listen(port, host, () => {
     `Everunfold Frontend ready: ${host}:${port} (web + internal sync, pid ${process.pid})`,
   );
 });
+if (pluginServer && internalListener)
+  pluginServer.listen(internalListener.port, internalListener.host, () => {
+    runtimeLog("info", "ready", "前端插件内部监听已启动", {
+      host: internalListener.host,
+      port: internalListener.port,
+    });
+  });
 let closing = false;
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.on(signal, () => {
@@ -97,6 +135,8 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
     deadline.unref();
     void Promise.all([
       new Promise<void>((resolve) => server.close(() => resolve())),
+      pluginServer &&
+        new Promise<void>((resolve) => pluginServer.close(() => resolve())),
       app.close(),
     ]).then(
       () => {
@@ -106,5 +146,6 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
       () => process.exit(1),
     );
     server.closeIdleConnections();
+    pluginServer?.closeIdleConnections();
   });
 }

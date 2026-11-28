@@ -76,7 +76,7 @@ export const readRuntimeCatalog = cache(
         revision,
       );
     return {
-      protocol: "plugin-catalog-1",
+      protocol: "plugin-catalog-2",
       revision,
       theme,
       disabled: disabledForSurface,

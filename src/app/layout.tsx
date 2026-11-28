@@ -31,7 +31,7 @@ export default async function RootLayout({
   const runtime = await readRuntimeCatalog().catch((error): RuntimeCatalog => {
     if (!privateUI) throw error;
     return {
-      protocol: "plugin-catalog-1",
+      protocol: "plugin-catalog-2",
       revision: "repair",
       theme: "argon",
       disabled: [],
