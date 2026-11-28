@@ -83,6 +83,9 @@ export type {
 export type {
   CdnSettings,
   CdnState,
+  MediaMirrorConfig,
+  MediaMirrorSettingsState,
+  MediaMirrorTarget,
   PageInjection,
   PageInjectionState,
 } from "@/core/contracts/settings";

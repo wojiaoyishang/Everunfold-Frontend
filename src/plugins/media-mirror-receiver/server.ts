@@ -23,6 +23,7 @@ export default defineServerPlugin(
     configuration,
     environment,
     readEnvironment,
+    readNodePolicy,
     validatePublicPrefix,
     routes,
     write,
@@ -93,6 +94,17 @@ export default defineServerPlugin(
         return action();
       }),
     );
+    let policyExpiresAt = 0;
+    let policyPrefix: Promise<string | null> | undefined;
+    function currentPolicyPrefix() {
+      if (!policyPrefix || Date.now() >= policyExpiresAt) {
+        policyExpiresAt = Date.now() + 1000;
+        policyPrefix = readNodePolicy().then(
+          (policy) => policy?.media_mirror_public_prefix ?? null,
+        );
+      }
+      return policyPrefix;
+    }
     routes.register({
       methods: ["PUT", "PATCH", "DELETE"],
       path: "/internal/plugins/core.media-mirror/v1/objects/*object_key",
@@ -125,7 +137,11 @@ export default defineServerPlugin(
     routes.register({
       methods: ["GET", "HEAD"],
       path: "/*object_key",
-      publicPrefix: () => currentEnvironment().publicPrefix,
+      publicPrefix: async () => {
+        const config = currentEnvironment();
+        if (!config.active) return;
+        return (await currentPolicyPrefix()) ?? config.publicPrefix;
+      },
       async handler({ request, response, params }) {
         const key = params.object_key;
         const file = validKey(key) ? await store.read(key) : undefined;

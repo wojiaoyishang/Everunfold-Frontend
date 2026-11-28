@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { FrontendConfiguration } from "@/core/config/schema";
+import type { CachePolicy } from "@/core/contracts/settings";
 
 export interface PluginRouteContext {
   request: IncomingMessage;
@@ -33,6 +34,7 @@ export interface ServerPluginContext {
   configuration: FrontendConfiguration;
   environment: Environment;
   readEnvironment(): Environment;
+  readNodePolicy(): Promise<Readonly<CachePolicy> | null>;
   routes: { register(route: PluginHttpRoute): void };
   validatePublicPrefix(prefix: string): void;
   write<T>(action: () => Promise<T>): Promise<T>;

@@ -9,6 +9,8 @@
 | CDN 分发 | `core.cdn` | `Everunfold-Frontend/src/plugins/cdn/assets/preview.webp` |
 | 图片画廊 | `core.gallery` | `Everunfold-Frontend/src/plugins/gallery/assets/preview.webp` |
 | 荣誉与证书 | `core.honors` | `Everunfold-Frontend/src/plugins/honors/assets/preview.webp` |
+| 媒体镜像接收 | `core.media-mirror` | `Everunfold-Frontend/src/plugins/media-mirror-receiver/assets/preview.webp` |
+| 媒体镜像发送 | `core.media-mirror-sender` | `Everunfold-Backend/app/plugins/media_mirror_sender/assets/preview.webp` |
 | 人物与寄语 | `core.people` | `Everunfold-Frontend/src/plugins/people/assets/preview.webp` |
 | 基础短代码 | `core.basic-shortcodes` | `Everunfold-Backend/app/plugins/basic_shortcodes/assets/preview.webp` |
 | Google 验证码 | `core.captcha-google` | `Everunfold-Backend/app/plugins/captcha_google/assets/preview.webp` |
@@ -42,3 +44,11 @@
 以下提示由内置 ImageGen 使用，成品编码为 960 × 540 WebP。
 
 > Use case: stylized-concept. Asset type: a single wide 16:9 feature cover for the CDN asset delivery plugin in Everunfold, shown at 120×68 and in a larger details panel. Make a clean, contemporary flat editorial pictogram. In the center a bold, simple ivory cloud distributes assets through one thick branching line to two small rounded cobalt and mint endpoint tiles. Solid very deep muted navy-teal edge-to-edge background. Crisp flat geometric silhouettes, aligned and readable at small sizes, with all foreground within the central 58% width and 58% height for cropping. Large intentional negative space. Use only opaque solid color fills, no gradients, shadows, texture, glow, 3D, borders, text, letters, numerals, branding or watermark.
+
+### 媒体镜像封面
+
+发送端和接收端分别使用内置 ImageGen 生成，成品编码为 960 × 540 WebP。
+
+> Use case: stylized-concept. Asset type: horizontal 16:9 feature cover for the Everunfold media mirror sender plugin, displayed at 120×68 and in a larger details panel. Contemporary flat 2D editorial pictogram. One large cream stack of two media cards, the front showing a cobalt hill and small sun, with a single mint arrow pointing outward from the right side of the stack. Solid dark ink-blue edge-to-edge background. Center the motif, keep all foreground shapes inside the central 58% width and 58% height, and leave generous empty space. Crisp, readable silhouettes. Use only opaque fills and broad simple geometry. No text, letters, numbers, company marks, gradients, shadows, textures, borders, glow or 3D.
+
+> Use case: stylized-concept. Asset type: horizontal 16:9 feature cover for the Everunfold media mirror receiver plugin, displayed at 120×68 and in a larger details panel. Contemporary flat 2D editorial pictogram. One large cream open storage tray with a single blue media card (simple hill and dot motif) dropping into it below a short mint downward arrow. Solid muted deep plum edge-to-edge background. Center the motif, keep all foreground shapes inside the central 58% width and 58% height, and leave generous empty space. Crisp, readable silhouettes. Use only opaque fills and broad simple geometry. No text, letters, numbers, company marks, gradients, shadows, textures, borders, glow or 3D.

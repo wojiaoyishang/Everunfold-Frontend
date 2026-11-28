@@ -7,9 +7,11 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { once } from "node:events";
 import { test } from "node:test";
+import { setTimeout as wait } from "node:timers/promises";
 import { stringify } from "yaml";
 import { readConfigurationFiles } from "../src/core/config/files";
 import { loadPluginHttpRoutes } from "../src/server/plugins/routes";
+import { FileSettingsStore } from "../src/server/settings/store";
 
 test("the installed media mirror checks credentials and durably applies media changes", async (t) => {
   const root = await mkdtemp(path.join(tmpdir(), "media-mirror-test-"));
@@ -201,10 +203,47 @@ test("the installed media mirror checks credentials and durably applies media ch
   assert.equal(await (await fetch(media)).text(), payload);
 
   await saveConfig("/assets/media");
-  await new Promise((resolve) => setTimeout(resolve, 1100));
+  await wait(1100);
   assert.equal((await fetch(media)).status, 404);
   const newUrl = publicUrl + "/assets/media/" + key;
   assert.equal(await (await fetch(newUrl)).text(), payload);
+
+  const config = readConfigurationFiles(root).settings;
+  const policies = new FileSettingsStore(
+    path.resolve(root, config.settings.directory),
+    node,
+    epoch,
+  );
+  async function applyPolicy(revision: number, prefix?: string) {
+    await policies.apply({
+      protocol: "settings-1",
+      node_id: node,
+      source_epoch: epoch,
+      resource: "cache-policy",
+      revision,
+      value: {
+        dynamic_freshness_seconds: 30,
+        request_timeout_seconds: 8,
+        retry_delay_ms: 1500,
+        batch_delay_ms: 24,
+        ...(prefix === undefined ? {} : { media_mirror_public_prefix: prefix }),
+      },
+    });
+    await wait(1100);
+  }
+  await applyPolicy(1, "/mirrored");
+  const override = publicUrl + "/mirrored/" + key;
+  assert.equal((await fetch(newUrl)).status, 404);
+  assert.equal(await (await fetch(override)).text(), payload);
+  await applyPolicy(2, "");
+  assert.equal((await fetch(override)).status, 404);
+  assert.equal((await fetch(newUrl)).status, 404);
+  await policies.clear("cache-policy");
+  await wait(1100);
+  assert.equal((await fetch(newUrl)).status, 404);
+  await applyPolicy(3);
+  assert.equal(await (await fetch(newUrl)).text(), payload);
+
   assert.equal((await send("DELETE", 4, event4, "hidden")).status, 200);
   assert.equal((await fetch(newUrl)).status, 404);
   await assert.rejects(access(object), { code: "ENOENT" });

@@ -10,6 +10,7 @@ import type { FrontendConfiguration } from "@/core/config/schema";
 import type { PluginHttpRoute, SetupServerPlugin } from "@/sdk/server";
 import { readInstalledPlugins } from "./packages";
 import { runtimeLog } from "../runtime-log";
+import { FileSettingsStore } from "../settings/store";
 
 type Dispatch = (
   request: IncomingMessage,
@@ -190,6 +191,13 @@ export async function loadPluginHttpRoutes(
 ) {
   const routes: CompiledRoute[] = [];
   if (!configuration.plugins.serverEnabled.length) return undefined;
+  const policyStore = configuration.settings.sourceEpoch
+    ? new FileSettingsStore(
+        path.resolve(root, configuration.settings.directory),
+        configuration.frontendNodeId,
+        configuration.settings.sourceEpoch,
+      )
+    : undefined;
   const blocked = new Set([
     ...reserved,
     ...(
@@ -256,6 +264,19 @@ export async function loadPluginHttpRoutes(
       environment: configurationEnvironment(configuration),
       readEnvironment: () =>
         configurationEnvironment(currentPluginConfiguration(id)),
+      async readNodePolicy() {
+        if (!policyStore) return null;
+        const current = currentPluginConfiguration(id);
+        if (
+          path.resolve(root, current.settings.directory) !==
+          policyStore.directory
+        )
+          throw new Error("Server plugin node policy configuration changed");
+        const policy = await policyStore.read("cache-policy");
+        if (!policy && (await policyStore.hasClearedRevision("cache-policy")))
+          throw new Error("Server plugin node policy has not been restored");
+        return policy && !("site" in policy.value) ? policy.value : null;
+      },
       validatePublicPrefix: (prefix) => {
         const pattern = publicPrefix(prefix);
         if (

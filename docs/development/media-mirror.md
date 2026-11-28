@@ -2,9 +2,11 @@
 
 A 的 `core.media-mirror-sender` 将数据库登记的本地媒体单向推送给一个或多个 B 节点。B 的 `core.media-mirror` 将文件保存在 `<镜像目录>/<object_key>`，其中相对路径与 A 的 `uploads` 一致。将镜像目录和 `<镜像目录>.everunfold-mirror` 状态目录一起挂载到同一持久卷。
 
+在前端工作区的「插件管理」启用「媒体镜像接收」，然后从该插件的「配置」按钮或「设置 → 媒体镜像」打开设置。可提前保存发送目标，再启用「媒体镜像发送」。发送目标和接收节点的直读路径均在这里修改。接收器的监听端口、目录、来源和令牌在 B 的部署配置中初始化。
+
 ## 升级
 
-后端显式运行 `uv run --locked python init.database.py --no-create-database`，再用 `uv run --locked python -m tools.register_backend_plugins --apply` 同步后端插件目录。在「插件管理」启用「媒体镜像发送」。
+后端首次启用时显式运行 `uv run --locked python init.database.py --no-create-database`。更新后用 `uv run --locked python -m tools.register_backend_plugins --apply` 同步后端插件目录及封面。在「插件管理」启用「媒体镜像发送」。
 
 在所有部署了前端插件的节点更新前端主程序，并用 `npm run plugins:build` 重建当前插件源码。安装包使用 `plugin-package-2` 和 SDK 2。重新启动前端以登记新包。
 
@@ -30,11 +32,11 @@ environment:
 
 Docker 部署可把镜像目录放在现有数据卷内，例如 `/data/media/uploads`。若由容器外的代理连接，在容器内将 `internal_listener.host` 设为 `0.0.0.0`，并通过 Compose 覆盖将接收端口绑定至宿主机回环地址或所需内网地址。也可以让同一 Docker 网络中的 HTTPS 代理直接连接容器端口。使用代理时，按代理到 B 的实际连接地址填写来源规则，并在代理处限制 A 的来源。
 
-设置 `EVERUNFOLD_MEDIA_MIRROR_PUBLIC_PREFIX` 后，`GET` 和 `HEAD` 可直接读取 B 已同步、可见的文件。保留对象键的完整相对路径。例如 `/uploads/2026/11/<UUID>/original.woff2`。可以改用 `/media-files` 或 `/assets/media`。把 YAML 中的值设为空可关闭直读，修改 YAML 前缀在运行时生效。目录、鉴权和监听配置在服务启动时加载。CDN 配置通过现有 CDN 分发插件管理。
+在工作区选择接收节点，可沿用部署配置、关闭直读或填写 `/uploads`、`/media-files` 或 `/assets/media`。设置随节点策略投递，应用后 `GET` 和 `HEAD` 可直接读取 B 已同步、可见的文件。URL 保留对象键的完整相对路径，例如 `/uploads/2026/11/<UUID>/original.woff2`。沿用部署配置时，B 会读取 `EVERUNFOLD_MEDIA_MIRROR_PUBLIC_PREFIX`。B 会检查宿主路由及本机静态目录冲突。目录、鉴权和监听配置在服务启动时加载。CDN 配置通过现有 CDN 分发插件管理。
 
 ## 后端 A
 
-以下片段并入 A 的部署 YAML，目标键用 B 的 `FRONTEND_NODE_ID`。`token_env` 指向 A 的服务端环境变量。示例的接收域名由自己的 HTTPS 入口替换。
+在工作区添加已登记的 B 节点，填写接收地址和发送令牌的环境变量名。使用 `EVERUNFOLD_MEDIA_MIRROR_<名称>_TOKEN` 形式，在 A 的服务端环境保存与 B 相同的令牌值。保存后的发送设置由 Worker 读取。也可用以下片段提供部署默认值，目标键用 B 的 `FRONTEND_NODE_ID`。
 
 ```yaml
 application:
@@ -46,6 +48,8 @@ application:
 ```
 
 启用发送插件后，后端任务分批检查历史资源并同步近期变化。具有设置读取权限的账号可以通过 `GET /v1/plugins/core.media-mirror-sender/status` 查看各节点的待投递数、失败数和最后成功时间。可在「运行与任务」手动运行 `core.media-mirror-sender.retry`，使用 `node_id` 指定节点。节点磁盘更换后，勾选 `resend_delivered` 可重发已确认项。移入回收站后 B 停止直读，原件继续保留供恢复。永久清理完成后移除 B 的副本。
+
+工作区通过 `GET` 和 `PATCH /v1/admin/settings/media-mirror` 读取和保存发送配置。保存需要管理员会话、CSRF 令牌和当前修订号。接收前缀随对应节点的策略保存和投递。
 
 ## 推送协议
 

@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import type { CdnSettings, CdnState } from "@everunfold/plugin-sdk";
 import {
   AdminLoadingState,
   Button,
   ConfirmDialog,
   Form,
+  Icon,
   Switch,
   TextField,
   TextLink,
@@ -15,7 +16,6 @@ import {
   useT,
   useToast,
 } from "@everunfold/plugin-sdk/client";
-import styles from "./settings.module.css";
 
 const media = [
   ["images", "图片"],
@@ -60,18 +60,20 @@ export function CdnSettingsPage() {
   if (loaded) return <Editor initial={loaded} />;
   if (!error) return <AdminLoadingState label="正在载入 CDN 设置…" />;
   return (
-    <section className={`admin-panel ${styles.panel}`}>
-      <p role="alert">{error}</p>
-      <Button
-        className="admin-button"
-        onClick={() => {
-          setError("");
-          setVersion((value) => value + 1);
-        }}
-      >
-        <UiText text="重试" />
-      </Button>
-    </section>
+    <div className="admin-settings-page">
+      <div className="admin-settings-message is-error" role="alert">
+        {error}
+        <Button
+          className="admin-button"
+          onClick={() => {
+            setError("");
+            setVersion((value) => value + 1);
+          }}
+        >
+          <UiText text="重试" />
+        </Button>
+      </div>
+    </div>
   );
 }
 
@@ -88,27 +90,35 @@ function Origins<Key extends string>({
   onChange: (key: Key, address: string) => void;
   saving: boolean;
 }) {
+  const id = useId();
   return (
-    <section className={`admin-panel ${styles.panel}`}>
-      <h2>
-        <UiText text={title} />
-      </h2>
-      <div className={styles.grid}>
-        {fields.map(([key, label]) => (
-          <label key={key} className={styles.field}>
-            <UiText text={label} />
-            <TextField
-              type="url"
-              maxLength={512}
-              spellCheck={false}
-              autoComplete="off"
-              placeholder="https://cdn.example.com"
-              disabled={saving}
-              value={value?.[key] ?? ""}
-              onChange={(event) => onChange(key, event.target.value)}
-            />
-          </label>
-        ))}
+    <section className="admin-settings-section" aria-labelledby={id}>
+      <div className="admin-settings-section-heading">
+        <h2 id={id}>
+          <UiText text={title} />
+        </h2>
+      </div>
+      <div className="admin-settings-fields">
+        <div className="admin-settings-two-col">
+          {fields.map(([key, label]) => (
+            <div className="admin-settings-field" key={key}>
+              <label htmlFor={`${id}-${key}`}>
+                <UiText text={label} />
+              </label>
+              <TextField
+                id={`${id}-${key}`}
+                type="url"
+                maxLength={512}
+                spellCheck={false}
+                autoComplete="off"
+                placeholder="https://cdn.example.com"
+                disabled={saving}
+                value={value?.[key] ?? ""}
+                onChange={(event) => onChange(key, event.target.value)}
+              />
+            </div>
+          ))}
+        </div>
       </div>
     </section>
   );
@@ -118,6 +128,7 @@ function Editor({ initial }: { initial: CdnState }) {
   const { baseUrl, csrfToken } = useAdminRequest();
   const t = useT();
   const toast = useToast();
+  const enabledId = useId();
   const [saved, setSaved] = useState(initial);
   const [draft, setDraft] = useState<CdnSettings>(initial.settings ?? {});
   const [saving, setSaving] = useState(false);
@@ -158,7 +169,7 @@ function Editor({ initial }: { initial: CdnState }) {
 
   return (
     <Form
-      className={styles.form}
+      className="admin-settings-page admin-settings-form admin-density-controls"
       onSubmit={(event) => {
         event.preventDefault();
         setError("");
@@ -166,22 +177,26 @@ function Editor({ initial }: { initial: CdnState }) {
         else void save();
       }}
     >
-      <section className={`admin-panel ${styles.panel}`}>
-        <div className={styles.toggle}>
-          <div>
-            <h2>
-              <UiText text="启用 CDN 分发" />
-            </h2>
-            <p>
-              <UiText text="留空的资源类型继续使用原站。CDN 回源路径以 /_cdn/origin/ 开头。" />
-            </p>
+      <section className="admin-settings-section" aria-labelledby={enabledId}>
+        <div className="admin-settings-fields">
+          <div className="admin-settings-toggle">
+            <div>
+              <label id={enabledId} htmlFor={`${enabledId}-switch`}>
+                <UiText text="启用 CDN 分发" />
+              </label>
+              <small id={`${enabledId}-hint`}>
+                <UiText text="留空的资源类型继续使用原站。CDN 回源路径以 /_cdn/origin/ 开头。" />
+              </small>
+            </div>
+            <Switch
+              id={`${enabledId}-switch`}
+              aria-labelledby={enabledId}
+              aria-describedby={`${enabledId}-hint`}
+              checked={draft.enabled ?? false}
+              disabled={saving}
+              onCheckedChange={(enabled) => setDraft({ ...draft, enabled })}
+            />
           </div>
-          <Switch
-            aria-label={t("启用 CDN 分发")}
-            checked={draft.enabled ?? false}
-            disabled={saving}
-            onCheckedChange={(enabled) => setDraft({ ...draft, enabled })}
-          />
         </div>
       </section>
       <Origins
@@ -205,18 +220,31 @@ function Editor({ initial }: { initial: CdnState }) {
           })
         }
       />
-      {error && !confirm ? <p role="alert">{error}</p> : null}
-      <div className={styles.actions}>
-        <Button
-          className="admin-button admin-button-primary"
-          type="submit"
-          disabled={!dirty || saving}
+      {error && !confirm ? (
+        <p className="admin-settings-message is-error" role="alert">
+          {error}
+        </p>
+      ) : null}
+      <div className="admin-settings-savebar">
+        <TextLink
+          className="admin-text-action"
+          href="/_cdn/local"
+          target="_blank"
+          rel="noopener"
         >
-          <UiText text={saving ? "正在保存…" : "保存设置"} />
-        </Button>
-        <TextLink href="/_cdn/local" target="_blank" rel="noopener">
+          <Icon name="external" />
           <UiText text="用原站资源打开后台" />
         </TextLink>
+        <div className="admin-settings-actions">
+          <Button
+            className="admin-button admin-button-primary"
+            type="submit"
+            disabled={!dirty || saving}
+          >
+            <Icon name={saving ? "refresh" : "check"} />
+            <UiText text={saving ? "正在保存…" : "保存设置"} />
+          </Button>
+        </div>
       </div>
       <ConfirmDialog
         open={confirm}

@@ -46,6 +46,7 @@ export {
 export { resourceUrl, taxonomyHref } from "@/core/content/urls";
 export { parseSiteMediaReference } from "@/core/media/references";
 export { useAdminRequest } from "@/core/admin/account-context";
+export { useCacheManagement } from "@/core/settings/use-cache-management";
 export { randomUUID } from "@/core/browser/crypto";
 
 export { MediaPickerDialog } from "./media-picker";
@@ -67,7 +68,9 @@ export { AdminLoadingState } from "@/themes/argon/admin/components/loading-state
 export { AdminSourceEditor } from "./admin-source-editor";
 export {
   readCdnSettings,
+  readMediaMirrorSettings,
   readPageInjectionSettings,
   saveCdnSettings,
+  saveMediaMirrorSettings,
   savePageInjectionSettings,
 } from "@/core/contracts/settings";

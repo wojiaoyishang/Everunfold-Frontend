@@ -84,6 +84,9 @@ export class FileSettingsStore implements SettingsStore {
   async clear(resource: SettingsResource) {
     return clearRevisions(this.folder(), resource, await this.files(resource));
   }
+  async hasClearedRevision(resource: SettingsResource) {
+    return clearedRevision(await this.files(resource)) > 0;
+  }
   async read(resource: SettingsResource) {
     const files = await this.files(resource);
     const newest = files.find((file) => !file.barrier);
