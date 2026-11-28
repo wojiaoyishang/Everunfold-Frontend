@@ -51,6 +51,7 @@ Thumbs.db
 !/src/plugins/ai-writing/
 !/src/plugins/book/
 !/src/plugins/captcha/
+!/src/plugins/cdn/
 !/src/plugins/gallery/
 !/src/plugins/honors/
 !/src/plugins/more-components/

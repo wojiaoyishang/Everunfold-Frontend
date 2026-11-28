@@ -66,6 +66,8 @@ export { AdminLoadingState } from "@/themes/argon/admin/components/loading-state
 
 export { AdminSourceEditor } from "./admin-source-editor";
 export {
+  readCdnSettings,
   readPageInjectionSettings,
+  saveCdnSettings,
   savePageInjectionSettings,
 } from "@/core/contracts/settings";

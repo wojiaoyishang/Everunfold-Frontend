@@ -59,6 +59,7 @@ const handler = frontendHandler(
   app.getRequestHandler(),
   runtime.handler,
   runtime.visit,
+  values.dev ? undefined : runtime.cdn,
 );
 server.on("request", (request, response) => {
   const path = (request.url ?? "/").split("?", 1)[0];

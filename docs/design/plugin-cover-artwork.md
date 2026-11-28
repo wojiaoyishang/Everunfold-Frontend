@@ -1,11 +1,12 @@
 # 插件特色图
 
-使用内置 ImageGen 分别生成 12 张简洁的扁平插画。各插件目录中的 WebP 为交付文件，尺寸 960 × 540。
+使用内置 ImageGen 生成简洁的扁平插画。各插件目录中的 WebP 为交付文件，尺寸 960 × 540。
 
 | 插件 | ID | 文件 |
 | --- | --- | --- |
 | 书籍页面 | `core.book` | `Everunfold-Frontend/src/plugins/book/assets/preview.webp` |
 | 第三方验证码 | `core.captcha` | `Everunfold-Frontend/src/plugins/captcha/assets/preview.webp` |
+| CDN 分发 | `core.cdn` | `Everunfold-Frontend/src/plugins/cdn/assets/preview.webp` |
 | 图片画廊 | `core.gallery` | `Everunfold-Frontend/src/plugins/gallery/assets/preview.webp` |
 | 荣誉与证书 | `core.honors` | `Everunfold-Frontend/src/plugins/honors/assets/preview.webp` |
 | 人物与寄语 | `core.people` | `Everunfold-Frontend/src/plugins/people/assets/preview.webp` |
@@ -35,3 +36,9 @@
 - `example.cards` Two overlapping rounded cards, one white with a single lilac circle, one saturated lilac with a single pale peach rounded square. Full cool pale periwinkle background. Only simple sample UI blocks with no lines or text.
 - `example.routes` A graphic route diagram, with one starting dot on the left and two destination dots stacked on the right, linked by a single thick angular branching path. Warm pale lemon full background, cobalt blue path and cyan endpoint dots, all rounded and boldly visible at small scale. No mapping details or labels.
 - `example.runtime` One large simple navy clock face with a light dial and two thick hands, partly framed by one bold mint circular motion arrow. Full muted lavender-blue background. No digits or tick marks. Clean isolated shapes.
+
+### CDN 分发封面
+
+以下提示由内置 ImageGen 使用，成品编码为 960 × 540 WebP。
+
+> Use case: stylized-concept. Asset type: a single wide 16:9 feature cover for the CDN asset delivery plugin in Everunfold, shown at 120×68 and in a larger details panel. Make a clean, contemporary flat editorial pictogram. In the center a bold, simple ivory cloud distributes assets through one thick branching line to two small rounded cobalt and mint endpoint tiles. Solid very deep muted navy-teal edge-to-edge background. Crisp flat geometric silhouettes, aligned and readable at small sizes, with all foreground within the central 58% width and 58% height for cropping. Large intentional negative space. Use only opaque solid color fills, no gradients, shadows, texture, glow, 3D, borders, text, letters, numerals, branding or watermark.

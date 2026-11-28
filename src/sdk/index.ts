@@ -81,6 +81,8 @@ export type {
 } from "@/core/workspace/types";
 
 export type {
+  CdnSettings,
+  CdnState,
   PageInjection,
   PageInjectionState,
 } from "@/core/contracts/settings";

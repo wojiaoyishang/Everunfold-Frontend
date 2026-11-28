@@ -25,9 +25,14 @@ export function frontendHandler(
   web: Handler,
   internal: Handler,
   onVisit?: () => void,
+  cdn?: (
+    request: IncomingMessage,
+    response: ServerResponse,
+  ) => Promise<boolean>,
 ) {
   return async (request: IncomingMessage, response: ServerResponse) => {
     try {
+      if (cdn && (await cdn(request, response))) return;
       const path = new URL(request.url ?? "/", "http://localhost").pathname;
       if (path === "/internal" || path.startsWith("/internal/"))
         await internal(request, response);

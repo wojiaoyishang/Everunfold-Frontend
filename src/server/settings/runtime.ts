@@ -14,6 +14,8 @@ import {
 } from "./receiver";
 import { replicaRecovery } from "./recovery";
 import { FileContentStore } from "../content/store";
+import { frontendCdn } from "../cdn";
+import type { PublicSettings } from "@/core/contracts/settings";
 
 function configuredReplicas(root: string) {
   const { settings: config, connections } = readConfigurationFiles(root);
@@ -122,6 +124,11 @@ export function configuredSettingsRuntime(
   );
   return {
     handler,
+    cdn: frontendCdn(root, async () => {
+      if (!currentConfiguration()) return null;
+      const applied = await store.read("public-settings");
+      return (applied?.value as PublicSettings | undefined)?.cdn ?? null;
+    }),
     visit: () => control.visit(),
     start: () => {
       if (!cluster) recovery.start();

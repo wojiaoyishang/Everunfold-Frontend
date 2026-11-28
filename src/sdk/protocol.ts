@@ -2,7 +2,9 @@
 export const SDK_CLIENT_EXPORTS = [
   "AdminLoadingState",
   "AdminSourceEditor",
+  "readCdnSettings",
   "readPageInjectionSettings",
+  "saveCdnSettings",
   "savePageInjectionSettings",
   "Button",
   "TextField",
