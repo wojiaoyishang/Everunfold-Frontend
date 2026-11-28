@@ -1,5 +1,6 @@
 import type { PluginManagementReport } from "../../src/core/contracts/settings";
 import { configurationEnvironment } from "../../src/core/config/deployment";
+import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { runtimeLog } from "../../src/server/runtime-log";
@@ -108,10 +109,25 @@ export function watchInventory(
       direction: "frontend_to_backend",
       operation: "register extensions",
     };
+    // An individual attempt has a fresh ID. Keep it out of the retry throttle.
+    let started: number | undefined;
+    const trace: { sync_request_id?: string; sync_id_echoed?: boolean } = {};
+    const attempt = () => ({
+      ...context,
+      ...trace,
+      ...(started === undefined
+        ? {}
+        : { duration_ms: Math.round(performance.now() - started) }),
+    });
     let failure = "inventory_config_invalid";
     try {
-      const { settings: config, file } = readConfigurationFiles(project);
+      const {
+        settings: config,
+        file,
+        connections,
+      } = readConfigurationFiles(project);
       context.config_file = file.filename;
+      context.profile = connections?.active;
       context.token_env = config.backend.nextjsToFastapiTokenEnv;
       const url = `${config.backend.baseUrl}/internal/extensions/${encodeURIComponent(config.frontendNodeId)}`;
       context.target = syncTarget(url);
@@ -155,18 +171,24 @@ export function watchInventory(
         Date.now() - lastReport > 60000
       ) {
         failure = "backend_network";
+        started = performance.now();
+        trace.sync_request_id = randomUUID();
         const response = await fetch(url, {
           method: "POST",
           redirect: "manual",
           headers: {
             Authorization: `Bearer ${token}`,
             "Content-Type": "application/json",
+            "X-Everunfold-Sync-Id": trace.sync_request_id,
             "X-Everunfold-Public-Url": config.publicSiteUrl ?? "",
           },
           body,
           signal: AbortSignal.timeout(5000),
         });
         context.status = response.status;
+        trace.sync_id_echoed =
+          response.headers.get("X-Everunfold-Sync-Id") ===
+          trace.sync_request_id;
         if (!response.ok) {
           failure = inventoryErrors[response.status] ?? "backend_http";
           await response.body?.cancel();
@@ -181,7 +203,7 @@ export function watchInventory(
             "sync",
             lastFailure ? "扩展清单上报已恢复" : "扩展清单上报成功",
             {
-              ...context,
+              ...attempt(),
               code: "inventory_registered",
             },
           );
@@ -198,7 +220,7 @@ export function watchInventory(
       ]);
       // Keep retrying; show changed failures immediately and repeat unchanged failures every 30s.
       if (signature !== lastFailure || Date.now() - lastErrorLog >= 30000) {
-        syncFailure(context, failure, error);
+        syncFailure(attempt(), failure, error);
         lastErrorLog = Date.now();
       }
       lastFailure = signature;

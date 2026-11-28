@@ -150,10 +150,15 @@ test("inventory reporting logs HTTP rejection, refuses false acknowledgments and
   t.mock.method(console, "info", (line: string) => info.push(line));
   const root = await mkdtemp(path.join(tmpdir(), "everunfold-inventory-log-"));
   let phase = 0;
+  const ids: string[] = [];
   const server = createServer((request, response) => {
     request.resume();
     assert.equal(request.url, "/internal/extensions/test");
     assert.equal(request.headers.authorization, "Bearer " + token);
+    const id = request.headers["x-everunfold-sync-id"];
+    assert.equal(typeof id, "string");
+    ids.push(String(id));
+    if (phase !== 3) response.setHeader("X-Everunfold-Sync-Id", String(id));
     response.setHeader("Content-Type", "application/json");
     response.statusCode = phase === 0 ? 403 : phase === 3 ? 404 : 200;
     response.end(
@@ -214,6 +219,14 @@ test("inventory reporting logs HTTP rejection, refuses false acknowledgments and
   assert.match(errors[0], /"target_source":"backend.base_url"/);
   assert.ok(errors[0].includes(url + "/internal/extensions/test"));
   assert.match(errors[0], /节点已启用/);
+  assert.equal(JSON.parse(errors[0]).sync_request_id, ids[0]);
+  assert.equal(JSON.parse(errors[0]).sync_id_echoed, true);
+  await until(() => ids.length >= 2);
+  assert.equal(
+    errors.length,
+    1,
+    "fresh request IDs must not defeat failure throttling",
+  );
   phase = 1;
   await until(() =>
     errors.some((line) => line.includes("inventory_invalid_response")),
@@ -230,6 +243,9 @@ test("inventory reporting logs HTTP rejection, refuses false acknowledgments and
   phase = 2;
   await until(() => info.some((line) => line.includes("inventory_registered")));
   assert.match(info[0], /已恢复/);
+  assert.equal(JSON.parse(info[0]).sync_request_id, ids.at(-1));
+  assert.equal(JSON.parse(errors.at(-1)!).sync_id_echoed, false);
+  assert.equal(new Set(ids).size, ids.length);
   assert.ok(!errors.join("\n").includes(token));
   assert.ok(!errors.join("\n").includes("DO_NOT_LOG"));
 });

@@ -162,6 +162,7 @@ type SyncContext = {
   target_source?: string;
   status?: number;
   config_file?: string;
+  profile?: string;
   token_env?: string;
 };
 
