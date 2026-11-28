@@ -54,6 +54,7 @@ Thumbs.db
 !/src/plugins/cdn/
 !/src/plugins/gallery/
 !/src/plugins/honors/
+!/src/plugins/media-mirror-receiver/
 !/src/plugins/more-components/
 !/src/plugins/page-injections/
 !/src/plugins/people/

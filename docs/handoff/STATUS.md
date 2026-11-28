@@ -1,5 +1,11 @@
 # 前端交接状态
 
+## 前端插件路由和媒体镜像
+
+- `plugin-package-2`、插件目录 v2 和 SDK 2 支持独立 Node 路由入口。已迁移内置插件的构建与发布协议。部署时重建各节点的已装插件，以 v2 清单重新登记。
+- `core.media-mirror` 从专用内网监听器接收媒体，复用节点代际、独立令牌、来源 IP 白名单和多 worker 写入协调。镜像保持 `object_key` 相对路径，可选直读前缀从部署 YAML 热更新。见[部署与协议](../development/media-mirror.md)和 [ADR 0193](../decisions/0193-frontend-plugin-routes-and-media-mirror.md)。
+- 生产构建和 460 项前端测试通过。真实 PostgreSQL、Redis、双 API、独立 Celery Worker、Scheduler 和双 Node worker 联测历史补齐、后续上传、SHA 校验、回收恢复、物理删除、旧事件重放、鉴权、Range、改前缀和断线重试。A 停止后 B 仍能直读。
+
 ## 按类型配置 CDN
 
 - `core.cdn` 提供后台「设置 → CDN 分发」和独立插件特色图。JavaScript、CSS、字体、图片及各类媒体库资源可填写各自的 HTTPS 前缀。运行时重定向读取本机同步设置，保留静态文件回源路径和本浏览器的应急入口。

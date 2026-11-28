@@ -1,5 +1,7 @@
 # Everunfold 文档入口
 
+[媒体库同步](development/media-mirror.md)说明前端插件升级、节点鉴权、直读路径和单向推送。
+
 [配置 CDN 分发](development/cdn-delivery.md)说明资源分类、CDN 回源和应急访问后台。
 
 [登录反馈与密码找回](decisions/0190-login-feedback-and-password-recovery.md)说明过期重试、后台开关和通知模板。
