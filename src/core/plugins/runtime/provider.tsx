@@ -22,6 +22,7 @@ import {
 import type { PublicPluginPackage, RuntimeCatalog } from "./types";
 import { RuntimeComponent } from "./view";
 import { isPluginEditingRoute, packageSetChanged } from "./update-policy";
+import { packageRegistryKey, stagePackageBatch } from "./package-batch";
 import styles from "./runtime.module.css";
 import { RegisteredFontsProvider } from "@/core/fonts/provider";
 
@@ -129,10 +130,29 @@ function usePackageRuntime(initial: RuntimeCatalog | null, surface?: "admin") {
     let stopped = false;
     const controller = new AbortController(),
       loaded = new Map<string, Loaded>();
+    const failedImports = new Map<string, number>();
+    async function importAsset(plugin: PublicPluginPackage, file: string) {
+      const url = assetURL(plugin, file);
+      const attempt = failedImports.get(url) ?? 0;
+      const target = new URL(url, window.location.href);
+      // Browsers remember failed module imports by URL for the lifetime of the document.
+      if (attempt) target.searchParams.set("ew_retry", String(attempt));
+      try {
+        return await import(
+          /* webpackIgnore: true */ /* turbopackIgnore: true */ target.href
+        );
+      } catch (error) {
+        if (!controller.signal.aborted) failedImports.set(url, attempt + 1);
+        throw error;
+      }
+    }
     let accepted = "";
+    let applied = false;
     const apply = async (catalog: RuntimeCatalog) => {
       if (
         catalog.protocol !== "plugin-catalog-2" ||
+        new Set(catalog.plugins.map(({ id }) => id)).size !==
+          catalog.plugins.length ||
         catalog.plugins.some(
           (item) => item.protocol !== "plugin-package-2" || item.sdk !== 2,
         )
@@ -140,7 +160,7 @@ function usePackageRuntime(initial: RuntimeCatalog | null, surface?: "admin") {
         throw new Error("插件目录与当前运行时不兼容");
       if (catalog.revision === accepted) return;
       if (
-        accepted &&
+        applied &&
         !catalog.development &&
         isPluginEditingRoute(location.pathname) &&
         packageSetChanged(loaded, catalog)
@@ -150,33 +170,32 @@ function usePackageRuntime(initial: RuntimeCatalog | null, surface?: "admin") {
       }
       await prepareSDK(catalog.development);
       const next = new Map<string, Loaded>();
+      let complete: boolean;
       try {
-        for (const plugin of catalog.plugins) {
-          if (
-            catalog.disabled.includes(plugin.id) ||
-            plugin.surface !== surface
-          )
-            continue;
-          const previous = loaded.get(plugin.id);
-          if (previous?.build === plugin.build) {
-            next.set(plugin.id, previous);
-            continue;
-          }
-          try {
-            next.set(plugin.id, await load(plugin));
-          } catch (error) {
-            if (!surface || controller.signal.aborted) throw error;
-            // Each optional admin package can fail independently of sibling actions.
-            if (previous) next.set(plugin.id, previous);
+        complete = await stagePackageBatch(
+          catalog.plugins.filter(
+            (p) => p.surface === surface && !catalog.disabled.includes(p.id),
+          ),
+          loaded,
+          next,
+          load,
+          controller.signal,
+          (id, previous) => {
             for (const link of styleNodes()) {
               if (
-                link.dataset.pluginCss === plugin.id &&
+                link.dataset.pluginCss === id &&
                 previous?.css !== link.getAttribute("href")
               )
                 link.remove();
             }
-          }
-        }
+          },
+        );
+        if (!surface && !stopped)
+          installRuntimePlugins(
+            [...next.values()].map((item) => item.plugin),
+            catalog.disabled,
+            packageRegistryKey(catalog.revision, next, complete),
+          );
       } catch (error) {
         for (const [id, item] of next)
           if (loaded.get(id) !== item) item.dispose();
@@ -196,12 +215,7 @@ function usePackageRuntime(initial: RuntimeCatalog | null, surface?: "admin") {
       }
 
       async function load(plugin: PublicPluginPackage): Promise<Loaded> {
-        const shared = await import(
-          /* webpackIgnore: true */ /* turbopackIgnore: true */ assetURL(
-            plugin,
-            plugin.entries.shared,
-          )
-        );
+        const shared = await importAsset(plugin, plugin.entries.shared);
         controller.signal.throwIfAborted();
         const declaration: FrontendPlugin = shared.default;
         if (declaration.id !== plugin.id || declaration.surface !== surface)
@@ -211,12 +225,7 @@ function usePackageRuntime(initial: RuntimeCatalog | null, surface?: "admin") {
         const registry = surface ? createPluginRegistry([declaration]) : null;
         await stylesheet(plugin, controller.signal);
         const entryModule = plugin.entries.browser
-          ? await import(
-              /* webpackIgnore: true */ /* turbopackIgnore: true */ assetURL(
-                plugin,
-                plugin.entries.browser,
-              )
-            )
+          ? await importAsset(plugin, plugin.entries.browser)
           : { default: {} };
         controller.signal.throwIfAborted();
         const components: Loaded["components"] = entryModule.default ?? {};
@@ -269,12 +278,9 @@ function usePackageRuntime(initial: RuntimeCatalog | null, surface?: "admin") {
           if (loaded.get(id) !== item) item.dispose();
         return;
       }
-      const declarations = [...next.values()].map((item) => item.plugin);
       const fieldHooks = [...next.values()]
         .flatMap((item) => item.fieldHooks)
         .sort(compareAdminFormFieldHooks);
-      if (!surface)
-        installRuntimePlugins(declarations, catalog.disabled, catalog.revision);
       refresh?.performReactRefresh();
       for (const [id, item] of loaded)
         if (next.get(id) !== item) item.dispose();
@@ -303,15 +309,16 @@ function usePackageRuntime(initial: RuntimeCatalog | null, surface?: "admin") {
         const css = loaded.get(link.dataset.pluginCss ?? "")?.css;
         if (!css || link.getAttribute("href") !== css) link.remove();
       }
-      const complete = catalog.plugins.every(
-        (plugin) =>
-          catalog.disabled.includes(plugin.id) ||
-          loaded.get(plugin.id)?.build === plugin.build,
-      );
-      // Invalidate acceptance while retrying a partial admin update.
+      applied = true;
       if (complete) accepted = catalog.revision;
       else accepted = "";
-      setError(complete ? "" : "部分后台扩展加载失败，当前表单可以继续使用。");
+      setError(
+        complete
+          ? ""
+          : surface
+            ? "部分后台扩展加载失败，当前表单可以继续使用。"
+            : "部分扩展加载失败，其他内容仍可使用。",
+      );
     };
     let polling = false;
     const poll = async (first = false) => {
