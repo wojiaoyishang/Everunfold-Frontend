@@ -1,5 +1,12 @@
 "use client";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { openNodeWorkspace } from "@/core/contracts/settings";
 import { useAdminRequest, useAdminAccount } from "@/core/admin/account-context";
 import type { AdminPreferences } from "@/core/admin/preferences";
@@ -8,6 +15,7 @@ import { useNodeSwitchGuard } from "@/core/admin/node-switch-guard";
 import { workspacePath } from "@/core/admin/workspace-path";
 import { RequestError } from "@/core/http/request";
 import { UiText } from "@/core/i18n/provider";
+import { ConfirmDialog } from "../../components/ui/confirm-dialog";
 import { Button } from "../../components/ui/primitives";
 import { NodeSwitcher } from "./node-switcher";
 import { AdminLoadingState } from "../components/loading-state";
@@ -83,6 +91,19 @@ function RemoteWorkspace({
   const [guard, setGuard] = useState({ dirty: false, busy: false });
   useNodeSwitchGuard(guard.dirty, guard.busy);
   const restoreSession = useRef(false);
+  const approvedOrigin = useRef("");
+  const [replacement, setReplacement] = useState("");
+  const allowReplacement = useEffectEvent((next: string) => {
+    if (guard.busy) {
+      setError("工作区域名已变更，请在当前操作结束后重新连接。");
+      return false;
+    }
+    if (guard.dirty && approvedOrigin.current !== next) {
+      setReplacement(next);
+      return false;
+    }
+    return true;
+  });
   const initialPath = useRef(management?.switchedPath);
   const actions = useRef(management);
   useEffect(() => {
@@ -151,6 +172,14 @@ function RemoteWorkspace({
           !["https:", "http:"].includes(gateway.protocol)
         )
           throw new Error();
+        if (origin.current && origin.current !== gateway.origin) {
+          if (!allowReplacement(gateway.origin)) return;
+          restoreSession.current = false;
+          setReady(false);
+          setConnected(true);
+          setGuard({ dirty: false, busy: false });
+        }
+        approvedOrigin.current = "";
         origin.current = gateway.origin;
         let initial = path.current || initialPath.current;
         try {
@@ -183,7 +212,7 @@ function RemoteWorkspace({
         if (!controller.signal.aborted)
           setError(
             e instanceof RequestError && e.code === 40927
-              ? "请在后端部署设置中填写远程后台工作区域名模板。"
+              ? "请在入口站点的「设置 → 节点状态与维护」或后端 /_nodes 中配置远程后台工作区域名模板。"
               : "无法连接目标后台，请检查节点配对和内部接收地址。",
           );
       }
@@ -192,7 +221,6 @@ function RemoteWorkspace({
     return () => {
       controller.abort();
       clearTimeout(timeout);
-      origin.current = "";
       window.removeEventListener("message", receive);
     };
   }, [attempt, baseUrl, csrfToken, node, key, name]);
@@ -208,6 +236,19 @@ function RemoteWorkspace({
       data-density={preferences.density}
       data-motion={preferences.motion}
     >
+      <ConfirmDialog
+        open={!!replacement}
+        title="在新域名重新打开工作区？"
+        description="工作区域名已变更。重新打开会放弃当前页面未保存的修改。"
+        confirmLabel="放弃修改并重新打开"
+        onCancel={() => setReplacement("")}
+        onConfirm={() => true}
+        onConfirmed={() => {
+          approvedOrigin.current = replacement;
+          setReplacement("");
+          setAttempt((value) => value + 1);
+        }}
+      />
       <header className={styles.toolbar}>
         <span>
           <UiText text="远程后台" />

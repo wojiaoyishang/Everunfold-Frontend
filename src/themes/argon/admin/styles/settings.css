@@ -146,6 +146,13 @@
 .admin-settings-toggle small {
   margin-top: min(6px, var(--admin-label-gap));
 }
+.admin-workspace-domain-form {
+  display: grid;
+  gap: var(--admin-field-gap);
+}
+.admin-workspace-domain-value {
+  overflow-wrap: anywhere;
+}
 .admin-settings-savebar {
   position: sticky;
   bottom: 12px;

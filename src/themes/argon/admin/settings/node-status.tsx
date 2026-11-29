@@ -27,6 +27,7 @@ import {
   DeploymentSettings,
   type DeploymentSummary,
 } from "./deployment-settings";
+import { WorkspaceDomainSection } from "./workspace-domain";
 import { MaintenanceSections } from "./maintenance";
 import styles from "./cache.module.css";
 
@@ -135,7 +136,8 @@ function SiteDeliverySection({
 
 export function NodeStatusPage({ runtime }: { runtime: DeploymentSummary }) {
   const t = useT();
-  const editable = can(useAdminAccount(), "settings:write");
+  const account = useAdminAccount();
+  const editable = can(account, "settings:write");
   const localNode = runtime.nodeId;
   const cache = useCacheManagement(localNode);
   const [confirmation, setConfirmation] = useState<{
@@ -189,6 +191,7 @@ export function NodeStatusPage({ runtime }: { runtime: DeploymentSummary }) {
         }
       />
       <SiteDeliverySection {...cache.siteDelivery} />
+      {account.role === "admin" && <WorkspaceDomainSection />}
       <SettingsSection
         id="cache-node"
         title="节点缓存"
