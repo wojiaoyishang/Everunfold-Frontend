@@ -193,6 +193,27 @@ try {
     args: ["--no-sandbox"],
   });
   const page = await browser.newPage();
+  if (production)
+    await page.addInitScript(() => {
+      if (window.top !== window.self) return;
+      window.addEventListener("message", (event) => {
+        const target = document.querySelector("iframe")?.contentWindow;
+        if (!target || event.source !== target || event.origin !== "null")
+          return;
+        const data = event.data;
+        if (data?.type === "everunfold:workspace-switcher" && data.visible)
+          target.postMessage(
+            {
+              type: "everunfold:workspace-entry",
+              node: data.node,
+              entry: "fixture-entry",
+            },
+            "*",
+          );
+        if (data?.type === "everunfold:workspace-select")
+          document.body.dataset.switchRequest = data.target;
+      });
+    });
   tab = page;
   page.on("pageerror", (e: Error) => console.error(e.message));
   page.on("console", (m: { type(): string; text(): string }) => {
@@ -214,6 +235,17 @@ try {
     await page
       .locator('body[data-ready="web-main"]')
       .waitFor({ timeout: 10000 });
+    const switcher = frame.locator(
+      ".admin-header-actions > :first-child #admin-managed-node",
+    );
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      await switcher.click();
+      await frame.getByRole("option", { name: /fixture-entry/ }).click();
+      await page.locator('body[data-switch-request="fixture-entry"]').waitFor();
+      await page.evaluate(() => delete document.body.dataset.switchRequest);
+    }
+    await page.setViewportSize({ width: 1280, height: 844 });
     await frame.locator('a[href="/admin/media"]:visible').last().click();
     await frame
       .locator("main .admin-media-library, .admin-breadcrumb-current")

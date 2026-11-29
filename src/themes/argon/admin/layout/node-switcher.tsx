@@ -1,4 +1,5 @@
 "use client";
+import { useEffect, useState } from "react";
 import { useManagedNode } from "@/core/admin/managed-node";
 import { can } from "@/core/accounts/permissions";
 import { useAdminAccount } from "@/core/admin/account-context";
@@ -12,12 +13,43 @@ export function NodeSwitcher() {
   const context = useManagedNode(),
     user = useAdminAccount(),
     t = useT();
-  if (!context || context.pinned || !can(user, "settings:read")) return null;
+  const allowed = can(user, "settings:read");
+  const parent = context?.parentOrigin;
+  const localNode = context?.local;
+  const [entry, setEntry] = useState<string>();
+  useEffect(() => {
+    if (!allowed || !parent || window.parent === window) return;
+    const receive = (event: MessageEvent) => {
+      const data = event.data;
+      if (
+        event.source === window.parent &&
+        event.origin === parent &&
+        data?.type === "everunfold:workspace-entry" &&
+        data.node === localNode &&
+        typeof data.entry === "string" &&
+        /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(data.entry)
+      )
+        setEntry(data.entry);
+    };
+    const report = (visible: boolean) =>
+      window.parent.postMessage(
+        { type: "everunfold:workspace-switcher", node: localNode, visible },
+        parent,
+      );
+    window.addEventListener("message", receive);
+    report(true);
+    return () => {
+      window.removeEventListener("message", receive);
+      report(false);
+    };
+  }, [allowed, parent, localNode]);
+  if (!context || !allowed) return null;
   const { selected, select, local, nodes, error } = context;
   const entries: { value: string; label: string; node?: NodePresence }[] =
     nodes.map((n) => ({ value: n.node_id, label: n.node_id, node: n }));
-  if (!entries.some((e) => e.value === local))
-    entries.unshift({ value: local, label: local });
+  const entryNode = parent ? entry : local;
+  if (entryNode && !entries.some((e) => e.value === entryNode))
+    entries.unshift({ value: entryNode, label: entryNode });
   if (!entries.some((e) => e.value === selected))
     entries.unshift({ value: selected, label: selected, node: undefined });
   return (
@@ -55,7 +87,7 @@ export function NodeSwitcher() {
                 <small>
                   {[
                     state,
-                    option.value === local ? t("本机") : "",
+                    option.value === entryNode ? t("本机") : "",
                     n?.base_url,
                     n && new Date(n.checked_at).toLocaleTimeString(),
                   ]

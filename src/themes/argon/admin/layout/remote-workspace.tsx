@@ -40,6 +40,7 @@ function RemoteWorkspace({
   onSignOut,
 }: Props & { node: string }) {
   const management = useManagedNode();
+  const entry = management?.local;
   const { baseUrl, csrfToken } = useAdminRequest();
   const account = useAdminAccount();
   const key = JSON.stringify([baseUrl, account.id, node]);
@@ -50,6 +51,7 @@ function RemoteWorkspace({
   const transport = useRef<MessagePort | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [ready, setReady] = useState(false);
+  const [frameSwitcher, setFrameSwitcher] = useState(false);
   const [offline, setOffline] = useState(false);
   const [error, setError] = useState(false);
   const [guard, setGuard] = useState({ dirty: false, busy: false });
@@ -88,6 +90,13 @@ function RemoteWorkspace({
           node,
           ...lease.current,
         });
+      } else if (
+        data?.node === node &&
+        data.type === "everunfold:workspace-switcher"
+      ) {
+        setFrameSwitcher(data.visible === true);
+        if (data.visible === true)
+          post({ type: "everunfold:workspace-entry", node, entry });
       } else if (
         data?.node === node &&
         data.type === "everunfold:workspace-state"
@@ -178,7 +187,7 @@ function RemoteWorkspace({
       clearTimeout(timeout);
       window.removeEventListener("message", receive);
     };
-  }, [node, baseUrl, csrfToken, key, attempt, broker]);
+  }, [node, entry, baseUrl, csrfToken, key, attempt, broker]);
   return (
     <main
       className={"admin-root " + styles.surface}
@@ -187,12 +196,14 @@ function RemoteWorkspace({
       data-density={preferences.density}
       data-motion={preferences.motion}
     >
-      <header className={styles.toolbar}>
-        <span>
-          <UiText text="远程后台" />
-        </span>
-        <NodeSwitcher />
-      </header>
+      {(!ready || !frameSwitcher || error || offline) && (
+        <header className={styles.toolbar}>
+          <span>
+            <UiText text="远程后台" />
+          </span>
+          <NodeSwitcher />
+        </header>
+      )}
       <div data-node-transition-content className={styles.body}>
         {(error || offline) && (
           <div role="alert" className={styles.notice}>
