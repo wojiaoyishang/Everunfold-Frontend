@@ -12,8 +12,6 @@
   isolation: isolate;
 }
 .dot {
-  display: inline-grid;
-  place-items: center;
   appearance: none;
   border: 2px solid var(--admin-canvas, Canvas);
   border-radius: 50%;
@@ -37,16 +35,6 @@
 }
 .dot[data-tone="failed"] {
   --tone: #c45960;
-}
-.dot[data-selected]::after {
-  content: "";
-  width: 0.34rem;
-  height: 0.34rem;
-  border-radius: 50%;
-  background: white;
-}
-.dot[data-selected]:not(:last-child)::after {
-  margin-inline-end: calc(var(--dot-size) * 0.38);
 }
 .dot:hover {
   filter: brightness(0.9);

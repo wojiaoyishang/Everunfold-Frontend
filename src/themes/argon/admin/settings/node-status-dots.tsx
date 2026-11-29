@@ -78,7 +78,6 @@ export function NodeStatusDots({
             key={n.id}
             className={styles.dot}
             data-tone={n.tone}
-            data-selected={n.id === managed?.selected || undefined}
             aria-label={n.id + " · " + n.label}
             aria-expanded={open === n.id}
             aria-controls={id}
