@@ -2,12 +2,14 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createAdminPluginRegistry } from "../src/core/admin/navigation";
 import { adminMenuEntries } from "../src/core/admin/registry";
-import { can } from "../src/core/accounts/permissions";
+import { adminRoutePermission, can } from "../src/core/accounts/permissions";
 import { isManagementRoute, loginReturnPath } from "../src/core/auth/routes";
 import { pluginAdminRoute } from "../src/core/plugins/admin-routes";
 import { createPluginRegistry } from "../src/core/plugins/create-registry";
 import type { FrontendPlugin } from "../src/core/plugins/types";
 import type { AuthUser } from "../src/core/contracts/auth";
+import cdn from "../src/plugins/cdn/plugin";
+import receiver from "../src/plugins/media-mirror-receiver/plugin";
 
 const definition = {
   id: "settings",
@@ -108,6 +110,49 @@ test("registered plugin pages extend built-in groups or create their own section
       .filter((page) => page.href.startsWith(route)),
     [],
   );
+});
+
+test("content delivery shows the shared sender and only the selected frontend's plugin pages", () => {
+  const senderHref = "/admin/settings/media-mirror-sender";
+  const cdnHref = "/admin/plugins/core.cdn/settings";
+  const receiverHref = "/admin/plugins/core.media-mirror/settings";
+  const visible = (plugins: FrontendPlugin[], user?: AuthUser) => {
+    const { adminPages, adminMenuGroups } = createPluginRegistry(plugins);
+    const registry = createAdminPluginRegistry(adminPages, adminMenuGroups);
+    const settings = registry.navigation.find((g) => g.id === "core.settings")!;
+    const branch = adminMenuEntries(settings, ({ href }) => {
+      const route = pluginAdminRoute(href);
+      const permission = route
+        ? adminPages.find(
+            (p) => p.pluginId === route.pluginId && p.id === route.pageId,
+          )?.permission
+        : adminRoutePermission(href);
+      return !user || !permission || can(user, permission, null);
+    }).find(
+      (entry) => entry.kind === "branch" && entry.branch.id === "core.delivery",
+    );
+    return branch?.kind === "branch"
+      ? branch.items.map((item) => item.href)
+      : [];
+  };
+  assert.deepEqual(visible([]), [senderHref]);
+  assert.deepEqual(visible([cdn]), [cdnHref, senderHref]);
+  assert.deepEqual(visible([receiver]), [senderHref, receiverHref]);
+  assert.deepEqual(visible([receiver, cdn]), [
+    cdnHref,
+    senderHref,
+    receiverHref,
+  ]);
+  const reader: AuthUser = {
+    id: "member",
+    username: "member",
+    display_name: "Member",
+    role: "user",
+    permissions: { "settings:read": "all" },
+  };
+  assert.deepEqual(visible([receiver, cdn], reader), []);
+  assert.equal(adminRoutePermission(senderHref), "settings:media-mirror");
+  assert.equal(adminRoutePermission(senderHref + "/"), "settings:media-mirror");
 });
 
 test("page contributions require the admin surface, local renderer and permissions", () => {

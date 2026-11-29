@@ -54,7 +54,9 @@
 
 ``adminPages.registerGroup({ id, label, order })`` 注册插件自己的侧栏分组。
 如需作为宿主分组下的可折叠分支，提供 ``parent``（如 ``core.settings``）。
-页面声明通过 ``menu.group`` 指向插件自己注册的分组或宿主分组；
+页面声明通过 ``menu.group`` 指向插件自己的分组、宿主分组或宿主提供的分支。
+把 ``id: "settings"`` 的设置页注册到 ``core.delivery``，即可在「设置 → 内容分发」显示。
+该页负责插件的配置表单，插件管理卡片保留启停操作。切换前端时，侧栏按目标节点已确认的插件重建。
 ``menu: false`` 可隐藏侧栏入口，页面仍按声明的权限控制直接访问。
 宿主分组和生成的路由对应 ``src/core/admin/builtin-module.ts`` 与
 ``src/core/plugins/admin-routes.ts``。开发时同时使用管理员和受限账号验证入口和直接访问。

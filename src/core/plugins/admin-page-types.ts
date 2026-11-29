@@ -9,6 +9,7 @@ export interface PluginAdminPage {
   readonly description?: string;
   /** Use an existing host capability. The backend independently enforces its routes. */
   readonly permission: string;
+  /** Target a host section, host branch (e.g. core.delivery), or this plugin's own group. */
   readonly menu?: { readonly group?: string; readonly order?: number } | false;
 }
 

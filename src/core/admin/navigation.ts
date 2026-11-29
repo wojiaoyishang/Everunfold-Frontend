@@ -15,6 +15,9 @@ export const adminNavigation = Object.freeze(
   adminNavigationGroups.flatMap((group) => group.items),
 );
 export const adminDestination = adminRegistry.resolve;
+const hostBranches = adminNavigationGroups.flatMap((group) => group.branches);
+export const hostMenuBranch = (id?: string) =>
+  hostBranches.find((branch) => branch.id === id);
 
 function ownedGroupId(pluginId: string, group: string) {
   return `plugins.${pluginId}.group.${group}`;
@@ -56,12 +59,12 @@ export function createAdminPluginRegistry(
           : [],
       ),
       pages: pages.map((page) => {
+        const menu = page.menu || undefined;
         const group = groups.find(
-          (item) =>
-            item.pluginId === page.pluginId &&
-            item.id === (page.menu || undefined)?.group,
+          (item) => item.pluginId === page.pluginId && item.id === menu?.group,
         );
         const groupId = group && ownedGroupId(group.pluginId, group.id);
+        const branch = group ? undefined : hostMenuBranch(menu?.group);
         return {
           id: `plugins.${page.pluginId}.page.${page.id}`,
           href: pluginAdminHref(page.pluginId, page.id),
@@ -74,8 +77,8 @@ export function createAdminPluginRegistry(
               : {
                   group: group?.parent
                     ? coreMenuGroup(group.parent)
-                    : (groupId ?? coreMenuGroup(page.menu?.group)),
-                  branch: group?.parent ? groupId : undefined,
+                    : (groupId ?? branch?.group ?? coreMenuGroup(menu?.group)),
+                  branch: group?.parent ? groupId : branch?.id,
                   order: page.menu?.order ?? 80,
                 },
         };

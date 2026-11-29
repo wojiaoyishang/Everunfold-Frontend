@@ -108,7 +108,7 @@ test("admin navigation separates primary content, tools, appearance and system s
     adminNavigationGroups
       .find((group) => group.label === "设置")
       ?.branches.map((branch) => branch.label),
-    [],
+    ["内容分发"],
   );
   assert.deepEqual(ids("设置"), [
     "core.settings.plugins",
@@ -116,6 +116,7 @@ test("admin navigation separates primary content, tools, appearance and system s
     "core.settings.system",
     "core.settings.runtime",
     "core.settings.real-ip",
+    "core.settings.media-mirror-sender",
     "core.settings.api-keys",
     "core.settings.nodes",
   ]);

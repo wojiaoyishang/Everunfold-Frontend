@@ -4,6 +4,7 @@ import { pluginAdminRoute } from "@/core/plugins/admin-routes";
 export type AdminPageIcon =
   | "comment"
   | "discussion"
+  | "distribution"
   | "lock"
   | "shield"
   | "users"

@@ -10,7 +10,11 @@ import {
   type NodeExtensionInventory,
 } from "@/core/contracts/settings";
 import { useExtensionCatalog } from "@/core/plugins/use-catalog";
-import { pluginGroups, type PluginKind } from "@/core/plugins/node-management";
+import {
+  hasDeliverySettings,
+  pluginGroups,
+  type PluginKind,
+} from "@/core/plugins/node-management";
 import { usePluginChange } from "@/core/plugins/use-plugin-change";
 import { themePluginRecommendations } from "@/core/plugins/recommendations";
 import { usePluginRuntime } from "@/core/plugins/runtime/context";
@@ -197,19 +201,11 @@ export function PluginsSettingsPage() {
                 recommended={[...group.frontend.keys()].some((id) =>
                   recommended.includes(id),
                 )}
-                siteSettings={
-                  group.id === "core.media-mirror-sender" ? (
-                    <PluginConfiguration id={group.id} title="媒体镜像发送" />
-                  ) : (
-                    [...group.frontend.values()].map((p) => (
-                      <PluginConfiguration
-                        key={p.id}
-                        id={p.id}
-                        title={p.title}
-                      />
-                    ))
-                  )
-                }
+                siteSettings={[...group.frontend.values()]
+                  .filter((p) => !hasDeliverySettings(p))
+                  .map((p) => (
+                    <PluginConfiguration key={p.id} id={p.id} title={p.title} />
+                  ))}
               />
             );
           })}

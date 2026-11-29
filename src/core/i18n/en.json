@@ -1,4 +1,9 @@
 {
+  "内容分发": "Content delivery",
+  "媒体镜像发送": "Media mirror sender",
+  "媒体镜像接收": "Media mirror receiver",
+  "CDN 分发": "CDN delivery",
+  "配置后端向前端推送媒体的目标与接收地址": "Configure the frontend destinations for backend media pushes",
   "节点展示": "Node display settings",
   "{field} · 使用节点值": "{field} · Use a node override",
   "沿用全站值": "Inherit site value",

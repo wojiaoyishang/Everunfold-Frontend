@@ -5,6 +5,7 @@ import type {
   NodeExtensionInventory,
 } from "../src/core/contracts/settings";
 import {
+  hasDeliverySettings,
   nodePluginState,
   pluginGroups,
 } from "../src/core/plugins/node-management";
@@ -30,6 +31,26 @@ const standalone = {
   build: "a".repeat(64),
 };
 const epoch = "00000000-0000-4000-8000-000000000001";
+test("delivery settings use the sidebar for named packages and registered settings pages", () => {
+  for (const id of ["core.cdn", "core.media-mirror"])
+    assert.ok(hasDeliverySettings({ ...standalone, id }));
+  const page = {
+    id: "settings",
+    label: "Delivery",
+    group: "core.delivery",
+    permission: "settings:read",
+  };
+  const withPage = (overrides: Partial<typeof page> & { menu?: boolean }) =>
+    hasDeliverySettings({
+      ...standalone,
+      workspace: { pages: [{ ...page, ...overrides }] },
+    });
+  assert.ok(withPage({}));
+  assert.ok(!withPage({ menu: false }));
+  assert.ok(!withPage({ id: "history" }));
+  assert.ok(!hasDeliverySettings(receiver));
+});
+
 function node(
   id: string,
   plugins: FrontendPluginInfo[],

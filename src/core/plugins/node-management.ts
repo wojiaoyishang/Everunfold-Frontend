@@ -6,6 +6,20 @@ import type {
   NodePluginForm,
 } from "@/core/contracts/settings";
 
+export function hasDeliverySettings(plugin: FrontendPluginInfo) {
+  // Older inventories may omit workspace pages for the bundled delivery plugins.
+  return (
+    plugin.id === "core.cdn" ||
+    plugin.id === "core.media-mirror" ||
+    !!plugin.workspace?.pages?.some(
+      (page) =>
+        page.id === "settings" &&
+        page.group === "core.delivery" &&
+        page.menu !== false,
+    )
+  );
+}
+
 export function nodePluginFields(
   form?: NodePluginForm | null,
   enabled: readonly string[] = [],

@@ -31,6 +31,8 @@ export function adminRoutePermission(path: string): string | null {
   if (path.startsWith("/admin/users")) return "users:manage";
   if (path.startsWith("/admin/notifications")) return "settings:read";
   if (path.startsWith("/admin/settings/api-keys")) return "applications:manage";
+  if (path.replace(/\/$/, "") === "/admin/settings/media-mirror-sender")
+    return "settings:media-mirror";
   if (path.startsWith("/admin/settings")) return "settings:read";
   if (path.startsWith("/admin/translations")) return "settings:read";
   if (/^\/admin\/(?:media|icons|fonts)(?:\/|$)/.test(path)) return "media:read";

@@ -12,6 +12,15 @@ export const builtinAdminModule = {
     { id: "core.notifications", label: "通知与消息", order: 65 },
     { id: "core.settings", label: "设置", order: 70 },
   ],
+  branches: [
+    {
+      id: "core.delivery",
+      group: "core.settings",
+      label: "内容分发",
+      icon: "distribution",
+      order: 56,
+    },
+  ],
   pages: [
     {
       id: "core.notifications.policy",
@@ -123,6 +132,14 @@ export const builtinAdminModule = {
       description: "可信代理、来源规则与请求诊断",
       icon: "shield",
       menu: { group: "core.settings", order: 55 },
+    },
+    {
+      id: "core.settings.media-mirror-sender",
+      href: "/admin/settings/media-mirror-sender",
+      label: "媒体镜像发送",
+      description: "配置后端向前端推送媒体的目标与接收地址",
+      icon: "distribution",
+      menu: { group: "core.settings", branch: "core.delivery", order: 57 },
     },
     {
       id: "core.settings.api-keys",

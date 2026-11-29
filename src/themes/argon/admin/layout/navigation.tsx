@@ -19,6 +19,7 @@ import { useAdminPluginRuntime } from "@/core/plugins/runtime/context";
 const navigationIcons: Record<AdminPageIcon, IconName> = {
   comment: "comment",
   discussion: "discussion",
+  distribution: "upload",
   users: "user",
   lock: "lock",
   shield: "shield",

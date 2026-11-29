@@ -19,13 +19,18 @@ const modes = [
 
 export function ReceiverSettings() {
   const cache = useCacheManagement("");
-  const selector = useId();
   return (
     <section className="admin-settings-section">
       <div className="admin-settings-section-heading">
         <div>
           <h2>
             <UiText text="前端接收" />
+            {cache.node && (
+              <>
+                {" "}
+                · <bdi>{cache.node}</bdi>
+              </>
+            )}
           </h2>
           <p>
             <UiText text="设置所选节点对外提供镜像文件的路径。" />
@@ -33,27 +38,8 @@ export function ReceiverSettings() {
         </div>
       </div>
       <div className="admin-settings-fields">
-        {cache.nodes?.length ? (
-          <>
-            <div className={`admin-settings-field ${styles.node}`}>
-              <label htmlFor={selector}>
-                <UiText text="接收节点" />
-              </label>
-              <Select
-                name="mirror-receiver-node"
-                id={selector}
-                label="接收节点"
-                value={cache.node}
-                options={cache.nodes.map(({ node_id }) => ({
-                  value: node_id,
-                  label: node_id,
-                }))}
-                disabled={cache.busy || cache.policy.dirty}
-                onValueChange={cache.select}
-              />
-            </div>
-            <ReceiverPolicy key={cache.node} cache={cache} />
-          </>
+        {cache.node ? (
+          <ReceiverPolicy key={cache.node} cache={cache} />
         ) : cache.nodes && !cache.listError ? (
           <p className="admin-settings-hint">
             <UiText text="登记前端节点后可以配置公开访问。" />

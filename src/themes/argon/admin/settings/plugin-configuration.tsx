@@ -1,5 +1,4 @@
 "use client";
-import { CdnSettingsPage, SenderSettings } from "@/sdk/site-settings";
 import { useState } from "react";
 import { Modal } from "../../components/ui/modal";
 import { Button } from "../../components/ui/primitives";
@@ -24,13 +23,7 @@ export function PluginConfiguration({
   const writable = can(useAdminAccount(), "settings:write");
   const [open, setOpen] = useState(false);
   const [closing, setClosing] = useState(false);
-  const SiteForm =
-    id === "core.media-mirror-sender"
-      ? SenderSettings
-      : id === "core.cdn"
-        ? CdnSettingsPage
-        : null;
-  if ((!SiteForm && !hasSettings) || !writable) return null;
+  if (!hasSettings || !writable) return null;
   const close = () => setClosing(true);
   return (
     <>
@@ -61,11 +54,7 @@ export function PluginConfiguration({
                 </p>
               }
             >
-              {SiteForm ? (
-                <SiteForm />
-              ) : (
-                <PluginAdminSettings pluginId={id} onClose={close} />
-              )}
+              <PluginAdminSettings pluginId={id} onClose={close} />
             </OptionalPluginBoundary>
           </div>
         </Modal>

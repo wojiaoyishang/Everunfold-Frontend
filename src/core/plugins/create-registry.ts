@@ -5,7 +5,7 @@ import type { FontDefinition } from "@/core/fonts/types";
 import { createFontRegistry, defineFont } from "@/core/fonts/registry";
 import { defineBuilderComponent } from "@/core/builder/registry";
 import type { BuilderComponentDefinition } from "@/core/builder/types";
-import { adminNavigationGroups } from "@/core/admin/navigation";
+import { adminNavigationGroups, hostMenuBranch } from "@/core/admin/navigation";
 import { validPluginAdminEntryId } from "./admin-routes";
 import type {
   PluginAdminMenuGroup,
@@ -323,7 +323,8 @@ export function createPluginRegistry(
       if (
         group !== undefined &&
         !ownAdminGroups.has(group) &&
-        !hostMenuGroups.has(group)
+        !hostMenuGroups.has(group) &&
+        !hostMenuBranch(group)
       )
         throw new Error(`Unknown admin page group: ${plugin.id}.${page.id}`);
       adminPages.push(page);

@@ -7,6 +7,7 @@ import type {
   NodeExtensionInventory,
 } from "@/core/contracts/settings";
 import {
+  hasDeliverySettings,
   nodePluginFields,
   nodePluginState,
   type ManagedPlugin,
@@ -239,10 +240,12 @@ export function PluginNodeCard({
                     </small>
                   </div>
                   <div className={styles.rowActions}>
-                    {nodePluginFields(s.pkg?.management, n.policy?.enabled)
+                    {s.pkg &&
+                    !hasDeliverySettings(s.pkg) &&
+                    (nodePluginFields(s.pkg.management, n.policy?.enabled)
                       .length > 0 ||
-                    (s.pkg?.management?.panel_html &&
-                      !s.pkg.management.fields?.length) ? (
+                      (s.pkg.management?.panel_html &&
+                        !s.pkg.management.fields?.length)) ? (
                       <Button
                         className="admin-button"
                         disabled={!mutable || !upgrade}
