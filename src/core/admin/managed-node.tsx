@@ -1,7 +1,6 @@
 "use client";
 import {
   createContext,
-  useCallback,
   useContext,
   useEffect,
   useLayoutEffect,
@@ -14,7 +13,6 @@ import { readNodePresence, type NodePresence } from "@/core/contracts/settings";
 import { useAdminAccount, useAdminRequest } from "./account-context";
 import { can } from "@/core/accounts/permissions";
 
-import { AdminLoadingState } from "@/themes/argon/admin/components/loading-state";
 import { ConfirmDialog } from "@/themes/argon/components/ui/confirm-dialog";
 import type { AdminPreferences } from "./preferences";
 import { resolveMotion } from "@/core/browser/motion-policy";
@@ -26,7 +24,6 @@ type Selection = {
   switchedPath: string | null;
   nodes: NodePresence[];
   select: (id: string) => void;
-  workspaceReady: (id: string) => void;
   error: boolean;
 };
 const ManagedNode = createContext<Selection | null>(null);
@@ -45,52 +42,39 @@ export function ManagedNodeProvider({
   const { baseUrl } = useAdminRequest();
   const allowed = can(useAdminAccount(), "settings:read");
   const key = storageKey + ".managed-node";
-  const [selected, setSelected] = useState<string | null>(null);
+  // This provider mounts after client-side authentication and is keyed by account.
+  const [savedNode, setSavedNode] = useState<string | null>(() => {
+    try {
+      const saved = sessionStorage.getItem(key);
+      if (saved && /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(saved)) return saved;
+    } catch {}
+    return null;
+  });
+  const selected = allowed ? (savedNode ?? local) : local;
   const [pending, setPending] = useState("");
   const [switchedPath, setSwitchedPath] = useState<string | null>(null);
   const [nodes, setNodes] = useState<NodePresence[]>([]);
   const [error, setError] = useState(false);
-  useEffect(() => {
-    let initial = local;
-    try {
-      const saved = allowed && sessionStorage.getItem(key);
-      if (saved && /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(saved))
-        initial = saved;
-    } catch {}
-    queueMicrotask(() => setSelected(initial));
-  }, [key, local, allowed]);
   const frame = useRef<HTMLDivElement>(null);
-  const cover = useRef<HTMLDivElement>(null);
   const [transition, setTransition] = useState<{
     node: string;
-    phase: "leaving" | "loading" | "entering";
-    height: number;
+    phase: "leaving" | "entering";
   } | null>(null);
-  const apply = (node: string) => {
-    setTransition({
-      node,
-      phase: "leaving",
-      height: frame.current?.offsetHeight ?? 0,
-    });
-  };
-  const workspaceReady = useCallback((node: string) => {
-    setTransition((current) =>
-      current?.phase === "loading" && current.node === node
-        ? { ...current, phase: "entering" }
-        : current,
-    );
-  }, []);
+  const apply = (node: string) => setTransition({ node, phase: "leaving" });
   useLayoutEffect(() => {
-    if (!transition || transition.phase === "loading") return;
+    if (!transition) return;
     const leaving = transition.phase === "leaving";
     const animate = resolveMotion(
       preferences.motion,
       window.matchMedia("(prefers-reduced-motion: reduce)").matches,
     );
+    const content = frame.current?.querySelector<HTMLElement>(
+      "[data-node-transition-content]",
+    );
     const animation =
-      animate && cover.current?.animate
-        ? cover.current.animate(
-            [{ opacity: leaving ? 0 : 1 }, { opacity: leaving ? 1 : 0 }],
+      animate && content?.animate
+        ? content.animate(
+            [{ opacity: leaving ? 1 : 0 }, { opacity: leaving ? 0 : 1 }],
             {
               duration: leaving ? 150 : 210,
               easing: leaving ? "ease-in" : "ease-out",
@@ -103,11 +87,11 @@ export function ManagedNodeProvider({
       if (!active) return;
       if (leaving) {
         setSwitchedPath(window.location.pathname);
-        setSelected(transition.node);
+        setSavedNode(transition.node);
         try {
           sessionStorage.setItem(key, transition.node);
         } catch {}
-        setTransition({ ...transition, phase: "loading" });
+        setTransition({ ...transition, phase: "entering" });
       } else {
         setTransition(null);
       }
@@ -163,7 +147,6 @@ export function ManagedNodeProvider({
     if (guard.dirty) setPending(id);
     else apply(id);
   };
-  if (!selected) return <AdminLoadingState label="正在打开管理节点…" />;
   return (
     <ManagedNode
       value={{
@@ -173,38 +156,11 @@ export function ManagedNodeProvider({
         select,
         error,
         switchedPath,
-        workspaceReady,
       }}
     >
-      <div
-        ref={frame}
-        inert={!!transition}
-        aria-busy={!!transition}
-        style={transition ? { minHeight: transition.height } : undefined}
-      >
+      <div ref={frame} inert={!!transition} aria-busy={!!transition}>
         <Fragment key={selected}>{children}</Fragment>
       </div>
-      {transition && (
-        <div
-          ref={cover}
-          className="admin-root admin-node-transition"
-          data-surface="admin"
-          data-admin-mode={preferences.mode}
-          data-admin-motion={preferences.motion}
-        >
-          {transition.phase !== "leaving" && (
-            <div
-              className="admin-node-transition-progress"
-              data-entering={transition.phase === "entering" || undefined}
-            >
-              <AdminLoadingState
-                label={`正在载入 ${transition.node} 的工作区…`}
-                compact
-              />
-            </div>
-          )}
-        </div>
-      )}
       <ConfirmDialog
         open={!!pending}
         title="切换管理节点？"

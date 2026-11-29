@@ -8,7 +8,6 @@ import { SDK_RUNTIME_KEY, SDK_CLIENT_EXPORTS } from "@/sdk/protocol";
 import { readNodeWorkspace } from "@/core/contracts/settings";
 import { useManagedNode } from "@/core/admin/managed-node";
 import { useAdminRequest } from "@/core/admin/account-context";
-import { AdminLoadingState } from "@/themes/argon/admin/components/loading-state";
 import { managedCatalog } from "./managed-catalog";
 import type { FrontendPlugin } from "../types";
 import type {
@@ -476,17 +475,6 @@ export function AdminPluginRuntimeProvider({
       : undefined,
     baseUrl,
   );
-  const selected = managed?.selected;
-  const workspaceReady = managed?.workspaceReady;
-  React.useLayoutEffect(() => {
-    if (selected && !value.loading) workspaceReady?.(selected);
-  }, [selected, value.loading, workspaceReady]);
-  if (value.loading)
-    return (
-      <AdminLoadingState
-        label={`正在载入 ${managed?.selected ?? ""} 的工作区…`}
-      />
-    );
   return (
     <AdminPluginRuntimeContext.Provider value={value}>
       {children}

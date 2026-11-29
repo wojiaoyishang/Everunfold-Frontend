@@ -233,27 +233,3 @@
     width: 100%;
   }
 }
-
-.admin-node-transition {
-  position: fixed;
-  inset: 0;
-  z-index: 1000;
-  display: grid;
-  place-items: center;
-  background: var(--admin-workspace);
-}
-.admin-node-transition-progress {
-  inline-size: min(100%, 18rem);
-  animation: admin-node-progress-enter 140ms ease-out 260ms backwards;
-}
-.admin-node-transition-progress[data-entering] {
-  animation-play-state: paused;
-}
-@keyframes admin-node-progress-enter {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}

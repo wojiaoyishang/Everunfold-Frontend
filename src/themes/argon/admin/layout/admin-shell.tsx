@@ -13,6 +13,7 @@ import { isContentPreviewPath } from "@/core/content-management/preview";
 import { Icon } from "../../components/icon";
 import { Button, TextLink } from "../../components/ui/primitives";
 import { RouteLink } from "../../components/ui/route-link";
+import { AdminRouteState } from "../components/route-state";
 import { AdminAppearance } from "../components/preferences";
 import { AdminBrandLink } from "./brand-link";
 import { AdminNavigation } from "./navigation";
@@ -66,11 +67,12 @@ export function AdminShell({
 
   const destination = adminDestination(pathname);
   const route = pluginAdminRoute(pathname);
-  const { adminPages, catalog } = useAdminPluginRuntime();
+  const { adminPages, catalog, loading } = useAdminPluginRuntime();
   const managed = useManagedNode();
   const viewingRemote = managed && managed.local !== managed.selected;
   const presence = managed?.nodes.find((n) => n.node_id === managed.selected);
   const nodeNotice =
+    !loading &&
     viewingRemote &&
     (!catalog
       ? "暂时无法读取节点工作区"
@@ -106,6 +108,7 @@ export function AdminShell({
       isLivePreviewPath(pathname))
   )
     return children;
+  const content = loading ? <AdminRouteState /> : children;
   if (allowed && destination && embedded)
     return (
       <AdminLanguageCatalog>
@@ -113,10 +116,11 @@ export function AdminShell({
           className="admin-root admin-embedded-editor"
           data-surface="admin"
           data-admin-mode={preferences.mode}
+          data-node-transition-content
           data-density="compact"
           data-admin-motion={preferences.motion}
         >
-          {children}
+          {content}
         </main>
       </AdminLanguageCatalog>
     );
@@ -222,14 +226,14 @@ export function AdminShell({
             <span className="admin-navigation-progress" aria-hidden="true" />
           </header>
           <main id="admin-main" tabIndex={-1} className="admin-main">
-            <div className="admin-page">
+            <div className="admin-page" data-node-transition-content>
               {nodeNotice && (
                 <p role="status" className="admin-settings-message">
                   {managed.selected} · <UiText text={nodeNotice} />
                 </p>
               )}
               {allowed ? (
-                children
+                content
               ) : (
                 <section className="admin-panel">
                   <h1>
