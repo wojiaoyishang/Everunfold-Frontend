@@ -5,7 +5,6 @@ import { createElement, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useToast } from "../../components/ui/toast/toast-provider";
 import { useManagedNode } from "@/core/admin/managed-node";
-import { TargetPluginFields } from "../settings/target-plugin-fields";
 import { useAdminAccount } from "@/core/admin/account-context";
 import { can } from "@/core/accounts/permissions";
 import type { PluginAdminPageProps } from "@/core/plugins/admin-page-types";
@@ -28,11 +27,11 @@ export function AdminPluginPage({ pluginId, pageId }: PluginAdminPageProps) {
     selected = managed?.selected;
   useEffect(() => {
     if (
-      switchedPath !== window.location.pathname ||
+      (!managed?.pinned &&
+        switchedPath?.split(/[?#]/, 1)[0] !== window.location.pathname) ||
       loading ||
       registration ||
-      !catalog ||
-      catalog.workspaceStatus === "pending"
+      !catalog
     )
       return;
     toast.show({
@@ -46,6 +45,7 @@ export function AdminPluginPage({ pluginId, pageId }: PluginAdminPageProps) {
     );
   }, [
     switchedPath,
+    managed?.pinned,
     selected,
     loading,
     registration,
@@ -78,15 +78,9 @@ export function AdminPluginPage({ pluginId, pageId }: PluginAdminPageProps) {
     );
   if (!Page)
     return (
-      <>
-        <AdminPageHeading title={registration.label} />
-        <TargetPluginFields
-          pluginId={pluginId}
-          expectedBuild={
-            catalog?.remotePages?.find((p) => p.id === pluginId)?.build
-          }
-        />
-      </>
+      <p className="admin-panel" role="alert">
+        <UiText text="此节点上的插件页面未能加载。" />
+      </p>
     );
   const build = catalog?.plugins.find(
     (plugin) => plugin.id === pluginId,

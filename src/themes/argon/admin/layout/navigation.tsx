@@ -2,7 +2,10 @@
 
 import { useId, useMemo, useState } from "react";
 import { UiText, useT } from "@/core/i18n/provider";
-import { createAdminPluginRegistry } from "@/core/admin/navigation";
+import {
+  createAdminPluginRegistry,
+  deliveryMenuVisible,
+} from "@/core/admin/navigation";
 import {
   adminMenuEntries,
   type AdminPageIcon,
@@ -63,7 +66,8 @@ export function AdminNavigation({
   collapsed?: boolean;
   onExpand?: () => void;
 }) {
-  const { adminPages, adminMenuGroups } = useAdminPluginRuntime();
+  const { adminPages, adminMenuGroups, components, backendPlugins } =
+    useAdminPluginRuntime();
   const t = useT();
   const user = useAdminAccount();
   const id = useId();
@@ -76,6 +80,14 @@ export function AdminNavigation({
     .map((group) => ({
       ...group,
       entries: adminMenuEntries(group, (item) => {
+        if (
+          !deliveryMenuVisible(
+            item.href,
+            backendPlugins,
+            components.has("core.media-mirror"),
+          )
+        )
+          return false;
         const route = pluginAdminRoute(item.href);
         if (route)
           return adminPages.some(

@@ -17,7 +17,7 @@ import { clearRecentTaskIds } from "@/core/tasks/recent-task";
 import { announceSessionChange } from "@/core/auth/session-events";
 
 /** One authenticated session owner for the persistent private workspace. */
-export function useAdminAccess(baseUrl: string) {
+export function useAdminAccess(baseUrl: string, delegated = false) {
   const router = useRouter();
   const pathname = usePathname();
   const { state, check, fail } = useSession(baseUrl, true);
@@ -36,25 +36,26 @@ export function useAdminAccess(baseUrl: string) {
   useEffect(() => () => action.current?.abort(), []);
   useEffect(() => {
     if (
+      !delegated &&
       state.phase === "failed" &&
       state.error instanceof RequestError &&
       state.error.code === 40363
     )
       router.replace("/account");
-  }, [state, router]);
+  }, [delegated, state, router]);
   const signedOut =
     state.phase === "failed" &&
     state.error instanceof RequestError &&
     state.error.status === 401;
   useEffect(() => {
-    if (!signedOut || recovery) return;
+    if (!signedOut || recovery || delegated) return;
     clearRecentTaskIds(baseUrl);
     const destination =
       loginReturnPath(
         `${pathname}${window.location.search}${window.location.hash}`,
       ) ?? "/admin";
     router.replace(`/login?next=${encodeURIComponent(destination)}`);
-  }, [signedOut, pathname, router, recovery, baseUrl]);
+  }, [signedOut, pathname, router, recovery, baseUrl, delegated]);
   const previousPath = useRef(pathname);
   useEffect(() => {
     if (previousPath.current === pathname) return;
@@ -91,10 +92,25 @@ export function useAdminAccess(baseUrl: string) {
       if (action.current === controller) action.current = null;
     }
   }
+  // A lost delegation can be renewed by the parent while the editor stays mounted.
+  // Revoking the underlying account, role or pairing always drops the confirmed view.
+  const expiredDelegation =
+    delegated &&
+    state.phase === "failed" &&
+    state.error instanceof RequestError &&
+    state.error.code === 40128;
+  const session =
+    state.phase === "ready"
+      ? state.session
+      : expiredDelegation
+        ? state.previous
+        : null;
   return {
+    recheck: check,
+    unavailable: state.phase === "failed",
     recovery,
-    csrfToken: state.phase === "ready" ? state.session.csrf_token : "",
-    user: !leaving && state.phase === "ready" ? state.session.user : null,
+    csrfToken: session?.csrf_token ?? "",
+    user: !leaving ? (session?.user ?? null) : null,
     error:
       !signedOut && state.phase === "failed"
         ? message || authFailureMessage(state.error, "session")
@@ -102,7 +118,9 @@ export function useAdminAccess(baseUrl: string) {
     status: leaving
       ? "正在退出登录"
       : signedOut
-        ? "正在前往登录"
+        ? delegated
+          ? "请重新连接工作区"
+          : "正在前往登录"
         : "正在确认登录状态",
     retry: () => {
       setMessage("");

@@ -1,6 +1,7 @@
 import { PluginRuntimeProvider } from "@/core/plugins/runtime/provider";
 import { readRuntimeCatalog } from "@/server/plugins/current";
 import type { RuntimeCatalog } from "@/core/plugins/runtime/types";
+import { readWorkspaceContext } from "@/core/config/server";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { headers } from "next/headers";
@@ -50,6 +51,7 @@ export default async function RootLayout({
   return (
     <html
       lang={locale}
+      data-node-workspace={(await readWorkspaceContext())?.node}
       data-ui-locale={uiLocale}
       data-motion="full"
       data-scroll-behavior="smooth"

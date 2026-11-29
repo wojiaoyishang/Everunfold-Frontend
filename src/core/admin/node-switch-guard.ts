@@ -12,7 +12,11 @@ export function useNodeSwitchGuard(dirty: boolean, busy = false) {
       state.busy ||= busy;
     };
     window.addEventListener(eventName, listener);
-    return () => window.removeEventListener(eventName, listener);
+    window.dispatchEvent(new Event("everunfold:guard-changed"));
+    return () => {
+      window.removeEventListener(eventName, listener);
+      window.dispatchEvent(new Event("everunfold:guard-changed"));
+    };
   }, [dirty, busy]);
 }
 

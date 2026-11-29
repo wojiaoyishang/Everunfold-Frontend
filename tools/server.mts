@@ -27,7 +27,6 @@ if (environment.EVERUNFOLD_LOG_FORMAT !== undefined)
   process.env.EVERUNFOLD_LOG_FORMAT = environment.EVERUNFOLD_LOG_FORMAT;
 const { host, port } = config.listener;
 const cluster = frontendClusterClient();
-const runtime = configuredSettingsRuntime(root, cluster);
 const pluginRoutes = await nodePluginRuntime(root, config, cluster?.write);
 const internalListener = config.plugins.internalListener;
 const pluginServer =
@@ -80,8 +79,12 @@ const app = next({
   httpServer: server,
 });
 await app.prepare();
+const nextRequest = app.getRequestHandler();
+const runtime = configuredSettingsRuntime(root, cluster, async (req, res) => {
+  if (!(await pluginRoutes.web(req, res))) await nextRequest(req, res);
+});
 const handler = frontendHandler(
-  app.getRequestHandler(),
+  nextRequest,
   runtime.handler,
   runtime.visit,
   values.dev ? undefined : runtime.cdn,
@@ -93,6 +96,7 @@ const handler = frontendHandler(
     }),
 );
 server.on("request", (request, response) => {
+  delete request.headers["x-everunfold-verified-workspace"];
   const path = (request.url ?? "/").split("?", 1)[0];
   if (access.observe(request, response, path)) return;
   if (monitor?.handle(path, request, response)) return;

@@ -1,4 +1,3 @@
-import { workspaceAsset } from "./workspace-ui";
 import { readPluginAsset } from "./current";
 import { validAssetName } from "@/core/plugins/runtime/manifest";
 export async function servePluginAsset(
@@ -12,9 +11,7 @@ export async function servePluginAsset(
     filename.endsWith(".cjs")
   )
     return new Response(null, { status: 404 });
-  const value =
-    (await readPluginAsset(directory, filename, surface)) ??
-    (surface === "admin" ? await workspaceAsset(directory, filename) : null);
+  const value = await readPluginAsset(directory, filename, surface);
   if (!value) return new Response(null, { status: 404 });
   const mime =
     (

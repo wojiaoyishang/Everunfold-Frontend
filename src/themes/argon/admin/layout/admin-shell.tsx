@@ -24,7 +24,6 @@ import { adminRoutePermission, can } from "@/core/accounts/permissions";
 import { Avatar } from "../../components/ui/avatar";
 import { adminSidebarScrollKey } from "@/core/admin/sidebar-scroll";
 import { useSidebarScrollPosition } from "./use-sidebar-scroll-position";
-import { useManagedNode } from "@/core/admin/managed-node";
 import { NodeSwitcher } from "./node-switcher";
 import { NotificationCenter } from "../notifications/center";
 import { pluginAdminRoute } from "@/core/plugins/admin-routes";
@@ -33,6 +32,8 @@ import { useAdminPluginRuntime } from "@/core/plugins/runtime/context";
 export function AdminShell({
   user,
   siteBrand,
+  parentOrigin,
+  publicSite,
   preferences,
   onPreferencesChange,
   onSignOut,
@@ -40,6 +41,8 @@ export function AdminShell({
 }: {
   user: AuthUser;
   siteBrand: AdminSiteBrand | null;
+  parentOrigin?: string | null;
+  publicSite?: string;
   preferences: AdminPreferences;
   onPreferencesChange: (patch: Partial<AdminPreferences>) => void;
   onSignOut: () => Promise<void>;
@@ -67,24 +70,7 @@ export function AdminShell({
 
   const destination = adminDestination(pathname);
   const route = pluginAdminRoute(pathname);
-  const { adminPages, catalog, loading } = useAdminPluginRuntime();
-  const managed = useManagedNode();
-  const viewingRemote = managed && managed.local !== managed.selected;
-  const presence = managed?.nodes.find((n) => n.node_id === managed.selected);
-  const nodeNotice =
-    !loading &&
-    viewingRemote &&
-    (!catalog
-      ? "暂时无法读取节点工作区"
-      : catalog.workspaceStatus === "unreported"
-        ? "节点尚未上报扩展"
-        : catalog.workspaceStatus === "disabled"
-          ? "节点已停用"
-          : catalog.workspaceStatus === "pending"
-            ? "正在等待节点确认插件版本"
-            : managed.error || (presence && presence.state !== "online")
-              ? "正在显示节点最近上报的工作区"
-              : "");
+  const { adminPages, loading } = useAdminPluginRuntime();
   const pluginPage =
     route &&
     adminPages.find(
@@ -108,7 +94,32 @@ export function AdminShell({
       isLivePreviewPath(pathname))
   )
     return children;
-  const content = loading ? <AdminRouteState /> : children;
+  const accountInEntry =
+    parentOrigin &&
+    /^\/admin\/(?:users|access|settings\/api-keys)(?:\/|$)/.test(pathname);
+  const content = accountInEntry ? (
+    <section className="admin-panel">
+      <h1>
+        <UiText text={destination?.label ?? "账号管理"} />
+      </h1>
+      <p>
+        <UiText text="账号、授权和访问凭据通过入口站点的登录会话管理。" />
+      </p>
+      <TextLink
+        className="admin-button"
+        href={parentOrigin + pathname}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        <Icon name="external" />
+        <UiText text="在入口站点打开" />
+      </TextLink>
+    </section>
+  ) : loading ? (
+    <AdminRouteState />
+  ) : (
+    children
+  );
   if (allowed && destination && embedded)
     return (
       <AdminLanguageCatalog>
@@ -184,7 +195,7 @@ export function AdminShell({
               <NotificationCenter />
               <InterfaceLanguage />
               <TextLink
-                href="/"
+                href={parentOrigin ? (publicSite ?? "/") : "/"}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="admin-site-link"
@@ -201,7 +212,9 @@ export function AdminShell({
               />
               <span className="admin-header-divider" />
               <RouteLink
-                href="/account"
+                href={parentOrigin ? parentOrigin + "/account" : "/account"}
+                target={parentOrigin ? "_blank" : undefined}
+                rel={parentOrigin ? "noopener noreferrer" : undefined}
                 className="admin-account"
                 title="账号中心"
                 aria-label="账号中心"
@@ -227,11 +240,6 @@ export function AdminShell({
           </header>
           <main id="admin-main" tabIndex={-1} className="admin-main">
             <div className="admin-page" data-node-transition-content>
-              {nodeNotice && (
-                <p role="status" className="admin-settings-message">
-                  {managed.selected} · <UiText text={nodeNotice} />
-                </p>
-              )}
               {allowed ? (
                 content
               ) : (
@@ -242,7 +250,12 @@ export function AdminShell({
                   <p>
                     <UiText text="请联系管理员调整授权，或返回账号中心。" />
                   </p>
-                  <RouteLink href="/account" className="admin-button">
+                  <RouteLink
+                    href={parentOrigin ? parentOrigin + "/account" : "/account"}
+                    target={parentOrigin ? "_blank" : undefined}
+                    rel={parentOrigin ? "noopener noreferrer" : undefined}
+                    className="admin-button"
+                  >
                     <UiText text="账号中心" />
                   </RouteLink>
                 </section>

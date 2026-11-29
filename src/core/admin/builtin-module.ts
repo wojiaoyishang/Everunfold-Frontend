@@ -134,10 +134,12 @@ export const builtinAdminModule = {
       menu: { group: "core.settings", order: 55 },
     },
     {
-      id: "core.settings.media-mirror-sender",
-      href: "/admin/settings/media-mirror-sender",
-      label: "媒体镜像发送",
-      description: "配置后端向前端推送媒体的目标与接收地址",
+      id: "core.settings.media-mirror",
+      href: "/admin/settings/media-mirror",
+      matchesChild: (path: string) =>
+        path === "/admin/settings/media-mirror-sender",
+      label: "媒体镜像",
+      description: "后端发送与当前前端的媒体接收设置",
       icon: "distribution",
       menu: { group: "core.settings", branch: "core.delivery", order: 57 },
     },

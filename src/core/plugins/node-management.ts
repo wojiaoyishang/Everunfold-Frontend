@@ -73,7 +73,10 @@ export function nodePluginState(node: NodeExtensionInventory, id: string) {
         !w.error &&
         w.revision === node.revision &&
         w.enabled.includes(id) === desired &&
-        w.services.includes(id) === service &&
+        w.services.includes(id) ===
+          (service &&
+            desired &&
+            (report?.server_allowed.includes(id) ?? false)) &&
         (!(desired || service) || w.builds?.[id] === pkg?.build),
     )
     .reduce((sum, w) => sum + w.count, 0);
@@ -90,6 +93,8 @@ export function nodePluginState(node: NodeExtensionInventory, id: string) {
   else if (!report || !node.policy) status = "需升级或等待登记";
   else if (node.delivery_error) status = "投递失败";
   else if (error) status = errors[error];
+  else if (desired && pkg.server_entry && !report.server_allowed.includes(id))
+    status = "需要部署授权";
   else if (!done) status = "等待应用";
   else if (done < total) status = "逐个加载中";
   else if (pkg.server_entry && desired !== service) status = "部分启用";

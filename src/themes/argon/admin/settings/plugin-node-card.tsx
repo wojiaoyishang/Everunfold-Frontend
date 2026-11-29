@@ -85,7 +85,7 @@ export function PluginNodeCard({
                 .join(" · "),
             )
             .join("\n"),
-          active: states.some((s) => s.status === "已启用"),
+          active: states.some((s) => s.desired),
           tone: (states.some((s) => s.status === "已启用")
             ? "good"
             : states.some((s) => /失败|不可用/.test(s.status))
@@ -230,7 +230,9 @@ export function PluginNodeCard({
                           ? " · " + t("接收服务运行中")
                           : " · " + t("界面运行中")
                         : ""}
-                      {s.pkg && !allowed ? " · " + t("需要部署授权") : ""}
+                      {s.pkg && !allowed && s.status !== "需要部署授权"
+                        ? " · " + t("需要部署授权")
+                        : ""}
                       {!online && n.reported_at
                         ? " · " +
                           t("最近上报") +
@@ -240,67 +242,78 @@ export function PluginNodeCard({
                     </small>
                   </div>
                   <div className={styles.rowActions}>
-                    {s.pkg &&
-                    !hasDeliverySettings(s.pkg) &&
-                    (nodePluginFields(s.pkg.management, n.policy?.enabled)
-                      .length > 0 ||
-                      (s.pkg.management?.panel_html &&
-                        !s.pkg.management.fields?.length)) ? (
+                    {management?.pinned && management.selected !== n.node_id ? (
                       <Button
                         className="admin-button"
-                        disabled={!mutable || !upgrade}
-                        onClick={() => configure(n, s.pkg!)}
+                        disabled={!online}
+                        onClick={() => management.select(n.node_id)}
                       >
-                        <Icon name="settings" />
-                        <UiText text={online ? "配置" : "查看最近配置"} />
+                        <UiText text="切换到此节点" />
                       </Button>
-                    ) : null}
-                    {s.status === "部分启用" && allowed && s.pkg && (
-                      <Button
-                        className="admin-button"
-                        disabled={!mutable || !online}
-                        onClick={() =>
-                          s.pkg &&
-                          void change.prepare(p.title, true, {
-                            node: n,
-                            packages: [s.pkg],
-                          })
-                        }
-                      >
-                        <UiText text="完成启用" />
-                      </Button>
-                    )}
-                    {(n.delivery_error ||
-                      s.status === "重载失败" ||
-                      s.status === "等待策略恢复") && (
-                      <Button
-                        className="admin-button"
-                        disabled={!mutable || !online}
-                        onClick={() => retry(n.node_id)}
-                      >
-                        <UiText text="重试" />
-                      </Button>
-                    )}
-                    {s.pkg && (
-                      <Switch
-                        aria-label={p.title + " · " + n.node_id}
-                        checked={s.desired || s.service}
-                        disabled={
-                          !mutable ||
-                          !online ||
-                          !s.pkg ||
-                          !n.enabled ||
-                          !upgrade ||
-                          (!allowed && !s.desired && !s.service)
-                        }
-                        onCheckedChange={(v) =>
-                          s.pkg &&
-                          void change.prepare(p.title, v, {
-                            node: n,
-                            packages: [s.pkg],
-                          })
-                        }
-                      />
+                    ) : (
+                      <>
+                        {s.pkg &&
+                        !hasDeliverySettings(s.pkg) &&
+                        (nodePluginFields(s.pkg.management, n.policy?.enabled)
+                          .length > 0 ||
+                          (s.pkg.management?.panel_html &&
+                            !s.pkg.management.fields?.length)) ? (
+                          <Button
+                            className="admin-button"
+                            disabled={!mutable || !upgrade}
+                            onClick={() => configure(n, s.pkg!)}
+                          >
+                            <Icon name="settings" />
+                            <UiText text={online ? "配置" : "查看最近配置"} />
+                          </Button>
+                        ) : null}
+                        {s.status === "部分启用" && allowed && s.pkg && (
+                          <Button
+                            className="admin-button"
+                            disabled={!mutable || !online}
+                            onClick={() =>
+                              s.pkg &&
+                              void change.prepare(p.title, true, {
+                                node: n,
+                                packages: [s.pkg],
+                              })
+                            }
+                          >
+                            <UiText text="完成启用" />
+                          </Button>
+                        )}
+                        {(n.delivery_error ||
+                          s.status === "重载失败" ||
+                          s.status === "等待策略恢复") && (
+                          <Button
+                            className="admin-button"
+                            disabled={!mutable || !online}
+                            onClick={() => retry(n.node_id)}
+                          >
+                            <UiText text="重试" />
+                          </Button>
+                        )}
+                        {s.pkg && (
+                          <Switch
+                            aria-label={p.title + " · " + n.node_id}
+                            checked={s.desired}
+                            disabled={
+                              !mutable ||
+                              !online ||
+                              !s.pkg ||
+                              !n.enabled ||
+                              !upgrade
+                            }
+                            onCheckedChange={(v) =>
+                              s.pkg &&
+                              void change.prepare(p.title, v, {
+                                node: n,
+                                packages: [s.pkg],
+                              })
+                            }
+                          />
+                        )}
+                      </>
                     )}
                   </div>
                 </div>

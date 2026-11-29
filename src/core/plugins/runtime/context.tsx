@@ -20,6 +20,7 @@ export const RuntimeContext = createContext<{
 export const usePluginRuntime = () => useContext(RuntimeContext);
 
 export const AdminPluginRuntimeContext = createContext<{
+  backendPlugins: readonly string[] | null;
   catalog: RuntimeCatalog | null;
   components: RuntimeComponents;
   loading: boolean;
@@ -31,6 +32,7 @@ export const AdminPluginRuntimeContext = createContext<{
   catalog: null,
   components: new Map(),
   loading: false,
+  backendPlugins: null,
   fieldHooks: [],
   workspaceCards: [],
   adminPages: [],

@@ -139,7 +139,13 @@ async function sendJSON<T>(
             : fetcher;
         const response = await transport(url, {
           method,
-          credentials,
+          credentials:
+            credentials === "omit" &&
+            typeof document !== "undefined" &&
+            document.documentElement.hasAttribute("data-node-workspace") &&
+            url.origin === location.origin
+              ? "same-origin"
+              : credentials,
           cache: "no-store",
           headers: {
             "X-Site-Locale": browserContentLocale(),

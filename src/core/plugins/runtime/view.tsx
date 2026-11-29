@@ -2,7 +2,7 @@
 import { Component, createElement, useEffect, type ReactNode } from "react";
 import { usePluginRuntime } from "./context";
 import { ExtensionPlaceholder } from "@/themes/argon/components/extension-placeholder";
-class RuntimeBoundary extends Component<
+export class RuntimeBoundary extends Component<
   {
     name: string;
     generation: string;

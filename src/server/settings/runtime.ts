@@ -15,6 +15,7 @@ import {
 import { replicaRecovery } from "./recovery";
 import { FileContentStore } from "../content/store";
 import { activeNodePolicy } from "../plugins/worker-state";
+import type { WorkspaceRenderer } from "./workspace-render";
 import { frontendCdn } from "../cdn";
 import type { CachePolicy, PublicSettings } from "@/core/contracts/settings";
 
@@ -95,6 +96,7 @@ export function configuredSettingsRuntime(
     recovery: RecoveryControl & { visit: () => void };
     write: ReplicaWrite;
   },
+  renderer?: WorkspaceRenderer,
 ) {
   const {
     config,
@@ -122,6 +124,7 @@ export function configuredSettingsRuntime(
     cacheMaintenance(target, store, content),
     control,
     cluster?.write,
+    renderer,
   );
   return {
     handler,

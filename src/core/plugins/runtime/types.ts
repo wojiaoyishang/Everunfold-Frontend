@@ -42,8 +42,6 @@ export type PublicPluginPackage = Omit<
   assets: Record<string, { sha256: string; bytes: number }>;
 };
 export interface RuntimeCatalog {
-  workspaceStatus?: import("@/core/contracts/settings").NodeWorkspace["status"];
-  remotePages?: readonly import("@/core/contracts/settings").WorkspacePackage[];
   options?: Readonly<
     Record<string, Readonly<Record<string, string | boolean>>>
   >;

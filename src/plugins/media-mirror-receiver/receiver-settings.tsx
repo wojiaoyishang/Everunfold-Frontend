@@ -60,7 +60,7 @@ export function ReceiverSettings() {
         ) : null}
         <div className={styles.setup}>
           <p className="admin-settings-hint">
-            <UiText text="请在所选前端的部署 YAML 中启用接收服务，并配置镜像目录、专用端口、来源白名单和共享令牌。" />
+            <UiText text="请在所选前端的部署 YAML 中授权接收服务，并配置镜像目录、专用端口、来源白名单和共享令牌。" />
           </p>
           <p className="admin-settings-hint">
             <code>application.plugins.server_enabled</code>

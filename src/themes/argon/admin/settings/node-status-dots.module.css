@@ -49,7 +49,8 @@
   border: 0;
   min-block-size: max(28px, var(--admin-touch-target));
   min-inline-size: 24px;
-  padding: 0.25rem 0.15rem;
+  padding: 0.25rem 0.55rem;
+  border-radius: 0.4rem;
   font: inherit;
   font-size: 0.85rem;
   cursor: pointer;

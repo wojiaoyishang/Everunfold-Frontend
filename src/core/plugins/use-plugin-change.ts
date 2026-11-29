@@ -42,16 +42,7 @@ export function usePluginChange(
     setBusy(true);
     setError("");
     try {
-      const dependencies =
-        target?.packages
-          .map((p) => p.id)
-          .filter(
-            (id) =>
-              enabled &&
-              catalog.backend_plugins?.some((b) => b.id === id) &&
-              !catalog.backend_enabled?.includes(id),
-          ) ?? [];
-      const backendIds = backendId ? [backendId] : dependencies;
+      const backendIds = backendId ? [backendId] : [];
       const ids = [
         ...new Set([
           ...backendIds,

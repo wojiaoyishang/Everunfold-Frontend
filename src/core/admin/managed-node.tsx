@@ -1,6 +1,7 @@
 "use client";
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useLayoutEffect,
@@ -9,6 +10,8 @@ import {
   Fragment,
   type ReactNode,
 } from "react";
+import { useRouter } from "next/navigation";
+import { workspacePath } from "./workspace-path";
 import { readNodePresence, type NodePresence } from "@/core/contracts/settings";
 import { useAdminAccount, useAdminRequest } from "./account-context";
 import { can } from "@/core/accounts/permissions";
@@ -20,8 +23,11 @@ import { nodeSwitchGuard } from "./node-switch-guard";
 
 type Selection = {
   local: string;
+  pinned: boolean;
+  parentOrigin: string | null;
   selected: string;
   switchedPath: string | null;
+  reportPath: (path: string) => void;
   nodes: NodePresence[];
   select: (id: string) => void;
   error: boolean;
@@ -30,15 +36,23 @@ const ManagedNode = createContext<Selection | null>(null);
 export const useManagedNode = () => useContext(ManagedNode);
 export function ManagedNodeProvider({
   local,
+  parentOrigin = null,
   storageKey,
   preferences,
   children,
 }: {
   local: string;
+  parentOrigin?: string | null;
   storageKey: string;
   preferences: AdminPreferences;
   children: ReactNode;
 }) {
+  const router = useRouter();
+  const pinned = !!parentOrigin;
+  const remotePath = useRef<string | null>(null);
+  const reportPath = useCallback((value: string) => {
+    remotePath.current = workspacePath(value);
+  }, []);
   const { baseUrl } = useAdminRequest();
   const allowed = can(useAdminAccount(), "settings:read");
   const key = storageKey + ".managed-node";
@@ -50,7 +64,7 @@ export function ManagedNodeProvider({
     } catch {}
     return null;
   });
-  const selected = allowed ? (savedNode ?? local) : local;
+  const selected = allowed && !pinned ? (savedNode ?? local) : local;
   const [pending, setPending] = useState("");
   const [switchedPath, setSwitchedPath] = useState<string | null>(null);
   const [nodes, setNodes] = useState<NodePresence[]>([]);
@@ -86,7 +100,16 @@ export function ManagedNodeProvider({
     const finish = () => {
       if (!active) return;
       if (leaving) {
-        setSwitchedPath(window.location.pathname);
+        const currentPath =
+          window.location.pathname +
+          window.location.search +
+          window.location.hash;
+        const nextPath =
+          remotePath.current ?? workspacePath(currentPath) ?? "/admin";
+        remotePath.current = null;
+        setSwitchedPath(nextPath);
+        if (transition.node === local && currentPath !== nextPath)
+          router.replace(nextPath);
         setSavedNode(transition.node);
         try {
           sessionStorage.setItem(key, transition.node);
@@ -101,7 +124,7 @@ export function ManagedNodeProvider({
       active = false;
       animation?.cancel();
     };
-  }, [transition, preferences.motion, key]);
+  }, [transition, preferences.motion, key, local, router]);
   useLayoutEffect(() => {
     if (!transition && switchedPath && document.activeElement === document.body)
       document
@@ -142,6 +165,13 @@ export function ManagedNodeProvider({
       (!nodes.some((n) => n.node_id === id) && id !== local)
     )
       return;
+    if (parentOrigin) {
+      window.parent.postMessage(
+        { type: "everunfold:workspace-select", node: local, target: id },
+        parentOrigin,
+      );
+      return;
+    }
     const guard = nodeSwitchGuard();
     if (guard.busy) return;
     if (guard.dirty) setPending(id);
@@ -151,11 +181,14 @@ export function ManagedNodeProvider({
     <ManagedNode
       value={{
         local,
+        pinned,
+        parentOrigin,
         selected,
         nodes,
         select,
         error,
         switchedPath,
+        reportPath,
       }}
     >
       <div ref={frame} inert={!!transition} aria-busy={!!transition}>

@@ -10,6 +10,7 @@ import type { ReceiverStatus, SyncCheck } from "@/core/contracts/settings";
 import type { cacheMaintenance } from "./cache-maintenance";
 import type { SettingsStore } from "./store";
 import { ClearedPublicContent, type ContentStore } from "../content/store";
+import { renderWorkspace, type WorkspaceRenderer } from "./workspace-render";
 import { syncFailure } from "../sync-diagnostics";
 
 async function replica(
@@ -70,6 +71,7 @@ export function settingsHandler(
   maintenance?: ReturnType<typeof cacheMaintenance>,
   recovery?: RecoveryControl,
   sharedWrite?: ReplicaWrite,
+  renderer?: WorkspaceRenderer,
 ) {
   if (token.length < 32 || !peers.length)
     throw new Error("Settings receiver credentials are not configured");
@@ -97,6 +99,7 @@ export function settingsHandler(
   return async (request: IncomingMessage, response: ServerResponse) => {
     const peer = request.socket.remoteAddress?.replace(/^::ffff:/, "") ?? "";
     const knownPaths = [
+      "/internal/workspace/v1/render",
       "/internal/settings/status",
       "/internal/cache/v1/identity",
       "/internal/settings/apply",
@@ -159,6 +162,17 @@ export function settingsHandler(
     if (!isCurrent()) {
       reply(503, { error: "receiver_restart_required" });
       request.resume();
+      return;
+    }
+    if (
+      renderer &&
+      identity &&
+      request.url === "/internal/workspace/v1/render" &&
+      ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"].includes(
+        request.method ?? "",
+      )
+    ) {
+      await renderWorkspace(request, response, identity, token, renderer);
       return;
     }
     if (

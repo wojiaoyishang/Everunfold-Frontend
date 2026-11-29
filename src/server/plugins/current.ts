@@ -53,9 +53,7 @@ export const readRuntimeCatalog = cache(
       config.settings.sourceEpoch,
     );
     const managed = Boolean(
-      local ||
-      applied.policy?.plugins ||
-      (config.settings.sourceEpoch && !applied.policy),
+      local || applied.policy?.plugins || config.settings.sourceEpoch,
     );
     const disabled = installed.packages
       .map(({ manifest }) => manifest.id)

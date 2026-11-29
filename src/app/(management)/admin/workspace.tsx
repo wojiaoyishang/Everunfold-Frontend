@@ -1,5 +1,8 @@
 "use client";
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { AdminView } from "@/core/plugins/runtime/admin-view";
+import { WorkspaceSurface } from "@/themes/argon/admin/layout/remote-workspace";
+import { WorkspaceBridge } from "@/core/admin/workspace-bridge";
 import { ManagedNodeProvider } from "@/core/admin/managed-node";
 import { useAdminAccess } from "@/core/admin/use-admin-access";
 import {
@@ -26,17 +29,46 @@ import { pageInjectionPluginId } from "@/core/page-injections/matching";
 export function AdminWorkspace({
   baseUrl,
   localNode,
+  publicSite,
   initialBrand,
+  parent,
   seo,
   children,
 }: {
   baseUrl: string;
   localNode: string;
+  publicSite?: string;
   initialBrand: AdminSiteBrand | null;
+  parent: string | null;
   seo: AdminSeo;
   children: ReactNode;
 }) {
-  const access = useAdminAccess(baseUrl);
+  const access = useAdminAccess(baseUrl, !!parent);
+  const recheck = access.recheck;
+  useEffect(() => {
+    if (!parent) return;
+    const listen = (event: MessageEvent) => {
+      if (
+        event.origin === parent &&
+        event.source === window.parent &&
+        event.data?.type === "everunfold:workspace-renew"
+      )
+        void recheck(true);
+    };
+    window.addEventListener("message", listen);
+    return () => window.removeEventListener("message", listen);
+  }, [parent, recheck]);
+  useEffect(() => {
+    if (parent && access.unavailable)
+      window.parent.postMessage(
+        {
+          type: "everunfold:workspace-connection",
+          node: localNode,
+          online: false,
+        },
+        parent,
+      );
+  }, [parent, localNode, access.unavailable]);
   const [confirmedBrand, setConfirmedBrand] = useState<AdminSiteBrand | null>(
     null,
   );
@@ -69,6 +101,8 @@ export function AdminWorkspace({
       <ConfirmedWorkspace
         key={storageKey}
         localNode={localNode}
+        publicSite={publicSite}
+        parent={parent}
         storageKey={storageKey}
         baseUrl={baseUrl}
         csrfToken={access.csrfToken}
@@ -86,16 +120,20 @@ export function AdminWorkspace({
 function ConfirmedWorkspace({
   baseUrl,
   localNode,
+  publicSite,
   csrfToken,
   storageKey,
+  parent,
   user,
   siteBrand,
   onSignOut,
   children,
 }: {
   storageKey: string;
+  parent: string | null;
   baseUrl: string;
   localNode: string;
+  publicSite?: string;
   csrfToken: string;
   user: AuthUser;
   siteBrand: AdminSiteBrand | null;
@@ -108,21 +146,41 @@ function ConfirmedWorkspace({
       <AdminAccountContext value={user}>
         <ManagedNodeProvider
           local={localNode}
+          parentOrigin={parent}
           storageKey={storageKey}
           preferences={preferences}
         >
-          <AdminPluginRuntimeProvider>
-            <AdminShell
-              user={user}
-              siteBrand={siteBrand}
-              preferences={preferences}
-              onPreferencesChange={update}
-              onSignOut={onSignOut}
-            >
-              {children}
-              <WorkspacePageInjections />
-            </AdminShell>
-          </AdminPluginRuntimeProvider>
+          <WorkspaceSurface onSignOut={onSignOut} preferences={preferences}>
+            {parent && <WorkspaceBridge parent={parent} node={localNode} />}
+            <AdminPluginRuntimeProvider>
+              <AdminView slot="layout">
+                <AdminShell
+                  user={user}
+                  parentOrigin={parent}
+                  publicSite={publicSite}
+                  siteBrand={siteBrand}
+                  preferences={preferences}
+                  onPreferencesChange={update}
+                  onSignOut={
+                    parent
+                      ? async () => {
+                          window.parent.postMessage(
+                            {
+                              type: "everunfold:workspace-signout",
+                              node: localNode,
+                            },
+                            parent,
+                          );
+                        }
+                      : onSignOut
+                  }
+                >
+                  <AdminView slot="editor">{children}</AdminView>
+                  <WorkspacePageInjections />
+                </AdminShell>
+              </AdminView>
+            </AdminPluginRuntimeProvider>
+          </WorkspaceSurface>
         </ManagedNodeProvider>
       </AdminAccountContext>
     </AdminRequestContext>

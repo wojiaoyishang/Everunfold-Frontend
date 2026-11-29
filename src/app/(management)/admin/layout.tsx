@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import {
   readBrowserBackendBaseUrl,
   readPageConfiguration,
+  readWorkspaceContext,
 } from "@/core/config/server";
 import { readAppliedSiteBrand } from "@/server/settings/current";
 import { readAdminSeo } from "@/server/settings/seo";
@@ -17,15 +18,19 @@ export default async function AdminLayout({
 }: {
   children: ReactNode;
 }) {
-  const [baseUrl, initialBrand, seo] = await Promise.all([
+  const [baseUrl, initialBrand, seo, workspace] = await Promise.all([
     readBrowserBackendBaseUrl(),
     readAppliedSiteBrand(),
     readAdminSeo(),
+    readWorkspaceContext(),
   ]);
+  const config = readPageConfiguration();
   return (
     <AdminWorkspace
-      localNode={readPageConfiguration().frontendNodeId}
+      localNode={config.frontendNodeId}
+      publicSite={config.publicSiteUrl}
       baseUrl={baseUrl}
+      parent={workspace?.parent ?? null}
       initialBrand={initialBrand}
       seo={seo}
     >

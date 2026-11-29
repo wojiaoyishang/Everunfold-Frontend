@@ -3,6 +3,7 @@ import { AdminLoadingState } from "@/themes/argon/admin/components/loading-state
 
 import { useEffect, useEffectEvent, useId, useState } from "react";
 import { useAdminAccount, useAdminRequest } from "@/core/admin/account-context";
+import { useManagedNode } from "@/core/admin/managed-node";
 import { useAccountAction } from "@/core/accounts/use-action";
 import { copyText } from "@/core/browser/clipboard";
 import {
@@ -267,10 +268,30 @@ function MaintenanceData() {
 
 export function MaintenanceSections() {
   const { role } = useAdminAccount();
+  const parent = useManagedNode()?.parentOrigin;
   return (
     <>
       <MaintenanceHealthSection />
-      {role === "admin" && <MaintenanceData />}
+      {role === "admin" &&
+        (parent ? (
+          <SettingsSection
+            id="maintenance-data"
+            title="数据维护"
+            group="站点维护"
+          >
+            <RouteLink
+              className="admin-button"
+              href={parent + "/admin/settings/nodes#maintenance-export"}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <Icon name="external" />
+              <UiText text="在入口站点管理数据导入导出" />
+            </RouteLink>
+          </SettingsSection>
+        ) : (
+          <MaintenanceData />
+        ))}
     </>
   );
 }

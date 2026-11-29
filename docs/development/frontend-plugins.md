@@ -64,7 +64,7 @@ export default definePlugin({
 
 ## 注册服务端 HTTP 路由
 
-插件可在目录中加入 `server.ts`。在节点 TOML 的 `[plugins].server_enabled` 或部署 YAML 的 `application.plugins.server_enabled` 列出要启用的插件 ID，然后启动前端 Node。此列表默认空，由节点运维控制。包内共享声明仍走 `plugin.ts`，服务端代码由独立的 Node 入口提供。
+插件可在目录中加入 `server.ts`。在节点 TOML 的 `[plugins].server_enabled` 或部署 YAML 的 `application.plugins.server_enabled` 列出允许运行服务端入口的插件 ID。此列表默认为空。管理员在插件管理中独立启停每个节点的插件，worker 按部署授权及本节点启用状态加载服务。包内共享声明仍走 `plugin.ts`，服务端代码由独立的 Node 入口提供。
 
 服务端插件可以通过 `readNodePolicy()` 读取本节点已应用的非敏感策略。节点策略被清理且尚未恢复时，该调用拒绝读取。
 

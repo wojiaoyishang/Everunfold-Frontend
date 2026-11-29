@@ -4,7 +4,7 @@ export async function readFrontendIdentity(
 ): Promise<{ node_id: string }> {
   const response = await fetch("/__plugins/node-identity", {
     cache: "no-store",
-    credentials: "omit",
+    credentials: "same-origin",
     signal,
   });
   if (!response.ok) throw new Error("无法读取前端标识");

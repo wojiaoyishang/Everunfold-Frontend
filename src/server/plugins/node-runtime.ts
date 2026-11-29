@@ -1,6 +1,5 @@
 import path from "node:path";
 import type { FrontendConfiguration } from "@/core/config/schema";
-import { pluginEnabled } from "@/core/settings/plugin-activation";
 import type { CachePolicy, PublicSettings } from "@/core/contracts/settings";
 import { effectivePluginOptions } from "@/core/plugins/runtime/catalog-scope";
 import { FileSettingsStore } from "../settings/store";
@@ -75,31 +74,18 @@ export async function nodePluginRuntime(
     const options = policy
       ? effectivePluginOptions(packages, policy, site?.cdn)
       : undefined;
-    let enabled: string[] = [];
-    let services: readonly string[] = [];
-    if (policy) {
-      enabled = policy.enabled ?? [];
-      services = policy.services ?? [];
-    } else if (item && site) {
-      enabled = packages
-        .filter(({ manifest }) => pluginEnabled(site.extensions, manifest.id))
-        .map(({ manifest }) => manifest.id);
-      services = config.plugins.serverEnabled;
-    } else if (!store) {
-      services = config.plugins.serverEnabled;
-    }
-    const wanted = new Set([...enabled, ...services]);
-    for (const id of wanted) {
-      const pkg = packages.find((p) => p.manifest.id === id);
-      if (!pkg || errors.some((e) => e.directory === pkg.manifest.directory)) {
-        announce("package_unavailable");
-        return;
-      }
-    }
-    if (services.some((id) => !config.plugins.serverEnabled.includes(id))) {
-      announce("deployment_required");
-      return;
-    }
+    const available = new Set(
+      packages
+        .filter(
+          (p) => !errors.some((e) => e.directory === p.manifest.directory),
+        )
+        .map((p) => p.manifest.id),
+    );
+    const enabled = (policy?.enabled ?? []).filter((id) => available.has(id));
+    const services = (policy?.services ?? []).filter(
+      (id) => enabled.includes(id) && config.plugins.serverEnabled.includes(id),
+    );
+    const wanted = new Set(enabled);
     const builds = packages
       .filter((p) => services.includes(p.manifest.id))
       .map((p) => [p.manifest.id, p.manifest.build, options?.[p.manifest.id]]);
@@ -125,7 +111,7 @@ export async function nodePluginRuntime(
         node,
         epoch,
         revision,
-        policy: { ...policy, options },
+        policy: { ...policy, enabled, services, options },
       });
     announce();
   }

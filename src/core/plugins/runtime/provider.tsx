@@ -5,10 +5,7 @@ import * as jsx from "react/jsx-runtime";
 import * as jsxDev from "react/jsx-dev-runtime";
 import * as client from "@/sdk/client";
 import { SDK_RUNTIME_KEY, SDK_CLIENT_EXPORTS } from "@/sdk/protocol";
-import { readNodeWorkspace } from "@/core/contracts/settings";
-import { useManagedNode } from "@/core/admin/managed-node";
-import { useAdminRequest } from "@/core/admin/account-context";
-import { managedCatalog } from "./managed-catalog";
+import { useActiveBackendPlugins } from "./backend-activation";
 import type { FrontendPlugin } from "../types";
 import type {
   RegisteredPluginAdminPage,
@@ -95,12 +92,7 @@ async function stylesheet(plugin: PublicPluginPackage, signal: AbortSignal) {
   });
 }
 
-function usePackageRuntime(
-  initial: RuntimeCatalog | null,
-  surface?: "admin",
-  node?: string,
-  baseUrl?: string,
-) {
+function usePackageRuntime(initial: RuntimeCatalog | null, surface?: "admin") {
   const [value, setValue] = React.useState<{
     catalog: RuntimeCatalog | null;
     components: RuntimeComponents;
@@ -285,32 +277,6 @@ function usePackageRuntime(
       const components = new Map(
         [...next].map(([id, item]) => [id, item.components]),
       );
-      const remotePages: RegisteredPluginAdminPage[] = [];
-      const remoteGroups: RegisteredPluginAdminMenuGroup[] = [];
-      for (const item of catalog.remotePages ?? []) {
-        for (const group of item.workspace?.groups ?? []) {
-          remoteGroups.push({
-            id: group.id,
-            label: group.label,
-            parent: group.parent || undefined,
-            order: group.order,
-            pluginId: item.id,
-          });
-        }
-        for (const page of item.workspace?.pages ?? []) {
-          remotePages.push({
-            id: page.id,
-            label: page.label,
-            permission: page.permission,
-            pluginId: item.id,
-            component: "",
-            menu:
-              page.menu === false
-                ? false
-                : { group: page.group || undefined, order: page.order },
-          });
-        }
-      }
       setValue({
         catalog,
         components,
@@ -319,13 +285,11 @@ function usePackageRuntime(
         workspaceCards: [...next.values()].flatMap((item) =>
           item.workspaceCards.filter((card) => item.components[card.component]),
         ),
-        adminPages: remotePages.concat(
-          [...next.values()].flatMap((item) =>
-            item.adminPages.filter((page) => item.components[page.component]),
-          ),
+        adminPages: [...next.values()].flatMap((item) =>
+          item.adminPages.filter((page) => item.components[page.component]),
         ),
-        adminMenuGroups: remoteGroups.concat(
-          [...next.values()].flatMap((item) => item.adminMenuGroups),
+        adminMenuGroups: [...next.values()].flatMap(
+          (item) => item.adminMenuGroups,
         ),
       });
       setUpdatePending(false);
@@ -355,28 +319,14 @@ function usePackageRuntime(
                 surface ? "/__plugins/admin/catalog" : "/__plugins/catalog",
                 {
                   cache: "no-store",
-                  credentials: "omit",
+                  credentials: "same-origin",
                   signal: controller.signal,
                 },
               ).then(async (response) => {
                 if (!response.ok) throw new Error("插件目录暂不可用");
                 return response.json();
               });
-        if (catalog && node && baseUrl !== undefined) {
-          const [workspace, bundled] = await Promise.all([
-            readNodeWorkspace(baseUrl, node, { signal: controller.signal }),
-            fetch("/__plugins/admin/workspace-packages", {
-              signal: controller.signal,
-              credentials: "omit",
-              cache: "no-store",
-            }).then(async (r) =>
-              r.ok ? ((await r.json()) as PublicPluginPackage[]) : [],
-            ),
-          ]);
-          if (workspace.data.node_id !== node) throw new Error("节点身份不符");
-          if (!stopped)
-            await apply(managedCatalog(catalog, bundled, workspace.data));
-        } else if (catalog && !stopped) await apply(catalog);
+        if (catalog && !stopped) await apply(catalog);
       } catch {
         if (!stopped) {
           setError("插件更新暂未完成，当前内容已保留。");
@@ -389,7 +339,7 @@ function usePackageRuntime(
     let timer: ReturnType<typeof setTimeout>;
     const development =
       initial?.development ?? process.env.NODE_ENV !== "production";
-    const pollDelay = surface && node ? 10_000 : development ? 15_000 : 60_000;
+    const pollDelay = surface ? 10_000 : development ? 15_000 : 60_000;
     const cycle = async () => {
       if (development || document.visibilityState !== "hidden") await poll();
       if (!stopped) timer = setTimeout(cycle, pollDelay);
@@ -409,7 +359,7 @@ function usePackageRuntime(
       for (const item of loaded.values()) item.dispose();
       if (surface) for (const link of styleNodes()) link.remove();
     };
-  }, [surface, node, baseUrl]);
+  }, [surface]);
   const diagnostics = value.catalog?.development
     ? [
         ...value.catalog.errors.map(
@@ -465,18 +415,13 @@ export function AdminPluginRuntimeProvider({
 }: {
   children: React.ReactNode;
 }) {
-  const managed = useManagedNode();
-  const { baseUrl } = useAdminRequest();
+  const backendPlugins = useActiveBackendPlugins();
   const { value, updatePending, diagnostics, setDismissed } = usePackageRuntime(
     null,
     "admin",
-    managed && managed.selected !== managed.local
-      ? managed.selected
-      : undefined,
-    baseUrl,
   );
   return (
-    <AdminPluginRuntimeContext.Provider value={value}>
+    <AdminPluginRuntimeContext.Provider value={{ ...value, backendPlugins }}>
       {children}
       {updatePending && (
         <aside className={styles.error} role="status">

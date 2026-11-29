@@ -12,7 +12,7 @@ export function NodeSwitcher() {
   const context = useManagedNode(),
     user = useAdminAccount(),
     t = useT();
-  if (!context || !can(user, "settings:read")) return null;
+  if (!context || context.pinned || !can(user, "settings:read")) return null;
   const { selected, select, local, nodes, error } = context;
   const entries: { value: string; label: string; node?: NodePresence }[] =
     nodes.map((n) => ({ value: n.node_id, label: n.node_id, node: n }));

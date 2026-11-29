@@ -16,7 +16,6 @@ import { Icon } from "@/themes/argon/components/icon";
 import { Switch } from "@/themes/argon/components/ui/switch";
 import { Select } from "@/themes/argon/components/ui/select";
 import { useToast } from "@/themes/argon/components/ui/toast/toast-provider";
-import { RouteLink } from "@/themes/argon/components/ui/route-link";
 import { useNodeSwitchGuard } from "@/core/admin/node-switch-guard";
 import { useAdminRequest } from "@/core/admin/account-context";
 import {
@@ -313,20 +312,6 @@ function SenderEditor({ initial }: { initial: Settings }) {
         void save();
       }}
     >
-      {!saved.sender_enabled && (
-        <div
-          className={`admin-settings-message ${styles.notice}`}
-          role="status"
-        >
-          <UiText text="在插件管理启用「媒体镜像发送」后开始投递。" />
-          <RouteLink
-            href="/admin/settings/plugins"
-            className="admin-settings-link"
-          >
-            <UiText text="插件管理" />
-          </RouteLink>
-        </div>
-      )}
       {saved.source === "deployment" && (
         <p className="admin-settings-hint">
           <UiText text="当前沿用部署 YAML。保存后以后台设置为准。" />

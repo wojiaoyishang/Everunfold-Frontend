@@ -116,7 +116,7 @@ test("admin navigation separates primary content, tools, appearance and system s
     "core.settings.system",
     "core.settings.runtime",
     "core.settings.real-ip",
-    "core.settings.media-mirror-sender",
+    "core.settings.media-mirror",
     "core.settings.api-keys",
     "core.settings.nodes",
   ]);

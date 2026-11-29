@@ -1,4 +1,8 @@
 import "server-only";
+import {
+  verifiedWorkspace,
+  workspaceHeader,
+} from "@/server/settings/workspace-render";
 
 import fs from "node:fs";
 import path from "node:path";
@@ -68,7 +72,22 @@ export function readConfiguration() {
 
 export const readPageConfiguration = cache(readConfiguration);
 
+export const readWorkspaceContext = cache(async () => {
+  const marker = (await headers()).get(workspaceHeader);
+  if (!marker) return null;
+  const config = readPageConfiguration();
+  return verifiedWorkspace(
+    marker,
+    configurationEnvironment(config)[
+      config.backend.fastapiToNextjsTokenEnv ?? ""
+    ] ?? "",
+    config.frontendNodeId,
+  );
+});
+
 export const readBrowserBackendBaseUrl = cache(async () => {
+  const workspace = await readWorkspaceContext();
+  if (workspace) return workspace.origin;
   const request = await headers();
   return browserBackendBaseUrl(
     readPageConfiguration(),
