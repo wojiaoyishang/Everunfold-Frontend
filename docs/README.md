@@ -1,5 +1,7 @@
 # Everunfold 文档入口
 
+[前端优化 Todo](handoff/optimization-todo.md)：插件失败隔离、作者工具、共享设置组件和编辑器拆分的源码依据与验收条件。
+
 [节点后台工作区](decisions/0196-node-admin-gateway.md)说明如何通过既有内网配对切换节点后台。
 
 [跨前端节点管理插件](development/node-plugin-management.md)说明节点选择、逐节点设置和 worker 重载。[ADR 0194](decisions/0194-node-plugin-management.md)
