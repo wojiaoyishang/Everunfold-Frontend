@@ -23,6 +23,7 @@ export function NodeSwitcher() {
   return (
     <Select
       className={styles.switcher}
+      id="admin-managed-node"
       name="managed-node"
       label={t("管理节点") + " · " + selected}
       value={selected}

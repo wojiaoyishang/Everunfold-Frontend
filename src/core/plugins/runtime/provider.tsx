@@ -476,6 +476,11 @@ export function AdminPluginRuntimeProvider({
       : undefined,
     baseUrl,
   );
+  const selected = managed?.selected;
+  const workspaceReady = managed?.workspaceReady;
+  React.useLayoutEffect(() => {
+    if (selected && !value.loading) workspaceReady?.(selected);
+  }, [selected, value.loading, workspaceReady]);
   if (value.loading)
     return (
       <AdminLoadingState

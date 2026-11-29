@@ -73,15 +73,8 @@
 .scopeSummary {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   flex-wrap: wrap;
-  gap: 0.65rem 1rem;
-}
-.scopeSummary > div {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.65rem;
+  gap: 0.4rem 0.85rem;
 }
 .row {
   width: 100%;
@@ -265,8 +258,7 @@
   gap: 4px;
   margin-bottom: 16px;
 }
-.tabs button,
-.expand {
+.tabs button {
   background: transparent;
   border: 0;
   border-radius: 6px;
@@ -278,8 +270,7 @@
     background 0.18s,
     color 0.18s;
 }
-.tabs button:hover,
-.expand:hover {
+.tabs button:hover {
   background: var(--admin-subtle);
 }
 .tabs button[aria-pressed="true"] {
@@ -288,15 +279,13 @@
 }
 .cardHeader,
 .cardTitle,
-.nodeRow,
-.expand {
+.nodeRow {
   display: flex;
   align-items: center;
   gap: 12px;
 }
 .cardHeader,
-.nodeRow,
-.expand {
+.nodeRow {
   justify-content: space-between;
 }
 .cardTitle {
@@ -306,10 +295,64 @@
 .cardTitle strong {
   font-size: 1.05rem;
 }
-.nodeRow {
-  padding: 12px 14px;
+.cardActions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+.cardActions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-block-size: max(32px, var(--admin-touch-target));
+  padding-inline: 12px;
+  border: 0;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 0.93rem;
+  cursor: pointer;
+  transition:
+    background-color 150ms,
+    color 150ms;
+}
+.detailButton {
+  background: transparent;
+  color: var(--admin-muted);
+}
+.detailButton:hover {
   background: var(--admin-subtle);
+  color: var(--admin-text);
+}
+.cardActions .scopeButton {
+  background: var(--admin-accent-soft);
+  color: var(--admin-accent);
+  font-weight: 550;
+}
+.scopeButton:hover,
+.scopeButton[aria-expanded="true"] {
+  background: color-mix(in srgb, var(--admin-accent) 15%, var(--admin-canvas));
+}
+.scopeButton :global(.icon) {
+  width: 14px;
+  height: 14px;
+  transform: rotate(90deg);
+  transition: transform 160ms ease;
+}
+.scopeButton[aria-expanded="true"] :global(.icon) {
+  transform: rotate(-90deg);
+}
+.nodes {
+  border: 1px solid var(--admin-border);
   border-radius: 8px;
+  padding-inline: clamp(12px, 2vw, 20px);
+}
+.nodeRow {
+  padding-block: 12px;
+}
+.nodeRow + .nodeRow {
+  border-block-start: 1px solid var(--admin-border);
 }
 .nodeRow strong,
 .nodeRow small {
@@ -317,18 +360,6 @@
 }
 .nodeRow small {
   margin-top: 3px;
-}
-.nodes {
-  display: grid;
-  gap: 6px;
-}
-.expand {
-  text-align: start;
-  color: var(--accent);
-  background: var(--admin-subtle);
-}
-.expand[aria-expanded="true"] svg {
-  transform: rotate(180deg);
 }
 .row > button {
   justify-self: start;
@@ -338,7 +369,11 @@
     flex-wrap: wrap;
   }
   .cardHeader {
+    flex-wrap: wrap;
     align-items: flex-start;
+  }
+  .cardActions {
+    margin-inline-start: auto;
   }
   .cardHeader .summary {
     min-width: 0;

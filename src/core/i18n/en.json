@@ -27,7 +27,7 @@
   "放弃修改并切换": "Discard changes and switch",
   "当前页面有未保存的修改。切换后会在目标节点重新打开此页面。": "This page has unsaved changes. Switching reopens it for the selected node.",
   "正在打开管理节点…": "Opening the management node…",
-  "管理启用范围": "Manage activation",
+  "启用范围": "Activation scope",
   "收起启用范围": "Hide activation details",
   "全站默认值": "Site defaults",
   "每个节点可单独覆盖前端资源前缀。": "Each node can override its frontend asset prefixes.",

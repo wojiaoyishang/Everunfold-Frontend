@@ -130,48 +130,46 @@ export function PluginNodeCard({
             <small>{plugin.description || plugin.id}</small>
           </div>
         </div>
-        <Button
-          className="admin-button"
-          aria-label={"查看详情 · " + plugin.title}
-          onClick={() => detail(plugin)}
-        >
-          <Icon name="eye" />
-          <UiText text="详情" />
-        </Button>
+        <div className={styles.cardActions}>
+          <Button
+            className={styles.detailButton}
+            aria-label={t("查看详情") + " · " + plugin.title}
+            onClick={() => detail(plugin)}
+          >
+            <UiText text="详情" />
+          </Button>
+          <Button
+            className={styles.scopeButton}
+            aria-expanded={expanded}
+            aria-controls={expanded ? panel : undefined}
+            aria-label={t("启用范围") + " · " + plugin.title}
+            onClick={() => setExpanded((value) => !value)}
+          >
+            <UiText text="启用范围" />
+            <Icon name="chevron" />
+          </Button>
+        </div>
       </div>
       <div className={styles.scopeSummary}>
-        <div>
-          {backend && (
-            <small>
-              {t("后端全站")} · {t(global ? "已启用" : "未启用")}
-            </small>
-          )}
-          {front.length > 0 && (
-            <NodeStatusDots
-              summary={t("{enabled} 个已启用 / {total} 个前端", {
-                enabled: summary.filter((s) => s.active).length,
-                total: summary.length,
-              })}
-              items={summary.map((s) => ({
-                id: s.node,
-                label: s.text,
-                detail: s.detail,
-                tone: s.tone,
-              }))}
-            />
-          )}
-        </div>
-        <Button
-          type="button"
-          className="admin-button"
-          aria-expanded={expanded}
-          aria-controls={panel}
-          onClick={() => setExpanded((v) => !v)}
-        >
-          <Icon name="settings" />
-          <UiText text="管理启用范围" />
-          <Icon name="chevron" />
-        </Button>
+        {backend && (
+          <small>
+            {t("后端全站")} · {t(global ? "已启用" : "未启用")}
+          </small>
+        )}
+        {front.length > 0 && (
+          <NodeStatusDots
+            summary={t("{enabled} 个已启用 / {total} 个前端", {
+              enabled: summary.filter((s) => s.active).length,
+              total: summary.length,
+            })}
+            items={summary.map((s) => ({
+              id: s.node,
+              label: s.text,
+              detail: s.detail,
+              tone: s.tone,
+            }))}
+          />
+        )}
       </div>
       {expanded && (
         <div className={styles.nodes} id={panel}>
@@ -202,118 +200,109 @@ export function PluginNodeCard({
               />
             </div>
           )}
-          {front.length > 0 && (
-            <>
-              <div className={styles.nodes}>
-                {nodes.flatMap((n) =>
-                  front.map((p) => {
-                    const s = nodePluginState(n, p.id),
-                      presence = management?.nodes.find(
-                        (v) => v.node_id === n.node_id,
-                      );
-                    const online =
-                      presence?.state === "online" && !management?.error;
-                    const upgrade = !!n.policy && !!n.inventory?.management;
-                    const allowed =
-                      !s.pkg?.server_entry ||
-                      !!n.inventory?.management?.server_allowed.includes(p.id);
-                    return (
-                      <div className={styles.nodeRow} key={n.node_id + p.id}>
-                        <div>
-                          <strong>
-                            {n.node_id}
-                            {front.length > 1 ? " · " + p.title : ""}
-                          </strong>
-                          <small>
-                            {t(s.status)}
-                            {s.pkg && s.total
-                              ? " · " + s.done + "/" + s.total + " worker"
-                              : ""}
-                            {s.pkg ? " · v" + s.pkg.version : ""}
-                            {s.status === "部分启用"
-                              ? s.service
-                                ? " · " + t("接收服务运行中")
-                                : " · " + t("界面运行中")
-                              : ""}
-                            {s.pkg && !allowed ? " · " + t("需要部署授权") : ""}
-                            {!online && n.reported_at
-                              ? " · " +
-                                t("最近上报") +
-                                " " +
-                                new Date(n.reported_at).toLocaleString()
-                              : ""}
-                          </small>
-                        </div>
-                        <div className={styles.rowActions}>
-                          {nodePluginFields(
-                            s.pkg?.management,
-                            n.policy?.enabled,
-                          ).length > 0 ||
-                          (s.pkg?.management?.panel_html &&
-                            !s.pkg.management.fields?.length) ? (
-                            <Button
-                              className="admin-button"
-                              disabled={!mutable || !upgrade}
-                              onClick={() => configure(n, s.pkg!)}
-                            >
-                              <Icon name="settings" />
-                              <UiText text={online ? "配置" : "查看最近配置"} />
-                            </Button>
-                          ) : null}
-                          {s.status === "部分启用" && allowed && s.pkg && (
-                            <Button
-                              className="admin-button"
-                              disabled={!mutable || !online}
-                              onClick={() =>
-                                s.pkg &&
-                                void change.prepare(p.title, true, {
-                                  node: n,
-                                  packages: [s.pkg],
-                                })
-                              }
-                            >
-                              <UiText text="完成启用" />
-                            </Button>
-                          )}
-                          {(n.delivery_error ||
-                            s.status === "重载失败" ||
-                            s.status === "等待策略恢复") && (
-                            <Button
-                              className="admin-button"
-                              disabled={!mutable || !online}
-                              onClick={() => retry(n.node_id)}
-                            >
-                              <UiText text="重试" />
-                            </Button>
-                          )}
-                          {s.pkg && (
-                            <Switch
-                              aria-label={p.title + " · " + n.node_id}
-                              checked={s.desired || s.service}
-                              disabled={
-                                !mutable ||
-                                !online ||
-                                !s.pkg ||
-                                !n.enabled ||
-                                !upgrade ||
-                                (!allowed && !s.desired && !s.service)
-                              }
-                              onCheckedChange={(v) =>
-                                s.pkg &&
-                                void change.prepare(p.title, v, {
-                                  node: n,
-                                  packages: [s.pkg],
-                                })
-                              }
-                            />
-                          )}
-                        </div>
-                      </div>
-                    );
-                  }),
-                )}
-              </div>
-            </>
+          {nodes.flatMap((n) =>
+            front.map((p) => {
+              const s = nodePluginState(n, p.id),
+                presence = management?.nodes.find(
+                  (v) => v.node_id === n.node_id,
+                );
+              const online = presence?.state === "online" && !management?.error;
+              const upgrade = !!n.policy && !!n.inventory?.management;
+              const allowed =
+                !s.pkg?.server_entry ||
+                !!n.inventory?.management?.server_allowed.includes(p.id);
+              return (
+                <div className={styles.nodeRow} key={n.node_id + p.id}>
+                  <div>
+                    <strong>
+                      {n.node_id}
+                      {front.length > 1 ? " · " + p.title : ""}
+                    </strong>
+                    <small>
+                      {t(s.status)}
+                      {s.pkg && s.total
+                        ? " · " + s.done + "/" + s.total + " worker"
+                        : ""}
+                      {s.pkg ? " · v" + s.pkg.version : ""}
+                      {s.status === "部分启用"
+                        ? s.service
+                          ? " · " + t("接收服务运行中")
+                          : " · " + t("界面运行中")
+                        : ""}
+                      {s.pkg && !allowed ? " · " + t("需要部署授权") : ""}
+                      {!online && n.reported_at
+                        ? " · " +
+                          t("最近上报") +
+                          " " +
+                          new Date(n.reported_at).toLocaleString()
+                        : ""}
+                    </small>
+                  </div>
+                  <div className={styles.rowActions}>
+                    {nodePluginFields(s.pkg?.management, n.policy?.enabled)
+                      .length > 0 ||
+                    (s.pkg?.management?.panel_html &&
+                      !s.pkg.management.fields?.length) ? (
+                      <Button
+                        className="admin-button"
+                        disabled={!mutable || !upgrade}
+                        onClick={() => configure(n, s.pkg!)}
+                      >
+                        <Icon name="settings" />
+                        <UiText text={online ? "配置" : "查看最近配置"} />
+                      </Button>
+                    ) : null}
+                    {s.status === "部分启用" && allowed && s.pkg && (
+                      <Button
+                        className="admin-button"
+                        disabled={!mutable || !online}
+                        onClick={() =>
+                          s.pkg &&
+                          void change.prepare(p.title, true, {
+                            node: n,
+                            packages: [s.pkg],
+                          })
+                        }
+                      >
+                        <UiText text="完成启用" />
+                      </Button>
+                    )}
+                    {(n.delivery_error ||
+                      s.status === "重载失败" ||
+                      s.status === "等待策略恢复") && (
+                      <Button
+                        className="admin-button"
+                        disabled={!mutable || !online}
+                        onClick={() => retry(n.node_id)}
+                      >
+                        <UiText text="重试" />
+                      </Button>
+                    )}
+                    {s.pkg && (
+                      <Switch
+                        aria-label={p.title + " · " + n.node_id}
+                        checked={s.desired || s.service}
+                        disabled={
+                          !mutable ||
+                          !online ||
+                          !s.pkg ||
+                          !n.enabled ||
+                          !upgrade ||
+                          (!allowed && !s.desired && !s.service)
+                        }
+                        onCheckedChange={(v) =>
+                          s.pkg &&
+                          void change.prepare(p.title, v, {
+                            node: n,
+                            packages: [s.pkg],
+                          })
+                        }
+                      />
+                    )}
+                  </div>
+                </div>
+              );
+            }),
           )}
         </div>
       )}

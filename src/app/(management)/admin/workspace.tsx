@@ -106,7 +106,11 @@ function ConfirmedWorkspace({
   return (
     <AdminRequestContext value={{ baseUrl, csrfToken }}>
       <AdminAccountContext value={user}>
-        <ManagedNodeProvider local={localNode} storageKey={storageKey}>
+        <ManagedNodeProvider
+          local={localNode}
+          storageKey={storageKey}
+          preferences={preferences}
+        >
           <AdminPluginRuntimeProvider>
             <AdminShell
               user={user}
