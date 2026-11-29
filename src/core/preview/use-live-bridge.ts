@@ -17,6 +17,8 @@ import { checkedPreviewPage } from "@/core/pages/preview-validation";
 import { checkedLiveContent } from "./content";
 import {
   previewNavigation,
+  previewPeer,
+  previewTransport,
   previewStamp,
   samePreview,
   type PreviewStamp,
@@ -63,6 +65,11 @@ export function useLiveBridge({
   const publishPopup = useCallback(() => {
     const target = popup.current;
     if (!target || target.window.closed || !latest.current) return;
+    const send = previewTransport();
+    if (send) {
+      send(target.window, latest.current, target.path);
+      return;
+    }
     try {
       const { origin, pathname, search } = target.window.location;
       if (
@@ -76,7 +83,7 @@ export function useLiveBridge({
   }, []);
   const request = useCallback(
     () =>
-      editor.current?.contentWindow?.postMessage(
+      previewPeer(editor.current?.contentWindow)?.postMessage(
         {
           type: "everunfold:request-preview",
           id,
@@ -97,7 +104,7 @@ export function useLiveBridge({
   }, [request]);
   const loadPreview = useCallback(() => {
     if (latest.current)
-      view.current?.contentWindow?.postMessage(
+      previewPeer(view.current?.contentWindow)?.postMessage(
         latest.current,
         window.location.origin,
       );
@@ -192,7 +199,7 @@ export function useLiveBridge({
         latest.current = message;
         setPending(stamp);
         setStatus("updating");
-        view.current?.contentWindow?.postMessage(
+        previewPeer(view.current?.contentWindow)?.postMessage(
           message,
           window.location.origin,
         );
@@ -276,7 +283,7 @@ export function useLiveBridge({
         ? { media: { ...builder.media, ...change.mediaUrls } }
         : {}),
     });
-    editor.current?.contentWindow?.postMessage(
+    previewPeer(editor.current?.contentWindow)?.postMessage(
       {
         type: "everunfold:builder-change",
         id,

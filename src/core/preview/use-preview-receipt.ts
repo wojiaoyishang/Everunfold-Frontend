@@ -6,7 +6,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { samePreview, type PreviewStamp } from "./bridge";
+import { previewPeer, samePreview, type PreviewStamp } from "./bridge";
 
 /** Acknowledge the current rendered projection after paint, never an older queued revision. */
 export function usePreviewReceipt(id: string) {
@@ -28,7 +28,7 @@ export function usePreviewReceipt(id: string) {
         frames.current.push(
           requestAnimationFrame(() => {
             if (samePreview(current.current, stamp))
-              window.parent.postMessage(
+              previewPeer(window.parent)?.postMessage(
                 {
                   type: "everunfold:preview-applied",
                   id,

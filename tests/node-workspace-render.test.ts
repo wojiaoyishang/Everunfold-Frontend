@@ -11,6 +11,10 @@ import {
 import { workspacePath } from "../src/core/admin/workspace-path";
 
 test("only a local admin page is restored when switching nodes", () => {
+  assert.equal(
+    workspacePath("/admin/media?__ew_frame=temporary&view=list#items"),
+    "/admin/media?view=list#items",
+  );
   for (const path of [
     "/admin",
     "/admin/content/article/new?mode=blocks#title",
@@ -32,8 +36,8 @@ test("only a local admin page is restored when switching nodes", () => {
 test("a paired renderer supplies its own signed identity and never passes administrator or internal credentials to the document", async () => {
   const secret = "fixture".repeat(8);
   const identity = { node_id: "node-b", source_epoch: "epoch" };
-  const origin = "https://b.workspace.test",
-    parent = "https://a.blog.test";
+  const origin = "https://a.blog.test",
+    parent = origin;
   const server = createServer((req, res) => {
     void renderWorkspace(
       req,
@@ -87,6 +91,17 @@ test("a paired renderer supplies its own signed identity and never passes admini
     assert.equal(document.headers.authorization, undefined);
     assert.equal(document.headers["x-everunfold-source-epoch"], undefined);
     assert.equal(document.url, headers["x-everunfold-workspace-path"]);
+    assert.equal(
+      (
+        await fetch(url, {
+          headers: {
+            ...headers,
+            "x-everunfold-workspace-origin": "https://obsolete.test",
+          },
+        })
+      ).status,
+      400,
+    );
     assert.equal(
       (
         await fetch(url, {

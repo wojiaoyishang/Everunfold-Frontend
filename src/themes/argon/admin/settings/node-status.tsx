@@ -27,7 +27,6 @@ import {
   DeploymentSettings,
   type DeploymentSummary,
 } from "./deployment-settings";
-import { WorkspaceDomainSection } from "./workspace-domain";
 import { MaintenanceSections } from "./maintenance";
 import styles from "./cache.module.css";
 
@@ -191,7 +190,6 @@ export function NodeStatusPage({ runtime }: { runtime: DeploymentSummary }) {
         }
       />
       <SiteDeliverySection {...cache.siteDelivery} />
-      {account.role === "admin" && <WorkspaceDomainSection />}
       <SettingsSection
         id="cache-node"
         title="节点缓存"

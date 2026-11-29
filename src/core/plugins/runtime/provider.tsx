@@ -25,8 +25,14 @@ import { isPluginEditingRoute, packageSetChanged } from "./update-policy";
 import styles from "./runtime.module.css";
 import { RegisteredFontsProvider } from "@/core/fonts/provider";
 
-const assetURL = (plugin: PublicPluginPackage, file: string) =>
-  `/__plugins/${plugin.surface === "admin" ? "admin/" : ""}assets/${encodeURIComponent(plugin.directory)}/${encodeURIComponent(file)}`;
+const assetURL = (plugin: PublicPluginPackage, file: string) => {
+  const path = `/__plugins/${plugin.surface === "admin" ? "admin/" : ""}assets/${encodeURIComponent(plugin.directory)}/${encodeURIComponent(file)}`;
+  return typeof window !== "undefined"
+    ? ((window as Window & { __ewAsset?: (v: string) => string }).__ewAsset?.(
+        path,
+      ) ?? path)
+    : path;
+};
 import type { RegisteredWorkspaceCard } from "@/core/workspace/types";
 interface Loaded {
   build: string;

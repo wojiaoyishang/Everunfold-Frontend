@@ -2,6 +2,21 @@ export interface PreviewStamp {
   preview_session: string;
   preview_revision: number;
 }
+type IsolatedSend = (peer: Window, data: unknown, path?: string) => void;
+export function previewTransport() {
+  return (window as Window & { __ewPreview?: IsolatedSend }).__ewPreview;
+}
+/** Opaque frames deliver drafts over their private port, never a wildcard window message. */
+export function previewPeer(peer: Window | null | undefined) {
+  const send = previewTransport();
+  return peer && send
+    ? {
+        postMessage: (data: unknown, origin: string) => {
+          if (origin === window.location.origin) send(peer, data);
+        },
+      }
+    : peer;
+}
 export function previewStamp(value: unknown): PreviewStamp | null {
   if (!value || typeof value !== "object") return null;
   const v = value as Record<string, unknown>;
@@ -54,7 +69,7 @@ export function embeddedEditorSurface(): Element | null {
 }
 export function requestEmbeddedLeave(path: string): boolean {
   if (!isEmbeddedEditor()) return false;
-  window.parent.postMessage(
+  previewPeer(window.parent)?.postMessage(
     {
       type: "everunfold:embedded-leave-request",
       id: window.name.slice("everunfold-live-editor-".length),

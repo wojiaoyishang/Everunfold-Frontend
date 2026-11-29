@@ -71,6 +71,10 @@ try {
     },
   );
   await cp(
+    path.join(projectRoot, "public/workspace-frame.js"),
+    path.join(workspace, "public/workspace-frame.js"),
+  );
+  await cp(
     path.join(projectRoot, "public/favicon.ico"),
     path.join(workspace, "public/favicon.ico"),
   );

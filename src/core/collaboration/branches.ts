@@ -1,6 +1,7 @@
 import { randomUUID } from "@/core/browser/crypto";
 import type { BranchUpload } from "@/core/contracts/collaboration";
 import type { DraftFields } from "@/core/contracts/content-admin";
+import { workspaceStorage } from "@/core/admin/workspace-draft-client";
 
 export type LocalBranch = {
   id: string;
@@ -46,9 +47,12 @@ export function newLocalBranch(
   };
 }
 
-async function database() {
+async function database(namespace: string) {
   return new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open("everunfold-detached-branches-v1", 1);
+    const request = indexedDB.open(
+      "everunfold-detached-branches-v1" + namespace,
+      1,
+    );
     request.onupgradeneeded = () =>
       request.result
         .createObjectStore("branches", { keyPath: "id" })
@@ -59,8 +63,13 @@ async function database() {
   });
 }
 
-export async function writeLocalBranch(branch: LocalBranch) {
-  const db = await database();
+export async function writeLocalBranch(branch: LocalBranch, namespace = "") {
+  const remote = workspaceStorage();
+  if (remote && !namespace) {
+    await remote.request("branch-write", branch.scope, branch);
+    return;
+  }
+  const db = await database(namespace);
   try {
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction("branches", "readwrite");
@@ -79,8 +88,14 @@ export async function writeLocalBranch(branch: LocalBranch) {
   }
 }
 
-export async function listLocalBranches(scope: string): Promise<LocalBranch[]> {
-  const db = await database();
+export async function listLocalBranches(
+  scope: string,
+  namespace = "",
+): Promise<LocalBranch[]> {
+  const remote = workspaceStorage();
+  if (remote && !namespace)
+    return remote.request("branch-list", scope) as Promise<LocalBranch[]>;
+  const db = await database(namespace);
   try {
     return await new Promise((resolve, reject) => {
       const tx = db.transaction("branches", "readonly");
@@ -98,8 +113,17 @@ export async function listLocalBranches(scope: string): Promise<LocalBranch[]> {
   }
 }
 
-export async function deleteLocalBranch(scope: string, id: string) {
-  const db = await database();
+export async function deleteLocalBranch(
+  scope: string,
+  id: string,
+  namespace = "",
+) {
+  const remote = workspaceStorage();
+  if (remote && !namespace) {
+    await remote.request("branch-delete", scope, id);
+    return;
+  }
+  const db = await database(namespace);
   try {
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction("branches", "readwrite");

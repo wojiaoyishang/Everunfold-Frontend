@@ -31,7 +31,7 @@ enabled = false
 session_secret_env = "EVERUNFOLD_FRONTEND_NODES_SESSION_SECRET"
 
 [backend]
-# Next.js 服务端连接后端的目标 URL，与前端自身监听地址独立。
+# Next.js 服务端连接后端的目标 URL；远程后台复用此连接，无需另配域名。
 # 可省略：省略时使用部署已配置的公开 BACKEND_BASE_URL
 # 显式覆盖仅作用于服务端，不替代浏览器的公开 API 地址
 # base_url = "http://127.0.0.1:8001"

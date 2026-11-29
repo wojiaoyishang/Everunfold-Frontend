@@ -2,7 +2,6 @@
 import {
   useEffect,
   useEffectEvent,
-  useId,
   useRef,
   useState,
   type ReactNode,
@@ -13,221 +12,173 @@ import type { AdminPreferences } from "@/core/admin/preferences";
 import { useManagedNode } from "@/core/admin/managed-node";
 import { useNodeSwitchGuard } from "@/core/admin/node-switch-guard";
 import { workspacePath } from "@/core/admin/workspace-path";
-import { RequestError } from "@/core/http/request";
+import { randomUUID } from "@/core/browser/crypto";
+import { workspaceDraftBroker } from "@/core/admin/workspace-drafts";
 import { UiText } from "@/core/i18n/provider";
-import { ConfirmDialog } from "../../components/ui/confirm-dialog";
 import { Button } from "../../components/ui/primitives";
 import { NodeSwitcher } from "./node-switcher";
 import { AdminLoadingState } from "../components/loading-state";
 import styles from "./remote-workspace.module.css";
 
-export function WorkspaceSurface({
-  children,
-  onSignOut,
-  preferences,
-}: {
+type Props = {
   preferences: AdminPreferences;
   children: ReactNode;
   onSignOut: () => Promise<void>;
-}) {
+};
+type Lease = { session: string; assets: string };
+export function WorkspaceSurface(props: Props) {
   const node = useManagedNode();
-  if (!node || node.local === node.selected) return children;
+  if (!node || node.local === node.selected) return props.children;
   return (
-    <RemoteWorkspace
-      key={node.selected}
-      node={node.selected}
-      preferences={preferences}
-      onSignOut={onSignOut}
-    />
+    <RemoteWorkspace key={node.selected} {...props} node={node.selected} />
   );
-}
-
-function submitTicket(
-  target: string,
-  origin: string,
-  ticket: string,
-  path: string,
-) {
-  const form = document.createElement("form");
-  form.method = "POST";
-  form.target = target;
-  form.action = origin + "/__workspace/open";
-  for (const [name, value] of Object.entries({ ticket, path })) {
-    const input = document.createElement("input");
-    Object.assign(input, { type: "hidden", name, value });
-    form.append(input);
-  }
-  form.hidden = true;
-  document.body.append(form);
-  try {
-    form.submit();
-  } finally {
-    form.remove();
-  }
 }
 
 function RemoteWorkspace({
   node,
-  onSignOut,
   preferences,
-}: {
-  preferences: AdminPreferences;
-  node: string;
-  onSignOut: () => Promise<void>;
-}) {
+  onSignOut,
+}: Props & { node: string }) {
   const management = useManagedNode();
   const { baseUrl, csrfToken } = useAdminRequest();
   const account = useAdminAccount();
-  const key = [baseUrl, account.id, node, "workspace-path"].join("/");
+  const key = JSON.stringify([baseUrl, account.id, node]);
+  const [broker] = useState(() => workspaceDraftBroker(key));
+  useEffect(() => () => broker.close(), [broker]);
   const frame = useRef<HTMLIFrameElement>(null);
-  const name = "everunfold-workspace-" + useId().replace(/[^a-zA-Z0-9_-]/g, "");
-  const origin = useRef("");
-  const path = useRef("");
-  const renewal = useRef<HTMLIFrameElement>(null);
+  const lease = useRef<Lease | null>(null);
+  const transport = useRef<MessagePort | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [ready, setReady] = useState(false);
-  const [error, setError] = useState("");
-  const [connected, setConnected] = useState(true);
+  const [offline, setOffline] = useState(false);
+  const [error, setError] = useState(false);
   const [guard, setGuard] = useState({ dirty: false, busy: false });
+  const channel = useRef("");
+  const initial = useRef(management?.switchedPath);
   useNodeSwitchGuard(guard.dirty, guard.busy);
-  const restoreSession = useRef(false);
-  const approvedOrigin = useRef("");
-  const [replacement, setReplacement] = useState("");
-  const allowReplacement = useEffectEvent((next: string) => {
-    if (guard.busy) {
-      setError("工作区域名已变更，请在当前操作结束后重新连接。");
-      return false;
-    }
-    if (guard.dirty && approvedOrigin.current !== next) {
-      setReplacement(next);
-      return false;
-    }
-    return true;
-  });
-  const initialPath = useRef(management?.switchedPath);
-  const actions = useRef(management);
+  const report = useEffectEvent((path: string) => management?.reportPath(path));
+  const select = useEffectEvent((target: string) => management?.select(target));
+  const signOut = useEffectEvent(() => onSignOut());
   useEffect(() => {
-    actions.current = management;
-  }, [management]);
-  const signOut = useRef(onSignOut);
-  useEffect(() => {
-    signOut.current = onSignOut;
-  }, [onSignOut]);
-  useEffect(() => {
+    channel.current ||= randomUUID();
     const controller = new AbortController();
-    let timeout: ReturnType<typeof setTimeout>;
+    const el = frame.current;
+    const post = (data: object) => el?.contentWindow?.postMessage(data, "*");
     const receive = (event: MessageEvent) => {
-      const data = event.data;
       if (
-        event.source !== frame.current?.contentWindow ||
-        event.origin !== origin.current ||
-        !data ||
-        data.node !== node
+        !el?.contentWindow ||
+        event.source !== el.contentWindow ||
+        event.origin !== "null"
       )
         return;
+      const data = event.data;
       if (
-        data.type === "everunfold:workspace-state" &&
-        typeof data.busy === "boolean" &&
-        typeof data.dirty === "boolean"
+        data?.type === "ew:connect" &&
+        data.channel === channel.current &&
+        lease.current
       ) {
-        clearTimeout(timeout);
-        setGuard({ dirty: data.dirty, busy: data.busy });
+        const port = event.ports[0];
+        if (!port) return;
+        if (transport.current) broker.disconnect(transport.current);
+        transport.current = port;
+        broker.connect(port);
+        port.postMessage({
+          type: "ew:lease",
+          channel: channel.current,
+          node,
+          ...lease.current,
+        });
+      } else if (
+        data?.node === node &&
+        data.type === "everunfold:workspace-state"
+      ) {
+        setGuard({ dirty: data.dirty === true, busy: data.busy === true });
         setReady(true);
-        setError("");
-        const nextPath = workspacePath(data.path);
-        if (nextPath) {
-          path.current = nextPath;
-          actions.current?.reportPath(nextPath);
+        setOffline(false);
+        setError(false);
+        const path = workspacePath(data.path);
+        if (path) {
+          report(path);
           try {
-            sessionStorage.setItem(key, path.current);
+            sessionStorage.setItem(key + ":path", path);
           } catch {}
         }
-      } else if (data.type === "everunfold:workspace-connection") {
-        setConnected(data.online === true);
-        if (data.online === true) {
-          restoreSession.current = false;
-          setError("");
-        }
       } else if (
+        data?.node === node &&
+        data.type === "everunfold:workspace-connection"
+      ) {
+        setOffline(data.online !== true);
+      } else if (
+        data?.node === node &&
         data.type === "everunfold:workspace-select" &&
         typeof data.target === "string"
       ) {
-        actions.current?.select(data.target);
-      } else if (data.type === "everunfold:workspace-signout") {
-        void signOut.current();
-      }
+        select(data.target);
+      } else if (
+        data?.node === node &&
+        data.type === "everunfold:workspace-signout"
+      ) {
+        void signOut();
+      } else if (data?.type === "ew:error" && data.channel === channel.current)
+        setError(true);
     };
     window.addEventListener("message", receive);
-    async function open() {
-      try {
-        const { data } = await openNodeWorkspace(baseUrl, node, csrfToken, {
-          signal: controller.signal,
-          timeoutMs: 15000,
-        });
-        if (controller.signal.aborted) return;
-        const gateway = new URL(data.origin);
-        if (
-          gateway.origin !== data.origin ||
-          gateway.origin === location.origin ||
-          !["https:", "http:"].includes(gateway.protocol)
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    void (async () => {
+      const { data } = await openNodeWorkspace(baseUrl, node, csrfToken, {
+        signal: controller.signal,
+      });
+      const result = await fetch("/__workspace/open", {
+        method: "POST",
+        credentials: "omit",
+        headers: { "x-workspace-ticket": data.ticket },
+        signal: controller.signal,
+        redirect: "error",
+      });
+      if (!result.ok) throw new Error();
+      const value: Lease = await result.json();
+      if (
+        ![value.session, value.assets].every(
+          (v) => typeof v === "string" && /^[\w-]{43}$/.test(v),
         )
-          throw new Error();
-        if (origin.current && origin.current !== gateway.origin) {
-          if (!allowReplacement(gateway.origin)) return;
-          restoreSession.current = false;
-          setReady(false);
-          setConnected(true);
-          setGuard({ dirty: false, busy: false });
-        }
-        approvedOrigin.current = "";
-        origin.current = gateway.origin;
-        let initial = path.current || initialPath.current;
-        try {
-          initial ||= sessionStorage.getItem(key) ?? "";
-        } catch {}
-        initial ||= location.pathname + location.search + location.hash;
-        if (restoreSession.current && renewal.current) {
-          submitTicket(
-            renewal.current.name,
-            gateway.origin,
-            data.ticket,
-            "/__workspace/renew",
-          );
-          return;
-        }
-        submitTicket(
-          name,
-          gateway.origin,
-          data.ticket,
-          workspacePath(initial) ?? "/admin",
+      )
+        throw new Error();
+      if (controller.signal.aborted || !el) return;
+      lease.current = value;
+      let path = initial.current;
+      try {
+        path ||= sessionStorage.getItem(key + ":path") ?? undefined;
+      } catch {}
+      if (el.hasAttribute("src") && el.dataset.loaded === "yes") {
+        transport.current?.postMessage({
+          type: "ew:lease",
+          channel: channel.current,
+          node,
+          ...value,
+        });
+        post({ type: "everunfold:workspace-renew" });
+      } else {
+        const url = new URL(
+          workspacePath(
+            path ?? location.pathname + location.search + location.hash,
+          ) ?? "/admin",
+          location.origin,
         );
-        timeout = setTimeout(
-          () =>
-            setError(
-              "目标后台未响应。请检查工作区域名、HTTPS 反代和浏览器 Cookie 设置。",
-            ),
-          20000,
-        );
-      } catch (e) {
-        if (!controller.signal.aborted)
-          setError(
-            e instanceof RequestError && e.code === 40927
-              ? "请在入口站点的「设置 → 节点状态与维护」或后端 /_nodes 中配置远程后台工作区域名模板。"
-              : "无法连接目标后台，请检查节点配对和内部接收地址。",
-          );
+        url.searchParams.set("__ew_frame", channel.current);
+        el.src = url.href;
       }
-    }
-    void open();
+      timeout = setTimeout(() => {
+        if (el.dataset.loaded !== "yes") setError(true);
+      }, 25000);
+    })().catch(() => {
+      if (!controller.signal.aborted) setError(true);
+    });
     return () => {
       controller.abort();
       clearTimeout(timeout);
       window.removeEventListener("message", receive);
     };
-  }, [attempt, baseUrl, csrfToken, node, key, name]);
-  const state = management?.nodes.find((n) => n.node_id === node)?.state;
-  const offline =
-    !connected ||
-    ["offline", "disabled", "rejected", "unconfigured"].includes(state ?? "");
+  }, [node, baseUrl, csrfToken, key, attempt, broker]);
   return (
     <main
       className={"admin-root " + styles.surface}
@@ -236,19 +187,6 @@ function RemoteWorkspace({
       data-density={preferences.density}
       data-motion={preferences.motion}
     >
-      <ConfirmDialog
-        open={!!replacement}
-        title="在新域名重新打开工作区？"
-        description="工作区域名已变更。重新打开会放弃当前页面未保存的修改。"
-        confirmLabel="放弃修改并重新打开"
-        onCancel={() => setReplacement("")}
-        onConfirm={() => true}
-        onConfirmed={() => {
-          approvedOrigin.current = replacement;
-          setReplacement("");
-          setAttempt((value) => value + 1);
-        }}
-      />
       <header className={styles.toolbar}>
         <span>
           <UiText text="远程后台" />
@@ -256,41 +194,19 @@ function RemoteWorkspace({
         <NodeSwitcher />
       </header>
       <div data-node-transition-content className={styles.body}>
-        {ready && offline && (
-          <div className={styles.notice} role="status">
-            <UiText text="节点连接已中断，当前编辑内容已保留。" />
-            <Button
-              className="admin-button"
-              onClick={() => {
-                restoreSession.current = true;
-                setAttempt((v) => v + 1);
-              }}
-            >
-              <UiText text="重新连接" />
-            </Button>
-          </div>
-        )}
-        <iframe
-          hidden
-          ref={renewal}
-          name={name + "-renew"}
-          title="工作区会话续期"
-          referrerPolicy="no-referrer"
-          onLoad={() => {
-            if (restoreSession.current && origin.current)
-              frame.current?.contentWindow?.postMessage(
-                { type: "everunfold:workspace-renew" },
-                origin.current,
-              );
-          }}
-        />
-        {error && (
+        {(error || offline) && (
           <div role="alert" className={styles.notice}>
-            <UiText text={error} />{" "}
+            <UiText
+              text={
+                ready
+                  ? "节点连接已中断，当前编辑内容已保留。"
+                  : "无法连接目标后台，请检查节点配对和内部接收地址。"
+              }
+            />{" "}
             <Button
               className="admin-button"
               onClick={() => {
-                setError("");
+                setError(false);
                 setAttempt((v) => v + 1);
               }}
             >
@@ -304,19 +220,12 @@ function RemoteWorkspace({
         <iframe
           ref={frame}
           className={styles.frame}
+          data-loaded={ready ? "yes" : "no"}
           data-ready={ready}
           inert={!ready || offline}
           title={node + " · 管理后台"}
-          name={name}
-          sandbox="allow-scripts allow-same-origin allow-forms allow-downloads allow-popups allow-popups-to-escape-sandbox"
+          sandbox="allow-scripts allow-forms allow-downloads allow-popups"
           referrerPolicy="no-referrer"
-          onLoad={() => {
-            if (origin.current)
-              frame.current?.contentWindow?.postMessage(
-                { type: "everunfold:workspace-check" },
-                origin.current,
-              );
-          }}
         />
       </div>
     </main>

@@ -1,5 +1,6 @@
 import type { ClientUpdate } from "@/core/contracts/collaboration";
 import * as Y from "yjs";
+import { workspaceStorage } from "@/core/admin/workspace-draft-client";
 
 export interface LocalDocument {
   epoch: string;
@@ -39,9 +40,30 @@ export function mergeLocalDocuments(
 }
 
 /** One IDB record atomically holds state plus durable outbox; tokens and policy are excluded. */
-export async function openLocalDocument(key: string) {
+export async function openLocalDocument(key: string, namespace = "") {
+  const remote = workspaceStorage();
+  if (remote && !namespace) {
+    let stop: (() => void) | undefined;
+    return {
+      read: () =>
+        remote.request("read", key) as Promise<LocalDocument | undefined>,
+      write: (v: LocalDocument) =>
+        remote.request("write", key, v) as Promise<void>,
+      clear: () => remote.request("clear", key) as Promise<void>,
+      watch: (cb: () => void) => {
+        stop?.();
+        stop = remote.watch(key, cb);
+      },
+      close: () => {
+        stop?.();
+      },
+    };
+  }
   const db = await new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open("everunfold-private-drafts-v1", 1);
+    const request = indexedDB.open(
+      "everunfold-private-drafts-v1" + namespace,
+      1,
+    );
     request.onupgradeneeded = () =>
       request.result.createObjectStore("documents");
     request.onsuccess = () => resolve(request.result);
@@ -51,7 +73,7 @@ export async function openLocalDocument(key: string) {
   const channel =
     typeof BroadcastChannel === "undefined"
       ? null
-      : new BroadcastChannel(`everunfold-draft:${key}`);
+      : new BroadcastChannel(`everunfold-draft:${namespace}:${key}`);
   return {
     read: () =>
       new Promise<LocalDocument | undefined>((resolve, reject) => {

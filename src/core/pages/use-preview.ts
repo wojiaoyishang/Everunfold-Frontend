@@ -2,6 +2,7 @@
 import { useEffect, useRef } from "react";
 import type { PublicManagedPage } from "@/core/contracts/pages";
 import { managedPagePreviewPath } from "./preview";
+import { previewPeer } from "@/core/preview/bridge";
 /** Unsaved page previews use exact owned windows and never persist draft source in a URL or browser store. */
 export function usePagePreview(page: PublicManagedPage) {
   const popup = useRef<Window | null>(null),
@@ -17,7 +18,7 @@ export function usePagePreview(page: PublicManagedPage) {
         event.data?.type === "everunfold:page-preview-ready" &&
         event.data.id === page.id
       )
-        popup.current?.postMessage(
+        previewPeer(popup.current)?.postMessage(
           { type: "everunfold:page-preview", page: latest.current },
           window.location.origin,
         );
@@ -28,7 +29,7 @@ export function usePagePreview(page: PublicManagedPage) {
   useEffect(() => {
     const timer = window.setTimeout(() => {
       if (popup.current && !popup.current.closed)
-        popup.current.postMessage(
+        previewPeer(popup.current)?.postMessage(
           { type: "everunfold:page-preview", page },
           window.location.origin,
         );
@@ -43,7 +44,7 @@ export function usePagePreview(page: PublicManagedPage) {
     popup.current = target;
     if (target) {
       target.focus();
-      target.postMessage(
+      previewPeer(target)?.postMessage(
         { type: "everunfold:page-preview", page },
         window.location.origin,
       );

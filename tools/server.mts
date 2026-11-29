@@ -1,8 +1,11 @@
 import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { parseArgs } from "node:util";
 import next from "next";
 import { readConfigurationFiles } from "../src/core/config/files";
 import { frontendHandler } from "../src/server/http";
+import { workspaceRelay } from "../src/server/workspace-relay";
 import { configuredSettingsRuntime } from "../src/server/settings/runtime";
 import { frontendClusterClient } from "./frontend-cluster";
 import { configurationEnvironment } from "../src/core/config/deployment";
@@ -71,12 +74,18 @@ const server = createServer({
   requestTimeout: 10000,
   headersTimeout: 5000,
 });
+const workspaces = workspaceRelay(
+  config.backend.baseUrl,
+  await readFile(path.join(root, "public/workspace-frame.js")),
+);
+// Next attaches its own upgrade listener lazily. Give it only non-workspace upgrades.
+const nextSockets = createServer();
 const app = next({
   dev: values.dev,
   dir: root,
   hostname: host,
   port,
-  httpServer: server,
+  httpServer: nextSockets,
 });
 await app.prepare();
 const nextRequest = app.getRequestHandler();
@@ -96,6 +105,7 @@ const handler = frontendHandler(
     }),
 );
 server.on("request", (request, response) => {
+  if (workspaces.handle(request, response)) return;
   delete request.headers["x-everunfold-verified-workspace"];
   const path = (request.url ?? "/").split("?", 1)[0];
   if (access.observe(request, response, path)) return;
@@ -103,7 +113,13 @@ server.on("request", (request, response) => {
   monitor?.observe(path, response);
   void handler(request, response);
 });
-// Next installs its HMR upgrade handler on this server when handling a web request.
+server.on("upgrade", (request, socket, head) => {
+  if (
+    !workspaces.upgrade(request, socket, head) &&
+    !nextSockets.emit("upgrade", request, socket, head)
+  )
+    socket.destroy();
+});
 server.on("error", () => {
   runtimeLog(
     "error",

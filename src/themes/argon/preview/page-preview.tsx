@@ -17,7 +17,7 @@ import { ManagedPageView } from "../pages/view";
 import { Button } from "../components/ui/primitives";
 import { ExtensionProgress } from "../components/extension-placeholder";
 import styles from "./content-preview.module.css";
-import { previewStamp } from "@/core/preview/bridge";
+import { previewPeer, previewStamp } from "@/core/preview/bridge";
 import { usePreviewReceipt } from "@/core/preview/use-preview-receipt";
 
 export function ManagedPagePreview({
@@ -68,7 +68,7 @@ export function ManagedPagePreview({
     };
     window.addEventListener("message", receive);
     if (parentWindow)
-      parentWindow.postMessage(
+      previewPeer(parentWindow)?.postMessage(
         { type: "everunfold:page-preview-ready", id },
         window.location.origin,
       );
@@ -155,7 +155,7 @@ export function ManagedPagePreview({
                 className={styles.button}
                 onClick={() => {
                   if (window.parent !== window) {
-                    window.parent.postMessage(
+                    previewPeer(window.parent)?.postMessage(
                       { type: "everunfold:focus-editor", id },
                       window.location.origin,
                     );

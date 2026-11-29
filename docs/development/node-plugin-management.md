@@ -32,7 +32,7 @@ management: {
 
 ## 自定义节点后台和编辑器
 
-切换至远端时，整个后台由目标前端的构建提供。部署入口和工作区域名见 [ADR 0196](../decisions/0196-node-admin-gateway.md)。入口前端可以管理带有专属插件的节点。
+切换至远端时，整个后台由目标前端的构建提供。入口前端通过已有后端连接管理带有专属插件的节点，无需工作区域名，见 [ADR 0196](../decisions/0196-node-admin-gateway.md)。
 
 后台包在 `plugin.ts` 中声明 `surface: "admin"`，并在 `setup({ components })` 中调用 `components.register("example.editor.admin.editor")`。ID 前缀须与插件 ID（本例为 `example.editor`）一致。`components.tsx` 导出同名实现。
 

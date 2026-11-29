@@ -8,6 +8,7 @@ import type { AdminSiteBrand } from "@/core/admin/site-brand";
 import type { AdminPreferences } from "@/core/admin/preferences";
 import { adminDestination } from "@/core/admin/navigation";
 import { isLivePreviewPath } from "@/core/preview/routes";
+import { previewPeer } from "@/core/preview/bridge";
 import { isManagedPagePreviewPath } from "@/core/pages/preview";
 import { isContentPreviewPath } from "@/core/content-management/preview";
 import { Icon } from "../../components/icon";
@@ -59,7 +60,7 @@ export function AdminShell({
   );
   useEffect(() => {
     if (embedded)
-      window.parent.postMessage(
+      previewPeer(window.parent)?.postMessage(
         {
           type: "everunfold:embedded-location",
           path: window.location.pathname + window.location.search,

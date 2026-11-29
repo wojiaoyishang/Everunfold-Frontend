@@ -20,7 +20,7 @@ import { RouteLink } from "../components/ui/route-link";
 import { Icon } from "../components/icon";
 import { ExtensionProgress } from "../components/extension-placeholder";
 import styles from "./content-preview.module.css";
-import { previewStamp } from "@/core/preview/bridge";
+import { previewPeer, previewStamp } from "@/core/preview/bridge";
 import { usePreviewReceipt } from "@/core/preview/use-preview-receipt";
 
 export function ContentPreview({
@@ -62,7 +62,7 @@ export function ContentPreview({
       }
     };
     window.addEventListener("message", receive);
-    source.postMessage(
+    previewPeer(source)?.postMessage(
       { type: "everunfold:content-preview-ready", id },
       window.location.origin,
     );
@@ -150,7 +150,7 @@ export function ContentPreview({
                 onClick={(event) => {
                   if (window.parent !== window) {
                     event.preventDefault();
-                    window.parent.postMessage(
+                    previewPeer(window.parent)?.postMessage(
                       { type: "everunfold:focus-editor", id },
                       window.location.origin,
                     );

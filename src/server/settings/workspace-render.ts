@@ -86,7 +86,7 @@ export async function renderWorkspace(
   if (
     !origin(workspace) ||
     !origin(parent) ||
-    workspace === parent ||
+    workspace !== parent ||
     typeof url !== "string" ||
     !url.startsWith("/") ||
     url.startsWith("//") ||

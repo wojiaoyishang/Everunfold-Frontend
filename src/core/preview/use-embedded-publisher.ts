@@ -5,7 +5,7 @@ import {
   type LiveBuilderState,
   type LiveBuilderChange,
 } from "./builder";
-import { isEmbeddedEditor, previewStamp } from "./bridge";
+import { isEmbeddedEditor, previewPeer, previewStamp } from "./bridge";
 /** An authorized editor sends only its display projection, never password fields or persisted browser data. */
 export function useEmbeddedPreviewPublisher(
   id: string | null,
@@ -33,7 +33,7 @@ export function useEmbeddedPreviewPublisher(
     if (!id || !isEmbeddedEditor()) return;
     const sendState = () => {
       if (session.current)
-        window.parent.postMessage(
+        previewPeer(window.parent)?.postMessage(
           {
             type: "everunfold:editor-state",
             id,
@@ -49,7 +49,7 @@ export function useEmbeddedPreviewPublisher(
           preview_session: session.current,
           preview_revision: Math.max(1, revision.current),
         };
-        window.parent.postMessage(
+        previewPeer(window.parent)?.postMessage(
           {
             ...latest.current.payload,
             id,
@@ -99,7 +99,7 @@ export function useEmbeddedPreviewPublisher(
       }
     };
     window.addEventListener("message", request);
-    window.parent.postMessage(
+    previewPeer(window.parent)?.postMessage(
       { type: "everunfold:editor-ready", id },
       window.location.origin,
     );
@@ -111,7 +111,7 @@ export function useEmbeddedPreviewPublisher(
     if (!id || !isEmbeddedEditor()) return;
     revision.current++;
     if (session.current)
-      window.parent.postMessage(
+      previewPeer(window.parent)?.postMessage(
         {
           type: "everunfold:preview-pending",
           id,
@@ -123,7 +123,7 @@ export function useEmbeddedPreviewPublisher(
     const timer = setTimeout(
       () => {
         if (session.current && latest.current.payload)
-          window.parent.postMessage(
+          previewPeer(window.parent)?.postMessage(
             {
               ...latest.current.payload,
               builder: latest.current.builder?.value,
@@ -141,7 +141,7 @@ export function useEmbeddedPreviewPublisher(
   }, [id, serialized, builderMode, sequence]);
   useEffect(() => {
     if (id && isEmbeddedEditor() && session.current)
-      window.parent.postMessage(
+      previewPeer(window.parent)?.postMessage(
         {
           type: "everunfold:editor-state",
           id,

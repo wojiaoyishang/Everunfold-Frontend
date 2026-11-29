@@ -1,0 +1,321 @@
+/** Browser fixture: A and B have different scripts. Only the entry can reach the relay. */
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import { randomBytes } from "node:crypto";
+import { readFile, mkdtemp, writeFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import http from "node:http";
+import { createRequire } from "node:module";
+import type { AddressInfo } from "node:net";
+import { workspaceRelay } from "../src/server/workspace-relay.ts";
+import { renderWorkspace } from "../src/server/settings/workspace-render.ts";
+
+const require = createRequire(import.meta.url);
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE ?? "playwright");
+const session = "s".repeat(43),
+  assets = "a".repeat(43);
+const bootstrap = await readFile(
+  new URL("../public/workspace-frame.js", import.meta.url),
+);
+const paths: string[] = [];
+const production = process.argv.includes("--production");
+const secret = randomBytes(32).toString("hex");
+let nextApp;
+const temp = await mkdtemp(join(tmpdir(), "ew-relay-test-"));
+if (production) {
+  process.env.CONFIG_FILE = join(temp, "config.toml");
+  const config = await readFile(
+    new URL("../config.example.toml", import.meta.url),
+    "utf8",
+  );
+  await writeFile(
+    process.env.CONFIG_FILE,
+    config.replaceAll('"./var/', '"' + temp.replaceAll("\\", "/") + "/var/"),
+  );
+  process.env.FASTAPI_TO_NEXTJS_WEB_MAIN_TOKEN = secret;
+  nextApp = require("next")({ dev: false, dir: process.cwd() });
+  await nextApp.prepare();
+}
+const nextRender = nextApp?.getRequestHandler();
+const brokerScript = (
+  await require("esbuild").build({
+    entryPoints: ["src/core/admin/workspace-drafts.ts"],
+    bundle: true,
+    write: false,
+    format: "iife",
+    globalName: "WorkspaceFixtures",
+    logLevel: "silent",
+  })
+).outputFiles[0].contents;
+const backend = http.createServer((req, res) => {
+  if (!req.url?.startsWith("/private-backend/"))
+    return res.writeHead(404).end();
+  req.url = req.url.slice("/private-backend".length);
+  paths.push(req.url!);
+  const assetPrefix = `/__workspace/assets/${assets}`;
+  const renderPrefix = "/__workspace/request";
+  if (
+    production &&
+    (req.url!.startsWith(assetPrefix + "/") ||
+      req.url!.startsWith(renderPrefix + "/"))
+  ) {
+    const path = req.url!.slice(
+      req.url!.startsWith(assetPrefix)
+        ? assetPrefix.length
+        : renderPrefix.length,
+    );
+    if (path === "/v1/admin/session")
+      return res.setHeader("content-type", "application/json").end(
+        JSON.stringify({
+          success: true,
+          code: 200,
+          msg: "ok",
+          data: {
+            authenticated: true,
+            mfa_required: false,
+            user: {
+              id: "00000000-0000-0000-0000-000000000001",
+              username: "tester",
+              display_name: "Relay Fixture",
+              role: "admin",
+              permissions: {},
+              must_change_password: false,
+              preferred_locale: "zh-CN",
+              avatar_url: "",
+            },
+            csrf_token: "fixture",
+            expires_at: "2032-01-01T00:00:00Z",
+          },
+        }),
+      );
+    if (path.startsWith("/v1/")) return res.writeHead(503).end();
+    const identity = { node_id: "web-main", source_epoch: "fixture" };
+    Object.assign(req.headers, {
+      "x-everunfold-workspace-path": path,
+      "x-everunfold-node-id": identity.node_id,
+      "x-everunfold-source-epoch": identity.source_epoch,
+      "x-everunfold-workspace-origin": base,
+      "x-everunfold-workspace-parent": base,
+    });
+    void renderWorkspace(req, res, identity, secret, nextRender).catch(() =>
+      res.writeHead(502).end(),
+    );
+    return;
+  }
+  if (req.url === "/__workspace/renew") return res.writeHead(204).end();
+  if (
+    req.url === "/__workspace/open" &&
+    req.headers["x-workspace-ticket"] === "test"
+  )
+    res
+      .setHeader("content-type", "application/json")
+      .end(JSON.stringify({ session, assets }));
+  else if (req.url === `/__workspace/assets/${assets}/_next/static/b.js`)
+    res
+      .setHeader("content-type", "text/javascript")
+      .end(
+        `(async()=>{const r=await fetch('/v1/admin/current',{headers:{'x-site-ui-locale':'zh-CN','x-csrf-token':'fixture'}});const data=await r.json();let isolated=false;try{window.parent.document.title}catch{isolated=true}document.body.dataset.result=data.node+":"+isolated;})()`,
+      );
+  else if (req.headers["x-workspace-session"] !== session)
+    res.writeHead(401).end();
+  else if (
+    req.url === "/__workspace/request/admin" ||
+    req.url === "/__workspace/request/admin/editor"
+  )
+    res
+      .setHeader("content-type", "text/html; charset=utf-8")
+      .end(
+        '<!doctype html><html data-node-workspace="b"><head></head><body><a href="/admin/editor">Edit</a><script src="/_next/static/b.js"></script></body></html>',
+      );
+  else if (req.url === "/__workspace/request/preview")
+    res
+      .setHeader("content-type", "text/html")
+      .end(
+        '<!doctype html><body><script>addEventListener("message", e=>{if(e.data?.example)document.body.dataset.draft=e.data.example});window.__ewPreview(parent,{previewReady:true});</script></body>',
+      );
+  else if (
+    req.url === "/__workspace/request/v1/admin/current" &&
+    req.headers["x-site-ui-locale"] &&
+    req.headers["x-csrf-token"]
+  )
+    res.setHeader("content-type", "application/json").end('{"node":"b"}');
+  else res.writeHead(404).end();
+});
+const listen = async (s: http.Server) => {
+  s.listen(0, "127.0.0.1");
+  await once(s, "listening");
+  return "http://127.0.0.1:" + (s.address() as AddressInfo).port;
+};
+const upstream = await listen(backend);
+const wsServer = new (require("next/dist/compiled/ws").WebSocketServer)({
+  noServer: true,
+});
+backend.on("upgrade", (req, socket, head) => {
+  if (
+    !req.url?.startsWith("/private-backend/__workspace/request/ws/") ||
+    req.headers["x-workspace-session"] !== session ||
+    req.headers.origin !== base ||
+    req.headers["sec-websocket-protocol"] ||
+    req.headers.cookie
+  )
+    return socket.destroy();
+  wsServer.handleUpgrade(
+    req,
+    socket,
+    head,
+    (ws: {
+      on(name: string, cb: (data: Buffer) => void): void;
+      send(data: string): void;
+    }) => ws.on("message", (data) => ws.send(data.toString())),
+  );
+});
+const relay = workspaceRelay(upstream + "/private-backend", bootstrap);
+const site = http.createServer((req, res) => {
+  if (relay.handle(req, res)) return;
+  if (req.url === "/test-broker.js")
+    res.setHeader("content-type", "text/javascript").end(brokerScript);
+  else if (req.url === "/")
+    res.setHeader("content-type", "text/html")
+      .end(`<style>body{margin:0}iframe{border:0;width:100%;height:98vh}</style><iframe sandbox="allow-scripts allow-forms allow-downloads allow-popups"></iframe><script src="/test-broker.js"></script><script>
+(async()=>{const broker=WorkspaceFixtures.workspaceDraftBroker('test:user:b');const r=await fetch('/__workspace/open',{method:'POST',headers:{'x-workspace-ticket':'test'}});const lease=await r.json();const channel=crypto.randomUUID();const frame=document.querySelector('iframe');window.addEventListener('message',ev=>{if(ev.source!==frame.contentWindow || ev.origin!=='null')return;if(ev.data.type==='everunfold:workspace-state')document.body.dataset.ready=ev.data.node;if(ev.data.channel===channel && ev.data.type==='ew:connect'){const p=ev.ports[0];broker.connect(p);p.postMessage({...lease,type:'ew:lease',node:'b',channel});}});frame.src='/admin?__ew_frame='+channel;})();</script>`);
+  else res.writeHead(404).end("Wrong build A");
+});
+site.on("upgrade", (req, socket, head) => {
+  if (!relay.upgrade(req, socket, head)) socket.destroy();
+});
+const base = await listen(site);
+let browser;
+let tab;
+try {
+  browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_EXECUTABLE,
+    args: ["--no-sandbox"],
+  });
+  const page = await browser.newPage();
+  tab = page;
+  page.on("pageerror", (e: Error) => console.error(e.message));
+  page.on("console", (m: { type(): string; text(): string }) => {
+    if (m.type() === "error") console.error(m.text());
+  });
+  await page.route(upstream + "/**", (route: { abort(): Promise<void> }) =>
+    route.abort(),
+  );
+  await page.goto(base);
+  const frame = page.frameLocator("iframe");
+  if (production) {
+    await frame
+      .locator('html[data-node-workspace="web-main"] .admin-root')
+      .first()
+      .waitFor({ timeout: 30000 });
+    await frame
+      .locator(".admin-shell .admin-account")
+      .waitFor({ state: "attached", timeout: 15000 });
+    await page
+      .locator('body[data-ready="web-main"]')
+      .waitFor({ timeout: 10000 });
+    await frame.locator('a[href="/admin/media"]:visible').last().click();
+    await frame
+      .locator("main .admin-media-library, .admin-breadcrumb-current")
+      .filter({ hasText: "媒体" })
+      .first()
+      .waitFor({ timeout: 15000 });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await frame.locator(".admin-main-column").waitFor();
+    assert.ok(
+      paths.some((p) =>
+        p.startsWith(`/__workspace/assets/${assets}/_next/static/`),
+      ),
+    );
+    assert.ok(paths.includes("/__workspace/request/v1/admin/session"));
+    console.log(
+      "PASS: production Next admin authenticated, reported readiness to its parent and navigated to the media library in an opaque workspace.",
+    );
+  } else {
+    await frame
+      .locator('body[data-result="b:true"]')
+      .waitFor({ timeout: 10000 });
+    await frame.getByText("Edit").click();
+    await frame
+      .locator('body[data-result="b:true"]')
+      .waitFor({ timeout: 10000 });
+    const child = page.frames()[1];
+    const echo = await child.evaluate(
+      () =>
+        new Promise<string>((resolve, reject) => {
+          const socket = new WebSocket(
+            location.origin.replace(/^http/, "ws") +
+              "/ws/v1/collab/00000000-0000-0000-0000-000000000001",
+          );
+          socket.onopen = () => socket.send("collaboration-ticket-fixture");
+          socket.onmessage = (e) => {
+            socket.close();
+            resolve(e.data);
+          };
+          socket.onerror = () =>
+            reject(new Error("collaboration socket failed"));
+        }),
+    );
+    assert.equal(echo, "collaboration-ticket-fixture");
+    await child.evaluate(async () => {
+      const workspace = window as Window & {
+        __ewDrafts: {
+          request(
+            op: string,
+            key: string,
+            value?: unknown,
+          ): Promise<{ epoch: string }>;
+        };
+        __ewPreview(peer: Window | null, data: unknown): void;
+      };
+      await workspace.__ewDrafts.request("write", "fixture", {
+        epoch: "editor-fixture",
+        state: new Uint8Array([0, 0]),
+        pending: [],
+      });
+      const child = document.createElement("iframe");
+      addEventListener("message", async (e) => {
+        if (e.source !== child.contentWindow || !e.data?.previewReady) return;
+        const draft = await workspace.__ewDrafts.request("read", "fixture");
+        workspace.__ewPreview(child.contentWindow, { example: draft.epoch });
+      });
+      child.src = "/preview";
+      document.body.appendChild(child);
+    });
+    await frame
+      .frameLocator("iframe")
+      .locator('body[data-draft="editor-fixture"]')
+      .waitFor({ state: "attached", timeout: 10000 });
+    assert.ok(paths.includes("/__workspace/request/admin/editor"));
+    assert.ok(
+      paths.includes(`/__workspace/assets/${assets}/_next/static/b.js`),
+    );
+    console.log(
+      "PASS: isolated target HTML and scripts, scoped API, navigation, collaboration WebSocket, nested preview and draft port; browser blocked from the backend.",
+    );
+  }
+} catch (error) {
+  process.exitCode = 1;
+  if (tab)
+    console.error(
+      "Target frame:",
+      await tab
+        .frames()[1]
+        ?.evaluate(() => document.body.innerText.slice(0, 220)),
+    );
+  console.error(
+    "Relay requests:",
+    paths.map((p) => p.replace(assets, "[assets]")).slice(-40),
+  );
+  throw error;
+} finally {
+  await browser?.close();
+  await nextApp?.close();
+  await rm(temp, { recursive: true, force: true });
+  site.closeAllConnections();
+  backend.closeAllConnections();
+  await Promise.all([
+    new Promise<void>((r) => site.close(() => r())),
+    new Promise<void>((r) => backend.close(() => r())),
+  ]);
+}
