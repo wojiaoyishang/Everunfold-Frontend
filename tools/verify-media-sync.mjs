@@ -13,19 +13,50 @@ const result = await build({
   stdin: {
     resolveDir: process.cwd(),
     loader: "tsx",
-    contents: `import {createRoot} from "react-dom/client";
-      import {AdminRequestContext} from "./src/core/admin/account-context";
+    contents: `import {useEffect, useState} from "react";
+      import {createRoot} from "react-dom/client";
+      import {AppRouterContext} from "next/dist/shared/lib/app-router-context.shared-runtime";
+      import {AdminAccountContext, AdminRequestContext} from "./src/core/admin/account-context";
+      import {ManagedNodeProvider} from "./src/core/admin/managed-node";
+      import {defaultAdminPreferences} from "./src/core/admin/preferences";
+      import {AdminPluginRuntimeContext} from "./src/core/plugins/runtime/context";
+      import receiverComponents from "./src/plugins/media-mirror-receiver/components";
       import Page from "./src/app/(management)/admin/settings/media-mirror/page";
       import {ToastProvider} from "./src/themes/argon/components/ui/toast/toast-provider";
       import "./src/app/globals.css";
       import "./src/themes/argon/shared.css";
       import "./src/themes/argon/admin/admin.css";
-      createRoot(document.querySelector("#root")).render(<AdminRequestContext.Provider
-        value={{baseUrl:location.origin,csrfToken:"fixture"}}>
-        <ToastProvider><div className="admin-root" data-surface="admin" data-admin-motion="system">
-          <main className="admin-main"><Page/></main>
-        </div></ToastProvider>
-      </AdminRequestContext.Provider>);`,
+      function Fixture() {
+        const [receiverRegistered, setReceiverRegistered] = useState(false);
+        useEffect(() => {
+          const register = () => setReceiverRegistered(true);
+          window.addEventListener("fixture:register-receiver", register);
+          return () => window.removeEventListener("fixture:register-receiver", register);
+        }, []);
+        const pluginId = "core.media-mirror";
+        const runtime = {
+          catalog:null, loading:false, backendPlugins:null,
+          fieldHooks:[], workspaceCards:[], adminMenuGroups:[],
+          adminPages:receiverRegistered
+            ? [{id:"settings",pluginId,component:pluginId+".settings",permission:"settings:media-mirror",label:"媒体镜像接收"}]
+            : [],
+          components:receiverRegistered ? new Map([[pluginId,receiverComponents]]) : new Map(),
+        };
+        return <AppRouterContext.Provider value={{replace(){}}}>
+          <AdminAccountContext.Provider value={{id:"fixture",role:"admin",must_change_password:false}}>
+            <AdminRequestContext.Provider value={{baseUrl:location.origin,csrfToken:"fixture"}}>
+              <ManagedNodeProvider local="node-b" storageKey="fixture" preferences={defaultAdminPreferences}>
+                <AdminPluginRuntimeContext.Provider value={runtime}>
+                  <ToastProvider><div className="admin-root" data-surface="admin" data-admin-motion="system">
+                    <main className="admin-main"><Page/></main>
+                  </div></ToastProvider>
+                </AdminPluginRuntimeContext.Provider>
+              </ManagedNodeProvider>
+            </AdminRequestContext.Provider>
+          </AdminAccountContext.Provider>
+        </AppRouterContext.Provider>;
+      }
+      createRoot(document.querySelector("#root")).render(<Fixture/>);`,
   },
   bundle: true,
   platform: "browser",
@@ -34,6 +65,12 @@ const result = await build({
   jsx: "automatic",
   define: { "process.env.NODE_ENV": '"production"' },
   banner: { js: "var process = { env: {}, browser: true };" },
+  alias: {
+    "@everunfold/plugin-sdk/client": join(
+      process.cwd(),
+      "src/sdk/site-settings.tsx",
+    ),
+  },
   external: ["/content-features/*"],
   loader: { ".woff2": "empty", ".woff": "empty", ".svg": "empty" },
   logLevel: "silent",
@@ -67,7 +104,10 @@ try {
     { width: 390 },
     { width: 390, legacy: true },
   ]) {
-    const page = await browser.newPage({ viewport: { width, height: 840 } });
+    const page = await browser.newPage({
+      viewport: { width, height: 840 },
+      reducedMotion: width === 390 ? "reduce" : "no-preference",
+    });
     page.setDefaultTimeout(10000);
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.stack ?? e.message));
@@ -78,31 +118,51 @@ try {
     const receiverPath = `/v1/admin/frontend-nodes/${id}/plugins/${plugin}`;
     const senderPath = `/v1/admin/extensions/backend/${senderPlugin}`;
     const syncPath = `/v1/admin/frontend-nodes/${id}/media-mirror/sync`;
+    const fullSyncPath = `/v1/admin/frontend-nodes/${id}/media-mirror/full-sync`;
+    const progressPath = `/v1/admin/frontend-nodes/${id}/media-mirror/progress`;
     const buildId = "a".repeat(64);
+    const defaultDirectory = "D:\\fixture\\media-mirror\\node-b\\uploads";
     const writes = [];
-    let receiverEnabled = false,
+    let receiverEnabled = true,
       sender = false,
       online = true,
+      taskReady = true,
       revision = 1,
       siteRevision = 2,
       receiveDirectory = "",
       publicPrefix = null,
-      malformed = legacy;
+      malformed = legacy || width === 1280;
+    let fullProgress = null;
     await page.route("**/v1/admin/**", async (route) => {
       const req = route.request(),
         { pathname, searchParams } = new URL(req.url());
       const reply = (data) =>
         route.fulfill({ json: { success: true, code: 200, msg: "ok", data } });
       if (req.method() === "GET") {
-        assert.equal(pathname, "/v1/admin/settings/media-mirror");
-        assert.equal(searchParams.get("view"), "configuration");
+        if (pathname === "/v1/admin/frontend-nodes/presence")
+          return reply([
+            {
+              node_id: id,
+              base_url: "",
+              state: "online",
+              checked_at: "2026-11-30T00:00:00Z",
+              reported_at: null,
+            },
+          ]);
+        if (legacy && pathname === progressPath)
+          return route.fulfill({ status: 404, json: { detail: "Not Found" } });
+        assert.equal(
+          pathname,
+          legacy ? "/v1/admin/settings/media-mirror" : progressPath,
+        );
+        assert.equal(searchParams.get("view"), legacy ? "configuration" : null);
         if (malformed) return reply({ revision: siteRevision, nodes: null });
         return reply({
           revision: siteRevision,
           source_epoch: epoch,
           sender_available: true,
           sender_enabled: sender,
-          delivery_enabled: true,
+          delivery_enabled: taskReady,
           ...(legacy
             ? {}
             : {
@@ -129,6 +189,13 @@ try {
                       receive_directory: receiveDirectory,
                       public_prefix: publicPrefix,
                     },
+                    default_receive_directory: online ? defaultDirectory : null,
+                    effective_receive_directory: !online
+                      ? null
+                      : receiveDirectory
+                        ? `${defaultDirectory}.locations\\${receiveDirectory.replaceAll("/", "\\")}\\.objects`
+                        : defaultDirectory,
+                    full_sync: fullProgress,
                   }),
               connection: online ? "online" : "unreachable",
               queue: {
@@ -196,6 +263,26 @@ try {
           backend_enabled: sender ? [senderPlugin] : [],
         });
       }
+      if (pathname === fullSyncPath) {
+        assert.equal(req.method(), "POST");
+        assert.equal(body.source_epoch, epoch);
+        assert.equal(body.expected_revision, revision);
+        assert.match(body.request_id, /^[a-f0-9-]{36}$/);
+        fullProgress = {
+          id: body.request_id,
+          status: "running",
+          total: 8,
+          queued: 5,
+          confirmed: 2,
+          failed: 0,
+          skipped: 0,
+          pending: 3,
+          errors: {},
+          started_at: "2026-11-30T01:00:00Z",
+          finished_at: null,
+        };
+        return reply({ node_id: id, created: true, progress: fullProgress });
+      }
       assert.equal(pathname, syncPath);
       assert.deepEqual(body, {
         source_epoch: epoch,
@@ -213,6 +300,14 @@ try {
       name: `启用媒体同步 · ${id}`,
     });
     const sync = receiver.getByRole("button", { name: "立即同步" });
+    const fullSync = receiver.getByRole("button", {
+      name: "全量同步",
+      exact: true,
+    });
+    const receiverSection = page.getByRole("region", {
+      name: "前端接收",
+      exact: true,
+    });
     const directory = receiver.getByRole("textbox", {
       name: "媒体库数据接收位置",
     });
@@ -257,11 +352,16 @@ try {
         ...change,
       },
     ];
-    if (legacy) {
+    if (malformed) {
       const error = page.getByRole("alert").filter({
         hasText: "媒体同步接口响应异常，请检查后台是否已更新。",
       });
-      await error.waitFor();
+      await error.waitFor().catch(async (cause) => {
+        throw Error(
+          `Invalid response not shown: ${errors.join("; ")} ${await page.locator("body").innerText()}`,
+          { cause },
+        );
+      });
       assert.equal(await senderToggle.count(), 0);
       assert.equal(await receiverToggle.count(), 0);
       assert.deepEqual(writes, []);
@@ -271,13 +371,18 @@ try {
           (request) =>
             request.method() === "GET" &&
             new URL(request.url()).pathname ===
-              "/v1/admin/settings/media-mirror",
+              (legacy ? "/v1/admin/settings/media-mirror" : progressPath),
           { timeout: 3000 },
         ),
         page.getByRole("button", { name: "重新检测" }).press("Enter"),
       ]);
       await error.waitFor({ state: "hidden" });
     }
+    await senderToggle.waitFor();
+    assert.equal(await receiverSection.count(), 0);
+    await page.evaluate(() =>
+      window.dispatchEvent(new Event("fixture:register-receiver")),
+    );
     await receiverToggle.waitFor({ timeout: 10000 }).catch(async (cause) => {
       throw Error(
         `Panel did not load: ${errors.join("; ")} ${await page.locator("body").innerText()}`,
@@ -293,6 +398,12 @@ try {
       );
       assert.equal(await mode.count(), 0);
       assert.equal(await save.count(), 0);
+      assert.equal(await fullSync.isDisabled(), true);
+      assert.equal(await page.getByRole("progressbar").count(), 0);
+      assert.equal(
+        await receiver.getByText("默认接收目录", { exact: true }).count(),
+        0,
+      );
     } else {
       for (const text of [
         "全站 · 部署配置只读",
@@ -306,6 +417,9 @@ try {
         "40",
       ])
         await backend.getByText(text, { exact: true }).waitFor();
+      await receiver.getByText(defaultDirectory, { exact: true }).waitFor();
+      assert.equal(await directory.inputValue(), "");
+      assert.equal(await fullSync.isDisabled(), true);
     }
     assert.equal(await backend.getByRole("textbox").count(), 0);
     assert.equal(await page.getByRole("textbox").count(), legacy ? 0 : 1);
@@ -314,14 +428,11 @@ try {
       0,
     );
     assert.equal(await senderToggle.isChecked(), false);
-    assert.equal(await receiverToggle.isChecked(), false);
+    assert.equal(await receiverToggle.isChecked(), true);
     assert.equal(await sync.isDisabled(), true);
     await senderToggle.press("Space");
     await toast("已启用后端发送。");
     await backend.getByText("投递任务已就绪").waitFor();
-    assert.equal(await receiverToggle.isChecked(), false);
-    await receiverToggle.press("Space");
-    await toast("已启用，正在检测接收端。");
     await receiver.getByText("接收端在线，暂无待同步文件").waitFor();
     assert.equal(await senderToggle.isChecked(), true);
     await senderToggle.click();
@@ -339,15 +450,14 @@ try {
       await toast("已提交同步请求，等待投递回执。");
       await receiverToggle.click();
       await toast("已停用此节点的媒体同步。");
-      assert.equal(await receiverToggle.isChecked(), false);
+      await receiverSection.waitFor({ state: "detached" });
       assert.equal(await senderToggle.isChecked(), true);
       assert.deepEqual(writes, [
         backendChange(2, true),
-        receiverChange(1, { enabled: true }),
         backendChange(3, false),
         backendChange(4, true),
-        ["POST", syncPath, { source_epoch: epoch, expected_revision: 2 }],
-        receiverChange(2, { enabled: false }),
+        ["POST", syncPath, { source_epoch: epoch, expected_revision: 1 }],
+        receiverChange(1, { enabled: false }),
       ]);
       assert.deepEqual(errors, []);
       await page.close();
@@ -365,7 +475,7 @@ try {
     await save.press("Enter");
     const invalid = "接收目录或前端资源路径无效。";
     await toast(invalid, "alert");
-    assert.equal(writes.length, 4);
+    assert.equal(writes.length, 3);
     await dismiss(invalid);
     await prefix.fill("/admin");
     await save.press("Enter");
@@ -379,20 +489,17 @@ try {
     assert.equal(await directory.inputValue(), "archive/library");
     assert.equal(await prefix.inputValue(), "/media-files");
     assert.equal(await save.isDisabled(), true);
+    await receiver
+      .getByText(`${defaultDirectory}.locations\\archive\\library\\.objects`, {
+        exact: true,
+      })
+      .waitFor();
     assert.equal(
       await page.evaluate(
         () => document.documentElement.scrollWidth > innerWidth,
       ),
       false,
     );
-    const screenshot = join(tmpdir(), `everunfold-media-sync-${width}.png`);
-    await page.evaluate(() => window.scrollTo(0, 0));
-    await page.screenshot({
-      path: screenshot,
-      fullPage: true,
-      animations: "disabled",
-    });
-
     await choose("仅内部接收");
     await save.press("Enter");
     await toast("已保存前端接收设置。");
@@ -405,23 +512,113 @@ try {
     await receiver.getByText("接收端在线，暂无待同步文件").waitFor();
     await sync.press("Enter");
     await toast("已提交同步请求，等待投递回执。");
+    const uploadProgress = backend.getByRole("progressbar", {
+      name: "已加入发送队列",
+    });
+    const receiveProgress = receiver.getByRole("progressbar", {
+      name: "已确认接收",
+    });
+    assert.equal(await uploadProgress.count(), 0);
+    assert.equal(await receiveProgress.count(), 0);
+    const confirmation = page.getByRole("alertdialog", {
+      name: `全量同步到 ${id}？`,
+    });
+    const writesBeforeConfirmation = writes.length;
+    await fullSync.press("Enter");
+    await confirmation.waitFor();
+    await confirmation
+      .getByText(
+        "将把后端媒体库中的文件重新投递到此节点，包括已确认接收的文件。",
+      )
+      .waitFor();
+    await confirmation
+      .getByRole("button", { name: "取消", exact: true })
+      .and(page.locator(":focus"))
+      .waitFor();
+    await page.keyboard.press("Escape");
+    await confirmation.waitFor({ state: "hidden" });
+    assert.equal(writes.length, writesBeforeConfirmation);
+    await fullSync.press("Enter");
+    await confirmation
+      .getByRole("button", { name: "开始全量同步" })
+      .press("Enter");
+    await toast("已提交全量同步请求。");
+    await confirmation.waitFor({ state: "hidden" });
+    await uploadProgress
+      .and(page.locator('progress[max="8"][value="5"]'))
+      .waitFor();
+    await receiveProgress
+      .and(page.locator('progress[max="8"][value="2"]'))
+      .waitFor();
+    assert.equal(await fullSync.isDisabled(), true);
+    assert.equal(await sync.isEnabled(), true);
+    await receiver.getByText("同步中", { exact: true }).waitFor();
+    for (const action of [save, sync, fullSync]) {
+      const { label, fits } = await action.evaluate((button) => {
+        const range = document.createRange();
+        range.selectNodeContents(button);
+        const content = range.getBoundingClientRect();
+        const bounds = button.getBoundingClientRect();
+        return {
+          label: button.textContent,
+          fits: content.left >= bounds.left && content.right <= bounds.right,
+        };
+      });
+      assert.equal(
+        fits,
+        true,
+        `${width}px: ${label} must fit inside its button`,
+      );
+    }
+    assert.equal(
+      (await sync.boundingBox()).y,
+      (await fullSync.boundingBox()).y,
+    );
+    await dismiss("已提交全量同步请求。");
+    const screenshot = join(tmpdir(), `everunfold-media-sync-${width}.png`);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({
+      path: screenshot,
+      fullPage: true,
+      animations: "disabled",
+    });
+    taskReady = false;
+    await receiver.getByText("等待后端发送就绪", { exact: true }).waitFor();
+    assert.equal(await sync.isDisabled(), true);
+    assert.equal(await uploadProgress.getAttribute("value"), "5");
+    assert.equal(await receiveProgress.getAttribute("value"), "2");
+    taskReady = true;
     online = false;
-    await receiver.getByText("接收端无法连接").waitFor({ timeout: 15000 });
+    await receiver.getByText("等待前端接收就绪", { exact: true }).waitFor();
+    await receiver.getByText("接收端无法连接").waitFor();
     assert.equal(await notices.getByText("接收端无法连接").count(), 0);
     assert.equal(await sync.isDisabled(), true);
+    assert.equal(await fullSync.isDisabled(), true);
+    assert.equal(await uploadProgress.getAttribute("value"), "5");
+    assert.equal(await receiveProgress.getAttribute("value"), "2");
+    online = true;
+    const fullId = fullProgress.id;
+    fullProgress = {
+      ...fullProgress,
+      status: "completed",
+      queued: 8,
+      confirmed: 8,
+      pending: 0,
+      finished_at: "2026-11-30T01:00:03Z",
+    };
+    await receiver.getByText("全量同步已完成", { exact: true }).waitFor();
+    assert.equal(await uploadProgress.getAttribute("value"), "8");
+    assert.equal(await receiveProgress.getAttribute("value"), "8");
+    assert.equal(await fullSync.isEnabled(), true);
     await receiverToggle.click();
     await toast("已停用此节点的媒体同步。");
-    assert.equal(await receiverToggle.isChecked(), false);
+    await receiverSection.waitFor({ state: "detached" });
     assert.equal(await senderToggle.isChecked(), true);
     await senderToggle.press("Space");
     await toast("已停用后端发送。");
-    online = true;
-    await receiverToggle.press("Space");
-    await toast("已启用，正在检测接收端。");
-    await receiver.getByText("接收端在线，暂无待同步文件").waitFor();
-    assert.equal(await receiverToggle.isChecked(), true);
-    assert.equal(await senderToggle.isChecked(), true);
-    assert.equal(sender, true);
+    assert.equal(await receiverSection.count(), 0);
+    assert.equal(await senderToggle.isChecked(), false);
+    assert.equal(sender, false);
     const options = (public_prefix) => ({
       options: {
         receive_directory: "archive/library",
@@ -430,23 +627,25 @@ try {
     });
     assert.deepEqual(writes, [
       backendChange(2, true),
-      receiverChange(1, { enabled: true }),
       backendChange(3, false),
       backendChange(4, true),
-      receiverChange(2, options("/admin")),
-      receiverChange(2, options("/media-files")),
-      receiverChange(3, options("")),
-      receiverChange(4, options()),
-      ["POST", syncPath, { source_epoch: epoch, expected_revision: 5 }],
-      receiverChange(5, { enabled: false }),
+      receiverChange(1, options("/admin")),
+      receiverChange(1, options("/media-files")),
+      receiverChange(2, options("")),
+      receiverChange(3, options()),
+      ["POST", syncPath, { source_epoch: epoch, expected_revision: 4 }],
+      [
+        "POST",
+        fullSyncPath,
+        { source_epoch: epoch, expected_revision: 4, request_id: fullId },
+      ],
+      receiverChange(4, { enabled: false }),
       backendChange(5, false),
-      receiverChange(6, { enabled: true }),
-      backendChange(6, true),
     ]);
     assert.deepEqual(errors, []);
     await page.close();
     console.log(
-      `${width}px: backend settings, receiver paths, validation toast, manual sync and automatic offline detection passed (${screenshot})`,
+      `${width}px: plugin-owned receiver, runtime paths, distinct full-sync progress, retry and offline detection passed (${screenshot})`,
     );
   }
 } finally {

@@ -206,24 +206,71 @@ test("the installed media mirror checks credentials and durably applies media ch
       .status,
     404,
   );
-  const probe = (origin: string) =>
-    fetch(origin + "/internal/plugins/core.media-mirror/v1/status", {
+  const pathsView = "?view=paths";
+  const probe = (
+    origin: string,
+    query = "",
+    headers?: Record<string, string>,
+  ) =>
+    fetch(origin + "/internal/plugins/core.media-mirror/v1/status" + query, {
       headers: {
         Authorization: "Bearer " + token,
         "X-Everunfold-Node": node,
         "X-Everunfold-Source-Epoch": epoch,
         "X-Forwarded-For": "192.0.2.1",
+        ...headers,
       },
     });
-  assert.deepEqual(await (await probe(privateUrl)).json(), {
-    node_id: node,
-    source_epoch: epoch,
-  });
+  const identity = { node_id: node, source_epoch: epoch };
+  async function expectPaths(
+    defaultDirectory: string,
+    effectiveDirectory = defaultDirectory,
+  ) {
+    const response = await probe(privateUrl, pathsView);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    assert.deepEqual(await response.json(), {
+      ...identity,
+      default_receive_directory: defaultDirectory,
+      effective_receive_directory: effectiveDirectory,
+    });
+  }
+  assert.deepEqual(await (await probe(privateUrl)).json(), identity);
+  assert.deepEqual(
+    await (await probe(privateUrl, `${pathsView}&view=status`)).json(),
+    identity,
+  );
+  await expectPaths(directory);
+  assert.equal((await probe(publicUrl, pathsView)).status, 404);
+  assert.equal((await probe(separate, pathsView)).status, 404);
+  assert.equal(
+    (await probe(privateUrl, pathsView, { Authorization: "Bearer invalid" }))
+      .status,
+    403,
+  );
+  assert.equal(
+    (
+      await probe(privateUrl, pathsView, {
+        "X-Everunfold-Source-Epoch": randomUUID(),
+      })
+    ).status,
+    403,
+  );
   await saveConfig("", epoch, ["192.0.2.1"]);
-  assert.equal((await probe(await listen("paired"))).status, 403);
+  assert.equal((await probe(await listen("paired"), pathsView)).status, 403);
   await saveConfig("", epoch, undefined, randomBytes(32).toString("hex"));
   assert.equal((await probe(privateUrl)).status, 503);
+  const overrideDirectory = path.join(root, "alternate-media");
+  await saveConfig("", epoch, undefined, token, overrideDirectory);
+  const restart = await probe(privateUrl, pathsView);
+  assert.equal(restart.status, 503);
+  assert.deepEqual(await restart.json(), {
+    error: "receiver_restart_required",
+  });
+  routes = await load();
+  await expectPaths(overrideDirectory);
   await saveConfig();
+  routes = await load();
   assert.equal(
     (await send("PUT", 1, event1, "ready", {}, "wrong")).status,
     422,
@@ -339,12 +386,12 @@ test("the installed media mirror checks credentials and durably applies media ch
   const locationHeader = {
     "X-Everunfold-Mirror-Location": custom.receive_directory,
   };
-  const customObject = path.join(
+  const customDirectory = path.join(
     directory + ".locations",
     custom.receive_directory,
     ".objects",
-    key,
   );
+  const customObject = path.join(customDirectory, key);
   const customUrl = publicUrl + custom.public_prefix + "/" + key;
   await assert.rejects(
     load({ receive_directory: "../escape" }),
@@ -381,10 +428,14 @@ test("the installed media mirror checks credentials and durably applies media ch
     }
     assert.equal(staged, true);
     await applyPolicy(4, custom.public_prefix, custom);
-    assert.equal((await probe(privateUrl)).status, 503);
+    const pending = await probe(privateUrl, pathsView);
+    assert.equal(pending.status, 503);
+    assert.deepEqual(await pending.json(), {
+      error: "receiver_policy_pending",
+    });
     assert.equal((await fetch(newUrl)).status, 404);
     routes = await load(custom);
-    assert.equal((await probe(privateUrl)).status, 200);
+    await expectPaths(directory, customDirectory);
     assert.equal((await fetch(customUrl)).status, 404);
     assert.equal((await send("PUT", 3, event3, "ready")).status, 409);
     assert.equal(
@@ -428,7 +479,7 @@ test("the installed media mirror checks credentials and durably applies media ch
     409,
   );
   await applyPolicy(8, custom.public_prefix, custom, false);
-  assert.equal((await probe(privateUrl)).status, 503);
+  assert.equal((await probe(privateUrl, pathsView)).status, 503);
   assert.equal(
     (await send("PUT", 5, randomUUID(), "ready", locationHeader)).status,
     503,

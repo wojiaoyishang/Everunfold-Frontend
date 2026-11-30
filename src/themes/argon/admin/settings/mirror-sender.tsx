@@ -1,12 +1,27 @@
 "use client";
-import { useId, useState, type ReactNode } from "react";
+import {
+  createContext,
+  createElement,
+  useContext,
+  useId,
+  useState,
+  type ReactNode,
+} from "react";
+import { can } from "@/core/accounts/permissions";
+import { useAdminAccount, useAdminRequest } from "@/core/admin/account-context";
 import { useManagedNode } from "@/core/admin/managed-node";
-import { useMediaMirror } from "@/core/admin/use-media-mirror";
+import {
+  isFullSyncActive,
+  useMediaMirror,
+} from "@/core/admin/use-media-mirror";
 import { useNodeSwitchGuard } from "@/core/admin/node-switch-guard";
-import { useAdminRequest } from "@/core/admin/account-context";
+import { randomUUID } from "@/core/browser/crypto";
 import { UiText, useT } from "@/core/i18n/provider";
+import { useAdminPluginRuntime } from "@/core/plugins/runtime/context";
+import { OptionalPluginBoundary } from "@/core/plugins/runtime/optional-component";
 import { AdminLoadingState } from "../components/loading-state";
 import { Icon } from "../../components/icon";
+import { ConfirmDialog } from "../../components/ui/confirm-dialog";
 import { Button, Form, TextField } from "../../components/ui/primitives";
 import { Select } from "../../components/ui/select";
 import { Switch } from "../../components/ui/switch";
@@ -16,6 +31,20 @@ import styles from "./mirror-sender.module.css";
 type Mirror = ReturnType<typeof useMediaMirror>;
 type MirrorState = NonNullable<Mirror["state"]>;
 type MirrorNode = MirrorState["nodes"][number];
+type ReceiverProps = { node: MirrorNode; state: MirrorState; mirror: Mirror };
+type FullSyncProgress = NonNullable<MirrorNode["full_sync"]>;
+
+const receiverPluginId = "core.media-mirror";
+const receiverPageId = "settings";
+const ReceiverContext = createContext<ReceiverProps | null>(null);
+
+const fullSyncStatus = {
+  queued: "正在排队",
+  running: "正在同步",
+  completed: "全量同步已完成",
+  partial: "全量同步部分完成",
+  cancelled: "全量同步已取消",
+} satisfies Record<FullSyncProgress["status"], string>;
 
 const readiness = {
   node_disabled: "节点已停用",
@@ -52,6 +81,12 @@ type Draft = {
 };
 
 export function SenderSettings() {
+  const receiver = useContext(ReceiverContext);
+  // Existing receiver bundles call this SDK export inside their contributed page.
+  return receiver ? <ReceiverSection {...receiver} /> : <MediaMirrorSettings />;
+}
+
+function MediaMirrorSettings() {
   const { baseUrl } = useAdminRequest();
   const selected = useManagedNode()?.selected;
   return (
@@ -60,12 +95,9 @@ export function SenderSettings() {
 }
 
 function MirrorPanel({ selected }: { selected?: string }) {
-  const mirror = useMediaMirror();
-  const id = useId();
+  const mirror = useMediaMirror(selected);
   const { state, readError } = mirror;
-  const nodes = state?.nodes.filter(
-    (node) => !selected || node.node_id === selected,
-  );
+  const node = state?.nodes.find((item) => item.node_id === selected);
   return (
     <>
       {readError && (
@@ -96,33 +128,56 @@ function MirrorPanel({ selected }: { selected?: string }) {
       )}
       {state && (
         <>
-          <BackendSender state={state} mirror={mirror} />
-          <section className="admin-settings-section" aria-labelledby={id}>
-            <header className="admin-settings-section-heading">
-              <h2 id={id}>
-                <UiText text="前端接收" />
-              </h2>
-            </header>
-            {nodes?.length ? (
-              nodes.map((node) => (
-                <Receiver
-                  key={node.node_id}
-                  node={node}
-                  state={state}
-                  mirror={mirror}
-                />
-              ))
-            ) : (
-              <div className="admin-settings-fields">
-                <p className="admin-settings-hint">
-                  <UiText text="当前没有已登记的目标节点。" />
-                </p>
-              </div>
-            )}
-          </section>
+          <BackendSender
+            state={state}
+            mirror={mirror}
+            progress={node?.full_sync}
+          />
+          {node?.receiver_enabled && (
+            <ReceiverContribution node={node} state={state} mirror={mirror} />
+          )}
         </>
       )}
     </>
+  );
+}
+
+function ReceiverContribution(props: ReceiverProps) {
+  const user = useAdminAccount();
+  const { adminPages, catalog, components } = useAdminPluginRuntime();
+  const registration = adminPages.find(
+    (page) => page.pluginId === receiverPluginId && page.id === receiverPageId,
+  );
+  const Page =
+    registration && components.get(receiverPluginId)?.[registration.component];
+  if (!registration || !Page || !can(user, registration.permission, null))
+    return null;
+  const build = catalog?.plugins.find(
+    (plugin) => plugin.id === receiverPluginId,
+  )?.build;
+  return (
+    <OptionalPluginBoundary key={build}>
+      <ReceiverContext value={props}>
+        {createElement(Page, {
+          pluginId: receiverPluginId,
+          pageId: receiverPageId,
+        })}
+      </ReceiverContext>
+    </OptionalPluginBoundary>
+  );
+}
+
+function ReceiverSection(props: ReceiverProps) {
+  const id = useId();
+  return (
+    <section className="admin-settings-section" aria-labelledby={id}>
+      <header className="admin-settings-section-heading">
+        <h2 id={id}>
+          <UiText text="前端接收" />
+        </h2>
+      </header>
+      <Receiver {...props} />
+    </section>
   );
 }
 
@@ -137,12 +192,68 @@ function Metric({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
+function MirrorProgress({
+  label,
+  progress,
+  stage,
+  waitingFor,
+}: {
+  label: string;
+  progress?: FullSyncProgress | null;
+  stage: "queued" | "confirmed";
+  waitingFor?: string;
+}) {
+  const id = useId();
+  const t = useT();
+  if (!progress) return null;
+  const amount = progress[stage];
+  const total = progress.total;
+  const count = t("{done}/{total} 个文件", { done: amount, total });
+  return (
+    <div className={styles.progress}>
+      <div className={styles.progressHeading}>
+        <span id={id}>
+          <UiText text={label} />
+        </span>
+        <span>{count}</span>
+      </div>
+      {total > 0 && (
+        <progress
+          aria-labelledby={id}
+          aria-valuetext={count}
+          value={amount}
+          max={total}
+        />
+      )}
+      {stage === "confirmed" && (
+        <div className={styles.progressNotes}>
+          <UiText
+            text={
+              waitingFor && isFullSyncActive(progress)
+                ? waitingFor
+                : fullSyncStatus[progress.status]
+            }
+          />
+          {progress.failed > 0 && (
+            <span>{t("{count} 个失败", { count: progress.failed })}</span>
+          )}
+          {progress.skipped > 0 && (
+            <span>{t("{count} 个跳过", { count: progress.skipped })}</span>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function BackendSender({
   state,
   mirror,
+  progress,
 }: {
   state: MirrorState;
   mirror: Mirror;
+  progress?: FullSyncProgress | null;
 }) {
   const t = useT();
   const id = useId();
@@ -197,6 +308,11 @@ function BackendSender({
           )}
           <Metric label="投递任务">{t(taskState)}</Metric>
         </dl>
+        <MirrorProgress
+          stage="queued"
+          label="已加入发送队列"
+          progress={progress}
+        />
         {!config && (
           <p className="admin-settings-hint">
             <UiText text="当前后端版本未提供发送配置。" />
@@ -216,23 +332,21 @@ function receiverStatus(node: MirrorNode, state: MirrorState) {
     return "接收端在线，后端发送未启用";
   if (!state.delivery_enabled) return "投递任务未就绪";
   if (node.queue.failed) return "存在投递失败";
-  if (node.queue.pending || node.scan_pending) return "同步中";
+  if (
+    isFullSyncActive(node.full_sync) ||
+    node.queue.pending ||
+    node.scan_pending
+  )
+    return "同步中";
   return node.queue.last_success_at ? "已同步" : "接收端在线，暂无待同步文件";
 }
 
-function Receiver({
-  node,
-  state,
-  mirror,
-}: {
-  node: MirrorNode;
-  state: MirrorState;
-  mirror: Mirror;
-}) {
+function Receiver({ node, state, mirror }: ReceiverProps) {
   const t = useT();
   const id = useId();
   const notify = useToastFeedback();
   const [draft, setDraft] = useState<Draft>();
+  const [fullRequest, setFullRequest] = useState<string>();
   const stamp = `${state.source_epoch}:${node.policy_revision}:${node.build}`;
   const settings = node.receiver_settings;
   const prefix = settings?.public_prefix;
@@ -258,13 +372,31 @@ function Receiver({
     node.policy_revision > 0 &&
     !unavailable.includes(node.readiness);
   const pathsWritable = writable && !!settings && node.paths_configurable;
-  const canSync =
-    writable &&
-    state.sender_available &&
-    state.sender_enabled &&
-    state.delivery_enabled &&
-    node.readiness === "ready" &&
-    node.connection === "online";
+  const senderReady =
+    state.sender_available && state.sender_enabled && state.delivery_enabled;
+  const receiverReady =
+    node.readiness === "ready" && node.connection === "online";
+  const canSync = writable && senderReady && receiverReady;
+  const waitingFor = !senderReady
+    ? "等待后端发送就绪"
+    : !receiverReady
+      ? "等待前端接收就绪"
+      : undefined;
+  const canStartFull =
+    canSync &&
+    !dirty &&
+    node.full_sync !== undefined &&
+    !isFullSyncActive(node.full_sync);
+  const defaultDirectory = node.default_receive_directory;
+  const effectiveDirectory = node.effective_receive_directory;
+  const hasDistinctDirectory =
+    !!effectiveDirectory && effectiveDirectory !== defaultDirectory;
+  const directoryHelp = [
+    defaultDirectory && `${id}-default-directory`,
+    hasDistinctDirectory && `${id}-effective-directory`,
+  ]
+    .filter(Boolean)
+    .join(" ");
   useNodeSwitchGuard(dirty);
   const edit = (change: Partial<Draft>) =>
     setDraft({ ...(dirty ? current : base), ...change });
@@ -288,10 +420,7 @@ function Receiver({
   }
 
   return (
-    <section
-      className={`admin-settings-fields ${styles.receiver}`}
-      aria-labelledby={id}
-    >
+    <section className="admin-settings-fields" aria-labelledby={id}>
       <div className={styles.targetHeader}>
         <h3 id={id}>
           <bdi>{node.node_id}</bdi>
@@ -323,6 +452,12 @@ function Receiver({
           )}
         </Metric>
       </dl>
+      <MirrorProgress
+        stage="confirmed"
+        label="已确认接收"
+        progress={node.full_sync}
+        waitingFor={waitingFor}
+      />
       <div className={styles.form}>
         {settings ? (
           <Form
@@ -341,6 +476,7 @@ function Receiver({
               <TextField
                 id={`${id}-directory`}
                 className={styles.pathInput}
+                aria-describedby={directoryHelp || undefined}
                 dir="ltr"
                 spellCheck={false}
                 autoComplete="off"
@@ -350,6 +486,24 @@ function Receiver({
                 disabled={!pathsWritable}
                 onChange={(event) => edit({ directory: event.target.value })}
               />
+              {defaultDirectory && (
+                <p
+                  id={`${id}-default-directory`}
+                  className={styles.directoryHint}
+                >
+                  <UiText text="默认接收目录" />{" "}
+                  <code dir="ltr">{defaultDirectory}</code>
+                </p>
+              )}
+              {hasDistinctDirectory && (
+                <p
+                  id={`${id}-effective-directory`}
+                  className={styles.directoryHint}
+                >
+                  <UiText text="当前生效目录" />{" "}
+                  <code dir="ltr">{effectiveDirectory}</code>
+                </p>
+              )}
             </div>
             <div className="admin-settings-field">
               <label htmlFor={`${id}-mode`}>
@@ -409,7 +563,7 @@ function Receiver({
             <UiText text="节点配置已更新，你的编辑已保留。" />
           </p>
         )}
-        <div className="admin-settings-actions">
+        <div className={`admin-settings-actions ${styles.actions}`}>
           {settings && (
             <Button
               className="admin-button admin-button-primary"
@@ -430,19 +584,44 @@ function Receiver({
               <UiText text={conflict ? "载入最新配置" : "放弃修改"} />
             </Button>
           )}
-          <Button
-            className="admin-button"
-            disabled={!canSync || dirty}
-            onClick={async () => {
-              const notice = await mirror.sync(node);
-              if (notice) notify(notice.message, notice.tone);
-            }}
-          >
-            <Icon name="refresh" />
-            <UiText text="立即同步" />
-          </Button>
+          <div className={styles.syncActions}>
+            <Button
+              className="admin-button"
+              disabled={!canSync || dirty}
+              onClick={async () => {
+                const notice = await mirror.sync(node);
+                if (notice) notify(notice.message, notice.tone);
+              }}
+            >
+              <Icon name="refresh" />
+              <UiText text="立即同步" />
+            </Button>
+            <Button
+              className="admin-button"
+              disabled={!canStartFull}
+              onClick={() => setFullRequest(randomUUID())}
+            >
+              <Icon name="archive" />
+              <UiText text="全量同步" />
+            </Button>
+          </div>
         </div>
       </div>
+      <ConfirmDialog
+        open={!!fullRequest}
+        title={t("全量同步到 {node}？", { node: node.node_id })}
+        description="将把后端媒体库中的文件重新投递到此节点，包括已确认接收的文件。"
+        confirmLabel="开始全量同步"
+        confirmDisabled={!canStartFull}
+        onCancel={() => setFullRequest(undefined)}
+        onConfirmed={() => setFullRequest(undefined)}
+        onConfirm={async () => {
+          if (!fullRequest || !canStartFull) return false;
+          const notice = await mirror.fullSync(node, fullRequest);
+          if (notice) notify(notice.message, notice.tone);
+          return notice?.tone === "success";
+        }}
+      />
     </section>
   );
 }

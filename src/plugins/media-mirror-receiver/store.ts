@@ -299,6 +299,8 @@ export async function mediaStore(
   }
 
   return {
+    objectDirectory: root,
+
     async mutate(request: IncomingMessage, change: Mutation, file?: MediaFile) {
       if (!file) return write(() => apply(change));
       // Transfer slow network input outside the write coordinator.

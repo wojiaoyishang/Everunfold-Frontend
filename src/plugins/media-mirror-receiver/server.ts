@@ -147,11 +147,20 @@ export default defineServerPlugin(
       methods: ["GET"],
       path: "/internal/plugins/core.media-mirror/v1/status",
       listener: "paired",
-      async handler({ response }) {
+      async handler({ response, url }) {
         try {
           requireCurrentEnvironment();
           await requireCurrentPolicy();
-          json(response, 200, { node_id: nodeId, source_epoch: epoch });
+          json(response, 200, {
+            node_id: nodeId,
+            source_epoch: epoch,
+            ...(url.search === "?view=paths"
+              ? {
+                  default_receive_directory: directory,
+                  effective_receive_directory: store.objectDirectory,
+                }
+              : {}),
+          });
         } catch (error) {
           if (!(error instanceof MirrorError)) throw error;
           json(response, error.status, { error: error.code });

@@ -2,10 +2,13 @@
 import { useEffect, useRef, useState } from "react";
 import {
   readMediaMirrorConfiguration,
+  readMediaMirrorProgress,
   saveBackendPlugin,
   saveNodePlugin,
+  startMediaMirrorFullSync,
   syncMediaMirror,
   type MediaMirrorNode,
+  type MediaMirrorProgressNode,
   type MediaMirrorSettingsState,
   type NodePluginChange,
 } from "@/core/contracts/settings";
@@ -19,9 +22,15 @@ const RECEIVER_SAVED = Symbol();
 
 type Notice = { message: string; tone: "success" | "error" };
 type ReadFailure = { message: string; automatic: boolean };
-type MirrorNode = Omit<MediaMirrorNode, "receiver_settings"> & {
-  receiver_settings: MediaMirrorNode["receiver_settings"] | null;
-};
+type MirrorNode = Omit<MediaMirrorNode, "receiver_settings"> &
+  Partial<
+    Pick<
+      MediaMirrorProgressNode,
+      "full_sync" | "default_receive_directory" | "effective_receive_directory"
+    >
+  > & {
+    receiver_settings: MediaMirrorNode["receiver_settings"] | null;
+  };
 type MirrorState = Omit<
   MediaMirrorSettingsState,
   "sender_settings" | "nodes"
@@ -29,6 +38,10 @@ type MirrorState = Omit<
   sender_settings: MediaMirrorSettingsState["sender_settings"] | null;
   nodes: MirrorNode[];
 };
+
+export function isFullSyncActive(progress: MirrorNode["full_sync"]) {
+  return progress?.status === "queued" || progress?.status === "running";
+}
 
 function readFailure(error: unknown): ReadFailure {
   if (error instanceof RequestError) {
@@ -58,7 +71,7 @@ function actionFailure(error: unknown) {
   return "操作未确认，请核对最新状态。";
 }
 
-export function useMediaMirror() {
+export function useMediaMirror(selected?: string) {
   const { baseUrl, csrfToken } = useAdminRequest();
   const [state, setState] = useState<MirrorState>();
   const [generation, setGeneration] = useState(0);
@@ -73,7 +86,33 @@ export function useMediaMirror() {
     const abort = new AbortController();
     let loading = false;
     let suspended = false;
+    let progressSupported = !!selected;
+    let pollDelay = 10_000;
     let timer: ReturnType<typeof setTimeout>;
+    async function readState() {
+      if (selected && progressSupported) {
+        try {
+          const { data } = await readMediaMirrorProgress(baseUrl, selected, {
+            signal: abort.signal,
+          });
+          return data;
+        } catch (error) {
+          if (
+            !(error instanceof RequestError) ||
+            error.status === undefined ||
+            ![404, 405, 501].includes(error.status)
+          )
+            throw error;
+          progressSupported = false;
+        }
+      }
+      const { data } = await readMediaMirrorConfiguration(
+        baseUrl,
+        { view: "configuration" },
+        { signal: abort.signal },
+      );
+      return data;
+    }
     async function read() {
       if (loading || suspended || writing.current || document.hidden) return;
       clearTimeout(timer);
@@ -81,13 +120,9 @@ export function useMediaMirror() {
       loading = true;
       setChecking(true);
       try {
-        const { data } = await readMediaMirrorConfiguration(
-          baseUrl,
-          { view: "configuration" },
-          { signal: abort.signal },
-        );
+        const data = await readState();
         if (!abort.signal.aborted && stamp === writeStamp.current) {
-          setState(
+          const next: MirrorState =
             "sender_settings" in data
               ? data
               : {
@@ -98,21 +133,27 @@ export function useMediaMirror() {
                     receiver_settings: null,
                     paths_configurable: false,
                   })),
-                },
-          );
+                };
+          pollDelay = isFullSyncActive(
+            next.nodes.find((node) => node.node_id === selected)?.full_sync,
+          )
+            ? 3_000
+            : 10_000;
+          setState(next);
           setReadError(undefined);
         }
       } catch (error) {
         if (!abort.signal.aborted && stamp === writeStamp.current) {
           const failure = readFailure(error);
           suspended = !failure.automatic;
+          pollDelay = 10_000;
           setReadError(failure);
         }
       } finally {
         loading = false;
         if (!abort.signal.aborted) {
           setChecking(false);
-          if (!suspended) timer = setTimeout(() => void read(), 10000);
+          if (!suspended) timer = setTimeout(() => void read(), pollDelay);
         }
       }
     }
@@ -125,7 +166,7 @@ export function useMediaMirror() {
       document.removeEventListener("visibilitychange", read);
       window.removeEventListener("focus", read);
     };
-  }, [baseUrl, generation]);
+  }, [baseUrl, generation, selected]);
 
   function refresh() {
     setGeneration((n) => n + 1);
@@ -270,6 +311,38 @@ export function useMediaMirror() {
       return "已提交同步请求，等待投递回执。";
     });
   }
+
+  function fullSync(node: MirrorNode, requestId: string) {
+    if (node.full_sync === undefined || isFullSyncActive(node.full_sync))
+      return;
+    return run(async (snapshot, signal) => {
+      const { data } = await startMediaMirrorFullSync(
+        baseUrl,
+        node.node_id,
+        {
+          source_epoch: snapshot.source_epoch,
+          expected_revision: node.policy_revision,
+          request_id: requestId,
+        },
+        csrfToken,
+        { signal },
+      );
+      if (!signal.aborted)
+        setState(
+          (current) =>
+            current && {
+              ...current,
+              nodes: current.nodes.map((item) =>
+                item.node_id === node.node_id
+                  ? { ...item, full_sync: data.progress }
+                  : item,
+              ),
+            },
+        );
+      return data.created ? "已提交全量同步请求。" : "已取得全量同步记录。";
+    });
+  }
+
   return {
     state,
     busy,
@@ -279,5 +352,6 @@ export function useMediaMirror() {
     toggleSender,
     changeReceiver,
     sync,
+    fullSync,
   };
 }

@@ -1,7 +1,3 @@
-.receiver + .receiver {
-  border-top: 1px solid var(--admin-border);
-}
-
 .targetHeader {
   display: flex;
   align-items: center;
@@ -38,6 +34,56 @@
   color: var(--admin-text);
 }
 
+.progress {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.progressHeading,
+.progressNotes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+
+.progressHeading {
+  justify-content: space-between;
+}
+
+.progressHeading > :last-child {
+  font-variant-numeric: tabular-nums;
+}
+
+.progressNotes {
+  color: var(--admin-muted);
+}
+
+.progress progress {
+  display: block;
+  inline-size: 100%;
+  block-size: 7px;
+  appearance: none;
+  overflow: hidden;
+  border: 0;
+  border-radius: 4px;
+  background: var(--admin-border);
+  color: var(--admin-accent);
+}
+
+.progress progress::-webkit-progress-bar {
+  background: var(--admin-border);
+}
+
+.progress progress::-webkit-progress-value {
+  background: currentColor;
+}
+
+.progress progress::-moz-progress-bar {
+  background: currentColor;
+}
+
 .toggle {
   display: inline-flex;
   align-items: center;
@@ -66,8 +112,35 @@
   font-family: var(--font-code, monospace);
 }
 
+.directoryHint {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--admin-muted);
+  font-size: 12px;
+}
+
+.syncActions {
+  display: flex;
+  flex-wrap: wrap;
+  max-inline-size: 100%;
+  gap: 8px;
+}
+
+.actions > button,
+.syncActions > button {
+  min-inline-size: max-content;
+}
+
 @media (max-width: 600px) {
   .pathFields {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .syncActions {
+    flex: 1 0 100%;
+  }
+
+  .syncActions > button {
+    flex: 1 0 auto;
   }
 }
