@@ -6,6 +6,8 @@
   "媒体镜像发送": "Media mirror sender",
   "媒体镜像接收": "Media mirror receiver",
   "CDN 分发": "CDN delivery",
+  "留空的资源类型继续使用原站。": "Resource types left blank are served from the origin.",
+  "前端静态文件": "Frontend static files",
   "媒体同步": "Media sync",
   "媒体同步状态": "Media sync status",
   "启用媒体同步": "Enable media sync",

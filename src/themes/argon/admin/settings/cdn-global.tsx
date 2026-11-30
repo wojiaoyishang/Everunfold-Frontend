@@ -1,6 +1,5 @@
 "use client";
 import { useNodeSwitchGuard } from "@/core/admin/node-switch-guard";
-import { TargetPluginFields } from "./target-plugin-fields";
 import { useEffect, useId, useState } from "react";
 import type { CdnSettings, CdnState } from "@/core/contracts/settings";
 import { UiText, useT } from "@/core/i18n/provider";
@@ -170,105 +169,99 @@ function Editor({ initial }: { initial: CdnState }) {
   }
 
   return (
-    <>
-      <Form
-        className="admin-settings-page admin-settings-form admin-density-controls"
-        onSubmit={(event) => {
-          event.preventDefault();
-          setError("");
-          if (addsJavascript) setConfirm(true);
-          else void save();
-        }}
-      >
-        <section className="admin-settings-section" aria-labelledby={enabledId}>
-          <div className="admin-settings-fields">
-            <div className="admin-settings-toggle">
-              <div>
-                <label id={enabledId} htmlFor={`${enabledId}-switch`}>
-                  <UiText text="启用 CDN 分发" />
-                </label>
-                <small id={`${enabledId}-hint`}>
-                  <UiText text="留空的资源类型继续使用原站。CDN 回源路径以 /_cdn/origin/ 开头。" />
-                </small>
-              </div>
-              <Switch
-                id={`${enabledId}-switch`}
-                aria-labelledby={enabledId}
-                aria-describedby={`${enabledId}-hint`}
-                checked={draft.enabled ?? false}
-                disabled={saving}
-                onCheckedChange={(enabled) => setDraft({ ...draft, enabled })}
-              />
+    <Form
+      className="admin-settings-page admin-settings-form admin-density-controls"
+      onSubmit={(event) => {
+        event.preventDefault();
+        setError("");
+        if (addsJavascript) setConfirm(true);
+        else void save();
+      }}
+    >
+      <section className="admin-settings-section" aria-labelledby={enabledId}>
+        <div className="admin-settings-fields">
+          <div className="admin-settings-toggle">
+            <div>
+              <label id={enabledId} htmlFor={`${enabledId}-switch`}>
+                <UiText text="启用 CDN 分发" />
+              </label>
+              <small id={`${enabledId}-hint`}>
+                <UiText text="留空的资源类型继续使用原站。" />
+              </small>
             </div>
-          </div>
-        </section>
-        <Origins
-          title="媒体库资源"
-          fields={media}
-          value={draft.media}
-          saving={saving}
-          onChange={(key, address) =>
-            setDraft({ ...draft, media: { ...draft.media, [key]: address } })
-          }
-        />
-        <Origins
-          title="前端静态文件 · 全站默认"
-          fields={frontend}
-          value={draft.frontend}
-          saving={saving}
-          onChange={(key, address) =>
-            setDraft({
-              ...draft,
-              frontend: { ...draft.frontend, [key]: address },
-            })
-          }
-        />
-        {error && !confirm ? (
-          <p className="admin-settings-message is-error" role="alert">
-            {error}
-          </p>
-        ) : null}
-        <div className="admin-settings-savebar">
-          <TextLink
-            className="admin-text-action"
-            href="/_cdn/local"
-            target="_blank"
-            rel="noopener"
-          >
-            <Icon name="external" />
-            <UiText text="用原站资源打开后台" />
-          </TextLink>
-          <div className="admin-settings-actions">
-            <Button
-              className="admin-button admin-button-primary"
-              type="submit"
-              disabled={!dirty || saving}
-            >
-              <Icon name={saving ? "refresh" : "check"} />
-              <UiText text={saving ? "正在保存…" : "保存设置"} />
-            </Button>
+            <Switch
+              id={`${enabledId}-switch`}
+              aria-labelledby={enabledId}
+              aria-describedby={`${enabledId}-hint`}
+              checked={draft.enabled ?? false}
+              disabled={saving}
+              onCheckedChange={(enabled) => setDraft({ ...draft, enabled })}
+            />
           </div>
         </div>
-        <ConfirmDialog
-          open={confirm}
-          intent="warning"
-          title="启用 JavaScript CDN"
-          description="请确认 CDN 域名可信，并能读取当前版本的脚本文件。配置错误可能导致前端无法加载。"
-          confirmLabel="确认保存"
-          error={error}
-          busy={saving}
-          onConfirm={save}
-          onConfirmed={() => setConfirm(false)}
-          onCancel={() => {
-            setError("");
-            setConfirm(false);
-          }}
-        />
-      </Form>
-      <TargetPluginFields
-        pluginId="core.cdn"
-        inherited={{ ...saved.settings?.frontend }}
+      </section>
+      <Origins
+        title="媒体库资源"
+        fields={media}
+        value={draft.media}
+        saving={saving}
+        onChange={(key, address) =>
+          setDraft({ ...draft, media: { ...draft.media, [key]: address } })
+        }
       />
-    </>
+      <Origins
+        title="前端静态文件"
+        fields={frontend}
+        value={draft.frontend}
+        saving={saving}
+        onChange={(key, address) =>
+          setDraft({
+            ...draft,
+            frontend: { ...draft.frontend, [key]: address },
+          })
+        }
+      />
+      {error && !confirm ? (
+        <p className="admin-settings-message is-error" role="alert">
+          {error}
+        </p>
+      ) : null}
+      <div className="admin-settings-savebar">
+        <TextLink
+          className="admin-text-action"
+          href="/_cdn/local"
+          target="_blank"
+          rel="noopener"
+        >
+          <Icon name="external" />
+          <UiText text="用原站资源打开后台" />
+        </TextLink>
+        <div className="admin-settings-actions">
+          <Button
+            className="admin-button admin-button-primary"
+            type="submit"
+            disabled={!dirty || saving}
+          >
+            <Icon name={saving ? "refresh" : "check"} />
+            <UiText text={saving ? "正在保存…" : "保存设置"} />
+          </Button>
+        </div>
+      </div>
+      <ConfirmDialog
+        open={confirm}
+        intent="warning"
+        title="启用 JavaScript CDN"
+        description="请确认 CDN 域名可信，并能读取当前版本的脚本文件。配置错误可能导致前端无法加载。"
+        confirmLabel="确认保存"
+        error={error}
+        busy={saving}
+        onConfirm={save}
+        onConfirmed={() => setConfirm(false)}
+        onCancel={() => {
+          setError("");
+          setConfirm(false);
+        }}
+      />
+    </Form>
   );
 }

@@ -139,12 +139,7 @@ export function configuredSettingsRuntime(
         return received?.plugins ? null : (defaults ?? null);
       }
       if (!local.policy.enabled?.includes("core.cdn")) return null;
-      const choices = local.policy.options?.["core.cdn"] ?? {};
-      return Object.fromEntries(
-        Object.entries({ ...defaults, ...choices }).filter(
-          (entry): entry is [string, string] => typeof entry[1] === "string",
-        ),
-      );
+      return defaults ?? null;
     }),
     visit: () => control.visit(),
     start: () => {

@@ -9,6 +9,7 @@
 - [x] **跨版本媒体状态与插件应用等待。** [ADR 0199](../decisions/0199-media-sync-and-plugin-application.md)保留旧后端的基本操作；单个和批量插件启用以顶部吐司显示等待和结果，并按目标节点回执更新清单，不遮挡插件列表。[交接状态](STATUS.md)记录浏览器回归。
 - [x] **在远程工作区操作其他节点插件并显示 worker 回执。** [ADR 0200](../decisions/0200-cross-node-plugin-controls.md)通过入口后台确认启停和通用配置，不放宽远程会话；单个和批量等待吐司显示确认数。[交接状态](STATUS.md)记录桌面、窄屏回归和升级要求。
 - [x] **按接收插件注册显示媒体设置，并分两段显示全量同步进度。** [ADR 0201](../decisions/0201-media-mirror-full-sync.md)记录默认落盘位置、全量操作和旧版回退；[浏览器夹具](../../tools/verify-media-sync.mjs)覆盖桌面、窄屏与兼容场景。
+- [x] **CDN 前缀只在全站设置维护。** [ADR 0202](../decisions/0202-site-wide-cdn-prefixes.md)保留按节点启停和独立回源，移除节点覆盖表单及运行时覆盖；[运行时回归](../../tests/cdn.test.ts)使用实际设置存储和静态文件处理器。
 - [x] **FE-01 · P1 · 一个公开插件加载失败，不阻止同批正常插件生效。** [运行时](../../src/core/plugins/runtime/provider.tsx)为公开/后台包复用[逐包加载](../../src/core/plugins/runtime/package-batch.ts)，中断和整份目录不兼容仍拒绝整批。坏包保留旧实现并重试；重试绕开浏览器记住的失败模块 URL。真实 Chromium 双插件夹具验证了首次一个包返回 503、另一个立即渲染、目录版本不变时坏包恢复。
   **验收：** 两个独立公开插件中一个浏览器资源不可用时，另一个仍可渲染；坏包有旧版本则保留，无旧版本只影响自身，恢复后能重试。区分单包资源失败和整份目录协议不兼容；保留卸载清理、重复 ID 校验和正在编辑的草稿保护。
 - [ ] **FE-02 · P1 · 让插件作者只写一次组件名，并能在发布前查错。** 书籍插件在[声明](../../src/plugins/book/plugin.ts#L11)、[页面配置](../../src/plugins/book/page.ts#L11)、[组件表](../../src/plugins/book/components.tsx#L4)分别写同一组字符串。[编译器](../../tools/plugins/build.mjs#L282)打包可选浏览器入口，清单使用注册名称；拼错的实现名可能直到渲染或菜单过滤时才暴露。提供最小「页面 + 一个字段」模板和单插件检查，复用 `definePlugin`、`plugins:build -- --plugin …`、`tsconfig.plugins.json`，不另养注册表。
