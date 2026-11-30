@@ -86,7 +86,11 @@ export default defineServerPlugin(({ routes }) => {
 
 固定段须使用字母、数字、点、下划线、短横线或 `~`。`:name` 匹配一个路径段，末尾的 `*name` 匹配一段或多段，参数已经按段解码。公开路径首段须固定。注册时拒绝宿主保留路径、`public/` 下已有项目及同监听、同方法的重复匹配。公开路由优先于 Next.js 的通用内容回退，部署时请避开已有内容地址。处理函数使用 Node 的请求与响应对象，可流式读取或发送内容。
 
-运行时可变公开入口可登记相对规则 `path: "/*object_key"` 并提供 `publicPrefix()`，返回实际前缀或 `undefined` 停用。保存前可调用 `validatePublicPrefix()` 检查路径。内部路由设置 `listener: "internal"`，使用 `/internal/plugins/<ID>/` 下的路径，并提供 `internalAuth: { allowedPeerIps, token }`。宿主检查真实连接来源和 Bearer 令牌后才执行处理函数。可配置 `plugins.internal_listener` 的 `host`、`port` 和 `request_timeout_seconds`，让内部插件路由使用独立监听。
+运行时可变公开入口可登记相对规则 `path: "/*object_key"` 并提供 `publicPrefix()`，返回实际前缀或 `undefined` 停用。保存前可调用 `validatePublicPrefix()` 检查路径。
+
+已有后端节点配对的内部调用，登记 `listener: "paired"` 和 `/internal/plugins/<ID>/` 下的路径即可。宿主在正常节点接收器上核验 socket 对端、定向 Bearer 令牌、`X-Everunfold-Node`、`X-Everunfold-Source-Epoch` 和当前配对，之后才执行已启用且部署许可的服务。不要在插件里重写身份校验；仍需自行校验业务载荷。该路由不能声明 `internalAuth` 或 `publicPrefix`。示例见[媒体同步](media-mirror.md)。
+
+确实需要独立信任关系的插件仍可使用 `listener: "internal"`、所属插件命名空间及 `internalAuth: { allowedPeerIps, token }`，可通过 `plugins.internal_listener` 使用独立监听。这不是配对路由的后备入口。
 
 使用 `write()` 在多个 Node worker 间串行提交共享状态。文件接收和耗时准备应在提交前完成，缩短持有写入协调权的时间。服务端入口的启用、监听配置与代码更新随 Node 重启生效。
 

@@ -4,7 +4,7 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import next from "next";
 import { readConfigurationFiles } from "../src/core/config/files";
-import { frontendHandler } from "../src/server/http";
+import { frontendHandler, limitRequestBody } from "../src/server/http";
 import { workspaceRelay } from "../src/server/workspace-relay";
 import { configuredSettingsRuntime } from "../src/server/settings/runtime";
 import { frontendClusterClient } from "./frontend-cluster";
@@ -71,7 +71,7 @@ runtimeLog("info", "startup", "前端加载运行配置", {
 });
 const server = createServer({
   maxHeaderSize: 8192,
-  requestTimeout: 10000,
+  requestTimeout: 240000,
   headersTimeout: 5000,
 });
 const workspaces = workspaceRelay(
@@ -89,9 +89,14 @@ const app = next({
 });
 await app.prepare();
 const nextRequest = app.getRequestHandler();
-const runtime = configuredSettingsRuntime(root, cluster, async (req, res) => {
-  if (!(await pluginRoutes.web(req, res))) await nextRequest(req, res);
-});
+const runtime = configuredSettingsRuntime(
+  root,
+  cluster,
+  async (req, res) => {
+    if (!(await pluginRoutes.web(req, res))) await nextRequest(req, res);
+  },
+  pluginRoutes.paired,
+);
 const handler = frontendHandler(
   nextRequest,
   runtime.handler,
@@ -105,6 +110,7 @@ const handler = frontendHandler(
     }),
 );
 server.on("request", (request, response) => {
+  limitRequestBody(request);
   if (workspaces.handle(request, response)) return;
   delete request.headers["x-everunfold-verified-workspace"];
   const path = (request.url ?? "/").split("?", 1)[0];

@@ -99,7 +99,9 @@ test("SDK 2 packages register private and public HTTP routes on their own listen
       false,
     );
     const configuration = readConfigurationFiles(root).settings;
-    const routes = await loadPluginHttpRoutes(root, configuration);
+    const routes = await loadPluginHttpRoutes(root, configuration, undefined, [
+      "example.http",
+    ]);
     assert.ok(routes);
     const web = await start(
       createServer(

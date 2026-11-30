@@ -21,6 +21,7 @@ interface RouteDefinition {
 export type PluginHttpRoute = RouteDefinition &
   (
     | { listener?: "web"; publicPrefix?: PublicPluginPrefix }
+    | { listener: "paired"; publicPrefix?: never }
     | {
         listener: "internal";
         internalAuth: { allowedPeerIps: readonly string[]; token: string };

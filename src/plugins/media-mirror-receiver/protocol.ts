@@ -72,19 +72,6 @@ export function mutation(request: IncomingMessage, key: string): Mutation {
   return { key, revision: Number(revision), eventId, sha256, state };
 }
 
-export function requireIdentity(
-  request: IncomingMessage,
-  nodeId: string,
-  epoch: string,
-) {
-  if (
-    header(request, "x-everunfold-node") !== nodeId ||
-    header(request, "x-everunfold-source-epoch") !== epoch
-  ) {
-    throw new MirrorError(403, "identity_mismatch");
-  }
-}
-
 export function requireNoBody(request: IncomingMessage) {
   if (
     "transfer-encoding" in request.headers ||

@@ -1,7 +1,7 @@
 import { configurationEnvironment } from "../../core/config/deployment";
 import path from "node:path";
 import {
-  connectionIdentity,
+  receiverPairing,
   contentDirectory,
   readConfigurationFiles,
 } from "../../core/config/files";
@@ -11,6 +11,7 @@ import {
   settingsHandler,
   type RecoveryControl,
   type ReplicaWrite,
+  type PairedRoutes,
 } from "./receiver";
 import { replicaRecovery } from "./recovery";
 import { FileContentStore } from "../content/store";
@@ -21,15 +22,12 @@ import type { CachePolicy, PublicSettings } from "@/core/contracts/settings";
 
 function configuredReplicas(root: string) {
   const { settings: config, connections } = readConfigurationFiles(root);
-  const identity = connectionIdentity(config);
+  const pairing = receiverPairing(config);
   if (!config.settings.sourceEpoch)
     throw new Error(
       "Configure settings.source_epoch before starting the receiver",
     );
-  const token =
-    configurationEnvironment(config)[
-      config.backend.fastapiToNextjsTokenEnv ?? ""
-    ] ?? "";
+  const { token } = pairing;
   const store = new FileSettingsStore(
     path.resolve(root, config.settings.directory),
     config.frontendNodeId,
@@ -49,10 +47,7 @@ function configuredReplicas(root: string) {
     const current = readConfigurationFiles(root);
     if (
       !!current.connections !== !!connections ||
-      connectionIdentity(current.settings) !== identity ||
-      (configurationEnvironment(current.settings)[
-        current.settings.backend.fastapiToNextjsTokenEnv ?? ""
-      ] ?? "") !== token
+      !pairing.matches(current.settings)
     )
       return;
     return current.settings;
@@ -97,6 +92,7 @@ export function configuredSettingsRuntime(
     write: ReplicaWrite;
   },
   renderer?: WorkspaceRenderer,
+  paired?: PairedRoutes,
 ) {
   const {
     config,
@@ -125,6 +121,7 @@ export function configuredSettingsRuntime(
     control,
     cluster?.write,
     renderer,
+    paired,
   );
   return {
     handler,

@@ -78,8 +78,9 @@ active = "argon"
 [plugins]
 directory = "./plugins"
 # PLUGINS_DIRECTORY 可覆盖；不配置源码目录或远程URL。
-server_enabled = []
-# 可选，设置后插件内部路由使用独立监听。
+# 内置媒体接收器默认允许由节点管理员启用；显式 [] 仍禁止所有服务端插件。
+# server_enabled = ["core.media-mirror"]
+# 可选，仅用于自管鉴权的内部插件；媒体同步复用节点配对的主监听。
 # [plugins.internal_listener]
 # host = "127.0.0.1"
 # port = 3436

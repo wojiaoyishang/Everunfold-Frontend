@@ -53,10 +53,8 @@
   color: var(--admin-text);
 }
 
-.node {
-  max-inline-size: 26rem;
-}
-
-.notice {
-  margin: 0;
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--admin-label-gap);
 }

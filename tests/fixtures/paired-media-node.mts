@@ -1,0 +1,63 @@
+// Real receiver for the backend's opt-in, disposable PostgreSQL integration test.
+import { createServer } from "node:http";
+import { once } from "node:events";
+import type { AddressInfo } from "node:net";
+import path from "node:path";
+import { rename, writeFile } from "node:fs/promises";
+import { buildPlugin } from "../../tools/plugins/build.mjs";
+import { readConfigurationFiles } from "../../src/core/config/files";
+import { nodePluginRuntime } from "../../src/server/plugins/node-runtime";
+import { configuredSettingsRuntime } from "../../src/server/settings/runtime";
+import { FileSettingsStore } from "../../src/server/settings/store";
+
+const root = process.argv[2];
+if (!root || process.env.CONFIG_FILE !== path.join(root, "config.yaml"))
+  throw Error("An isolated instance directory is required");
+const { settings: config } = readConfigurationFiles(root);
+const pkg = await buildPlugin(process.cwd(), "media-mirror-receiver", {
+  output: path.join(root, config.plugins.directory),
+});
+const epoch = config.settings.sourceEpoch!;
+const store = new FileSettingsStore(
+  path.resolve(root, config.settings.directory),
+  config.frontendNodeId,
+  epoch,
+);
+await store.apply({
+  protocol: "settings-1",
+  node_id: config.frontendNodeId,
+  source_epoch: epoch,
+  resource: "cache-policy",
+  revision: 1,
+  value: {
+    dynamic_freshness_seconds: 30,
+    request_timeout_seconds: 8,
+    retry_delay_ms: 1500,
+    batch_delay_ms: 24,
+    plugins: { enabled: [pkg.id], services: [pkg.id] },
+  },
+});
+const plugins = await nodePluginRuntime(root, config);
+const receiver = configuredSettingsRuntime(
+  root,
+  undefined,
+  undefined,
+  plugins.paired,
+);
+const server = createServer(receiver.handler).listen(0, "127.0.0.1");
+await once(server, "listening");
+const ready = path.join(root, "receiver.json");
+await writeFile(
+  ready + ".tmp",
+  JSON.stringify({
+    port: (server.address() as AddressInfo).port,
+    build: pkg.build,
+  }),
+);
+await rename(ready + ".tmp", ready);
+process.stdin.resume().once("end", () => {
+  plugins.stop();
+  receiver.stop();
+  server.close();
+  server.closeAllConnections();
+});

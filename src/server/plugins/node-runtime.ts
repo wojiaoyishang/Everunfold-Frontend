@@ -128,6 +128,8 @@ export async function nodePluginRuntime(
   }
   await cycle();
   return {
+    paired: (...args: Parameters<NonNullable<typeof routes>["paired"]>) =>
+      routes?.paired(...args) ?? Promise.resolve(false),
     internal: (...args: Parameters<NonNullable<typeof routes>["internal"]>) =>
       routes?.internal(...args),
     web: (...args: Parameters<NonNullable<typeof routes>["web"]>) =>

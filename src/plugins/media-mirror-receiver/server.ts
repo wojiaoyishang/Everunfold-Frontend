@@ -4,7 +4,6 @@ import {
   json,
   MirrorError,
   mutation,
-  requireIdentity,
   requireNoBody,
   uploadMetadata,
   validKey,
@@ -14,8 +13,6 @@ import { mediaStore } from "./store";
 
 const directoryKey = "EVERUNFOLD_MEDIA_MIRROR_DIRECTORY";
 const prefixKey = "EVERUNFOLD_MEDIA_MIRROR_PUBLIC_PREFIX";
-const tokenKey = "EVERUNFOLD_MEDIA_MIRROR_TOKEN";
-const peersKey = "EVERUNFOLD_MEDIA_MIRROR_ALLOWED_PEERS";
 
 export default defineServerPlugin(
   async ({
@@ -28,17 +25,19 @@ export default defineServerPlugin(
     routes,
     write,
   }) => {
-    const configuredDirectory = environment[directoryKey] ?? "";
-    const token = environment[tokenKey] ?? "";
-    const allowedPeerIps = (environment[peersKey] ?? "")
-      .split(",")
-      .map((value) => value.trim())
-      .filter(Boolean);
     const nodeId = configuration.frontendNodeId;
     const epoch = configuration.settings.sourceEpoch;
-    if (!configuration.plugins.internalListener)
-      throw new Error(
-        "Media mirror requires application.plugins.internal_listener",
+    if (!epoch || !nodeId)
+      throw new Error("Media mirror requires a paired node");
+    const configuredDirectory =
+      environment[directoryKey] ??
+      path.resolve(
+        root,
+        environment.EVERUNFOLD_DATA_DIR || "var/instance",
+        "media-mirror",
+        nodeId,
+        epoch,
+        "uploads",
       );
     const directory = path.resolve(configuredDirectory);
     const publicDirectory = path.join(root, "public");
@@ -54,10 +53,6 @@ export default defineServerPlugin(
       throw new Error(
         "Configure a dedicated EVERUNFOLD_MEDIA_MIRROR_DIRECTORY",
       );
-    if (!epoch || !nodeId || token.length < 32 || !allowedPeerIps.length)
-      throw new Error(
-        "Media mirror requires a node, source epoch, token and allowed peers",
-      );
 
     const initialPrefix = environment[prefixKey]?.trim() || undefined;
     if (initialPrefix) validatePublicPrefix(initialPrefix);
@@ -71,8 +66,7 @@ export default defineServerPlugin(
           const current = readEnvironment();
           active =
             current[directoryKey] === environment[directoryKey] &&
-            current[tokenKey] === environment[tokenKey] &&
-            current[peersKey] === environment[peersKey];
+            current.EVERUNFOLD_DATA_DIR === environment.EVERUNFOLD_DATA_DIR;
           publicPrefix = active
             ? current[prefixKey]?.trim() || undefined
             : undefined;
@@ -106,14 +100,20 @@ export default defineServerPlugin(
       return policyPrefix;
     }
     routes.register({
+      methods: ["GET"],
+      path: "/internal/plugins/core.media-mirror/v1/status",
+      listener: "paired",
+      handler({ response }) {
+        json(response, 200, { node_id: nodeId, source_epoch: epoch });
+      },
+    });
+    routes.register({
       methods: ["PUT", "PATCH", "DELETE"],
       path: "/internal/plugins/core.media-mirror/v1/objects/*object_key",
-      listener: "internal",
-      internalAuth: { allowedPeerIps, token },
+      listener: "paired",
       async handler({ request, response, params, url }) {
         try {
           requireCurrentEnvironment();
-          requireIdentity(request, nodeId, epoch);
           if (url.search) throw new MirrorError(400, "invalid_query");
           const change = mutation(request, params.object_key);
           const upload =

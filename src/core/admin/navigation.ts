@@ -19,17 +19,8 @@ const hostBranches = adminNavigationGroups.flatMap((group) => group.branches);
 export const hostMenuBranch = (id?: string) =>
   hostBranches.find((branch) => branch.id === id);
 
-export function deliveryMenuVisible(
-  href: string,
-  backendPlugins: readonly string[] | null,
-  receiver: boolean,
-) {
-  if (href === "/admin/plugins/core.media-mirror/settings") return false;
-  return (
-    href !== "/admin/settings/media-mirror" ||
-    receiver ||
-    !!backendPlugins?.includes("core.media-mirror-sender")
-  );
+export function deliveryMenuVisible(href: string) {
+  return href !== "/admin/plugins/core.media-mirror/settings";
 }
 
 function ownedGroupId(pluginId: string, group: string) {

@@ -4,6 +4,23 @@ import { syncFailure } from "./sync-diagnostics";
 
 type Handler = (request: IncomingMessage, response: ServerResponse) => unknown;
 
+const bodyDeadlines = new WeakMap<IncomingMessage, NodeJS.Timeout>();
+export function limitRequestBody(
+  request: IncomingMessage,
+  milliseconds = 10000,
+) {
+  if (request.complete) return;
+  const timer = setTimeout(() => {
+    if (!request.complete) request.destroy();
+  }, milliseconds);
+  bodyDeadlines.set(request, timer.unref());
+  request.once("close", () => allowPairedBody(request));
+}
+export function allowPairedBody(request: IncomingMessage) {
+  clearTimeout(bodyDeadlines.get(request));
+  bodyDeadlines.delete(request);
+}
+
 function publicRead(request: IncomingMessage, pathname: string): boolean {
   if (request.method !== "GET" && request.method !== "HEAD") return false;
   if (

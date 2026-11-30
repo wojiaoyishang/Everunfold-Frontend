@@ -61,6 +61,11 @@ export type RecoveryControl = {
   cleared: () => void;
 };
 
+export type PairedRoutes = (
+  request: IncomingMessage,
+  response: ServerResponse,
+) => Promise<boolean>;
+
 export function settingsHandler(
   store: SettingsStore,
   token: string,
@@ -72,6 +77,7 @@ export function settingsHandler(
   recovery?: RecoveryControl,
   sharedWrite?: ReplicaWrite,
   renderer?: WorkspaceRenderer,
+  paired?: PairedRoutes,
 ) {
   if (token.length < 32 || !peers.length)
     throw new Error("Settings receiver credentials are not configured");
@@ -161,6 +167,25 @@ export function settingsHandler(
     }
     if (!isCurrent()) {
       reply(503, { error: "receiver_restart_required" });
+      request.resume();
+      return;
+    }
+    if (request.url?.startsWith("/internal/plugins/")) {
+      const matches = (name: string, expected: string) => {
+        const values = request.headersDistinct[name];
+        return values?.length === 1 && values[0] === expected;
+      };
+      if (
+        !identity ||
+        !matches("x-everunfold-node", identity.node_id) ||
+        !matches("x-everunfold-source-epoch", identity.source_epoch)
+      ) {
+        reply(403, { error: "identity_mismatch" });
+      } else if (paired && (await paired(request, response))) {
+        return;
+      } else {
+        reply(404, { error: "plugin_route_unavailable" });
+      }
       request.resume();
       return;
     }

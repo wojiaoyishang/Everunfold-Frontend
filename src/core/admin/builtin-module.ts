@@ -138,7 +138,7 @@ export const builtinAdminModule = {
       href: "/admin/settings/media-mirror",
       matchesChild: (path: string) =>
         path === "/admin/settings/media-mirror-sender",
-      label: "媒体镜像",
+      label: "媒体同步",
       description: "后端发送与当前前端的媒体接收设置",
       icon: "distribution",
       menu: { group: "core.settings", branch: "core.delivery", order: 57 },

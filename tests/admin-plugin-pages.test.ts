@@ -118,23 +118,12 @@ test("registered plugin pages extend built-in groups or create their own section
 test("content delivery shows the shared sender and only the selected frontend's plugin pages", () => {
   const senderHref = "/admin/settings/media-mirror";
   const cdnHref = "/admin/plugins/core.cdn/settings";
-  const visible = (
-    plugins: FrontendPlugin[],
-    sender = false,
-    user?: AuthUser,
-  ) => {
+  const visible = (plugins: FrontendPlugin[], user?: AuthUser) => {
     const { adminPages, adminMenuGroups } = createPluginRegistry(plugins);
     const registry = createAdminPluginRegistry(adminPages, adminMenuGroups);
     const settings = registry.navigation.find((g) => g.id === "core.settings")!;
     const branch = adminMenuEntries(settings, ({ href }) => {
-      if (
-        !deliveryMenuVisible(
-          href,
-          sender ? ["core.media-mirror-sender"] : [],
-          plugins.includes(receiver),
-        )
-      )
-        return false;
+      if (!deliveryMenuVisible(href)) return false;
       const route = pluginAdminRoute(href);
       const permission = route
         ? adminPages.find(
@@ -149,11 +138,10 @@ test("content delivery shows the shared sender and only the selected frontend's 
       ? branch.items.map((item) => item.href)
       : [];
   };
-  assert.deepEqual(visible([]), []);
-  assert.deepEqual(visible([], true), [senderHref]);
-  assert.deepEqual(visible([cdn]), [cdnHref]);
+  assert.deepEqual(visible([]), [senderHref]);
+  assert.deepEqual(visible([cdn]), [cdnHref, senderHref]);
   assert.deepEqual(visible([receiver]), [senderHref]);
-  assert.deepEqual(visible([receiver, cdn], true), [cdnHref, senderHref]);
+  assert.deepEqual(visible([receiver, cdn]), [cdnHref, senderHref]);
   const reader: AuthUser = {
     id: "member",
     username: "member",
@@ -161,7 +149,7 @@ test("content delivery shows the shared sender and only the selected frontend's 
     role: "user",
     permissions: { "settings:read": "all" },
   };
-  assert.deepEqual(visible([receiver, cdn], true, reader), []);
+  assert.deepEqual(visible([receiver, cdn], reader), []);
   assert.equal(adminRoutePermission(senderHref), "settings:media-mirror");
   assert.equal(adminRoutePermission(senderHref + "/"), "settings:media-mirror");
 });

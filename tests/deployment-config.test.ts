@@ -49,16 +49,20 @@ test("CONFIG_FILE defaults only to project-root YAML, supports absolute and rela
     assert.ok(!JSON.stringify(settings).includes("do-not-serialize"));
     await mkdir(path.join(root, "private"));
     const selected = path.join(root, "private", "selected.yml");
+    const dataDirectory = path.join(root, "instance-data");
     await writeFile(selected, source);
     for (const name of [selected, "private/selected.yml"]) {
       const config = readConfigurationFiles(root, {
         CONFIG_FILE: name,
         FRONTEND_PORT: "3220",
-        EVERUNFOLD_DATA_DIR: "/data",
+        EVERUNFOLD_DATA_DIR: dataDirectory,
       });
       assert.equal(config.file.filename, selected);
       assert.equal(config.settings.listener.port, 3220);
-      assert.equal(config.settings.cache.directory, "/data/public-snapshots");
+      assert.equal(
+        config.settings.cache.directory,
+        path.join(dataDirectory, "public-snapshots"),
+      );
     }
     for (const name of ["", " ", "missing.yaml"])
       assert.throws(() => readConfigurationFiles(root, { CONFIG_FILE: name }));

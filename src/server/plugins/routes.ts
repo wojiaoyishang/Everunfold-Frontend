@@ -5,12 +5,13 @@ import { createRequire } from "node:module";
 import { BlockList, isIP } from "node:net";
 import path from "node:path";
 import { configurationEnvironment } from "@/core/config/deployment";
-import { readConfigurationFiles } from "@/core/config/files";
+import { readConfigurationFiles, receiverPairing } from "@/core/config/files";
 import type { FrontendConfiguration } from "@/core/config/schema";
 import type { PluginHttpRoute, SetupServerPlugin } from "@/sdk/server";
 import type { NodePluginPolicy } from "@/core/contracts/settings";
 import { readInstalledPlugins } from "./packages";
 import { runtimeLog } from "../runtime-log";
+import { allowPairedBody } from "../http";
 import { FileSettingsStore } from "../settings/store";
 
 type Dispatch = (
@@ -188,12 +189,17 @@ function error(response: ServerResponse, status: number, code: string) {
 export async function loadPluginHttpRoutes(
   root: string,
   configuration: FrontendConfiguration,
-  sharedWrite?: <T>(action: () => Promise<T>) => Promise<T>,
-  services: readonly string[] = configuration.plugins.serverEnabled,
+  sharedWrite: (<T>(action: () => Promise<T>) => Promise<T>) | undefined,
+  services: readonly string[],
   options?: NodePluginPolicy["options"],
 ) {
   const routes: CompiledRoute[] = [];
+  services = services.filter((id) =>
+    configuration.plugins.serverEnabled.includes(id),
+  );
   if (!services.length) return undefined;
+  const pairing = receiverPairing(configuration);
+  const paired = new Set<string>();
   const policyStore = configuration.settings.sourceEpoch
     ? new FileSettingsStore(
         path.resolve(root, configuration.settings.directory),
@@ -247,6 +253,7 @@ export async function loadPluginHttpRoutes(
       current.frontendNodeId !== configuration.frontendNodeId ||
       current.settings.sourceEpoch !== configuration.settings.sourceEpoch ||
       current.plugins.directory !== configuration.plugins.directory ||
+      (paired.has(id) && !pairing.matches(current)) ||
       !current.plugins.serverEnabled.includes(id)
     )
       throw new Error("服务端插件配置已更改，需要重启");
@@ -340,11 +347,14 @@ export async function loadPluginHttpRoutes(
           if (
             (definition.listener !== undefined &&
               definition.listener !== "web" &&
+              definition.listener !== "paired" &&
               definition.listener !== "internal") ||
             typeof definition.handler !== "function" ||
-            (definition.listener === "internal"
-              ? "publicPrefix" in definition
-              : "internalAuth" in definition) ||
+            (definition.listener !== "internal" &&
+              "internalAuth" in definition) ||
+            ((definition.listener === "internal" ||
+              definition.listener === "paired") &&
+              "publicPrefix" in definition) ||
             ("publicPrefix" in definition &&
               definition.publicPrefix !== undefined &&
               typeof definition.publicPrefix !== "function")
@@ -358,10 +368,15 @@ export async function loadPluginHttpRoutes(
           )
             throw new Error("插件路由 HTTP 方法无效");
           let authorize: CompiledRoute["authorize"];
-          if (definition.listener === "internal") {
+          const privateRoute =
+            definition.listener === "internal" ||
+            definition.listener === "paired";
+          if (privateRoute) {
             if (!definition.path.startsWith(`/internal/plugins/${id}/`))
               throw new Error("内部路由必须在所属插件的命名空间内");
-            authorize = authorizer(definition.internalAuth);
+            if (definition.listener === "internal")
+              authorize = authorizer(definition.internalAuth);
+            else paired.add(id);
           } else if (!definition.publicPrefix) checkWebRoot(pattern[0]);
           const dynamic =
             definition.listener !== "internal" && definition.publicPrefix;
@@ -369,8 +384,8 @@ export async function loadPluginHttpRoutes(
             !dynamic &&
             routes.some(
               (existing) =>
-                (existing.definition.listener === "internal") ===
-                  (definition.listener === "internal") &&
+                (existing.definition.listener === "internal" ||
+                  existing.definition.listener === "paired") === privateRoute &&
                 !(
                   existing.definition.listener !== "internal" &&
                   existing.definition.publicPrefix
@@ -394,7 +409,7 @@ export async function loadPluginHttpRoutes(
   }
 
   const handler =
-    (internal: boolean): Dispatch =>
+    (listener: "web" | "internal" | "paired"): Dispatch =>
     async (request, response) => {
       const raw = request.url ?? "/";
       const parts = requestParts(raw);
@@ -403,7 +418,7 @@ export async function loadPluginHttpRoutes(
       let found:
         { route: CompiledRoute; params: Record<string, string> } | undefined;
       for (const route of routes) {
-        if ((route.definition.listener === "internal") !== internal) continue;
+        if ((route.definition.listener ?? "web") !== listener) continue;
         let pattern = route.pattern;
         if (
           route.definition.listener !== "internal" &&
@@ -442,7 +457,7 @@ export async function loadPluginHttpRoutes(
         error(response, 403, "forbidden");
         return true;
       }
-      if (internal) {
+      if (listener !== "web") {
         try {
           currentPluginConfiguration(found.route.pluginId);
         } catch {
@@ -451,6 +466,7 @@ export async function loadPluginHttpRoutes(
         }
       }
       try {
+        if (listener === "paired") allowPairedBody(request);
         await found.route.definition.handler({
           request,
           response,
@@ -466,5 +482,9 @@ export async function loadPluginHttpRoutes(
       }
       return true;
     };
-  return { web: handler(false), internal: handler(true) };
+  return {
+    web: handler("web"),
+    internal: handler("internal"),
+    paired: handler("paired"),
+  };
 }

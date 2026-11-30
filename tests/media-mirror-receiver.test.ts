@@ -12,10 +12,10 @@ import { stringify } from "yaml";
 import { readConfigurationFiles } from "../src/core/config/files";
 import { loadPluginHttpRoutes } from "../src/server/plugins/routes";
 import { FileSettingsStore } from "../src/server/settings/store";
+import { configuredSettingsRuntime } from "../src/server/settings/runtime";
 
 test("the installed media mirror checks credentials and durably applies media changes", async (t) => {
   const root = await mkdtemp(path.join(tmpdir(), "media-mirror-test-"));
-  const directory = path.join(root, "uploads");
   const configFile = path.join(root, "config.yaml");
   const previousConfigFile = process.env.CONFIG_FILE;
   process.env.CONFIG_FILE = configFile;
@@ -26,13 +26,26 @@ test("the installed media mirror checks credentials and durably applies media ch
   });
   const node = "node-b";
   const epoch = randomUUID();
+  const directory = path.join(
+    root,
+    "var/instance/media-mirror",
+    node,
+    epoch,
+    "uploads",
+  );
   const token = randomBytes(32).toString("hex");
   const key = `2026/11/${randomUUID()}/original.woff2`;
   const object = path.join(directory, key);
   const payload = "wOF2 fixture for media transfer";
   const sha256 = createHash("sha256").update(payload).digest("hex");
   const targetPath = "/internal/plugins/core.media-mirror/v1/objects/" + key;
-  function saveConfig(prefix: string, sourceEpoch = epoch) {
+  function saveConfig(
+    prefix = "",
+    sourceEpoch = epoch,
+    peers = ["127.0.0.1/32"],
+    credential = token,
+    legacyDirectory?: string,
+  ) {
     return writeFile(
       configFile,
       stringify({
@@ -42,33 +55,47 @@ test("the installed media mirror checks credentials and durably applies media ch
           FRONTEND_NODE_ID: node,
           BACKEND_BASE_URL: "http://127.0.0.1:8011",
           settings: { source_epoch: sourceEpoch },
-          plugins: {
-            server_enabled: ["core.media-mirror"],
-            internal_listener: { host: "127.0.0.1", port: 3436 },
+          backend: {
+            allowed_peer_ips: peers,
+            fastapi_to_nextjs_token_env: "TEST_NODE_IN",
           },
         },
         environment: {
-          EVERUNFOLD_MEDIA_MIRROR_DIRECTORY: directory,
-          EVERUNFOLD_MEDIA_MIRROR_PUBLIC_PREFIX: prefix,
-          EVERUNFOLD_MEDIA_MIRROR_ALLOWED_PEERS: "127.0.0.1/32",
-          EVERUNFOLD_MEDIA_MIRROR_TOKEN: token,
+          TEST_NODE_IN: credential,
+          ...(legacyDirectory
+            ? { EVERUNFOLD_MEDIA_MIRROR_DIRECTORY: legacyDirectory }
+            : {}),
+          ...(prefix ? { EVERUNFOLD_MEDIA_MIRROR_PUBLIC_PREFIX: prefix } : {}),
         },
       }),
     );
   }
   const load = () =>
-    loadPluginHttpRoutes(root, readConfigurationFiles(root).settings);
+    loadPluginHttpRoutes(
+      root,
+      readConfigurationFiles(root).settings,
+      undefined,
+      ["core.media-mirror"],
+    );
   const { buildPlugin } = await import("../tools/plugins/build.mjs");
   await buildPlugin(process.cwd(), "media-mirror-receiver", {
     output: path.join(root, "plugins"),
   });
-  await saveConfig("/uploads");
+  await saveConfig();
   let routes = await load();
   assert.ok(routes);
 
-  async function listen(listener: "web" | "internal") {
+  async function listen(listener: "web" | "internal" | "paired") {
+    const runtime = configuredSettingsRuntime(
+      root,
+      undefined,
+      undefined,
+      (req, res) => routes!.paired(req, res),
+    );
     const server = createServer(async (request, response) => {
       try {
+        if (listener === "paired")
+          return await runtime.handler(request, response);
         if (!(await routes![listener](request, response)))
           response.writeHead(404).end();
       } catch {
@@ -83,7 +110,8 @@ test("the installed media mirror checks credentials and durably applies media ch
   }
 
   const publicUrl = await listen("web");
-  const privateUrl = await listen("internal");
+  const privateUrl = await listen("paired");
+  const separate = await listen("internal");
   const target = privateUrl + targetPath;
   const media = publicUrl + "/uploads/" + key;
   const event1 = randomUUID();
@@ -154,6 +182,29 @@ test("the installed media mirror checks credentials and durably applies media ch
   );
   assert.equal((await fetch(media)).status, 404);
   assert.equal(
+    (await send("PUT", 1, event1, "ready", {}, payload, separate + targetPath))
+      .status,
+    404,
+  );
+  const probe = (origin: string) =>
+    fetch(origin + "/internal/plugins/core.media-mirror/v1/status", {
+      headers: {
+        Authorization: "Bearer " + token,
+        "X-Everunfold-Node": node,
+        "X-Everunfold-Source-Epoch": epoch,
+        "X-Forwarded-For": "192.0.2.1",
+      },
+    });
+  assert.deepEqual(await (await probe(privateUrl)).json(), {
+    node_id: node,
+    source_epoch: epoch,
+  });
+  await saveConfig("", epoch, ["192.0.2.1"]);
+  assert.equal((await probe(await listen("paired"))).status, 403);
+  await saveConfig("", epoch, undefined, randomBytes(32).toString("hex"));
+  assert.equal((await probe(privateUrl)).status, 503);
+  await saveConfig();
+  assert.equal(
     (await send("PUT", 1, event1, "ready", {}, "wrong")).status,
     422,
   );
@@ -164,6 +215,9 @@ test("the installed media mirror checks credentials and durably applies media ch
     outcome: "applied",
   });
   assert.equal(await readFile(object, "utf8"), payload);
+  assert.equal((await fetch(media)).status, 404); // Synchronization does not publish a new URL.
+  await saveConfig("/uploads");
+  await wait(1100);
   assert.equal(
     (await fetch(media, { method: "HEAD" })).headers.get("content-type"),
     "font/woff2",
@@ -253,6 +307,6 @@ test("the installed media mirror checks credentials and durably applies media ch
   );
   assert.equal((await send("PUT", 5, randomUUID(), "ready")).status, 409);
 
-  await saveConfig("/assets/media", randomUUID());
+  await saveConfig("/assets/media", randomUUID(), undefined, token, directory);
   await assert.rejects(load(), /another pairing/);
 });

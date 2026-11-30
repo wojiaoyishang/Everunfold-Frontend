@@ -12,7 +12,11 @@ import {
   type FrontendConfiguration,
 } from "./schema";
 
-import { bindEnvironment, parseDeployment } from "./deployment";
+import {
+  bindEnvironment,
+  configurationEnvironment,
+  parseDeployment,
+} from "./deployment";
 
 export const profileId = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 const maxConfigBytes = 128 * 1024;
@@ -36,6 +40,18 @@ export function connectionIdentity(config: FrontendConfiguration): string {
     config.listener.host,
     config.listener.port,
   ]);
+}
+
+export function receiverPairing(config: FrontendConfiguration) {
+  const identity = connectionIdentity(config);
+  const inbound = (c: FrontendConfiguration) =>
+    configurationEnvironment(c)[c.backend.fastapiToNextjsTokenEnv ?? ""] ?? "";
+  const token = inbound(config);
+  return {
+    token,
+    matches: (current: FrontendConfiguration) =>
+      connectionIdentity(current) === identity && inbound(current) === token,
+  };
 }
 
 export function contentDirectory(

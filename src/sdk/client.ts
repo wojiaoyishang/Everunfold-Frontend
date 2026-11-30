@@ -74,7 +74,7 @@ export {
   readMediaMirrorSettings,
   readPageInjectionSettings,
   saveCdnSettings,
-  saveMediaMirrorSettings,
+  syncMediaMirror,
   savePageInjectionSettings,
 } from "@/core/contracts/settings";
 

@@ -66,8 +66,7 @@ export function AdminNavigation({
   collapsed?: boolean;
   onExpand?: () => void;
 }) {
-  const { adminPages, adminMenuGroups, components, backendPlugins } =
-    useAdminPluginRuntime();
+  const { adminPages, adminMenuGroups } = useAdminPluginRuntime();
   const t = useT();
   const user = useAdminAccount();
   const id = useId();
@@ -80,14 +79,7 @@ export function AdminNavigation({
     .map((group) => ({
       ...group,
       entries: adminMenuEntries(group, (item) => {
-        if (
-          !deliveryMenuVisible(
-            item.href,
-            backendPlugins,
-            components.has("core.media-mirror"),
-          )
-        )
-          return false;
+        if (!deliveryMenuVisible(item.href)) return false;
         const route = pluginAdminRoute(item.href);
         if (route)
           return adminPages.some(

@@ -92,7 +92,10 @@ function number(value: unknown, fallback: number, field: string): number {
 }
 
 function pluginServerConfiguration(plugins: Record<string, unknown>) {
-  const enabled = plugins.server_enabled ?? [];
+  const enabled =
+    plugins.server_enabled === undefined
+      ? ["core.media-mirror"]
+      : plugins.server_enabled;
   if (
     !Array.isArray(enabled) ||
     enabled.length > 64 ||

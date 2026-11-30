@@ -9,7 +9,7 @@ export const SDK_CLIENT_EXPORTS = [
   "readMediaMirrorSettings",
   "readPageInjectionSettings",
   "saveCdnSettings",
-  "saveMediaMirrorSettings",
+  "syncMediaMirror",
   "savePageInjectionSettings",
   "Button",
   "TextField",
