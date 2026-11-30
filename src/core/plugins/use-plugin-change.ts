@@ -13,7 +13,10 @@ import {
   type NodeExtensionInventory,
   type PluginUsage,
 } from "@/core/contracts/settings";
-import { nodePluginApplication } from "./node-management";
+import {
+  nodePluginApplication,
+  type PluginWorkerProgress,
+} from "./node-management";
 
 const applyWaitMs = 12_000;
 const applyPollMs = 1_500;
@@ -33,6 +36,7 @@ export const pluginChangeNotice = {
 } as const;
 type Outcome = keyof typeof pluginChangeNotice;
 type Phase = keyof typeof pluginChangeProgress;
+type ReportProgress = (phase: Phase, workers?: PluginWorkerProgress) => void;
 type ChangeResult = { outcome: Outcome } | { error: string };
 
 export type ChangeTarget = {
@@ -55,21 +59,31 @@ async function waitForApplication(
   revision: number,
   enabled: boolean,
   signal: AbortSignal,
+  report: (workers?: PluginWorkerProgress) => void,
 ): Promise<Exclude<Outcome, "saved">> {
   const deadline = performance.now() + applyWaitMs;
+  let previous: PluginWorkerProgress | undefined;
   while (!signal.aborted && performance.now() < deadline) {
     try {
       const { data } = await readExtensions(baseUrl, {
         signal,
         timeoutMs: Math.min(2_500, deadline - performance.now()),
       });
-      const status = nodePluginApplication(
+      if (signal.aborted || performance.now() >= deadline) break;
+      const { status, workers } = nodePluginApplication(
         data.nodes.find((entry) => entry.node_id === node.node_id),
         node.source_epoch!,
         revision,
         packages,
         enabled,
       );
+      if (
+        previous?.ready !== workers?.ready ||
+        previous?.total !== workers?.total
+      ) {
+        previous = workers;
+        report(workers);
+      }
       if (status !== "pending") return status;
     } catch (error) {
       if (
@@ -160,7 +174,7 @@ export function usePluginChange(
   }
 
   function apply(
-    onProgress: (phase: Phase) => void,
+    onProgress: ReportProgress,
     onComplete: (result: ChangeResult) => void,
   ) {
     if (!pending || operation.current || error) return false;
@@ -183,7 +197,7 @@ export function usePluginChange(
   async function run(
     pending: Activation,
     signal: AbortSignal,
-    report: (phase: Phase) => void,
+    report: ReportProgress,
   ): Promise<ChangeResult | undefined> {
     report("saving");
     let saved = 0;
@@ -237,6 +251,7 @@ export function usePluginChange(
           revision,
           pending.enabled,
           signal,
+          (workers) => report("applying", workers),
         );
       }
     } catch (cause) {

@@ -119,11 +119,11 @@ try {
     const writes = [];
     const save = Promise.withResolvers();
     const firstWrite = Promise.withResolvers();
-    const waitingRead = Promise.withResolvers();
+    const firstWorkerReport = Promise.withResolvers();
     const refresh = Promise.withResolvers();
+    const totalWorkers = 2;
     let revision = 1,
-      workerRevision = 1,
-      workerEnabled = [],
+      readyWorkers = 0,
       readyReads = 0;
     const policy = () => ({ enabled, services: [], options: {} });
 
@@ -143,12 +143,34 @@ try {
           },
         ]);
       if (path === "/v1/admin/extensions") {
-        if (revision > 1 && workerRevision !== revision) waitingRead.resolve();
         if (
           (scenario === "partial failure" && writes.length === 2) ||
-          (revision > 1 && workerRevision === revision && ++readyReads === 2)
+          (readyWorkers === totalWorkers && ++readyReads === 2)
         )
           await refresh.promise;
+        else if (revision > 1 && readyWorkers === 0)
+          await firstWorkerReport.promise;
+        const workers = [];
+        if (readyWorkers > 0)
+          workers.push({
+            count: readyWorkers,
+            revision,
+            enabled,
+            services: [],
+            builds: Object.fromEntries(
+              plugins
+                .filter(({ id }) => enabled.includes(id))
+                .map(({ id, build }) => [id, build]),
+            ),
+          });
+        if (readyWorkers < totalWorkers)
+          workers.push({
+            count: totalWorkers - readyWorkers,
+            revision: 1,
+            enabled: [],
+            services: [],
+            builds: {},
+          });
         return reply({
           backend_in_sync: true,
           site_revision: 2,
@@ -168,21 +190,9 @@ try {
                 plugins,
                 management: {
                   source_epoch: epoch,
-                  expected_workers: 2,
+                  expected_workers: totalWorkers,
                   server_allowed: [],
-                  workers: [
-                    {
-                      count: 2,
-                      revision: workerRevision,
-                      enabled: workerEnabled,
-                      services: [],
-                      builds: Object.fromEntries(
-                        plugins
-                          .filter(({ id }) => workerEnabled.includes(id))
-                          .map(({ id, build }) => [id, build]),
-                      ),
-                    },
-                  ],
+                  workers,
                 },
               },
             },
@@ -260,6 +270,8 @@ try {
       .getByRole("region", { name: "通知", exact: true })
       .and(page.locator('[data-placement="top-center"]'));
     const progress = lane.locator('[data-tone="loading"]');
+    const workerCount = lane.getByText(/^已确认 \d+\/\d+ 个工作进程$/);
+    const applying = "正在等待前端节点应用插件…";
     const phase = async (message) => {
       await openDialogs.waitFor({ state: "hidden" });
       await progress
@@ -288,6 +300,7 @@ try {
       );
     };
     await phase("正在保存插件设置…");
+    assert.equal(await workerCount.count(), 0);
     await firstWrite.promise;
     assert.equal(await trigger.isDisabled(), true);
     assert.equal(
@@ -322,15 +335,12 @@ try {
     await phase("正在保存插件设置…");
     assert.equal(writes.length, 1);
     assert.equal(await page.evaluate(() => window.refreshes), 0);
-    if (scenario === "single" || scenario === "bulk")
-      await page.screenshot({
-        path: join(tmpdir(), `everunfold-plugin-activation-${width}.png`),
-      });
     save.resolve();
 
     let outcome;
     if (scenario === "partial failure") {
       await phase("正在刷新插件清单…");
+      assert.equal(await workerCount.count(), 0);
       assert.equal(await page.evaluate(() => window.refreshes), 1);
       refresh.resolve();
       outcome = lane.locator('[data-tone="error"]');
@@ -340,9 +350,25 @@ try {
         .waitFor();
       assert.match(await alert.innerText(), /已保存 1 项。/);
     } else {
-      await phase("正在等待前端节点应用插件…");
-      await waitingRead.promise;
-      assert.equal(await page.evaluate(() => window.refreshes), 0);
+      await phase(applying);
+      assert.equal(await workerCount.count(), 0);
+      firstWorkerReport.resolve();
+      const confirmWorkers = async (ready) => {
+        await progress
+          .getByRole("status")
+          .getByText(`已确认 ${ready}/${totalWorkers} 个工作进程`, {
+            exact: true,
+          })
+          .waitFor();
+        await phase(applying);
+        assert.equal(await workerCount.count(), 1);
+        assert.equal(await page.evaluate(() => window.refreshes), 0);
+      };
+      await confirmWorkers(0);
+      readyWorkers = 1;
+      if (scenario === "pending confirmation")
+        await page.clock.fastForward(1_500);
+      await confirmWorkers(1);
       if (scenario === "pending confirmation") {
         await page.clock.fastForward(13_000);
         outcome = lane.locator('[data-tone="info"]');
@@ -351,9 +377,12 @@ try {
           .getByText(`${nodeId} 设置已保存，仍在等待节点应用。`)
           .waitFor();
       } else {
-        workerEnabled = [...enabled];
-        workerRevision = revision;
+        await page.screenshot({
+          path: join(tmpdir(), `everunfold-plugin-activation-${width}.png`),
+        });
+        readyWorkers = totalWorkers;
         await phase("正在刷新插件清单…");
+        assert.equal(await workerCount.count(), 0);
         assert.equal(await page.evaluate(() => window.refreshes), 1);
         refresh.resolve();
         outcome = lane.locator('[data-tone="success"]');
@@ -365,6 +394,7 @@ try {
     }
     await progress.waitFor({ state: "hidden" });
     await openDialogs.waitFor({ state: "hidden" });
+    assert.equal(await workerCount.count(), 0);
     assert.equal(
       await outcome.evaluate(
         (element, previous) => element === previous,

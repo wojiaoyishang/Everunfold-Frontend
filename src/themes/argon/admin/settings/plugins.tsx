@@ -1,8 +1,9 @@
 "use client";
 import { useNodeSwitchGuard } from "@/core/admin/node-switch-guard";
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useAdminAccount, useAdminRequest } from "@/core/admin/account-context";
 import { useManagedNode } from "@/core/admin/managed-node";
+import { useWorkspacePluginActions } from "@/core/admin/workspace-plugin-actions";
 import { useEditorNavigation } from "@/core/content-management/use-editor-navigation";
 import {
   rebuildNodeCache,
@@ -16,11 +17,7 @@ import {
   pluginGroups,
   type PluginKind,
 } from "@/core/plugins/node-management";
-import {
-  pluginChangeNotice,
-  pluginChangeProgress,
-  usePluginChange,
-} from "@/core/plugins/use-plugin-change";
+import { usePluginChange } from "@/core/plugins/use-plugin-change";
 import { themePluginRecommendations } from "@/core/plugins/recommendations";
 import { usePluginRuntime } from "@/core/plugins/runtime/context";
 import { pluginMatchesSearch } from "@/core/plugins/search";
@@ -28,7 +25,6 @@ import { resourceUrl } from "@/core/content/urls";
 import { UiText, useT } from "@/core/i18n/provider";
 import { Button, TextField } from "../../components/ui/primitives";
 import { ConfirmDialog } from "../../components/ui/confirm-dialog";
-import { useToast } from "../../components/ui/toast/toast-provider";
 import { Icon } from "../../components/icon";
 import { AdminPageHeading } from "../components/page-heading";
 import { AdminLoadingState } from "../components/loading-state";
@@ -38,6 +34,7 @@ import { PluginNodeCard, kinds } from "./plugin-node-card";
 import { PluginConfiguration } from "./plugin-configuration";
 import { PluginDetails } from "./plugin-details";
 import { NodePluginSettings, type PluginDraft } from "./node-plugin-settings";
+import { usePluginChangeToast } from "./use-plugin-change-toast";
 import styles from "./plugins.module.css";
 
 export function PluginsSettingsPage() {
@@ -48,12 +45,14 @@ export function PluginsSettingsPage() {
     user = useAdminAccount();
   const active = usePluginRuntime().catalog?.theme ?? "argon";
   const change = usePluginChange(catalog, reload);
-  const toast = useToast();
-  const changeToast = useId();
-  useLayoutEffect(
-    () => () => toast.remove(changeToast),
-    [toast, changeToast, baseUrl],
-  );
+  const applyWithToast = usePluginChangeToast();
+  const { request: requestRemoteAction, busy: entryBusy } =
+    useWorkspacePluginActions(
+      management?.local,
+      management?.parentOrigin,
+      reload,
+    );
+  const busy = change.busy || entryBusy;
   const [filter, setFilter] = useState<PluginKind | "all">("all"),
     [search, setSearch] = useState("");
   const [details, setDetails] = useState<{
@@ -66,7 +65,7 @@ export function PluginsSettingsPage() {
   }>();
   const [drafts, setDrafts] = useState(() => new Map<string, PluginDraft>());
   useNodeSwitchGuard(drafts.size > 0);
-  useEditorNavigation(false, change.busy);
+  useEditorNavigation(false, busy);
   const [notice, setNotice] = useState("");
   const restoreAfterChange = useRef(false);
   const groups = catalog ? pluginGroups(catalog) : [];
@@ -122,37 +121,8 @@ export function PluginsSettingsPage() {
     ? JSON.stringify([settings.node.node_id, settings.plugin.id])
     : "";
   function applyChange() {
-    const placement = { id: changeToast, placement: "top-center" } as const;
-    const started = change.apply(
-      (phase) => {
-        toast.show({
-          ...placement,
-          title: t(pluginChangeProgress[phase]),
-          tone: "loading",
-          duration: 0,
-          dismissible: false,
-        });
-      },
-      (result) => {
-        if ("error" in result) {
-          toast.show({
-            ...placement,
-            title: result.error,
-            tone: "error",
-            duration: 7500,
-          });
-          return;
-        }
-        const { outcome } = result;
-        const waiting = outcome === "pending" || outcome === "blocked";
-        toast.show({
-          ...placement,
-          title: t(pluginChangeNotice[outcome], { node: target }),
-          tone: waiting ? "info" : "success",
-          duration: waiting ? 7500 : 4500,
-        });
-      },
-    );
+    if (entryBusy) return false;
+    const started = applyWithToast(change, target);
     if (started) setNotice("");
     return started;
   }
@@ -202,10 +172,7 @@ export function PluginsSettingsPage() {
               <Button
                 className="admin-button"
                 disabled={
-                  !online ||
-                  !node.policy ||
-                  user.role !== "admin" ||
-                  change.busy
+                  !online || !node.policy || user.role !== "admin" || busy
                 }
                 onClick={() =>
                   void change.prepare("主题推荐插件", true, {
@@ -219,7 +186,7 @@ export function PluginsSettingsPage() {
             )}
             <Button
               className="admin-button"
-              disabled={change.busy}
+              disabled={busy}
               onClick={() => void reload()}
             >
               <Icon name="refresh" />
@@ -258,6 +225,8 @@ export function PluginsSettingsPage() {
                 group={group}
                 catalog={catalog}
                 change={change}
+                busy={busy}
+                requestRemoteAction={requestRemoteAction}
                 preview={preview}
                 detail={(plugin) => setDetails({ plugin, preview })}
                 configure={(node, plugin) => setSettings({ node, plugin })}
@@ -272,7 +241,7 @@ export function PluginsSettingsPage() {
                       key={p.id}
                       id={p.id}
                       title={p.title}
-                      disabled={change.busy}
+                      disabled={busy}
                     />
                   ))}
               />
@@ -343,7 +312,7 @@ export function PluginsSettingsPage() {
         description={t("作用范围") + " · " + target}
         busy={change.busy}
         error={change.error}
-        confirmDisabled={!!consumers.length || !!change.error}
+        confirmDisabled={entryBusy || !!consumers.length || !!change.error}
         returnFocus={returnFocus}
         onCancel={change.clear}
         onConfirm={applyChange}

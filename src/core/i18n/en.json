@@ -3476,6 +3476,7 @@
   "{node} 设置已保存": "Settings saved for {node}",
   "正在保存插件设置…": "Saving plugin settings…",
   "正在等待前端节点应用插件…": "Waiting for the frontend node to apply plugins…",
+  "已确认 {ready}/{total} 个工作进程": "{ready}/{total} workers confirmed",
   "正在刷新插件清单…": "Refreshing the plugin list…",
   "{node} 插件设置已应用。": "Plugin settings applied on {node}.",
   "{node} 设置已保存，仍在等待节点应用。": "Settings saved for {node}; still waiting for the node to apply them.",

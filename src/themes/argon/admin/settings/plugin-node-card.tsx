@@ -13,6 +13,7 @@ import {
   type ManagedPlugin,
 } from "@/core/plugins/node-management";
 import { useManagedNode } from "@/core/admin/managed-node";
+import type { WorkspacePluginAction } from "@/core/admin/workspace-plugin-actions";
 import { useAdminAccount } from "@/core/admin/account-context";
 import type { usePluginChange } from "@/core/plugins/use-plugin-change";
 import { Button } from "../../components/ui/primitives";
@@ -32,6 +33,8 @@ type Props = {
   group: ManagedPlugin;
   catalog: ExtensionCatalog;
   change: ReturnType<typeof usePluginChange>;
+  busy: boolean;
+  requestRemoteAction?: (request: WorkspacePluginAction) => void;
   preview: string | null;
   detail: (plugin: InstalledPlugin) => void;
   configure: (node: NodeExtensionInventory, plugin: FrontendPluginInfo) => void;
@@ -43,6 +46,8 @@ export function PluginNodeCard({
   group,
   catalog,
   change,
+  busy,
+  requestRemoteAction,
   preview,
   detail,
   configure,
@@ -65,7 +70,7 @@ export function PluginNodeCard({
   const plugin = front[0] ?? group.backend!;
   const backend = group.backend,
     global = !!backend && !!catalog.backend_enabled?.includes(backend.id);
-  const mutable = user.role === "admin" && !change.busy;
+  const mutable = user.role === "admin" && !busy;
   const summary = front.length
     ? nodes.map((n) => {
         const states = front.map((p) => nodePluginState(n, p.id));
@@ -212,6 +217,25 @@ export function PluginNodeCard({
               const allowed =
                 !s.pkg?.server_entry ||
                 !!n.inventory?.management?.server_allowed.includes(p.id);
+              const remote =
+                management?.pinned && management.selected !== n.node_id;
+              const request = (action: WorkspacePluginAction["action"]) => {
+                if (!s.pkg) return;
+                if (remote) {
+                  requestRemoteAction?.({
+                    action,
+                    targetNode: n.node_id,
+                    pluginId: p.id,
+                  });
+                } else if (action === "configure") {
+                  configure(n, s.pkg);
+                } else {
+                  void change.prepare(p.title, action === "enable", {
+                    node: n,
+                    packages: [s.pkg],
+                  });
+                }
+              };
               return (
                 <div className={styles.nodeRow} key={n.node_id + p.id}>
                   <div>
@@ -242,10 +266,10 @@ export function PluginNodeCard({
                     </small>
                   </div>
                   <div className={styles.rowActions}>
-                    {management?.pinned && management.selected !== n.node_id ? (
+                    {remote && !requestRemoteAction ? (
                       <Button
                         className="admin-button"
-                        disabled={!online || change.busy}
+                        disabled={!online || busy}
                         onClick={() => management.select(n.node_id)}
                       >
                         <UiText text="切换到此节点" />
@@ -260,8 +284,10 @@ export function PluginNodeCard({
                             !s.pkg.management.fields?.length)) ? (
                           <Button
                             className="admin-button"
-                            disabled={!mutable || !upgrade}
-                            onClick={() => configure(n, s.pkg!)}
+                            disabled={
+                              !mutable || !upgrade || (remote && !online)
+                            }
+                            onClick={() => request("configure")}
                           >
                             <Icon name="settings" />
                             <UiText text={online ? "配置" : "查看最近配置"} />
@@ -271,28 +297,23 @@ export function PluginNodeCard({
                           <Button
                             className="admin-button"
                             disabled={!mutable || !online}
-                            onClick={() =>
-                              s.pkg &&
-                              void change.prepare(p.title, true, {
-                                node: n,
-                                packages: [s.pkg],
-                              })
-                            }
+                            onClick={() => request("enable")}
                           >
                             <UiText text="完成启用" />
                           </Button>
                         )}
-                        {(n.delivery_error ||
-                          s.status === "重载失败" ||
-                          s.status === "等待策略恢复") && (
-                          <Button
-                            className="admin-button"
-                            disabled={!mutable || !online}
-                            onClick={() => retry(n.node_id)}
-                          >
-                            <UiText text="重试" />
-                          </Button>
-                        )}
+                        {!remote &&
+                          (n.delivery_error ||
+                            s.status === "重载失败" ||
+                            s.status === "等待策略恢复") && (
+                            <Button
+                              className="admin-button"
+                              disabled={!mutable || !online}
+                              onClick={() => retry(n.node_id)}
+                            >
+                              <UiText text="重试" />
+                            </Button>
+                          )}
                         {s.pkg && (
                           <Switch
                             aria-label={p.title + " · " + n.node_id}
@@ -305,11 +326,7 @@ export function PluginNodeCard({
                               !upgrade
                             }
                             onCheckedChange={(v) =>
-                              s.pkg &&
-                              void change.prepare(p.title, v, {
-                                node: n,
-                                packages: [s.pkg],
-                              })
+                              request(v ? "enable" : "disable")
                             }
                           />
                         )}

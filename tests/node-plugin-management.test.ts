@@ -168,47 +168,102 @@ test("batch application requires every requested package on every current worker
     },
   };
   const state = () => nodePluginApplication(current, epoch, 3, packages, true);
+  const zero = { status: "pending", workers: { ready: 0, total: 2 } };
+  const partial = { status: "pending", workers: { ready: 1, total: 2 } };
+  const complete = { status: "applied", workers: { ready: 2, total: 2 } };
+  assert.deepEqual(state(), zero);
+  report.workers = [
+    { ...worker, enabled: [receiver.id] },
+    { ...worker, enabled: [standalone.id], services: [] },
+  ];
+  assert.deepEqual(state(), zero);
   report.workers = [worker];
-  assert.equal(state(), "pending");
+  assert.deepEqual(state(), partial);
   report.workers.push({ ...worker, revision: 2 });
-  assert.equal(state(), "pending");
+  assert.deepEqual(state(), partial);
   report.workers[1] = {
     ...worker,
     builds: { ...worker.builds, [standalone.id]: "c".repeat(64) },
   };
-  assert.equal(state(), "pending");
+  assert.deepEqual(state(), partial);
   report.workers[1] = { ...worker, services: [] };
-  assert.equal(state(), "pending");
+  assert.deepEqual(state(), partial);
   report.workers = [{ ...worker, count: 2 }];
-  assert.equal(state(), "applied");
+  assert.deepEqual(state(), complete);
   current.revision = 4;
-  assert.equal(state(), "pending");
+  assert.deepEqual(state(), zero);
   report.workers = [{ ...worker, revision: 4, count: 2 }];
-  assert.equal(state(), "applied");
+  assert.deepEqual(state(), complete);
 
+  const blocked = { status: "blocked" };
+  current.inventory!.plugins = [
+    receiver,
+    { ...standalone, build: "c".repeat(64) },
+  ];
+  assert.deepEqual(state(), blocked);
+  current.inventory!.plugins = [
+    receiver,
+    { ...standalone, server_entry: true },
+  ];
+  assert.deepEqual(state(), blocked);
+  current.inventory!.plugins = packages;
   current.policy!.enabled = [receiver.id];
-  assert.equal(state(), "blocked");
-  assert.equal(
+  assert.deepEqual(state(), blocked);
+  assert.deepEqual(
     nodePluginApplication(current, "repaired-epoch", 3, packages, true),
-    "blocked",
+    blocked,
   );
+});
+
+test("application omits worker counts for stale or inconsistent reports", () => {
+  const current = node("b", [receiver]);
+  const inventory = current.inventory!;
+  const report = inventory.management!;
+  const state = () =>
+    nodePluginApplication(current, epoch, 3, [receiver], true);
+  const unknown = { status: "pending" };
+  const worker = {
+    revision: 3,
+    count: 2,
+    enabled: [receiver.id],
+    services: [receiver.id],
+    builds: { [receiver.id]: receiver.build },
+  };
+  report.workers = [worker];
+  current.revision = 2;
+  assert.deepEqual(state(), unknown);
+  current.revision = 3;
+  report.source_epoch = "previous-epoch";
+  assert.deepEqual(state(), unknown);
+  report.source_epoch = epoch;
+  report.expected_workers = 0;
+  assert.deepEqual(state(), unknown);
+  report.expected_workers = 2;
+  report.workers.push({ ...worker, revision: 2, count: 1 });
+  assert.deepEqual(state(), unknown);
+  report.workers[1].count = 0;
+  assert.deepEqual(state(), unknown);
+  delete inventory.management;
+  assert.deepEqual(state(), unknown);
 });
 
 test("application distinguishes unavailable server authorization from worker lag", () => {
   const current = node("b", [receiver]);
   const report = current.inventory!.management!;
   report.server_allowed = [];
-  assert.equal(
-    nodePluginApplication(current, epoch, 3, [receiver], true),
-    "blocked",
-  );
+  assert.deepEqual(nodePluginApplication(current, epoch, 3, [receiver], true), {
+    status: "blocked",
+  });
   current.policy = { enabled: [], services: [] };
   const state = () =>
     nodePluginApplication(current, epoch, 3, [receiver], false);
+  const zero = { status: "pending", workers: { ready: 0, total: 2 } };
   report.workers = [
     { revision: 2, count: 2, enabled: [receiver.id], services: [receiver.id] },
   ];
-  assert.equal(state(), "pending");
+  assert.deepEqual(state(), zero);
+  report.workers[0] = { ...report.workers[0], revision: 3, enabled: [] };
+  assert.deepEqual(state(), zero);
   report.workers = [
     {
       revision: 3,
@@ -218,9 +273,12 @@ test("application distinguishes unavailable server authorization from worker lag
       error: "reload_failed",
     },
   ];
-  assert.equal(state(), "pending");
+  assert.deepEqual(state(), zero);
   report.workers[0].error = null;
-  assert.equal(state(), "applied");
+  assert.deepEqual(state(), {
+    status: "applied",
+    workers: { ready: 2, total: 2 },
+  });
 });
 
 test("catalog exposes only active packages' explicitly public options", () => {

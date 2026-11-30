@@ -10,7 +10,15 @@ import { openNodeWorkspace } from "@/core/contracts/settings";
 import { useAdminRequest, useAdminAccount } from "@/core/admin/account-context";
 import type { AdminPreferences } from "@/core/admin/preferences";
 import { useManagedNode } from "@/core/admin/managed-node";
-import { useNodeSwitchGuard } from "@/core/admin/node-switch-guard";
+import {
+  nodeSwitchGuard,
+  useNodeSwitchGuard,
+} from "@/core/admin/node-switch-guard";
+import {
+  readWorkspacePluginAction,
+  workspacePluginMessages,
+  type WorkspacePluginAction,
+} from "@/core/admin/workspace-plugin-actions";
 import { workspacePath } from "@/core/admin/workspace-path";
 import { randomUUID } from "@/core/browser/crypto";
 import { workspaceDraftBroker } from "@/core/admin/workspace-drafts";
@@ -18,6 +26,8 @@ import { UiText } from "@/core/i18n/provider";
 import { Button } from "../../components/ui/primitives";
 import { NodeSwitcher } from "./node-switcher";
 import { AdminLoadingState } from "../components/loading-state";
+import { RemotePluginAction } from "../settings/remote-plugin-action";
+import { usePluginChangeToast } from "../settings/use-plugin-change-toast";
 import styles from "./remote-workspace.module.css";
 
 type Props = {
@@ -43,6 +53,8 @@ function RemoteWorkspace({
   const entry = management?.local;
   const { baseUrl, csrfToken } = useAdminRequest();
   const account = useAdminAccount();
+  const canManagePlugins =
+    account.role === "admin" && !account.must_change_password;
   const key = JSON.stringify([baseUrl, account.id, node]);
   const [broker] = useState(() => workspaceDraftBroker(key));
   useEffect(() => () => broker.close(), [broker]);
@@ -55,17 +67,40 @@ function RemoteWorkspace({
   const [offline, setOffline] = useState(false);
   const [error, setError] = useState(false);
   const [guard, setGuard] = useState({ dirty: false, busy: false });
+  const [pluginAction, setPluginAction] =
+    useState<WorkspacePluginAction | null>();
+  const pluginActionBusy = pluginAction != null;
   const channel = useRef("");
   const initial = useRef(management?.switchedPath);
-  useNodeSwitchGuard(guard.dirty, guard.busy);
+  useNodeSwitchGuard(guard.dirty, guard.busy || pluginActionBusy);
   const report = useEffectEvent((path: string) => management?.reportPath(path));
   const select = useEffectEvent((target: string) => management?.select(target));
   const signOut = useEffectEvent(() => onSignOut());
+  const openPluginAction = useEffectEvent((data: unknown) => {
+    if (!ready || offline || error || nodeSwitchGuard().busy) return;
+    const action = readWorkspacePluginAction(data, node);
+    if (action) setPluginAction((previous) => previous ?? action);
+  });
+  const publishPluginControls = useEffectEvent(() => {
+    frame.current?.contentWindow?.postMessage(
+      {
+        type: workspacePluginMessages.available,
+        node,
+        busy: pluginActionBusy,
+      },
+      "*",
+    );
+  });
+  useEffect(() => {
+    if (canManagePlugins && lease.current) publishPluginControls();
+  }, [canManagePlugins, pluginActionBusy]);
   useEffect(() => {
     channel.current ||= randomUUID();
     const controller = new AbortController();
     const el = frame.current;
     const post = (data: object) => el?.contentWindow?.postMessage(data, "*");
+    const refreshPluginCatalog = () =>
+      post({ type: workspacePluginMessages.refresh, node });
     const receive = (event: MessageEvent) => {
       if (
         !el?.contentWindow ||
@@ -90,6 +125,21 @@ function RemoteWorkspace({
           node,
           ...lease.current,
         });
+      } else if (
+        data?.node === node &&
+        lease.current &&
+        canManagePlugins &&
+        data.type === workspacePluginMessages.check
+      ) {
+        publishPluginControls();
+      } else if (
+        data?.node === node &&
+        lease.current &&
+        canManagePlugins &&
+        data.type === workspacePluginMessages.open
+      ) {
+        // The sandbox can ask to open an editor, but only the entry UI can save.
+        openPluginAction(data);
       } else if (
         data?.node === node &&
         data.type === "everunfold:workspace-switcher"
@@ -132,6 +182,10 @@ function RemoteWorkspace({
         setError(true);
     };
     window.addEventListener("message", receive);
+    window.addEventListener(
+      "everunfold:workspace-updated",
+      refreshPluginCatalog,
+    );
     let timeout: ReturnType<typeof setTimeout> | undefined;
     void (async () => {
       const { data } = await openNodeWorkspace(baseUrl, node, csrfToken, {
@@ -186,8 +240,12 @@ function RemoteWorkspace({
       controller.abort();
       clearTimeout(timeout);
       window.removeEventListener("message", receive);
+      window.removeEventListener(
+        "everunfold:workspace-updated",
+        refreshPluginCatalog,
+      );
     };
-  }, [node, entry, baseUrl, csrfToken, key, attempt, broker]);
+  }, [node, entry, baseUrl, csrfToken, key, attempt, broker, canManagePlugins]);
   return (
     <main
       className={"admin-root " + styles.surface}
@@ -241,6 +299,26 @@ function RemoteWorkspace({
           referrerPolicy="no-referrer"
         />
       </div>
+      {canManagePlugins && pluginAction !== undefined && (
+        <RemotePluginActions
+          request={pluginAction}
+          onClose={() => setPluginAction(null)}
+        />
+      )}
     </main>
   );
+}
+
+function RemotePluginActions({
+  request,
+  onClose,
+}: {
+  request: WorkspacePluginAction | null;
+  onClose: () => void;
+}) {
+  // Keep the result toast visible after the single-action controller exits.
+  const applyWithToast = usePluginChangeToast();
+  return request ? (
+    <RemotePluginAction {...{ request, onClose, applyWithToast }} />
+  ) : null;
 }

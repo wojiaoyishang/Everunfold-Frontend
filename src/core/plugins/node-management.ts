@@ -102,50 +102,74 @@ export function nodePluginState(node: NodeExtensionInventory, id: string) {
   return { pkg, desired, service, total, done, status };
 }
 
+export type PluginWorkerProgress = Readonly<{ ready: number; total: number }>;
+
 export function nodePluginApplication(
   node: NodeExtensionInventory | undefined,
   sourceEpoch: string,
   savedRevision: number,
   packages: readonly FrontendPluginInfo[],
   enabled: boolean,
-): "applied" | "pending" | "blocked" {
-  if (!node?.enabled || node.source_epoch !== sourceEpoch) return "blocked";
+): {
+  status: "applied" | "pending" | "blocked";
+  workers?: PluginWorkerProgress;
+} {
+  if (!node?.enabled || node.source_epoch !== sourceEpoch)
+    return { status: "blocked" };
   if (node.revision === undefined || node.revision < savedRevision)
-    return "pending";
+    return { status: "pending" };
   const { inventory, policy } = node;
   const report = inventory?.management;
   if (!policy || !report || report.source_epoch !== sourceEpoch)
-    return "pending";
+    return { status: "pending" };
 
-  const matches = new Map(inventory.plugins?.map((pkg) => [pkg.id, pkg.build]));
+  const installed = new Map(inventory.plugins?.map((pkg) => [pkg.id, pkg]));
+  const requested = packages.map(({ id, build, server_entry }) => ({
+    id,
+    build,
+    hasServerEntry: !!server_entry,
+    service: enabled && !!server_entry,
+  }));
   if (
-    packages.some(({ id, build, server_entry }) => {
-      const service = enabled && !!server_entry;
+    !requested.length ||
+    requested.some(({ id, build, hasServerEntry, service }) => {
+      const pkg = installed.get(id);
       return (
-        matches.get(id) !== build ||
+        !pkg ||
+        pkg.build !== build ||
+        !!pkg.server_entry !== hasServerEntry ||
         (policy.enabled?.includes(id) ?? false) !== enabled ||
         (policy.services?.includes(id) ?? false) !== service ||
         (service && !report.server_allowed.includes(id))
       );
     })
   )
-    return "blocked";
+    return { status: "blocked" };
 
-  // A later revision still counts if it preserves every requested package.
-  const workers = report.workers ?? [];
-  return workers.reduce((total, worker) => total + worker.count, 0) ===
-    report.expected_workers &&
-    workers.every(
-      (worker) =>
-        !worker.error &&
-        worker.revision === node.revision &&
-        packages.every(
-          ({ id, build, server_entry }) =>
-            worker.enabled.includes(id) === enabled &&
-            worker.services.includes(id) === (enabled && !!server_entry) &&
-            (!enabled || worker.builds?.[id] === build),
-        ),
+  const total = report.expected_workers;
+  if (!Number.isSafeInteger(total) || total < 1) return { status: "pending" };
+  let reported = 0;
+  let ready = 0;
+  // Worker groups are disjoint: count a group only when its workers applied the entire batch.
+  for (const worker of report.workers ?? []) {
+    if (!Number.isSafeInteger(worker.count) || worker.count < 1)
+      return { status: "pending" };
+    reported += worker.count;
+    if (reported > total) return { status: "pending" };
+    if (
+      !worker.error &&
+      worker.revision === node.revision &&
+      requested.every(
+        ({ id, build, service }) =>
+          worker.enabled.includes(id) === enabled &&
+          worker.services.includes(id) === service &&
+          (!enabled || worker.builds?.[id] === build),
+      )
     )
-    ? "applied"
-    : "pending";
+      ready += worker.count;
+  }
+  return {
+    status: ready === total ? "applied" : "pending",
+    workers: { ready, total },
+  };
 }
