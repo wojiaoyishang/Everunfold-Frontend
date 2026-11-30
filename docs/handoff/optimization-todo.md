@@ -19,6 +19,7 @@
 
 ## 组件与阅读性
 
+- [x] **让框架回退的 404 全页展示。** [ADR 0203](../decisions/0203-full-page-not-found.md)保留渲染前的独立文档；[浏览器回归](../../tools/verify-not-found.mjs)检查缺失上传文件的视口、键盘焦点和首页恢复。
 - [ ] **FE-03 · P1 · 收拢后台设置保存栏，先迁移两个真实页面。** [SettingsSaveBar](../../src/themes/argon/admin/settings/shared.tsx#L168)已统一保存、撤销和忙碌态；[验证码](../../src/themes/argon/admin/settings/captcha.tsx#L242)、[CDN](../../src/themes/argon/admin/settings/cdn-global.tsx#L231)、[翻译](../../src/themes/argon/admin/settings/translations.tsx#L1049)和[术语](../../src/themes/argon/admin/glossary/page.tsx#L950)仍各自拼装。先迁移验证码和 CDN：由共用组件提供状态、可访问名称和动作布局，业务保留提交权限、额外链接、危险操作确认；不要把请求逻辑塞进按钮。
   **验收：** 两个页面不再复制保存栏 DOM/CSS；未修改、只读、修改中、正在保存、失败重试均有交互测试。保留验证码的只读限制、CDN 的原站入口与 JavaScript CDN 二次确认。实测键盘提交和焦点、390px 与桌面布局、减少动态；确认后再迁移翻译和术语，不用重写基础控件。
 - [ ] **FE-05 · P2 · 按编辑器操作拆属性面板。** [BuilderInspector](../../src/themes/argon/admin/builder/inspector.tsx#L54)文件有 1,149 行，含节点属性、[字段类型分派](../../src/themes/argon/admin/builder/inspector.tsx#L639)、源码编辑、数值和布局控件。先提取字段渲染及数值输入，继续复用既有 `RangeField`、源码编辑器和媒体选择器；只有第二个消费者出现时才提升为公共组件。

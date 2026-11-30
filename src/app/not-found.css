@@ -1,0 +1,29 @@
+/* A Next notFound() can keep ancestor layouts. Leave only the visible 404 branch. */
+html:has([data-not-found-page]:not([hidden] *)) {
+  overflow: auto;
+  scroll-padding-top: 0;
+  scrollbar-gutter: auto;
+
+  body {
+    margin: 0;
+    overflow: visible;
+  }
+
+  body :has([data-not-found-page]:not([hidden] *)) {
+    display: contents !important;
+  }
+
+  body::after,
+  body :has([data-not-found-page]:not([hidden] *))::before,
+  body :has([data-not-found-page]:not([hidden] *))::after {
+    content: none;
+  }
+
+  body
+    > :not([data-not-found-page], :has([data-not-found-page]:not([hidden] *))),
+  body
+    :has([data-not-found-page]:not([hidden] *))
+    > :not([data-not-found-page], :has([data-not-found-page]:not([hidden] *))) {
+    display: none !important;
+  }
+}

@@ -12,6 +12,8 @@
 
 [配置 CDN 分发](development/cdn-delivery.md)说明资源分类、CDN 回源和应急访问后台。
 
+[全页 404](decisions/0203-full-page-not-found.md)记录公开页面和框架回退如何统一展示。
+
 [登录反馈与密码找回](decisions/0190-login-feedback-and-password-recovery.md)说明过期重试、后台开关和通知模板。
 
 [前端节点的独立监控](decisions/0187-independent-frontend-monitoring.md)说明独立采集、来源验证与日志分流。

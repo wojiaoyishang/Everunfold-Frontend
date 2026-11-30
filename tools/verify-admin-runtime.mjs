@@ -5,6 +5,7 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { createServer as createHttpServer } from "node:http";
 import { createServer } from "node:net";
+import { randomBytes } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Parser, parseDocument, DomUtils } from "htmlparser2";
@@ -42,6 +43,8 @@ export async function verifyAdminRuntime({ workspace, projectRoot }) {
       `BACKEND_BASE_URL = "http://127.0.0.1:${offlineBackend.address().port}"
 FRONTEND_NODE_ID = "admin-verification"
 [backend]
+allowed_peer_ips = ["127.0.0.1"]
+fastapi_to_nextjs_token_env = "EVERUNFOLD_VERIFY_ADMIN_INBOUND_TOKEN"
 connect_timeout_seconds = 1
 request_timeout_seconds = 1
 [settings]
@@ -58,6 +61,8 @@ directory = "./var/absent-admin-verification-cache"
         "tsx",
         "tools/plugins/run.mts",
         "start",
+        "--hostname",
+        "127.0.0.1",
         "--port",
         String(port),
       ],
@@ -66,7 +71,10 @@ directory = "./var/absent-admin-verification-cache"
         env: {
           ...process.env,
           CONFIG_FILE: configFile,
+          EVERUNFOLD_LISTEN_CIDRS: "",
           EVERUNFOLD_PROJECT_ROOT: workspace,
+          EVERUNFOLD_VERIFY_ADMIN_INBOUND_TOKEN:
+            randomBytes(32).toString("base64url"),
           BACKEND_BASE_URL: `http://127.0.0.1:${offlineBackend.address().port}`,
           NEXT_TELEMETRY_DISABLED: "1",
         },
@@ -244,6 +252,22 @@ directory = "./var/absent-admin-verification-cache"
     const body = await home.text();
     assert.ok(body.includes("离线主题标题") && body.includes("同步导航"));
     assert.ok(body.includes("离线公告标题") && body.includes("离线公告正文"));
+
+    const standalone = await fetch(base + "/verification-unpublished");
+    assert.equal(standalone.status, 404);
+    const standaloneHTML = await standalone.text();
+    assert.match(standaloneHTML, /<html[^>]*data-failure-document/);
+    assert.match(standaloneHTML, /<h1>页面未找到<\/h1>/);
+    assert.doesNotMatch(standaloneHTML, /class="blog-shell"/);
+    const missingUpload = "/uploads/verification-missing.webp";
+    const rendered = await fetch(base + missingUpload);
+    assert.equal(rendered.status, 404);
+    // Next can ship this fallback in its initial Flight payload, not as HTML markup.
+    assert.match(await rendered.text(), /data-not-found-page/);
+    if (process.argv.includes("--failure-ui")) {
+      const { verifyNotFoundBrowser } = await import("./verify-not-found.mjs");
+      await verifyNotFoundBrowser(base, missingUpload);
+    }
     try {
       await verifyExtensionFixture(base);
       await verifyRuntimePlugins({ base, workspace, projectRoot });
