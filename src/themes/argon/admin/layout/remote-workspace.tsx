@@ -194,7 +194,7 @@ function RemoteWorkspace({
       data-surface="admin"
       data-admin-mode={preferences.mode}
       data-density={preferences.density}
-      data-motion={preferences.motion}
+      data-admin-motion={preferences.motion}
     >
       {(!ready || !frameSwitcher || error || offline) && (
         <header className={styles.toolbar}>
@@ -225,8 +225,10 @@ function RemoteWorkspace({
             </Button>
           </div>
         )}
-        {!ready && !error && (
-          <AdminLoadingState label="正在连接目标后台…" compact />
+        {!ready && !error && !offline && (
+          <div className={styles.waiting}>
+            <AdminLoadingState label="等待远程服务器响应……" showLabel />
+          </div>
         )}
         <iframe
           ref={frame}

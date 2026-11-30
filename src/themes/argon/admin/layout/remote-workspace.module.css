@@ -16,10 +16,18 @@
   font-size: 0.875rem;
 }
 .body {
+  position: relative;
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
+}
+.waiting {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
 }
 .frame {
   border: 0;
@@ -42,11 +50,11 @@
   flex-wrap: wrap;
 }
 
-.surface[data-motion="reduced"] .frame {
+.surface[data-admin-motion="reduced"] .frame {
   transition: none;
 }
 @media (prefers-reduced-motion: reduce) {
-  .surface[data-motion="system"] .frame {
+  .surface[data-admin-motion="system"] .frame {
     transition: none;
   }
 }

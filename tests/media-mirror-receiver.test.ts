@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { access, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { createServer } from "node:http";
+import {
+  access,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  writeFile,
+} from "node:fs/promises";
+import { createServer, request } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -25,6 +32,8 @@ test("the installed media mirror checks credentials and durably applies media ch
     await rm(root, { recursive: true });
   });
   const node = "node-b";
+  const plugin = "core.media-mirror";
+  type MirrorOptions = { receive_directory?: string; public_prefix?: string };
   const epoch = randomUUID();
   const directory = path.join(
     root,
@@ -70,12 +79,13 @@ test("the installed media mirror checks credentials and durably applies media ch
       }),
     );
   }
-  const load = () =>
+  const load = (options?: MirrorOptions) =>
     loadPluginHttpRoutes(
       root,
       readConfigurationFiles(root).settings,
       undefined,
-      ["core.media-mirror"],
+      [plugin],
+      options ? { [plugin]: options } : undefined,
     );
   const { buildPlugin } = await import("../tools/plugins/build.mjs");
   await buildPlugin(process.cwd(), "media-mirror-receiver", {
@@ -118,6 +128,29 @@ test("the installed media mirror checks credentials and durably applies media ch
   const event2 = randomUUID();
   const event3 = randomUUID();
   const event4 = randomUUID();
+  function mutationHeaders(
+    revision: number,
+    eventId: string,
+    visibility: string,
+    upload: boolean,
+  ) {
+    return {
+      Authorization: "Bearer " + token,
+      "X-Everunfold-Node": node,
+      "X-Everunfold-Source-Epoch": epoch,
+      "X-Everunfold-Revision": String(revision),
+      "X-Everunfold-Event-Id": eventId,
+      "X-Everunfold-Sha256": sha256,
+      "X-Everunfold-Visibility": visibility,
+      ...(upload
+        ? {
+            "Content-Type": "application/octet-stream",
+            "X-Everunfold-Mime": "font/woff2",
+            "X-Everunfold-Filename": encodeURIComponent("測試.woff2"),
+          }
+        : {}),
+    };
+  }
   function send(
     method: string,
     revision: number,
@@ -130,20 +163,7 @@ test("the installed media mirror checks credentials and durably applies media ch
     return fetch(destination, {
       method,
       headers: {
-        Authorization: "Bearer " + token,
-        "X-Everunfold-Node": node,
-        "X-Everunfold-Source-Epoch": epoch,
-        "X-Everunfold-Revision": String(revision),
-        "X-Everunfold-Event-Id": eventId,
-        "X-Everunfold-Sha256": sha256,
-        "X-Everunfold-Visibility": visibility,
-        ...(body === undefined
-          ? {}
-          : {
-              "Content-Type": "application/octet-stream",
-              "X-Everunfold-Mime": "font/woff2",
-              "X-Everunfold-Filename": encodeURIComponent("測試.woff2"),
-            }),
+        ...mutationHeaders(revision, eventId, visibility, body !== undefined),
         ...extra,
       },
       body,
@@ -268,7 +288,12 @@ test("the installed media mirror checks credentials and durably applies media ch
     node,
     epoch,
   );
-  async function applyPolicy(revision: number, prefix?: string) {
+  async function applyPolicy(
+    revision: number,
+    prefix?: string,
+    options?: MirrorOptions,
+    enabled = true,
+  ) {
     await policies.apply({
       protocol: "settings-1",
       node_id: node,
@@ -281,6 +306,15 @@ test("the installed media mirror checks credentials and durably applies media ch
         retry_delay_ms: 1500,
         batch_delay_ms: 24,
         ...(prefix === undefined ? {} : { media_mirror_public_prefix: prefix }),
+        ...(options
+          ? {
+              plugins: {
+                enabled: enabled ? [plugin] : [],
+                services: enabled ? [plugin] : [],
+                options: { [plugin]: options },
+              },
+            }
+          : {}),
       },
     });
     await wait(1100);
@@ -298,6 +332,85 @@ test("the installed media mirror checks credentials and durably applies media ch
   await applyPolicy(3);
   assert.equal(await (await fetch(newUrl)).text(), payload);
 
+  const custom = {
+    receive_directory: "library/archive",
+    public_prefix: "/library-media",
+  };
+  const locationHeader = {
+    "X-Everunfold-Mirror-Location": custom.receive_directory,
+  };
+  const customObject = path.join(
+    directory + ".locations",
+    custom.receive_directory,
+    ".objects",
+    key,
+  );
+  const customUrl = publicUrl + custom.public_prefix + "/" + key;
+  await assert.rejects(
+    load({ receive_directory: "../escape" }),
+    /Invalid media mirror receive directory/,
+  );
+  await assert.rejects(load({ public_prefix: "/admin/media" }), /冲突/);
+
+  // Stage a real request in the old worker before switching to the new policy.
+  const late = request(target, {
+    method: "PUT",
+    headers: {
+      ...mutationHeaders(3, event3, "ready", true),
+      "Content-Length": Buffer.byteLength(payload),
+    },
+  });
+  late.setTimeout(10000, () =>
+    late.destroy(new Error("Late test request timed out")),
+  );
+  const lateStatus = new Promise<number | undefined>((resolve, reject) => {
+    late.once("response", (response) => {
+      response.resume();
+      resolve(response.statusCode);
+    });
+    late.once("error", reject);
+  });
+  void lateStatus.catch(() => {});
+  try {
+    late.write(payload.slice(0, 4));
+    const staging = path.join(directory + ".everunfold-mirror", "staging");
+    let staged = false;
+    for (let attempt = 0; attempt < 50 && !staged; attempt++) {
+      await wait(20);
+      staged = (await readdir(staging)).length > 0;
+    }
+    assert.equal(staged, true);
+    await applyPolicy(4, custom.public_prefix, custom);
+    assert.equal((await probe(privateUrl)).status, 503);
+    assert.equal((await fetch(newUrl)).status, 404);
+    routes = await load(custom);
+    assert.equal((await probe(privateUrl)).status, 200);
+    assert.equal((await fetch(customUrl)).status, 404);
+    assert.equal((await send("PUT", 3, event3, "ready")).status, 409);
+    assert.equal(
+      (await send("PUT", 3, event3, "ready", locationHeader)).status,
+      200,
+    );
+  } finally {
+    late.end(payload.slice(4));
+  }
+  assert.equal(await lateStatus, 503);
+  assert.equal(await readFile(customObject, "utf8"), payload);
+  assert.equal(await (await fetch(customUrl)).text(), payload);
+  assert.equal(await readFile(object, "utf8"), payload);
+
+  const privateOptions = { ...custom, public_prefix: "" };
+  await applyPolicy(5, "", privateOptions);
+  assert.equal((await fetch(customUrl)).status, 404);
+  routes = await load(privateOptions);
+  assert.equal((await probe(privateUrl)).status, 200);
+  assert.equal((await fetch(newUrl)).status, 404);
+
+  await applyPolicy(6);
+  routes = await load();
+  assert.equal((await fetch(newUrl)).status, 404);
+  assert.equal((await send("PUT", 3, event3, "ready")).status, 200);
+  assert.equal(await (await fetch(newUrl)).text(), payload);
   assert.equal((await send("DELETE", 4, event4, "hidden")).status, 200);
   assert.equal((await fetch(newUrl)).status, 404);
   await assert.rejects(access(object), { code: "ENOENT" });
@@ -307,6 +420,19 @@ test("the installed media mirror checks credentials and durably applies media ch
   );
   assert.equal((await send("PUT", 5, randomUUID(), "ready")).status, 409);
 
+  await applyPolicy(7, custom.public_prefix, custom);
+  routes = await load(custom);
+  assert.equal((await fetch(customUrl)).status, 404);
+  assert.equal(
+    (await send("PUT", 5, randomUUID(), "ready", locationHeader)).status,
+    409,
+  );
+  await applyPolicy(8, custom.public_prefix, custom, false);
+  assert.equal((await probe(privateUrl)).status, 503);
+  assert.equal(
+    (await send("PUT", 5, randomUUID(), "ready", locationHeader)).status,
+    503,
+  );
   await saveConfig("/assets/media", randomUUID(), undefined, token, directory);
   await assert.rejects(load(), /another pairing/);
 });

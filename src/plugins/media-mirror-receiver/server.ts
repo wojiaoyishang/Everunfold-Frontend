@@ -20,6 +20,8 @@ export default defineServerPlugin(
     configuration,
     environment,
     readEnvironment,
+    readPluginSettings,
+    readCurrentPluginSettings,
     readNodePolicy,
     validatePublicPrefix,
     routes,
@@ -54,8 +56,34 @@ export default defineServerPlugin(
         "Configure a dedicated EVERUNFOLD_MEDIA_MIRROR_DIRECTORY",
       );
 
+    const options = readPluginSettings();
+    const location = options.receive_directory ?? "";
+    if (
+      typeof location !== "string" ||
+      location.length > 160 ||
+      (location &&
+        location
+          .split("/")
+          .some(
+            (part) =>
+              !/^[a-z0-9][a-z0-9_-]{0,63}$/i.test(part) ||
+              /^(con|prn|aux|nul|com[0-9]|lpt[0-9])$/i.test(part),
+          ))
+    )
+      throw new Error("Invalid media mirror receive directory");
+    const prefixOverride = options.public_prefix;
+    if (prefixOverride !== undefined && typeof prefixOverride !== "string")
+      throw new Error("Invalid media mirror public prefix");
+    if (
+      !readCurrentPluginSettings &&
+      (location || prefixOverride !== undefined)
+    )
+      throw new Error(
+        "Upgrade the frontend host to apply media mirror options",
+      );
     const initialPrefix = environment[prefixKey]?.trim() || undefined;
-    if (initialPrefix) validatePublicPrefix(initialPrefix);
+    const desiredPrefix = prefixOverride ?? initialPrefix;
+    if (desiredPrefix) validatePublicPrefix(desiredPrefix);
     let checkedAt = 0;
     let publicPrefix = initialPrefix;
     let active = true;
@@ -81,12 +109,28 @@ export default defineServerPlugin(
       if (!currentEnvironment(true).active)
         throw new MirrorError(503, "receiver_restart_required");
     }
-    const store = await mediaStore(directory, nodeId, epoch, (action) =>
-      write(async () => {
-        // The deployment may change while a large body is being staged.
-        requireCurrentEnvironment();
-        return action();
-      }),
+    async function requireCurrentPolicy() {
+      if (!readCurrentPluginSettings) return;
+      const current = await readCurrentPluginSettings().catch(() => null);
+      if (
+        !current ||
+        (current.receive_directory ?? "") !== location ||
+        current.public_prefix !== prefixOverride
+      )
+        throw new MirrorError(503, "receiver_policy_pending");
+    }
+    const store = await mediaStore(
+      directory,
+      nodeId,
+      epoch,
+      location,
+      (action) =>
+        write(async () => {
+          // Recheck under the same coordinator as policy writes after staging a slow body.
+          requireCurrentEnvironment();
+          await requireCurrentPolicy();
+          return action();
+        }),
     );
     let policyExpiresAt = 0;
     let policyPrefix: Promise<string | null> | undefined;
@@ -103,8 +147,15 @@ export default defineServerPlugin(
       methods: ["GET"],
       path: "/internal/plugins/core.media-mirror/v1/status",
       listener: "paired",
-      handler({ response }) {
-        json(response, 200, { node_id: nodeId, source_epoch: epoch });
+      async handler({ response }) {
+        try {
+          requireCurrentEnvironment();
+          await requireCurrentPolicy();
+          json(response, 200, { node_id: nodeId, source_epoch: epoch });
+        } catch (error) {
+          if (!(error instanceof MirrorError)) throw error;
+          json(response, error.status, { error: error.code });
+        }
       },
     });
     routes.register({
@@ -114,6 +165,15 @@ export default defineServerPlugin(
       async handler({ request, response, params, url }) {
         try {
           requireCurrentEnvironment();
+          // Compare the sender's binding; the request can never choose a filesystem path.
+          const requested =
+            request.headersDistinct["x-everunfold-mirror-location"];
+          if (
+            (requested && requested.length !== 1) ||
+            (requested?.[0] ?? "") !== location
+          )
+            throw new MirrorError(409, "receiver_location_changed");
+          await requireCurrentPolicy();
           if (url.search) throw new MirrorError(400, "invalid_query");
           const change = mutation(request, params.object_key);
           const upload =
@@ -140,9 +200,18 @@ export default defineServerPlugin(
       publicPrefix: async () => {
         const config = currentEnvironment();
         if (!config.active) return;
-        return (await currentPolicyPrefix()) ?? config.publicPrefix;
+        return (
+          prefixOverride ?? (await currentPolicyPrefix()) ?? config.publicPrefix
+        );
       },
       async handler({ request, response, params }) {
+        try {
+          await requireCurrentPolicy();
+        } catch (error) {
+          if (!(error instanceof MirrorError)) throw error;
+          response.writeHead(404, { "Cache-Control": "no-store" }).end();
+          return;
+        }
         const key = params.object_key;
         const file = validKey(key) ? await store.read(key) : undefined;
         if (!file) {

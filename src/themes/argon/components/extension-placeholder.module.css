@@ -20,6 +20,16 @@
   display: grid;
   border-style: solid;
 }
+.labelled {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  color: var(--admin-muted, var(--muted));
+  font-size: 1rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
 .progress {
   display: block;
   inline-size: min(100%, var(--extension-progress-width, 16rem));

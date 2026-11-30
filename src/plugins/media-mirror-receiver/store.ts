@@ -20,7 +20,7 @@ import {
 } from "./protocol";
 
 type Write = <T>(action: () => Promise<T>) => Promise<T>;
-type Receipt = Mutation & { file?: MediaFile };
+type Receipt = Mutation & { file?: MediaFile; location?: string };
 
 function hasCode(error: unknown, code: string) {
   return (error as NodeJS.ErrnoException | undefined)?.code === code;
@@ -165,25 +165,40 @@ async function receiveBody(
 }
 
 export async function mediaStore(
-  root: string,
+  defaultDirectory: string,
   nodeId: string,
   sourceEpoch: string,
+  location: string,
   write: Write,
 ) {
-  const working = root + ".everunfold-mirror";
+  // A node keeps one visibility ledger even when its data directory changes.
+  const working = defaultDirectory + ".everunfold-mirror";
+  const locations = defaultDirectory + ".locations";
+  const folder = path.join(locations, location);
+  const root = location ? path.join(folder, ".objects") : defaultDirectory;
   const receipts = path.join(working, "receipts");
-  const staging = path.join(working, "staging");
+  const staging = location
+    ? path.join(folder, ".staging")
+    : path.join(working, "staging");
+
+  async function storageDirectory(create: boolean) {
+    if (location) {
+      let current = locations;
+      if (!(await directoryEntry(current, create))) return;
+      for (const part of location.split("/")) {
+        current = path.join(current, part);
+        if (!(await directoryEntry(current, create))) return;
+      }
+    }
+    return directoryEntry(root, create);
+  }
+
   await write(async () => {
-    await mkdir(path.dirname(root), { recursive: true, mode: 0o700 });
-    const data = await directoryEntry(root, true);
-    if ((await realpath(root)) !== root)
+    const parent = path.dirname(defaultDirectory);
+    await mkdir(parent, { recursive: true, mode: 0o700 });
+    if ((await realpath(parent)) !== parent)
       throw new Error("Media mirror directory cannot contain symlinks");
-    const state = await directoryEntry(working, true);
-    if (data?.dev !== state?.dev)
-      throw new Error(
-        "Media mirror and staging must be on the same filesystem",
-      );
-    await directoryEntry(staging, true);
+    await directoryEntry(working, true);
     await directoryEntry(receipts, true);
     const identity = path.join(working, "identity.json");
     const saved = (await readJSON(identity)) as
@@ -191,6 +206,12 @@ export async function mediaStore(
     if (!saved) await saveJSON(identity, { nodeId, sourceEpoch });
     else if (saved.nodeId !== nodeId || saved.sourceEpoch !== sourceEpoch)
       throw new Error("Media mirror directory belongs to another pairing");
+    const data = await storageDirectory(true);
+    const scratch = await directoryEntry(staging, true);
+    if (!data || !scratch || data.dev !== scratch.dev)
+      throw new Error(
+        "Media mirror and staging must be on the same filesystem",
+      );
   });
 
   function receiptPath(key: string) {
@@ -206,6 +227,7 @@ export async function mediaStore(
   }
 
   async function objectPath(key: string, create: boolean) {
+    if (!(await storageDirectory(create))) return;
     const parts = key.split("/");
     const name = parts.pop()!;
     let directory = root;
@@ -254,9 +276,14 @@ export async function mediaStore(
     // Keep a durable tombstone before unlinking so a partial purge is never served.
     const receipt = {
       ...change,
+      location: location || undefined,
       file: change.state === "purged" ? undefined : file,
     };
-    if (!duplicate || (upload && !saved?.file))
+    if (
+      !duplicate ||
+      (upload && !saved?.file) ||
+      (saved?.location ?? "") !== location
+    )
       await saveJSON(receiptPath(change.key), receipt);
     if (change.state === "purged") {
       const filename = await objectPath(change.key, false);
@@ -275,6 +302,11 @@ export async function mediaStore(
     async mutate(request: IncomingMessage, change: Mutation, file?: MediaFile) {
       if (!file) return write(() => apply(change));
       // Transfer slow network input outside the write coordinator.
+      if (
+        !(await storageDirectory(false)) ||
+        !(await directoryEntry(staging, false))
+      )
+        throw new MirrorError(503, "storage_unavailable");
       const staged = path.join(staging, randomUUID() + ".part");
       try {
         await receiveBody(request, staged, file.size, change.sha256);
@@ -288,7 +320,12 @@ export async function mediaStore(
 
     async read(key: string) {
       const receipt = await previous(key);
-      if (receipt?.state !== "ready" || !receipt.file) return;
+      if (
+        receipt?.state !== "ready" ||
+        !receipt.file ||
+        (receipt.location ?? "") !== location
+      )
+        return;
       const filename = await objectPath(key, false);
       if (!filename) return;
       const found = await regularFile(filename);

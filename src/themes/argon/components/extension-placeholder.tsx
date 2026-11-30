@@ -12,13 +12,20 @@ export function ExtensionProgress() {
 export function LoadingProgress({
   label,
   className,
+  showLabel = false,
 }: {
   label: string;
   className?: string;
+  showLabel?: boolean;
 }) {
   return (
-    <div className={className} role="status">
-      <span className="sr-only">
+    <div
+      className={
+        showLabel ? `${styles.labelled} ${className ?? ""}` : className
+      }
+      role="status"
+    >
+      <span className={showLabel ? undefined : "sr-only"}>
         <UiText text={label} />
       </span>
       <ExtensionProgress />

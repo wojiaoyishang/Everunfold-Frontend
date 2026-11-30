@@ -267,6 +267,18 @@ export async function loadPluginHttpRoutes(
     ).default;
     if (typeof setup !== "function")
       throw new Error(`插件 ${id} 缺少服务端注册函数`);
+    async function readCachePolicy() {
+      if (!policyStore) return null;
+      const current = currentPluginConfiguration(id);
+      if (
+        path.resolve(root, current.settings.directory) !== policyStore.directory
+      )
+        throw new Error("Server plugin node policy configuration changed");
+      const policy = await policyStore.read("cache-policy");
+      if (!policy && (await policyStore.hasClearedRevision("cache-policy")))
+        throw new Error("Server plugin node policy has not been restored");
+      return policy && !("site" in policy.value) ? policy.value : null;
+    }
     let registering = true;
     await setup({
       root,
@@ -311,19 +323,17 @@ export async function loadPluginHttpRoutes(
         });
       },
       readPluginSettings: () => ({ ...options?.[id] }),
+      async readCurrentPluginSettings() {
+        const plugins = (await readCachePolicy())?.plugins;
+        if (!plugins) return {};
+        if (!plugins.enabled?.includes(id) || !plugins.services?.includes(id))
+          return null;
+        return { ...plugins.options?.[id] };
+      },
       async readNodePolicy() {
-        if (!policyStore) return null;
-        const current = currentPluginConfiguration(id);
-        if (
-          path.resolve(root, current.settings.directory) !==
-          policyStore.directory
-        )
-          throw new Error("Server plugin node policy configuration changed");
-        const policy = await policyStore.read("cache-policy");
-        if (!policy && (await policyStore.hasClearedRevision("cache-policy")))
-          throw new Error("Server plugin node policy has not been restored");
-        if (!policy || "site" in policy.value) return null;
-        const cachePolicy = { ...policy.value };
+        const policy = await readCachePolicy();
+        if (!policy) return null;
+        const cachePolicy = { ...policy };
         delete cachePolicy.plugins;
         return cachePolicy;
       },

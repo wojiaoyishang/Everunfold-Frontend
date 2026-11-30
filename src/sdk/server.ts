@@ -45,6 +45,10 @@ export interface ServerPluginContext {
     },
   ): Promise<Response>;
   readPluginSettings(): Readonly<Record<string, string | boolean>>;
+  /** Read this plugin's durable overrides; null means the policy disables its service. */
+  readCurrentPluginSettings?(): Promise<Readonly<
+    Record<string, string | boolean>
+  > | null>;
   readNodePolicy(): Promise<Readonly<CachePolicy> | null>;
   routes: { register(route: PluginHttpRoute): void };
   validatePublicPrefix(prefix: string): void;

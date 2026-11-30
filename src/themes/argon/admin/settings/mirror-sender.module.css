@@ -1,17 +1,5 @@
-.fields {
-  display: grid;
-  gap: var(--admin-field-gap);
-}
-
-.target {
-  min-inline-size: 0;
-  margin: 0;
-  padding: var(--admin-panel-padding);
-  display: grid;
-  gap: var(--admin-field-gap);
-  background: var(--admin-canvas);
-  border: 1px solid var(--admin-border);
-  border-radius: 8px;
+.receiver + .receiver {
+  border-top: 1px solid var(--admin-border);
 }
 
 .targetHeader {
@@ -22,34 +10,31 @@
   flex-wrap: wrap;
 }
 
-.targetTitle {
+.targetHeader h3 {
   margin: 0;
   min-inline-size: 0;
-  color: var(--admin-text);
   font-size: 14px;
   font-weight: 600;
   overflow-wrap: anywhere;
 }
 
-.status {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px var(--admin-field-gap);
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr));
+  gap: 9px var(--admin-field-gap);
   margin: 0;
   color: var(--admin-muted);
   font-size: 12px;
-  line-height: 1.8;
+  line-height: 1.7;
 }
 
-.status div {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 4px 7px;
+.metrics div {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
-.status dd {
-  margin: 0;
+.metrics dd {
+  margin: 2px 0 0;
   color: var(--admin-text);
 }
 
@@ -57,4 +42,32 @@
   display: inline-flex;
   align-items: center;
   gap: var(--admin-label-gap);
+  font-size: 13px;
+}
+
+.form,
+.pathFields {
+  display: grid;
+  min-width: 0;
+  gap: var(--admin-field-gap);
+}
+
+.form {
+  border-top: 1px solid var(--admin-border);
+  padding-top: var(--admin-field-gap);
+}
+
+.pathFields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+
+.pathFields .pathInput {
+  font-family: var(--font-code, monospace);
+}
+
+@media (max-width: 600px) {
+  .pathFields {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

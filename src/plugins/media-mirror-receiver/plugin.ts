@@ -3,7 +3,7 @@ import { definePlugin } from "@everunfold/plugin-sdk";
 export default definePlugin({
   id: "core.media-mirror",
   title: "媒体镜像接收",
-  version: "1.3.0",
+  version: "1.4.0",
   description: "接收后端单向推送的媒体，并可直接提供节点文件。",
   author: "Everunfold",
   preview: "asset:assets/preview.webp",
@@ -12,7 +12,20 @@ export default definePlugin({
   surface: "admin",
   management: {
     companion: "core.media-mirror-sender",
-    fields: [],
+    fields: [
+      {
+        key: "receive_directory",
+        label: "媒体库数据接收位置",
+        kind: "text",
+        hint: "节点媒体存储区内的相对目录；留空使用部署默认目录。",
+      },
+      {
+        key: "public_prefix",
+        label: "前端资源路径",
+        kind: "text",
+        hint: "站内绝对路径，如 /uploads；空值不公开，未设置时沿用部署。",
+      },
+    ],
   },
   setup({ adminPages, components }) {
     components.register("core.media-mirror.settings");
