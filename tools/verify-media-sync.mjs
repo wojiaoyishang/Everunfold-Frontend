@@ -62,7 +62,11 @@ try {
   browser = await chromium.launch({
     executablePath: process.env.CHROMIUM_EXECUTABLE,
   });
-  for (const width of [1280, 390]) {
+  for (const { width, legacy } of [
+    { width: 1280 },
+    { width: 390 },
+    { width: 390, legacy: true },
+  ]) {
     const page = await browser.newPage({ viewport: { width, height: 840 } });
     page.setDefaultTimeout(10000);
     const errors = [];
@@ -82,26 +86,33 @@ try {
       revision = 1,
       siteRevision = 2,
       receiveDirectory = "",
-      publicPrefix = null;
+      publicPrefix = null,
+      malformed = legacy;
     await page.route("**/v1/admin/**", async (route) => {
       const req = route.request(),
-        pathname = new URL(req.url()).pathname;
+        { pathname, searchParams } = new URL(req.url());
       const reply = (data) =>
         route.fulfill({ json: { success: true, code: 200, msg: "ok", data } });
       if (req.method() === "GET") {
         assert.equal(pathname, "/v1/admin/settings/media-mirror");
+        assert.equal(searchParams.get("view"), "configuration");
+        if (malformed) return reply({ revision: siteRevision, nodes: null });
         return reply({
           revision: siteRevision,
           source_epoch: epoch,
           sender_available: true,
           sender_enabled: sender,
           delivery_enabled: true,
-          sender_settings: {
-            uploads_path: "var/uploads",
-            request_timeout_seconds: 30,
-            max_attempts: 8,
-            batch_size: 40,
-          },
+          ...(legacy
+            ? {}
+            : {
+                sender_settings: {
+                  uploads_path: "var/uploads",
+                  request_timeout_seconds: 30,
+                  max_attempts: 8,
+                  batch_size: 40,
+                },
+              }),
           nodes: [
             {
               node_id: id,
@@ -110,11 +121,15 @@ try {
               policy_revision: revision,
               build: buildId,
               scan_pending: false,
-              paths_configurable: true,
-              receiver_settings: {
-                receive_directory: receiveDirectory,
-                public_prefix: publicPrefix,
-              },
+              ...(legacy
+                ? {}
+                : {
+                    paths_configurable: true,
+                    receiver_settings: {
+                      receive_directory: receiveDirectory,
+                      public_prefix: publicPrefix,
+                    },
+                  }),
               connection: online ? "online" : "unreachable",
               queue: {
                 pending: 0,
@@ -227,26 +242,73 @@ try {
       await mode.click();
       await page.getByRole("option", { name, exact: true }).click();
     };
+    const backendChange = (expected_revision, enabled) => [
+      "PATCH",
+      senderPath,
+      { expected_revision, enabled, include_dependencies: false },
+    ];
+    const receiverChange = (expected_revision, change) => [
+      "PATCH",
+      receiverPath,
+      {
+        source_epoch: epoch,
+        expected_revision,
+        expected_build: buildId,
+        ...change,
+      },
+    ];
+    if (legacy) {
+      const error = page.getByRole("alert").filter({
+        hasText: "媒体同步接口响应异常，请检查后台是否已更新。",
+      });
+      await error.waitFor();
+      assert.equal(await senderToggle.count(), 0);
+      assert.equal(await receiverToggle.count(), 0);
+      assert.deepEqual(writes, []);
+      malformed = false;
+      await Promise.all([
+        page.waitForRequest(
+          (request) =>
+            request.method() === "GET" &&
+            new URL(request.url()).pathname ===
+              "/v1/admin/settings/media-mirror",
+          { timeout: 3000 },
+        ),
+        page.getByRole("button", { name: "重新检测" }).press("Enter"),
+      ]);
+      await error.waitFor({ state: "hidden" });
+    }
     await receiverToggle.waitFor({ timeout: 10000 }).catch(async (cause) => {
       throw Error(
         `Panel did not load: ${errors.join("; ")} ${await page.locator("body").innerText()}`,
         { cause },
       );
     });
-    for (const text of [
-      "全站 · 部署配置只读",
-      "原件目录",
-      "var/uploads",
-      "请求超时",
-      "30 秒",
-      "最大尝试次数",
-      "8",
-      "每批数量",
-      "40",
-    ])
-      await backend.getByText(text, { exact: true }).waitFor();
+    if (legacy) {
+      await backend.getByText("当前后端版本未提供发送配置。").waitFor();
+      await receiver.getByText("当前后端版本未提供接收路径设置。").waitFor();
+      assert.equal(
+        await backend.getByText("原件目录", { exact: true }).count(),
+        0,
+      );
+      assert.equal(await mode.count(), 0);
+      assert.equal(await save.count(), 0);
+    } else {
+      for (const text of [
+        "全站 · 部署配置只读",
+        "原件目录",
+        "var/uploads",
+        "请求超时",
+        "30 秒",
+        "最大尝试次数",
+        "8",
+        "每批数量",
+        "40",
+      ])
+        await backend.getByText(text, { exact: true }).waitFor();
+    }
     assert.equal(await backend.getByRole("textbox").count(), 0);
-    assert.equal(await page.getByRole("textbox").count(), 1);
+    assert.equal(await page.getByRole("textbox").count(), legacy ? 0 : 1);
     assert.equal(
       await page.locator('input[type="url"],input[type="password"]').count(),
       0,
@@ -270,6 +332,30 @@ try {
     await senderToggle.press("Space");
     await toast("已启用后端发送。");
     await dismiss("已启用后端发送。");
+
+    if (legacy) {
+      await receiver.getByText("接收端在线，暂无待同步文件").waitFor();
+      await sync.press("Enter");
+      await toast("已提交同步请求，等待投递回执。");
+      await receiverToggle.click();
+      await toast("已停用此节点的媒体同步。");
+      assert.equal(await receiverToggle.isChecked(), false);
+      assert.equal(await senderToggle.isChecked(), true);
+      assert.deepEqual(writes, [
+        backendChange(2, true),
+        receiverChange(1, { enabled: true }),
+        backendChange(3, false),
+        backendChange(4, true),
+        ["POST", syncPath, { source_epoch: epoch, expected_revision: 2 }],
+        receiverChange(2, { enabled: false }),
+      ]);
+      assert.deepEqual(errors, []);
+      await page.close();
+      console.log(
+        `${width}px: malformed response recovery and legacy sender/receiver controls, status and manual sync passed`,
+      );
+      continue;
+    }
 
     await directory.fill("archive/library");
     await choose("自定义资源路径");
@@ -336,21 +422,6 @@ try {
     assert.equal(await receiverToggle.isChecked(), true);
     assert.equal(await senderToggle.isChecked(), true);
     assert.equal(sender, true);
-    const backendChange = (expected_revision, enabled) => [
-      "PATCH",
-      senderPath,
-      { expected_revision, enabled, include_dependencies: false },
-    ];
-    const receiverChange = (expected_revision, change) => [
-      "PATCH",
-      receiverPath,
-      {
-        source_epoch: epoch,
-        expected_revision,
-        expected_build: buildId,
-        ...change,
-      },
-    ];
     const options = (public_prefix) => ({
       options: {
         receive_directory: "archive/library",

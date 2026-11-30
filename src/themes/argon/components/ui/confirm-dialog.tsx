@@ -3,6 +3,7 @@ import { surfacePortalTarget } from "@/core/themes/portal";
 import { useT, UiText } from "@/core/i18n/provider";
 import {
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -29,6 +30,7 @@ export interface ConfirmDialogProps {
   cancelLabel?: string;
   busyLabel?: string;
   busy?: boolean;
+  processingContent?: ReactNode;
   confirmDisabled?: boolean;
   /** Opt in for data-entry dialogs; destructive confirmations keep explicit buttons. */
   submitOnEnter?: boolean;
@@ -68,6 +70,7 @@ function ConfirmDialogSurface({
   cancelLabel = "取消",
   busyLabel = "正在处理…",
   busy = false,
+  processingContent,
   confirmDisabled = false,
   submitOnEnter = false,
   error,
@@ -86,15 +89,27 @@ function ConfirmDialogSurface({
     description = <UiText text={description} />;
   const dialog = useRef<HTMLDialogElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
+  const processingPanel = useRef<HTMLDivElement>(null);
+  const hadProcessing = useRef(false);
   const inFlight = useRef(false);
   const [pending, setPending] = useState(false);
   const [unexpectedError, setUnexpectedError] = useState("");
   const titleId = useId();
   const descriptionId = useId();
   const working = busy || pending;
+  const processing = working && processingContent != null;
   const { closing, dismiss: finishAndDismiss } = useDialogDismiss(dialog);
   const locked = working || closing;
   useDialogSurface(dialog, cancel, returnFocus);
+  useLayoutEffect(() => {
+    if (processing) {
+      hadProcessing.current = true;
+      processingPanel.current?.focus({ preventScroll: true });
+    } else if (hadProcessing.current) {
+      hadProcessing.current = false;
+      cancel.current?.focus({ preventScroll: true });
+    }
+  }, [processing]);
   const dismiss = () => {
     if (!busy && !inFlight.current) finishAndDismiss(onCancel);
   };
@@ -120,12 +135,13 @@ function ConfirmDialogSurface({
     <Dialog
       ref={dialog}
       className={`ui-confirm-dialog ${className}`}
-      role="alertdialog"
+      role={processing ? "dialog" : "alertdialog"}
       aria-labelledby={titleId}
-      aria-describedby={description ? descriptionId : undefined}
-      aria-busy={working}
+      aria-describedby={description && !processing ? descriptionId : undefined}
+      aria-busy={processing ? undefined : working}
       data-intent={intent}
       data-state={closing ? "closing" : "open"}
+      data-processing={processing || undefined}
       onCancel={(event) => {
         event.preventDefault();
         event.stopPropagation();
@@ -157,61 +173,79 @@ function ConfirmDialogSurface({
           dismiss();
       }}
     >
-      <div className="ui-confirm-heading">
-        {icon && (
-          <span className="ui-confirm-icon">
-            <Icon name={icon} />
-          </span>
-        )}
-        <div>
-          <h2 id={titleId}>{title}</h2>
-          {description && (
-            <div id={descriptionId} className="ui-confirm-description">
-              {description}
-            </div>
-          )}
+      {processing ? (
+        <div
+          ref={processingPanel}
+          className="ui-confirm-processing"
+          tabIndex={-1}
+        >
+          <h2 id={titleId} className="sr-only">
+            {title}
+          </h2>
+          {processingContent}
         </div>
-      </div>
-      {children && (
-        <fieldset className="ui-confirm-content" disabled={locked}>
-          {children}
-        </fieldset>
-      )}
-      {(error || unexpectedError) && (
-        <p
-          key={error || unexpectedError}
-          className="ui-confirm-error"
-          role="alert"
-        >
-          {error || unexpectedError}
-        </p>
-      )}
-      <div className="ui-confirm-actions">
-        <fieldset className="ui-confirm-auxiliary" disabled={locked}>
-          {auxiliaryAction}
-        </fieldset>
-        <Button
-          ref={cancel}
-          className="ui-confirm-button"
-          disabled={locked}
-          onClick={dismiss}
-        >
-          {cancelLabel}
-        </Button>
-        <Button
-          className="ui-confirm-button ui-confirm-submit"
-          disabled={locked || confirmDisabled}
-          onClick={() => void confirm()}
-        >
-          {working && (
-            <span className="ui-confirm-spinner" aria-hidden="true" />
+      ) : (
+        <>
+          <div className="ui-confirm-heading">
+            {icon && (
+              <span className="ui-confirm-icon">
+                <Icon name={icon} />
+              </span>
+            )}
+            <div>
+              <h2 id={titleId}>{title}</h2>
+              {description && (
+                <div id={descriptionId} className="ui-confirm-description">
+                  {description}
+                </div>
+              )}
+            </div>
+          </div>
+          {children && (
+            <fieldset className="ui-confirm-content" disabled={locked}>
+              {children}
+            </fieldset>
           )}
-          {!working && confirmIcon && <Icon name={confirmIcon} />}
-          <span key={working ? "busy" : "idle"} className="ui-confirm-label">
-            {working ? busyLabel : confirmLabel}
-          </span>
-        </Button>
-      </div>
+          {(error || unexpectedError) && (
+            <p
+              key={error || unexpectedError}
+              className="ui-confirm-error"
+              role="alert"
+            >
+              {error || unexpectedError}
+            </p>
+          )}
+          <div className="ui-confirm-actions">
+            <fieldset className="ui-confirm-auxiliary" disabled={locked}>
+              {auxiliaryAction}
+            </fieldset>
+            <Button
+              ref={cancel}
+              className="ui-confirm-button"
+              disabled={locked}
+              onClick={dismiss}
+            >
+              {cancelLabel}
+            </Button>
+            <Button
+              className="ui-confirm-button ui-confirm-submit"
+              disabled={locked || confirmDisabled}
+              onClick={() => void confirm()}
+            >
+              {working && (
+                <span className="ui-confirm-spinner" aria-hidden="true" />
+              )}
+              {!working && confirmIcon && <Icon name={confirmIcon} />}
+              <span
+                key={working ? "busy" : "idle"}
+                className="ui-confirm-label"
+              >
+                {working ? busyLabel : confirmLabel}
+              </span>
+            </Button>
+          </div>
+        </>
+      )}
     </Dialog>,
     portalTarget ?? surfacePortalTarget(),
   );

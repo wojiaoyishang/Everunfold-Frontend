@@ -1,6 +1,6 @@
 "use client";
 import { useNodeSwitchGuard } from "@/core/admin/node-switch-guard";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useAdminAccount, useAdminRequest } from "@/core/admin/account-context";
 import { useManagedNode } from "@/core/admin/managed-node";
 import {
@@ -15,7 +15,11 @@ import {
   pluginGroups,
   type PluginKind,
 } from "@/core/plugins/node-management";
-import { usePluginChange } from "@/core/plugins/use-plugin-change";
+import {
+  pluginChangeNotice,
+  pluginChangeProgress,
+  usePluginChange,
+} from "@/core/plugins/use-plugin-change";
 import { themePluginRecommendations } from "@/core/plugins/recommendations";
 import { usePluginRuntime } from "@/core/plugins/runtime/context";
 import { pluginMatchesSearch } from "@/core/plugins/search";
@@ -55,6 +59,8 @@ export function PluginsSettingsPage() {
   const [drafts, setDrafts] = useState(() => new Map<string, PluginDraft>());
   useNodeSwitchGuard(drafts.size > 0, change.busy);
   const [notice, setNotice] = useState("");
+  const refreshControl = useRef<HTMLButtonElement>(null);
+  const restoreAfterChange = useRef(false);
   const groups = catalog ? pluginGroups(catalog) : [];
   const nodes = catalog?.nodes ?? [];
   const node = nodes.find((n) => n.node_id === management?.selected);
@@ -79,6 +85,17 @@ export function PluginsSettingsPage() {
       ),
   );
   const pending = change.pending;
+  const returnFocus = change.returnFocus;
+  useLayoutEffect(() => {
+    if (pending || !restoreAfterChange.current) return;
+    restoreAfterChange.current = false;
+    // The recommendation button disappears when the batch is fully saved.
+    if (
+      !returnFocus.current?.isConnected ||
+      returnFocus.current === document.body
+    )
+      refreshControl.current?.focus({ preventScroll: true });
+  }, [pending, returnFocus]);
   const target = pending?.target?.node.node_id ?? t("后端全站");
   const consumers =
     pending && !pending.enabled && !pending.target
@@ -157,7 +174,11 @@ export function PluginsSettingsPage() {
                 <UiText text="启用推荐插件" /> · {node.node_id}
               </Button>
             )}
-            <Button className="admin-button" onClick={() => void reload()}>
+            <Button
+              ref={refreshControl}
+              className="admin-button"
+              onClick={() => void reload()}
+            >
               <Icon name="refresh" />
               刷新
             </Button>
@@ -268,18 +289,30 @@ export function PluginsSettingsPage() {
       )}
       <ConfirmDialog
         open={!!pending}
+        className={styles.applyDialog}
         title={t(pending?.enabled ? "启用 {name}" : "停用 {name}", {
           name: pending?.title ?? "",
         })}
         description={t("作用范围") + " · " + target}
         busy={change.busy}
+        processingContent={
+          <AdminLoadingState
+            compact
+            showLabel
+            label={pluginChangeProgress[change.phase ?? "saving"]}
+          />
+        }
         error={change.error}
-        confirmDisabled={!!consumers.length}
+        confirmDisabled={!!consumers.length || !!change.error}
+        returnFocus={returnFocus}
         onCancel={change.clear}
-        onConfirm={change.apply}
+        onConfirm={() => {
+          setNotice("");
+          return change.apply();
+        }}
         onConfirmed={() => {
-          setNotice(t("{node} 设置已保存", { node: target }));
-          change.clear();
+          restoreAfterChange.current = true;
+          setNotice(t(pluginChangeNotice[change.finish()], { node: target }));
         }}
       >
         {!!pending?.backendIds.length && pending.enabled && (

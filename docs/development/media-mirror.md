@@ -12,13 +12,14 @@
 
 ## 部署与升级
 
-- 先更新后端并按正常部署流程登记新版发送插件，再更新前端主程序并重建、登记 `core.media-mirror` 1.4.0。旧接收包可继续使用默认路径，但不会开放路径设置表单。无需数据库迁移；旧的独立媒体目标或专用令牌不再使用，不会自动迁移成节点配对。
+- 从上一版升级时，先更新并重建各节点的前端主程序（包括打开远程后台的节点），或和后端一起升级。新页面连接 `1.64.0` 后端时仍可查看状态、启停和立即同步；完整配置需要 `1.65.0` 或更新的后端。只接受完整响应的旧 `1.65.0` 前端需要先升级才能连接 `1.66.0` 的默认状态接口。
+- 从更早版本启用接收路径设置时，按正常部署流程登记新版发送插件，并在前端重建、登记 `core.media-mirror` 1.4.0。旧接收包可继续使用默认路径，但不会开放路径设置表单。无需数据库迁移；旧的独立媒体目标或专用令牌不再使用，不会自动迁移成节点配对。
 - 只有后端已启用发送插件、节点已允许服务且各前端工作进程确认当前包和策略后才投递。默认部署允许第一方媒体服务；显式服务白名单（含空列表）优先，界面不能绕过它。
 - 默认副本位于实例数据目录的 `media-mirror/<node_id>/<source_epoch>/uploads` 下。部署的 `EVERUNFOLD_MEDIA_MIRROR_DIRECTORY` 和 `EVERUNFOLD_MEDIA_MIRROR_PUBLIC_PREFIX` 在未覆盖时仍可沿用。持久保存默认副本目录及同级的 `<默认目录>.everunfold-mirror` 状态目录和 `<默认目录>.locations` 自定义接收目录。
 - 正常手动同步跳过已确认文件。如果磁盘损坏或被替换而节点地址未变，管理员可在「运行与任务」对该节点运行 `core.media-mirror-sender.retry` 并显式选择 `resend_delivered`。
 
 ## 协议与权限
 
-设置契约 `settings-v1` `1.65.0`。`GET /v1/admin/settings/media-mirror` 读取发送配置与节点状态；`PATCH /v1/admin/frontend-nodes/{node_id}/plugins/core.media-mirror` 绑定来源世代、策略修订和安装包构建，更新所选节点的开关或接收参数。`POST /v1/admin/frontend-nodes/{node_id}/media-mirror/sync` 绑定来源世代与策略修订，提交手动同步。需要浏览器站点管理员会话，写入还需 CSRF 凭据；不接受媒体目标 URL 或令牌。
+设置契约 `settings-v1` `1.66.0`。`GET /v1/admin/settings/media-mirror?view=configuration` 读取发送配置与节点状态；不带参数保留旧状态结构。[ADR 0199](../decisions/0199-media-sync-and-plugin-application.md) 说明版本兼容行为。`PATCH /v1/admin/frontend-nodes/{node_id}/plugins/core.media-mirror` 绑定来源世代、策略修订和安装包构建，更新所选节点的开关或接收参数。`POST /v1/admin/frontend-nodes/{node_id}/media-mirror/sync` 绑定来源世代与策略修订，提交手动同步。需要浏览器站点管理员会话，写入还需 CSRF 凭据；不接受媒体目标 URL 或令牌。
 
 在内部接收器上，`GET /internal/plugins/core.media-mirror/v1/status` 成功时只返回节点和来源世代；旧接收挂载尚未跟上当前策略时返回 503。`PUT`、`PATCH`、`DELETE` 使用同一前缀下的 `objects/<object_key>`；自定义目录要求 `X-Everunfold-Mirror-Location` 与已挂载策略匹配，不能用该头选择目录。配对验证由宿主统一完成；插件核对策略、对象键、大小、摘要、可见性、事件及修订。写入回执回绑事件与修订，旧请求不能复活已清理的对象。见 [ADR 0198](../decisions/0198-media-sync-receiver-settings.md)。

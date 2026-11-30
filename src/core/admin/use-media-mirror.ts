@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import {
-  readMediaMirrorSettings,
+  readMediaMirrorConfiguration,
   saveBackendPlugin,
   saveNodePlugin,
   syncMediaMirror,
@@ -18,6 +18,34 @@ const RECEIVER = "core.media-mirror";
 const RECEIVER_SAVED = Symbol();
 
 type Notice = { message: string; tone: "success" | "error" };
+type ReadFailure = { message: string; automatic: boolean };
+type MirrorNode = Omit<MediaMirrorNode, "receiver_settings"> & {
+  receiver_settings: MediaMirrorNode["receiver_settings"] | null;
+};
+type MirrorState = Omit<
+  MediaMirrorSettingsState,
+  "sender_settings" | "nodes"
+> & {
+  sender_settings: MediaMirrorSettingsState["sender_settings"] | null;
+  nodes: MirrorNode[];
+};
+
+function readFailure(error: unknown): ReadFailure {
+  if (error instanceof RequestError) {
+    if (error.kind === "invalid")
+      return {
+        message: "媒体同步接口响应异常，请检查后台是否已更新。",
+        automatic: false,
+      };
+    if (error.status === 401)
+      return { message: "登录已失效，请重新登录。", automatic: false };
+    if (error.status === 403)
+      return { message: "没有读取媒体同步状态的权限。", automatic: false };
+    if (error.status === 404)
+      return { message: "当前后端未提供媒体同步接口。", automatic: false };
+  }
+  return { message: "读取同步状态失败。", automatic: true };
+}
 
 function actionFailure(error: unknown) {
   if (error === RECEIVER_SAVED) return "节点接收已启用，后端发送未确认。";
@@ -32,9 +60,10 @@ function actionFailure(error: unknown) {
 
 export function useMediaMirror() {
   const { baseUrl, csrfToken } = useAdminRequest();
-  const [state, setState] = useState<MediaMirrorSettingsState>();
-  const [generation, refresh] = useState(0);
-  const [readError, setReadError] = useState("");
+  const [state, setState] = useState<MirrorState>();
+  const [generation, setGeneration] = useState(0);
+  const [readError, setReadError] = useState<ReadFailure>();
+  const [checking, setChecking] = useState(false);
   const [busy, setBusy] = useState(false);
   const writing = useRef<AbortController | null>(null);
   const writeStamp = useRef(0);
@@ -43,26 +72,48 @@ export function useMediaMirror() {
   useEffect(() => {
     const abort = new AbortController();
     let loading = false;
+    let suspended = false;
     let timer: ReturnType<typeof setTimeout>;
     async function read() {
-      if (loading || writing.current || document.hidden) return;
+      if (loading || suspended || writing.current || document.hidden) return;
       clearTimeout(timer);
       const stamp = writeStamp.current;
       loading = true;
+      setChecking(true);
       try {
-        const { data } = await readMediaMirrorSettings(baseUrl, {
-          signal: abort.signal,
-        });
+        const { data } = await readMediaMirrorConfiguration(
+          baseUrl,
+          { view: "configuration" },
+          { signal: abort.signal },
+        );
         if (!abort.signal.aborted && stamp === writeStamp.current) {
-          setState(data);
-          setReadError("");
+          setState(
+            "sender_settings" in data
+              ? data
+              : {
+                  ...data,
+                  sender_settings: null,
+                  nodes: data.nodes.map((node) => ({
+                    ...node,
+                    receiver_settings: null,
+                    paths_configurable: false,
+                  })),
+                },
+          );
+          setReadError(undefined);
         }
-      } catch {
-        if (!abort.signal.aborted && stamp === writeStamp.current)
-          setReadError("读取同步状态失败。");
+      } catch (error) {
+        if (!abort.signal.aborted && stamp === writeStamp.current) {
+          const failure = readFailure(error);
+          suspended = !failure.automatic;
+          setReadError(failure);
+        }
       } finally {
         loading = false;
-        if (!abort.signal.aborted) timer = setTimeout(() => void read(), 10000);
+        if (!abort.signal.aborted) {
+          setChecking(false);
+          if (!suspended) timer = setTimeout(() => void read(), 10000);
+        }
       }
     }
     void read();
@@ -76,11 +127,12 @@ export function useMediaMirror() {
     };
   }, [baseUrl, generation]);
 
+  function refresh() {
+    setGeneration((n) => n + 1);
+  }
+
   async function run(
-    act: (
-      snapshot: MediaMirrorSettingsState,
-      signal: AbortSignal,
-    ) => Promise<string>,
+    act: (snapshot: MirrorState, signal: AbortSignal) => Promise<string>,
     changesWorkspace = false,
   ): Promise<Notice | undefined> {
     if (!state || writing.current || readError) return;
@@ -101,13 +153,13 @@ export function useMediaMirror() {
         if (changesWorkspace)
           window.dispatchEvent(new Event("everunfold:workspace-updated"));
         setBusy(false);
-        refresh((n) => n + 1);
+        refresh();
       }
     }
   }
 
   async function updateSender(
-    snapshot: MediaMirrorSettingsState,
+    snapshot: MirrorState,
     enabled: boolean,
     signal: AbortSignal,
   ) {
@@ -141,11 +193,11 @@ export function useMediaMirror() {
   }
 
   function changeReceiver(
-    node: MediaMirrorNode,
+    node: MirrorNode,
     change: Pick<NodePluginChange, "enabled" | "options">,
   ) {
     const build = node.build;
-    if (!build) return;
+    if (!build || (change.options && !node.paths_configurable)) return;
     return run(async (snapshot, signal) => {
       const { data } = await saveNodePlugin(
         baseUrl,
@@ -203,7 +255,7 @@ export function useMediaMirror() {
     }, true);
   }
 
-  function sync(node: MediaMirrorNode) {
+  function sync(node: MirrorNode) {
     return run(async (snapshot, signal) => {
       await syncMediaMirror(
         baseUrl,
@@ -218,5 +270,14 @@ export function useMediaMirror() {
       return "已提交同步请求，等待投递回执。";
     });
   }
-  return { state, busy, readError, toggleSender, changeReceiver, sync };
+  return {
+    state,
+    busy,
+    checking,
+    readError,
+    refresh,
+    toggleSender,
+    changeReceiver,
+    sync,
+  };
 }

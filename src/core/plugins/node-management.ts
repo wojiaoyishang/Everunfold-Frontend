@@ -101,3 +101,51 @@ export function nodePluginState(node: NodeExtensionInventory, id: string) {
   else status = desired ? "已启用" : "未启用";
   return { pkg, desired, service, total, done, status };
 }
+
+export function nodePluginApplication(
+  node: NodeExtensionInventory | undefined,
+  sourceEpoch: string,
+  savedRevision: number,
+  packages: readonly FrontendPluginInfo[],
+  enabled: boolean,
+): "applied" | "pending" | "blocked" {
+  if (!node?.enabled || node.source_epoch !== sourceEpoch) return "blocked";
+  if (node.revision === undefined || node.revision < savedRevision)
+    return "pending";
+  const { inventory, policy } = node;
+  const report = inventory?.management;
+  if (!policy || !report || report.source_epoch !== sourceEpoch)
+    return "pending";
+
+  const matches = new Map(inventory.plugins?.map((pkg) => [pkg.id, pkg.build]));
+  if (
+    packages.some(({ id, build, server_entry }) => {
+      const service = enabled && !!server_entry;
+      return (
+        matches.get(id) !== build ||
+        (policy.enabled?.includes(id) ?? false) !== enabled ||
+        (policy.services?.includes(id) ?? false) !== service ||
+        (service && !report.server_allowed.includes(id))
+      );
+    })
+  )
+    return "blocked";
+
+  // A later revision still counts if it preserves every requested package.
+  const workers = report.workers ?? [];
+  return workers.reduce((total, worker) => total + worker.count, 0) ===
+    report.expected_workers &&
+    workers.every(
+      (worker) =>
+        !worker.error &&
+        worker.revision === node.revision &&
+        packages.every(
+          ({ id, build, server_entry }) =>
+            worker.enabled.includes(id) === enabled &&
+            worker.services.includes(id) === (enabled && !!server_entry) &&
+            (!enabled || worker.builds?.[id] === build),
+        ),
+    )
+    ? "applied"
+    : "pending";
+}

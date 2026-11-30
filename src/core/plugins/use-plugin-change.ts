@@ -1,9 +1,11 @@
 "use client";
 import { RequestError } from "@/core/http/request";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAdminRequest } from "@/core/admin/account-context";
+import { useT } from "@/core/i18n/provider";
 import {
   queryExtensionUsage,
+  readExtensions,
   saveBackendPlugin,
   saveNodePlugin,
   type ExtensionCatalog,
@@ -11,12 +13,31 @@ import {
   type NodeExtensionInventory,
   type PluginUsage,
 } from "@/core/contracts/settings";
+import { nodePluginApplication } from "./node-management";
+
+const applyWaitMs = 12_000;
+const applyPollMs = 1_500;
+
+export const pluginChangeProgress = {
+  saving: "正在保存插件设置…",
+  applying: "正在等待前端节点应用插件…",
+  refreshing: "正在刷新插件清单…",
+} as const;
+
+export const pluginChangeNotice = {
+  saved: "{node} 设置已保存",
+  applied: "{node} 插件设置已应用。",
+  pending: "{node} 设置已保存，仍在等待节点应用。",
+  blocked: "{node} 设置已保存，但节点未能应用。请查看插件状态。",
+} as const;
+type Outcome = keyof typeof pluginChangeNotice;
 
 export type ChangeTarget = {
   node: NodeExtensionInventory;
   packages: FrontendPluginInfo[];
 };
 export type Activation = {
+  baseUrl: string;
   title: string;
   enabled: boolean;
   target?: ChangeTarget;
@@ -24,22 +45,85 @@ export type Activation = {
   usage: PluginUsage[];
   siteRevision: number;
 };
+
+async function waitForApplication(
+  baseUrl: string,
+  { node, packages }: ChangeTarget,
+  revision: number,
+  enabled: boolean,
+  signal: AbortSignal,
+): Promise<Exclude<Outcome, "saved">> {
+  const deadline = performance.now() + applyWaitMs;
+  while (!signal.aborted && performance.now() < deadline) {
+    try {
+      const { data } = await readExtensions(baseUrl, {
+        signal,
+        timeoutMs: Math.min(2_500, deadline - performance.now()),
+      });
+      const status = nodePluginApplication(
+        data.nodes.find((entry) => entry.node_id === node.node_id),
+        node.source_epoch!,
+        revision,
+        packages,
+        enabled,
+      );
+      if (status !== "pending") return status;
+    } catch (error) {
+      if (
+        error instanceof RequestError &&
+        (error.status === 401 ||
+          error.status === 403 ||
+          error.kind === "invalid")
+      )
+        break;
+    }
+    const delay = Math.min(applyPollMs, deadline - performance.now());
+    if (delay <= 0 || signal.aborted) break;
+    await new Promise<void>((resolve) => {
+      const timer = setTimeout(done, delay);
+      function done() {
+        clearTimeout(timer);
+        signal.removeEventListener("abort", done);
+        resolve();
+      }
+      signal.addEventListener("abort", done, { once: true });
+    });
+  }
+  return "pending";
+}
+
 export function usePluginChange(
   catalog: ExtensionCatalog | null,
-  refresh: () => Promise<void>,
+  refresh: (signal?: AbortSignal) => Promise<void>,
 ) {
   const { baseUrl, csrfToken } = useAdminRequest();
-  const [pending, setPending] = useState<Activation>(),
-    [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
+  const t = useT();
+  const [activation, setActivation] = useState<Activation>();
+  const [preparing, setPreparing] = useState(false);
+  const [phase, setPhase] = useState<keyof typeof pluginChangeProgress>();
+  const [error, setError] = useState("");
+  const operation = useRef<AbortController | null>(null);
+  const returnFocus = useRef<HTMLElement | null>(null);
+  const outcome = useRef<Outcome>("saved");
+  const pending = activation?.baseUrl === baseUrl ? activation : undefined;
+  const busy = preparing || phase !== undefined;
+  useEffect(() => () => operation.current?.abort(), [baseUrl]);
+
   async function prepare(
     title: string,
     enabled: boolean,
     target?: ChangeTarget,
     backendId?: string,
   ) {
-    if (!catalog || busy) return;
-    setBusy(true);
+    if (!catalog || pending || operation.current) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    operation.current = controller;
+    returnFocus.current =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    setPreparing(true);
     setError("");
     try {
       const backendIds = backendId ? [backendId] : [];
@@ -53,89 +137,137 @@ export function usePluginChange(
         baseUrl,
         { plugin_ids: ids },
         csrfToken,
+        { signal },
       );
-      setPending({
-        title,
-        enabled,
-        target,
-        backendIds,
-        usage: data.plugins,
-        siteRevision: catalog.site_revision ?? 0,
-      });
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "读取插件使用情况失败");
+      if (!signal.aborted)
+        setActivation({
+          baseUrl,
+          title,
+          enabled,
+          target,
+          backendIds,
+          usage: data.plugins,
+          siteRevision: catalog.site_revision ?? 0,
+        });
+    } catch {
+      if (!signal.aborted) setError(t("无法读取插件使用情况，请稍后重试。"));
     } finally {
-      setBusy(false);
+      operation.current = null;
+      setPreparing(false);
     }
   }
+
   async function apply() {
-    if (!pending || busy) return false;
-    setBusy(true);
+    if (!pending || operation.current || error) return false;
+    const controller = new AbortController();
+    const { signal } = controller;
+    operation.current = controller;
+    setPhase("saving");
     setError("");
-    let applied = 0;
+    let saved = 0;
+    let result: Outcome = "saved";
     try {
-      let rev = pending.siteRevision;
-      for (const id of pending.backendIds) {
-        const { data } = await saveBackendPlugin(
-          baseUrl,
-          id,
-          {
-            expected_revision: rev,
-            enabled: pending.enabled,
-            include_dependencies: pending.enabled,
-          },
-          csrfToken,
-        );
-        rev = data.site_revision ?? rev;
-        applied++;
-      }
-      if (pending.target) {
-        const { node, packages } = pending.target;
-        let revision = node.revision!;
-        for (const plugin of packages) {
-          const { data } = await saveNodePlugin(
+      let failure: { cause: unknown } | undefined;
+      let revision = pending.target?.node.revision;
+      try {
+        let siteRevision = pending.siteRevision;
+        for (const id of pending.backendIds) {
+          const { data } = await saveBackendPlugin(
             baseUrl,
-            node.node_id,
-            plugin.id,
+            id,
             {
-              source_epoch: node.source_epoch!,
-              expected_revision: revision,
-              expected_build: plugin.build,
+              expected_revision: siteRevision,
               enabled: pending.enabled,
+              include_dependencies: pending.enabled,
             },
             csrfToken,
+            { signal },
           );
-          revision = data.revision;
-          applied++;
+          siteRevision = data.site_revision ?? siteRevision;
+          saved++;
         }
+        if (pending.target) {
+          const { node, packages } = pending.target;
+          if (!node.source_epoch || revision === undefined)
+            throw new RequestError("http", 409);
+          for (const plugin of packages) {
+            const { data } = await saveNodePlugin(
+              baseUrl,
+              node.node_id,
+              plugin.id,
+              {
+                source_epoch: node.source_epoch,
+                expected_revision: revision,
+                expected_build: plugin.build,
+                enabled: pending.enabled,
+              },
+              csrfToken,
+              { signal },
+            );
+            revision = data.revision;
+            saved++;
+          }
+        }
+        if (pending.target && revision !== undefined && !signal.aborted) {
+          setPhase("applying");
+          result = await waitForApplication(
+            baseUrl,
+            pending.target,
+            revision,
+            pending.enabled,
+            signal,
+          );
+        }
+      } catch (cause) {
+        failure = { cause };
       }
-      window.dispatchEvent(new Event("everunfold:workspace-updated"));
-      await refresh();
+      if (signal.aborted) return false;
+      setPhase("refreshing");
+      const status =
+        failure?.cause instanceof RequestError
+          ? failure.cause.status
+          : undefined;
+      // A lost response may still represent a committed write; never repeat it here.
+      if (saved || (failure && status === undefined))
+        window.dispatchEvent(new Event("everunfold:workspace-updated"));
+      await refresh(signal);
+      if (signal.aborted) return false;
+      if (failure) {
+        const prefix = saved
+          ? t("已保存 {count} 项。", { count: saved }) + " "
+          : "";
+        const summary =
+          status === 409
+            ? t("配置或插件版本已更改。请关闭确认框，核对最新状态后重试。")
+            : t(
+                "无法确认插件设置是否已保存。请关闭确认框，核对最新状态后再试。",
+              );
+        setError(prefix + summary);
+        return false;
+      }
+      outcome.current = result;
       return true;
-    } catch (e) {
-      setError(
-        (applied ? "已完成 " + applied + " 项。" : "") +
-          (e instanceof RequestError && e.status === 409
-            ? "配置或插件版本已更改。请关闭确认框，核对最新状态后重试。"
-            : e instanceof Error
-              ? e.message
-              : "保存失败"),
-      );
-      await refresh();
-      return false;
     } finally {
-      setBusy(false);
+      operation.current = null;
+      setPhase(undefined);
     }
+  }
+  function clear() {
+    setActivation(undefined);
+    setError("");
   }
   return {
     pending,
     busy,
+    phase,
     error,
+    returnFocus,
     prepare,
     apply,
-    clear: () => {
-      setPending(undefined);
-      setError("");
+    clear,
+    finish: () => {
+      clear();
+      return outcome.current;
     },
   };
 }

@@ -6,6 +6,7 @@ import type {
 } from "../src/core/contracts/settings";
 import {
   hasDeliverySettings,
+  nodePluginApplication,
   nodePluginState,
   pluginGroups,
 } from "../src/core/plugins/node-management";
@@ -149,6 +150,77 @@ test("only listening workers with the current node, epoch, revision, build and r
   assert.equal(refresh().done, 1);
   b.source_epoch = "fresh";
   assert.equal(refresh().done, 0);
+});
+
+test("batch application requires every requested package on every current worker", () => {
+  const current = node("b", [receiver, standalone]);
+  const report = current.inventory!.management!;
+  const packages = [receiver, standalone];
+  current.policy!.enabled!.push(standalone.id);
+  const worker = {
+    count: 1,
+    revision: 3,
+    enabled: [receiver.id, standalone.id],
+    services: [receiver.id],
+    builds: {
+      [receiver.id]: receiver.build,
+      [standalone.id]: standalone.build,
+    },
+  };
+  const state = () => nodePluginApplication(current, epoch, 3, packages, true);
+  report.workers = [worker];
+  assert.equal(state(), "pending");
+  report.workers.push({ ...worker, revision: 2 });
+  assert.equal(state(), "pending");
+  report.workers[1] = {
+    ...worker,
+    builds: { ...worker.builds, [standalone.id]: "c".repeat(64) },
+  };
+  assert.equal(state(), "pending");
+  report.workers[1] = { ...worker, services: [] };
+  assert.equal(state(), "pending");
+  report.workers = [{ ...worker, count: 2 }];
+  assert.equal(state(), "applied");
+  current.revision = 4;
+  assert.equal(state(), "pending");
+  report.workers = [{ ...worker, revision: 4, count: 2 }];
+  assert.equal(state(), "applied");
+
+  current.policy!.enabled = [receiver.id];
+  assert.equal(state(), "blocked");
+  assert.equal(
+    nodePluginApplication(current, "repaired-epoch", 3, packages, true),
+    "blocked",
+  );
+});
+
+test("application distinguishes unavailable server authorization from worker lag", () => {
+  const current = node("b", [receiver]);
+  const report = current.inventory!.management!;
+  report.server_allowed = [];
+  assert.equal(
+    nodePluginApplication(current, epoch, 3, [receiver], true),
+    "blocked",
+  );
+  current.policy = { enabled: [], services: [] };
+  const state = () =>
+    nodePluginApplication(current, epoch, 3, [receiver], false);
+  report.workers = [
+    { revision: 2, count: 2, enabled: [receiver.id], services: [receiver.id] },
+  ];
+  assert.equal(state(), "pending");
+  report.workers = [
+    {
+      revision: 3,
+      count: 2,
+      enabled: [],
+      services: [],
+      error: "reload_failed",
+    },
+  ];
+  assert.equal(state(), "pending");
+  report.workers[0].error = null;
+  assert.equal(state(), "applied");
 });
 
 test("catalog exposes only active packages' explicitly public options", () => {

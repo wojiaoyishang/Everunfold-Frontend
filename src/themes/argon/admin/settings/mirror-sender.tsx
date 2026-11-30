@@ -4,7 +4,6 @@ import { useManagedNode } from "@/core/admin/managed-node";
 import { useMediaMirror } from "@/core/admin/use-media-mirror";
 import { useNodeSwitchGuard } from "@/core/admin/node-switch-guard";
 import { useAdminRequest } from "@/core/admin/account-context";
-import type { MediaMirrorNode } from "@/core/contracts/settings";
 import { UiText, useT } from "@/core/i18n/provider";
 import { AdminLoadingState } from "../components/loading-state";
 import { Icon } from "../../components/icon";
@@ -13,6 +12,10 @@ import { Select } from "../../components/ui/select";
 import { Switch } from "../../components/ui/switch";
 import { useToastFeedback } from "../../components/ui/toast/feedback";
 import styles from "./mirror-sender.module.css";
+
+type Mirror = ReturnType<typeof useMediaMirror>;
+type MirrorState = NonNullable<Mirror["state"]>;
+type MirrorNode = MirrorState["nodes"][number];
 
 const readiness = {
   node_disabled: "节点已停用",
@@ -25,7 +28,7 @@ const readiness = {
   receiver_config_error: "节点未能应用策略",
   awaiting_receiver: "等待节点确认策略",
   ready: "接收策略已确认",
-} satisfies Record<MediaMirrorNode["readiness"], string>;
+} satisfies Record<MirrorNode["readiness"], string>;
 
 const unavailable = [
   "node_disabled",
@@ -41,8 +44,6 @@ const prefixOptions = [
   { value: "custom", label: "自定义资源路径" },
 ] as const;
 type PrefixMode = (typeof prefixOptions)[number]["value"];
-type Mirror = ReturnType<typeof useMediaMirror>;
-type MirrorState = NonNullable<Mirror["state"]>;
 type Draft = {
   directory: string;
   mode: PrefixMode;
@@ -60,7 +61,6 @@ export function SenderSettings() {
 
 function MirrorPanel({ selected }: { selected?: string }) {
   const mirror = useMediaMirror();
-  const t = useT();
   const id = useId();
   const { state, readError } = mirror;
   const nodes = state?.nodes.filter(
@@ -69,9 +69,27 @@ function MirrorPanel({ selected }: { selected?: string }) {
   return (
     <>
       {readError && (
-        <p role="alert" className="admin-settings-message is-error">
-          {t(readError)} <UiText text="将自动重新检测。" />
-        </p>
+        <div className="admin-settings-fields">
+          <p role="alert" className="admin-settings-message is-error">
+            <UiText text={readError.message} />
+            {readError.automatic && (
+              <>
+                {" "}
+                <UiText text="将自动重新检测。" />
+              </>
+            )}
+          </p>
+          <div className="admin-settings-actions">
+            <Button
+              className="admin-button"
+              disabled={mirror.checking}
+              onClick={mirror.refresh}
+            >
+              <Icon name="refresh" />
+              <UiText text="重新检测" />
+            </Button>
+          </div>
+        </div>
       )}
       {!state && !readError && (
         <AdminLoadingState compact label="正在检测媒体同步…" />
@@ -165,22 +183,31 @@ function BackendSender({
       </header>
       <div className="admin-settings-fields">
         <dl className={styles.metrics}>
-          <Metric label="原件目录">
-            <code dir="ltr">{config.uploads_path}</code>
-          </Metric>
-          <Metric label="请求超时">
-            {t("{count} 秒", { count: config.request_timeout_seconds })}
-          </Metric>
-          <Metric label="最大尝试次数">{config.max_attempts}</Metric>
-          <Metric label="每批数量">{config.batch_size}</Metric>
+          {config && (
+            <>
+              <Metric label="原件目录">
+                <code dir="ltr">{config.uploads_path}</code>
+              </Metric>
+              <Metric label="请求超时">
+                {t("{count} 秒", { count: config.request_timeout_seconds })}
+              </Metric>
+              <Metric label="最大尝试次数">{config.max_attempts}</Metric>
+              <Metric label="每批数量">{config.batch_size}</Metric>
+            </>
+          )}
           <Metric label="投递任务">{t(taskState)}</Metric>
         </dl>
+        {!config && (
+          <p className="admin-settings-hint">
+            <UiText text="当前后端版本未提供发送配置。" />
+          </p>
+        )}
       </div>
     </section>
   );
 }
 
-function receiverStatus(node: MediaMirrorNode, state: MirrorState) {
+function receiverStatus(node: MirrorNode, state: MirrorState) {
   if (node.readiness !== "ready") return readiness[node.readiness];
   if (node.connection === "rejected") return "接收端拒绝或不支持配对同步";
   if (node.connection === "unreachable") return "接收端无法连接";
@@ -198,7 +225,7 @@ function Receiver({
   state,
   mirror,
 }: {
-  node: MediaMirrorNode;
+  node: MirrorNode;
   state: MirrorState;
   mirror: Mirror;
 }) {
@@ -207,15 +234,17 @@ function Receiver({
   const notify = useToastFeedback();
   const [draft, setDraft] = useState<Draft>();
   const stamp = `${state.source_epoch}:${node.policy_revision}:${node.build}`;
-  const prefix = node.receiver_settings.public_prefix;
+  const settings = node.receiver_settings;
+  const prefix = settings?.public_prefix;
   const base: Draft = {
-    directory: node.receiver_settings.receive_directory ?? "",
+    directory: settings?.receive_directory ?? "",
     mode: prefix == null ? "inherit" : prefix === "" ? "private" : "custom",
     prefix: prefix ?? "",
     stamp,
   };
   const current = draft ?? base;
   const dirty =
+    (!settings && !!draft) ||
     current.directory.trim() !== base.directory ||
     current.mode !== base.mode ||
     (current.mode === "custom" && current.prefix.trim() !== base.prefix);
@@ -228,7 +257,7 @@ function Receiver({
     !!node.build &&
     node.policy_revision > 0 &&
     !unavailable.includes(node.readiness);
-  const pathsWritable = writable && node.paths_configurable;
+  const pathsWritable = writable && !!settings && node.paths_configurable;
   const canSync =
     writable &&
     state.sender_available &&
@@ -294,76 +323,83 @@ function Receiver({
           )}
         </Metric>
       </dl>
-      <Form
-        className={styles.form}
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          void save();
-        }}
-      >
-        <div className={styles.pathFields}>
-          <div className="admin-settings-field">
-            <label htmlFor={`${id}-directory`}>
-              <UiText text="媒体库数据接收位置" />
-            </label>
-            <TextField
-              id={`${id}-directory`}
-              className={styles.pathInput}
-              dir="ltr"
-              spellCheck={false}
-              autoComplete="off"
-              maxLength={160}
-              placeholder={t("使用默认接收目录")}
-              value={current.directory}
-              disabled={!pathsWritable}
-              onChange={(event) => edit({ directory: event.target.value })}
-            />
-          </div>
-          <div className="admin-settings-field">
-            <label htmlFor={`${id}-mode`}>
-              <UiText text="资源访问方式" />
-            </label>
-            <Select
-              id={`${id}-mode`}
-              name="prefix_mode"
-              label="资源访问方式"
-              programOptions
-              options={prefixOptions}
-              value={current.mode}
-              disabled={!pathsWritable}
-              onValueChange={(mode) => {
-                if (
-                  mode === "inherit" ||
-                  mode === "private" ||
-                  mode === "custom"
-                )
-                  edit({ mode });
-              }}
-            />
-            {current.mode === "custom" && (
-              <>
-                <label htmlFor={`${id}-prefix`}>
-                  <UiText text="前端资源路径" />
-                </label>
-                <TextField
-                  id={`${id}-prefix`}
-                  className={styles.pathInput}
-                  dir="ltr"
-                  spellCheck={false}
-                  autoComplete="off"
-                  maxLength={512}
-                  placeholder="/uploads"
-                  value={current.prefix}
-                  disabled={!pathsWritable}
-                  onChange={(event) => edit({ prefix: event.target.value })}
-                  required
-                />
-              </>
-            )}
-          </div>
-        </div>
-        {node.build && !node.paths_configurable && (
+      <div className={styles.form}>
+        {settings ? (
+          <Form
+            id={`${id}-paths`}
+            className={styles.pathFields}
+            noValidate
+            onSubmit={(event) => {
+              event.preventDefault();
+              void save();
+            }}
+          >
+            <div className="admin-settings-field">
+              <label htmlFor={`${id}-directory`}>
+                <UiText text="媒体库数据接收位置" />
+              </label>
+              <TextField
+                id={`${id}-directory`}
+                className={styles.pathInput}
+                dir="ltr"
+                spellCheck={false}
+                autoComplete="off"
+                maxLength={160}
+                placeholder={t("使用默认接收目录")}
+                value={current.directory}
+                disabled={!pathsWritable}
+                onChange={(event) => edit({ directory: event.target.value })}
+              />
+            </div>
+            <div className="admin-settings-field">
+              <label htmlFor={`${id}-mode`}>
+                <UiText text="资源访问方式" />
+              </label>
+              <Select
+                id={`${id}-mode`}
+                name="prefix_mode"
+                label="资源访问方式"
+                programOptions
+                options={prefixOptions}
+                value={current.mode}
+                disabled={!pathsWritable}
+                onValueChange={(mode) => {
+                  if (
+                    mode === "inherit" ||
+                    mode === "private" ||
+                    mode === "custom"
+                  )
+                    edit({ mode });
+                }}
+              />
+              {current.mode === "custom" && (
+                <>
+                  <label htmlFor={`${id}-prefix`}>
+                    <UiText text="前端资源路径" />
+                  </label>
+                  <TextField
+                    id={`${id}-prefix`}
+                    className={styles.pathInput}
+                    dir="ltr"
+                    spellCheck={false}
+                    autoComplete="off"
+                    maxLength={512}
+                    placeholder="/uploads"
+                    value={current.prefix}
+                    disabled={!pathsWritable}
+                    onChange={(event) => edit({ prefix: event.target.value })}
+                    required
+                  />
+                </>
+              )}
+            </div>
+          </Form>
+        ) : (
+          <p className="admin-settings-hint">
+            <UiText text="当前后端版本未提供接收路径设置。" />
+          </p>
+        )}
+        {settings && node.build && !node.paths_configurable && (
           <p className="admin-settings-hint">
             <UiText text="当前接收插件版本不支持编辑路径。" />
           </p>
@@ -374,14 +410,17 @@ function Receiver({
           </p>
         )}
         <div className="admin-settings-actions">
-          <Button
-            className="admin-button admin-button-primary"
-            type="submit"
-            disabled={!pathsWritable || !dirty || conflict}
-          >
-            <Icon name="save" />
-            <UiText text="保存接收设置" />
-          </Button>
+          {settings && (
+            <Button
+              className="admin-button admin-button-primary"
+              type="submit"
+              form={`${id}-paths`}
+              disabled={!pathsWritable || !dirty || conflict}
+            >
+              <Icon name="save" />
+              <UiText text="保存接收设置" />
+            </Button>
+          )}
           {dirty && (
             <Button
               className="admin-button"
@@ -403,7 +442,7 @@ function Receiver({
             <UiText text="立即同步" />
           </Button>
         </div>
-      </Form>
+      </div>
     </section>
   );
 }
