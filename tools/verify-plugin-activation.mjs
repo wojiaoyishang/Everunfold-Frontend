@@ -1,4 +1,4 @@
-/** Isolated browser smoke for revision-bound plugin activation and its wait screen. */
+/** Isolated browser smoke for revision-bound plugin activation and its progress notice. */
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { createServer } from "node:http";
@@ -20,19 +20,24 @@ const bundle = await build({
       import {ManagedNodeProvider} from "./src/core/admin/managed-node";
       import {defaultAdminPreferences} from "./src/core/admin/preferences";
       import {PluginsSettingsPage} from "./src/themes/argon/admin/settings/plugins";
+      import {ToastProvider} from "./src/themes/argon/components/ui/toast/toast-provider";
       import "./src/app/globals.css";
       import "./src/themes/argon/shared.css";
       import "./src/themes/argon/admin/admin.css";
       window.refreshes = 0;
+      window.navigationClicks = 0;
       window.addEventListener("everunfold:workspace-updated", () => window.refreshes++);
       createRoot(document.querySelector("#root")).render(
         <AppRouterContext.Provider value={{replace(){}}}>
           <AdminAccountContext.Provider value={{id:"fixture",role:"admin"}}>
             <AdminRequestContext.Provider value={{baseUrl:location.origin,csrfToken:"fixture"}}>
               <ManagedNodeProvider local="web-remote" storageKey="fixture" preferences={defaultAdminPreferences}>
-                <div className="admin-root" data-surface="admin" data-admin-motion="system">
-                  <PluginsSettingsPage />
-                </div>
+                <ToastProvider>
+                  <div className="admin-root" data-surface="admin" data-admin-motion="system">
+                    <a href="/fixture-other" onClick={() => window.navigationClicks++}>其他管理页</a>
+                    <PluginsSettingsPage />
+                  </div>
+                </ToastProvider>
               </ManagedNodeProvider>
             </AdminRequestContext.Provider>
           </AdminAccountContext.Provider>
@@ -62,6 +67,7 @@ const server = createServer((req, res) => {
         req.url.endsWith(".js") ? "text/javascript" : "text/css",
       )
       .end(asset);
+  if (req.url === "/fixture-other") return res.end("Other fixture page");
   if (req.url !== "/") return res.writeHead(404).end();
   res
     .setHeader("Content-Type", "text/html;charset=utf-8")
@@ -83,8 +89,9 @@ try {
   ]) {
     const single = scenario === "single" || scenario === "pending confirmation";
     const reducedMotion = width === 390 ? "reduce" : "no-preference";
+    const height = 840;
     const page = await browser.newPage({
-      viewport: { width, height: 840 },
+      viewport: { width, height },
       reducedMotion,
     });
     if (scenario === "pending confirmation") await page.clock.install();
@@ -94,8 +101,18 @@ try {
     const nodeId = "web-remote";
     const epoch = "6525f7ff-b61e-47e4-b735-8e6fdba63444";
     const plugins = [
-      { id: "test.gallery", title: "Gallery", build: "a".repeat(64) },
-      { id: "test.search", title: "Search", build: "b".repeat(64) },
+      {
+        id: "test.gallery",
+        title: "Gallery",
+        version: "1.0.0",
+        build: "a".repeat(64),
+      },
+      {
+        id: "test.search",
+        title: "Search",
+        version: "1.0.0",
+        build: "b".repeat(64),
+      },
     ];
     const ids = plugins.map(({ id }) => id);
     const enabled = [];
@@ -127,7 +144,10 @@ try {
         ]);
       if (path === "/v1/admin/extensions") {
         if (revision > 1 && workerRevision !== revision) waitingRead.resolve();
-        if (revision > 1 && workerRevision === revision && ++readyReads === 2)
+        if (
+          (scenario === "partial failure" && writes.length === 2) ||
+          (revision > 1 && workerRevision === revision && ++readyReads === 2)
+        )
           await refresh.promise;
         return reply({
           backend_in_sync: true,
@@ -215,7 +235,8 @@ try {
         },
       });
     });
-    await page.goto(`http://127.0.0.1:${server.address().port}/`);
+    const url = `http://127.0.0.1:${server.address().port}/`;
+    await page.goto(url);
     let trigger = page.getByRole("button", { name: /启用推荐插件/ });
     if (single) {
       await page.getByRole("button", { name: "启用范围 · Gallery" }).click();
@@ -224,30 +245,81 @@ try {
     await trigger.and(page.locator(":enabled")).waitFor();
     await trigger.press("Enter");
     const confirmation = page.getByRole("alertdialog");
-    await confirmation.getByRole("button", { name: "确认" }).click();
-    const overlay = page.getByRole("dialog");
-    const progress = overlay.getByRole("status");
-    await progress.getByText("正在保存插件设置…").waitFor();
-    assert.deepEqual(await overlay.boundingBox(), {
-      x: 0,
-      y: 0,
-      width,
-      height: 840,
-    });
-    await page.waitForFunction(() =>
-      document.activeElement?.classList.contains("ui-confirm-processing"),
-    );
-    const bar = progress.locator('[aria-hidden="true"] > span');
+    const confirm = confirmation.getByRole("button", { name: "确认" });
+    if (scenario === "single") {
+      await confirmation.waitFor();
+      await page.keyboard.press("Escape");
+      await confirmation.waitFor({ state: "hidden" });
+      await trigger.and(page.locator(":focus")).waitFor();
+      assert.deepEqual(writes, []);
+      await trigger.press("Enter");
+    }
+    await confirm.press("Enter");
+    const openDialogs = page.locator("dialog[open]");
+    const lane = page
+      .getByRole("region", { name: "通知", exact: true })
+      .and(page.locator('[data-placement="top-center"]'));
+    const progress = lane.locator('[data-tone="loading"]');
+    const phase = async (message) => {
+      await openDialogs.waitFor({ state: "hidden" });
+      await progress
+        .getByRole("status")
+        .getByText(message, { exact: true })
+        .waitFor();
+      await page.getByRole("heading", { name: "插件管理" }).waitFor();
+      assert.equal(await lane.locator("[data-tone]").count(), 1);
+      assert.equal(await progress.getByRole("progressbar").count(), 0);
+      assert.equal(await progress.getByRole("button").count(), 0);
+      const bounds = await progress.boundingBox();
+      assert.ok(
+        bounds &&
+          bounds.height < height / 3 &&
+          bounds.x >= 0 &&
+          bounds.y >= 0 &&
+          bounds.x + bounds.width <= width &&
+          bounds.y + bounds.height <= height,
+        "the progress notice must fit inside the viewport without covering it",
+      );
+      assert.ok(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= window.innerWidth,
+        ),
+        "progress must not cause horizontal overflow",
+      );
+    };
+    await phase("正在保存插件设置…");
+    await firstWrite.promise;
+    assert.equal(await trigger.isDisabled(), true);
     assert.equal(
-      await bar.evaluate(
+      await page
+        .getByRole("button", { name: "刷新", exact: true })
+        .isDisabled(),
+      true,
+    );
+    const originalToast = await progress.elementHandle();
+    const spinner = progress.locator('[aria-hidden="true"] > span');
+    assert.equal(
+      await spinner.evaluate(
         (element) => getComputedStyle(element).animationName === "none",
       ),
       reducedMotion === "reduce",
       "wait indicator must respect reduced motion",
     );
+    const focus = page.locator("#plugins-installed");
+    await focus.and(page.locator(":focus")).waitFor();
+    const search = page.getByRole("searchbox", { name: "搜索插件" });
+    const navigate = page.getByRole("link", { name: "其他管理页" });
+    if (scenario === "single") {
+      await navigate.click();
+      assert.equal(page.url(), url);
+      assert.equal(await page.evaluate(() => window.navigationClicks), 0);
+      await search.click();
+      await search.fill("Gallery");
+      await page.keyboard.press("Enter");
+      assert.equal(await search.inputValue(), "Gallery");
+    }
     await page.keyboard.press("Escape");
-    await page.keyboard.press("Enter");
-    await firstWrite.promise;
+    await phase("正在保存插件设置…");
     assert.equal(writes.length, 1);
     assert.equal(await page.evaluate(() => window.refreshes), 0);
     if (scenario === "single" || scenario === "bulk")
@@ -256,46 +328,65 @@ try {
       });
     save.resolve();
 
+    let outcome;
     if (scenario === "partial failure") {
-      const alert = confirmation.getByRole("alert");
-      await alert.waitFor();
+      await phase("正在刷新插件清单…");
+      assert.equal(await page.evaluate(() => window.refreshes), 1);
+      refresh.resolve();
+      outcome = lane.locator('[data-tone="error"]');
+      const alert = outcome.getByRole("alert");
+      await alert
+        .getByText(/配置或插件版本已更改。请核对最新状态后重试。/)
+        .waitFor();
       assert.match(await alert.innerText(), /已保存 1 项。/);
-      assert.equal(
-        await confirmation.getByRole("button", { name: "确认" }).isDisabled(),
-        true,
-      );
-      await confirmation.getByRole("button", { name: "取消" }).click();
     } else {
-      await progress.getByText("正在等待前端节点应用插件…").waitFor();
+      await phase("正在等待前端节点应用插件…");
       await waitingRead.promise;
       assert.equal(await page.evaluate(() => window.refreshes), 0);
       if (scenario === "pending confirmation") {
         await page.clock.fastForward(13_000);
-        await page
+        outcome = lane.locator('[data-tone="info"]');
+        await outcome
+          .getByRole("status")
           .getByText(`${nodeId} 设置已保存，仍在等待节点应用。`)
           .waitFor();
       } else {
         workerEnabled = [...enabled];
         workerRevision = revision;
-        await progress.getByText("正在刷新插件清单…").waitFor();
+        await phase("正在刷新插件清单…");
         assert.equal(await page.evaluate(() => window.refreshes), 1);
         refresh.resolve();
-        await page.getByText(`${nodeId} 插件设置已应用。`).waitFor();
+        outcome = lane.locator('[data-tone="success"]');
+        await outcome
+          .getByRole("status")
+          .getByText(`${nodeId} 插件设置已应用。`)
+          .waitFor();
       }
     }
-    await overlay.waitFor({ state: "hidden" });
-    await confirmation.waitFor({ state: "hidden" });
+    await progress.waitFor({ state: "hidden" });
+    await openDialogs.waitFor({ state: "hidden" });
+    assert.equal(
+      await outcome.evaluate(
+        (element, previous) => element === previous,
+        originalToast,
+      ),
+      true,
+      "waiting and result must reuse the same toast",
+    );
     assert.equal(await page.evaluate(() => window.refreshes), 1);
     assert.deepEqual(writes, single ? ids.slice(0, 1) : ids);
-    const focus =
-      scenario === "bulk"
-        ? page.getByRole("button", { name: "刷新", exact: true })
-        : trigger;
-    await focus.and(page.locator(":focus")).waitFor();
+    await (scenario === "single" ? search : focus)
+      .and(page.locator(":focus"))
+      .waitFor();
+    if (scenario === "single")
+      await Promise.all([
+        page.waitForURL("**/fixture-other"),
+        navigate.click(),
+      ]);
     assert.deepEqual(errors, []);
     await page.close();
     console.log(
-      `${scenario} at ${width}px: waiting, refresh, and focus passed.`,
+      `${scenario} at ${width}px: compact progress, refresh, and focus passed.`,
     );
   }
 } finally {

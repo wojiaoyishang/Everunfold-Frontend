@@ -15,9 +15,11 @@ import styles from "./plugins.module.css";
 export function PluginConfiguration({
   id,
   title,
+  disabled,
 }: {
   id: string;
   title: string;
+  disabled: boolean;
 }) {
   const hasSettings = useHasPluginAdminSettings(id);
   const writable = can(useAdminAccount(), "settings:write");
@@ -29,6 +31,7 @@ export function PluginConfiguration({
     <>
       <Button
         className="admin-button"
+        disabled={disabled}
         onClick={() => {
           setClosing(false);
           setOpen(true);

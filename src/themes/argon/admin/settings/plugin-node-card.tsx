@@ -245,7 +245,7 @@ export function PluginNodeCard({
                     {management?.pinned && management.selected !== n.node_id ? (
                       <Button
                         className="admin-button"
-                        disabled={!online}
+                        disabled={!online || change.busy}
                         onClick={() => management.select(n.node_id)}
                       >
                         <UiText text="切换到此节点" />

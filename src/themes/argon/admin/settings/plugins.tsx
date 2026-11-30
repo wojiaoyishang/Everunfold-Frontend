@@ -1,8 +1,9 @@
 "use client";
 import { useNodeSwitchGuard } from "@/core/admin/node-switch-guard";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { useAdminAccount, useAdminRequest } from "@/core/admin/account-context";
 import { useManagedNode } from "@/core/admin/managed-node";
+import { useEditorNavigation } from "@/core/content-management/use-editor-navigation";
 import {
   rebuildNodeCache,
   type InstalledPlugin,
@@ -27,6 +28,7 @@ import { resourceUrl } from "@/core/content/urls";
 import { UiText, useT } from "@/core/i18n/provider";
 import { Button, TextField } from "../../components/ui/primitives";
 import { ConfirmDialog } from "../../components/ui/confirm-dialog";
+import { useToast } from "../../components/ui/toast/toast-provider";
 import { Icon } from "../../components/icon";
 import { AdminPageHeading } from "../components/page-heading";
 import { AdminLoadingState } from "../components/loading-state";
@@ -46,6 +48,12 @@ export function PluginsSettingsPage() {
     user = useAdminAccount();
   const active = usePluginRuntime().catalog?.theme ?? "argon";
   const change = usePluginChange(catalog, reload);
+  const toast = useToast();
+  const changeToast = useId();
+  useLayoutEffect(
+    () => () => toast.remove(changeToast),
+    [toast, changeToast, baseUrl],
+  );
   const [filter, setFilter] = useState<PluginKind | "all">("all"),
     [search, setSearch] = useState("");
   const [details, setDetails] = useState<{
@@ -57,9 +65,9 @@ export function PluginsSettingsPage() {
     plugin: FrontendPluginInfo;
   }>();
   const [drafts, setDrafts] = useState(() => new Map<string, PluginDraft>());
-  useNodeSwitchGuard(drafts.size > 0, change.busy);
+  useNodeSwitchGuard(drafts.size > 0);
+  useEditorNavigation(false, change.busy);
   const [notice, setNotice] = useState("");
-  const refreshControl = useRef<HTMLButtonElement>(null);
   const restoreAfterChange = useRef(false);
   const groups = catalog ? pluginGroups(catalog) : [];
   const nodes = catalog?.nodes ?? [];
@@ -89,13 +97,12 @@ export function PluginsSettingsPage() {
   useLayoutEffect(() => {
     if (pending || !restoreAfterChange.current) return;
     restoreAfterChange.current = false;
-    // The recommendation button disappears when the batch is fully saved.
-    if (
-      !returnFocus.current?.isConnected ||
-      returnFocus.current === document.body
-    )
-      refreshControl.current?.focus({ preventScroll: true });
-  }, [pending, returnFocus]);
+    // The initiating control may be disabled or removed while the change runs.
+    if (document.activeElement === document.body)
+      document
+        .getElementById("plugins-installed")
+        ?.focus({ preventScroll: true });
+  }, [pending]);
   const target = pending?.target?.node.node_id ?? t("后端全站");
   const consumers =
     pending && !pending.enabled && !pending.target
@@ -114,6 +121,42 @@ export function PluginsSettingsPage() {
   const draftKey = settings
     ? JSON.stringify([settings.node.node_id, settings.plugin.id])
     : "";
+  function applyChange() {
+    const placement = { id: changeToast, placement: "top-center" } as const;
+    const started = change.apply(
+      (phase) => {
+        toast.show({
+          ...placement,
+          title: t(pluginChangeProgress[phase]),
+          tone: "loading",
+          duration: 0,
+          dismissible: false,
+        });
+      },
+      (result) => {
+        if ("error" in result) {
+          toast.show({
+            ...placement,
+            title: result.error,
+            tone: "error",
+            duration: 7500,
+          });
+          return;
+        }
+        const { outcome } = result;
+        const waiting = outcome === "pending" || outcome === "blocked";
+        toast.show({
+          ...placement,
+          title: t(pluginChangeNotice[outcome], { node: target }),
+          tone: waiting ? "info" : "success",
+          duration: waiting ? 7500 : 4500,
+        });
+      },
+    );
+    if (started) setNotice("");
+    return started;
+  }
+
   async function retry(nodeId: string) {
     try {
       await rebuildNodeCache(
@@ -175,8 +218,8 @@ export function PluginsSettingsPage() {
               </Button>
             )}
             <Button
-              ref={refreshControl}
               className="admin-button"
+              disabled={change.busy}
               onClick={() => void reload()}
             >
               <Icon name="refresh" />
@@ -225,7 +268,12 @@ export function PluginsSettingsPage() {
                 siteSettings={[...group.frontend.values()]
                   .filter((p) => !hasDeliverySettings(p))
                   .map((p) => (
-                    <PluginConfiguration key={p.id} id={p.id} title={p.title} />
+                    <PluginConfiguration
+                      key={p.id}
+                      id={p.id}
+                      title={p.title}
+                      disabled={change.busy}
+                    />
                   ))}
               />
             );
@@ -289,30 +337,19 @@ export function PluginsSettingsPage() {
       )}
       <ConfirmDialog
         open={!!pending}
-        className={styles.applyDialog}
         title={t(pending?.enabled ? "启用 {name}" : "停用 {name}", {
           name: pending?.title ?? "",
         })}
         description={t("作用范围") + " · " + target}
         busy={change.busy}
-        processingContent={
-          <AdminLoadingState
-            compact
-            showLabel
-            label={pluginChangeProgress[change.phase ?? "saving"]}
-          />
-        }
         error={change.error}
         confirmDisabled={!!consumers.length || !!change.error}
         returnFocus={returnFocus}
         onCancel={change.clear}
-        onConfirm={() => {
-          setNotice("");
-          return change.apply();
-        }}
+        onConfirm={applyChange}
         onConfirmed={() => {
           restoreAfterChange.current = true;
-          setNotice(t(pluginChangeNotice[change.finish()], { node: target }));
+          change.clear();
         }}
       >
         {!!pending?.backendIds.length && pending.enabled && (

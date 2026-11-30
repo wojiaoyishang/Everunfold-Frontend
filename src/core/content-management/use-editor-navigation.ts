@@ -3,11 +3,11 @@ import { useNodeSwitchGuard } from "@/core/admin/node-switch-guard";
 import { useEffect } from "react";
 import { requestEmbeddedLeave } from "@/core/preview/bridge";
 
-/** Guard ordinary in-app links as well as the editor's explicit return action. */
+/** Guard ordinary in-app links while saving or before leaving an active editor. */
 export function useEditorNavigation(
   active: boolean,
   busy: boolean,
-  request: (href: string) => void,
+  request?: (href: string) => void,
 ) {
   useNodeSwitchGuard(active, busy);
   useEffect(() => {
@@ -43,7 +43,7 @@ export function useEditorNavigation(
       if (!["http:", "https:"].includes(url.protocol)) return;
       event.preventDefault();
       event.stopPropagation();
-      if (!busy && !requestEmbeddedLeave(url.href)) request(url.href);
+      if (!busy && !requestEmbeddedLeave(url.href)) request?.(url.href);
     };
     document.addEventListener("click", intercept, true);
     return () => document.removeEventListener("click", intercept, true);

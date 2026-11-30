@@ -1,6 +1,6 @@
 "use client";
 import { RequestError } from "@/core/http/request";
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useAdminRequest } from "@/core/admin/account-context";
 import { useT } from "@/core/i18n/provider";
 import {
@@ -17,6 +17,7 @@ import { nodePluginApplication } from "./node-management";
 
 const applyWaitMs = 12_000;
 const applyPollMs = 1_500;
+const saveUnknown = "无法确认插件设置是否已保存。请核对最新状态后再试。";
 
 export const pluginChangeProgress = {
   saving: "正在保存插件设置…",
@@ -31,6 +32,8 @@ export const pluginChangeNotice = {
   blocked: "{node} 设置已保存，但节点未能应用。请查看插件状态。",
 } as const;
 type Outcome = keyof typeof pluginChangeNotice;
+type Phase = keyof typeof pluginChangeProgress;
+type ChangeResult = { outcome: Outcome } | { error: string };
 
 export type ChangeTarget = {
   node: NodeExtensionInventory;
@@ -100,14 +103,13 @@ export function usePluginChange(
   const t = useT();
   const [activation, setActivation] = useState<Activation>();
   const [preparing, setPreparing] = useState(false);
-  const [phase, setPhase] = useState<keyof typeof pluginChangeProgress>();
+  const [applying, setApplying] = useState(false);
   const [error, setError] = useState("");
   const operation = useRef<AbortController | null>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
-  const outcome = useRef<Outcome>("saved");
   const pending = activation?.baseUrl === baseUrl ? activation : undefined;
-  const busy = preparing || phase !== undefined;
-  useEffect(() => () => operation.current?.abort(), [baseUrl]);
+  const busy = preparing || applying;
+  useLayoutEffect(() => () => operation.current?.abort(), [baseUrl]);
 
   async function prepare(
     title: string,
@@ -157,100 +159,109 @@ export function usePluginChange(
     }
   }
 
-  async function apply() {
+  function apply(
+    onProgress: (phase: Phase) => void,
+    onComplete: (result: ChangeResult) => void,
+  ) {
     if (!pending || operation.current || error) return false;
     const controller = new AbortController();
     const { signal } = controller;
     operation.current = controller;
-    setPhase("saving");
-    setError("");
+    setApplying(true);
+    void run(pending, signal, onProgress)
+      .catch(() => ({ error: t(saveUnknown) }))
+      .then((result) => {
+        if (result && !signal.aborted) onComplete(result);
+      })
+      .finally(() => {
+        operation.current = null;
+        setApplying(false);
+      });
+    return true;
+  }
+
+  async function run(
+    pending: Activation,
+    signal: AbortSignal,
+    report: (phase: Phase) => void,
+  ): Promise<ChangeResult | undefined> {
+    report("saving");
     let saved = 0;
     let result: Outcome = "saved";
+    let failure: { cause: unknown } | undefined;
+    let revision = pending.target?.node.revision;
     try {
-      let failure: { cause: unknown } | undefined;
-      let revision = pending.target?.node.revision;
-      try {
-        let siteRevision = pending.siteRevision;
-        for (const id of pending.backendIds) {
-          const { data } = await saveBackendPlugin(
+      let siteRevision = pending.siteRevision;
+      for (const id of pending.backendIds) {
+        const { data } = await saveBackendPlugin(
+          baseUrl,
+          id,
+          {
+            expected_revision: siteRevision,
+            enabled: pending.enabled,
+            include_dependencies: pending.enabled,
+          },
+          csrfToken,
+          { signal },
+        );
+        siteRevision = data.site_revision ?? siteRevision;
+        saved++;
+      }
+      if (pending.target) {
+        const { node, packages } = pending.target;
+        if (!node.source_epoch || revision === undefined)
+          throw new RequestError("http", 409);
+        for (const plugin of packages) {
+          const { data } = await saveNodePlugin(
             baseUrl,
-            id,
+            node.node_id,
+            plugin.id,
             {
-              expected_revision: siteRevision,
+              source_epoch: node.source_epoch,
+              expected_revision: revision,
+              expected_build: plugin.build,
               enabled: pending.enabled,
-              include_dependencies: pending.enabled,
             },
             csrfToken,
             { signal },
           );
-          siteRevision = data.site_revision ?? siteRevision;
+          revision = data.revision;
           saved++;
         }
-        if (pending.target) {
-          const { node, packages } = pending.target;
-          if (!node.source_epoch || revision === undefined)
-            throw new RequestError("http", 409);
-          for (const plugin of packages) {
-            const { data } = await saveNodePlugin(
-              baseUrl,
-              node.node_id,
-              plugin.id,
-              {
-                source_epoch: node.source_epoch,
-                expected_revision: revision,
-                expected_build: plugin.build,
-                enabled: pending.enabled,
-              },
-              csrfToken,
-              { signal },
-            );
-            revision = data.revision;
-            saved++;
-          }
-        }
-        if (pending.target && revision !== undefined && !signal.aborted) {
-          setPhase("applying");
-          result = await waitForApplication(
-            baseUrl,
-            pending.target,
-            revision,
-            pending.enabled,
-            signal,
-          );
-        }
-      } catch (cause) {
-        failure = { cause };
       }
-      if (signal.aborted) return false;
-      setPhase("refreshing");
-      const status =
-        failure?.cause instanceof RequestError
-          ? failure.cause.status
-          : undefined;
-      // A lost response may still represent a committed write; never repeat it here.
-      if (saved || (failure && status === undefined))
-        window.dispatchEvent(new Event("everunfold:workspace-updated"));
-      await refresh(signal);
-      if (signal.aborted) return false;
-      if (failure) {
-        const prefix = saved
-          ? t("已保存 {count} 项。", { count: saved }) + " "
-          : "";
-        const summary =
-          status === 409
-            ? t("配置或插件版本已更改。请关闭确认框，核对最新状态后重试。")
-            : t(
-                "无法确认插件设置是否已保存。请关闭确认框，核对最新状态后再试。",
-              );
-        setError(prefix + summary);
-        return false;
+      if (pending.target && revision !== undefined && !signal.aborted) {
+        report("applying");
+        result = await waitForApplication(
+          baseUrl,
+          pending.target,
+          revision,
+          pending.enabled,
+          signal,
+        );
       }
-      outcome.current = result;
-      return true;
-    } finally {
-      operation.current = null;
-      setPhase(undefined);
+    } catch (cause) {
+      failure = { cause };
     }
+    if (signal.aborted) return;
+    report("refreshing");
+    const status =
+      failure?.cause instanceof RequestError ? failure.cause.status : undefined;
+    // A lost response may still represent a committed write; never repeat it here.
+    if (saved || (failure && status === undefined))
+      window.dispatchEvent(new Event("everunfold:workspace-updated"));
+    await refresh(signal);
+    if (signal.aborted) return;
+    if (failure) {
+      const prefix = saved
+        ? t("已保存 {count} 项。", { count: saved }) + " "
+        : "";
+      const summary =
+        status === 409
+          ? t("配置或插件版本已更改。请核对最新状态后重试。")
+          : t(saveUnknown);
+      return { error: prefix + summary };
+    }
+    return { outcome: result };
   }
   function clear() {
     setActivation(undefined);
@@ -259,15 +270,10 @@ export function usePluginChange(
   return {
     pending,
     busy,
-    phase,
     error,
     returnFocus,
     prepare,
     apply,
     clear,
-    finish: () => {
-      clear();
-      return outcome.current;
-    },
   };
 }

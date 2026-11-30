@@ -159,6 +159,8 @@ export function ManagedNodeProvider({
   }, [baseUrl, allowed]);
   const select = (id: string) => {
     if (transition || id === selected || !allowed) return;
+    const guard = nodeSwitchGuard();
+    if (guard.busy) return;
     if (parentOrigin) {
       window.parent.postMessage(
         { type: "everunfold:workspace-select", node: local, target: id },
@@ -167,8 +169,6 @@ export function ManagedNodeProvider({
       return;
     }
     if (!nodes.some((n) => n.node_id === id) && id !== local) return;
-    const guard = nodeSwitchGuard();
-    if (guard.busy) return;
     if (guard.dirty) setPending(id);
     else apply(id);
   };

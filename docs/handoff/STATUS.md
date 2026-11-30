@@ -2,9 +2,9 @@
 
 ## 2026-11-30 媒体状态兼容与插件应用等待
 
-[ADR 0199](../decisions/0199-media-sync-and-plugin-application.md)：媒体同步页请求完整配置，能回退到旧后端的状态、启停与手动同步；异常响应提示手动重新检测。插件管理的单个和批量操作共用全屏等待，保存后等待目标进程回执，再刷新清单；超时或部分失败不重复提交。更新步骤见[媒体同步部署说明](../development/media-mirror.md#部署与升级)。
+[ADR 0199](../decisions/0199-media-sync-and-plugin-application.md)：媒体同步页请求完整配置，能回退到旧后端的状态、启停与手动同步；异常响应提示手动重新检测。插件管理的单个和批量操作使用同一条顶部吐司，保存后等待目标进程回执，再刷新清单。等待期间可搜索和浏览；防止重复提交、手动刷新或切换节点。超时或部分失败不重复提交。更新步骤见[媒体同步部署说明](../development/media-mirror.md#部署与升级)。
 
-已实测：9 项前端定向测试、宿主和插件类型检查、定向 ESLint 和 Prettier 通过。隔离 Chromium 在 1280px 和 390px 验证[媒体配置及回退](../../tools/verify-media-sync.mjs)，以及[插件启用](../../tools/verify-plugin-activation.mjs)的单个、批量、部分写入冲突和回执超时；另覆盖键盘焦点和减少动画。未连接生产。前端 AOCI 索引待在绑定本仓的会话维护。
+已实测：17 项前端定向测试、宿主和插件类型检查、定向 ESLint 和 Prettier 通过。隔离 Chromium 在 1280px 和 390px 验证[媒体配置及回退](../../tools/verify-media-sync.mjs)、[远程后台等待](../../tools/verify-remote-loading.mjs)和[插件启用](../../tools/verify-plugin-activation.mjs)。插件验收覆盖单个、批量、部分写入冲突、回执超时，以及等待时可用搜索、防止重复提交和离开设置页、键盘焦点和减少动画。未连接生产。前端 AOCI 索引待在绑定本仓的会话维护。
 
 ## 2026-11-30 媒体同步设置与远程后台等待状态
 
