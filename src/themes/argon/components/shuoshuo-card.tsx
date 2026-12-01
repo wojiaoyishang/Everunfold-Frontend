@@ -4,10 +4,9 @@ import type {
   FeedEntry,
 } from "@/core/content/presentation";
 import type { ContentFeatures } from "@/core/rendering/features/model";
-import { BuilderContent, type BuilderRenderContext } from "../builder/content";
-import { StaticContentMarkup } from "./content-markup-static";
+import type { BuilderRenderContext } from "../builder/content";
+import { ReadingBody } from "./reading-body";
 import { AppLink as Link } from "./navigation-link";
-import { ArticleMedia } from "./article-media";
 import { CollapsibleContent } from "./collapsible-content";
 import { RelativeTime } from "./relative-time";
 import { ReactionButton } from "./reaction-button";
@@ -38,32 +37,14 @@ export function ShuoshuoCardView({
   const { content, example } = entry;
   const authored = authoredStyle(`shuoshuo-${content.id}`, content.extra_css);
   const body = (
-    <ArticleMedia enabled={content.show_image_viewer !== false}>
-      {content.edit_mode === "components" && content.component_document ? (
-        <div className="article-content shuoshuo-content">
-          <BuilderContent
-            document={content.component_document}
-            preview={!interactive}
-            context={{
-              ...builderContext,
-              contentId: interactive ? content.id : undefined,
-              contentRevision: interactive ? content.updated_at : undefined,
-              media: content.media_urls,
-              glossary: interactive ? glossary : undefined,
-            }}
-          />
-        </div>
-      ) : (
-        <StaticContentMarkup
-          className="article-content shuoshuo-content"
-          html={rendered.html}
-          features={rendered.features}
-          contentId={content.id}
-          contentRevision={content.updated_at}
-          glossary={interactive ? glossary : undefined}
-        />
-      )}
-    </ArticleMedia>
+    <ReadingBody
+      content={content}
+      rendered={rendered}
+      interactive={interactive}
+      glossary={glossary}
+      builderContext={builderContext}
+      className="article-content shuoshuo-content"
+    />
   );
   return (
     <article

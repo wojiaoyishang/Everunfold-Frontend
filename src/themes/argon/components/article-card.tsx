@@ -1,6 +1,5 @@
 import { ArticleAgeNotice } from "./article-age-notice";
 import type { BuilderRenderContext } from "../builder/content";
-import { BuilderContent } from "../builder/content";
 import type { ContentMetadata } from "@/core/content/types";
 import type { ContentFeatures } from "@/core/rendering/features/model";
 import {
@@ -8,13 +7,12 @@ import {
   articleDisplay as resolveDisplay,
   readingMinutes,
 } from "./article-reading";
-import { StaticContentMarkup } from "./content-markup-static";
+import { ReadingBody } from "./reading-body";
 import {
   ServerThemeComponent,
   ServerThemeSlot,
 } from "@/core/extensions/server-components";
 import { ArticleActions } from "./article-actions";
-import { ArticleMedia } from "./article-media";
 import { ArticleTags } from "./article-tags";
 import { authoredStyle } from "./authored-style";
 import type { GlossaryRuntimeOptions } from "@/core/glossary/runtime";
@@ -111,33 +109,14 @@ export function ArticleBody({
   return (
     <div className="article-body">
       <ArticleAgeNotice content={content} display={articleDisplay} />
-      <ArticleMedia enabled={content.show_image_viewer !== false}>
-        {content.edit_mode === "components" && content.component_document ? (
-          <div className="article-content">
-            <BuilderContent
-              document={content.component_document}
-              preview={!interactive}
-              context={{
-                ...builderContext,
-                contentId: interactive ? content.id : undefined,
-                contentRevision: interactive ? content.updated_at : undefined,
-                media: content.media_urls,
-                glossary: interactive ? glossary : undefined,
-              }}
-            />
-          </div>
-        ) : (
-          <StaticContentMarkup
-            className="article-content"
-            html={rendered.html}
-            features={rendered.features}
-            contentId={content.id}
-            contentRevision={content.updated_at}
-            glossary={interactive ? glossary : undefined}
-            code={code}
-          />
-        )}
-      </ArticleMedia>
+      <ReadingBody
+        content={content}
+        rendered={rendered}
+        interactive={interactive}
+        glossary={glossary}
+        builderContext={builderContext}
+        code={code}
+      />
       <ArticleAfterword content={content} display={articleDisplay} />
       <ArticleTags tags={content.tags} />
       {interactive && articleDisplay?.show_share !== false && (

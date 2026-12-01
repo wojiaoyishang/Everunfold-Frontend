@@ -1,18 +1,5 @@
-import { readPageSnapshot } from "@/core/i18n/server";
-import { CodePage, codePageMetadata, type PageParameters } from "../code-page";
-export async function generateMetadata() {
-  return codePageMetadata(await readPageSnapshot(), "/article");
-}
-export default async function Page({
-  searchParams,
-}: {
-  searchParams: Promise<PageParameters>;
-}) {
-  const [snapshot, parameters] = await Promise.all([
-    readPageSnapshot(),
-    searchParams,
-  ]);
-  return (
-    <CodePage snapshot={snapshot} path="/article" parameters={parameters} />
-  );
-}
+import { codePageRoute } from "../code-page-route";
+
+const route = codePageRoute("/article");
+export const generateMetadata = route.generateMetadata;
+export default route.Page;
