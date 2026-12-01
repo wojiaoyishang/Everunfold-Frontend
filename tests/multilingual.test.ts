@@ -1,6 +1,8 @@
 import { localizedCodePath } from "../src/core/i18n/routes";
 import { normalizeCatalog, languageName } from "../src/core/i18n/catalog";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { transform } from "esbuild";
 import test from "node:test";
 import { content, snapshot } from "./fixtures";
 import { localizedSnapshot, languageContents } from "../src/core/i18n/snapshot";
@@ -17,6 +19,18 @@ import {
 import { contentMetadata } from "../src/core/content/metadata";
 import { translate } from "../src/core/i18n/messages";
 import { articleNeighbors, relatedArticles } from "../src/core/content/related";
+
+test("the built-in English catalog has one translation per source message", async () => {
+  const source = await readFile(
+    new URL("../src/core/i18n/en.json", import.meta.url),
+    "utf8",
+  );
+  await transform(source, {
+    loader: "json",
+    sourcefile: "src/core/i18n/en.json",
+    logOverride: { "duplicate-object-key": "error" },
+  });
+});
 
 function bilingual() {
   const value = snapshot();
