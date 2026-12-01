@@ -5,6 +5,7 @@ import type { CustomPageDefinition } from "@/core/pages/registration";
 import type { FontDefinition } from "@/core/fonts/types";
 import type { BuilderComponentDefinition } from "@/core/builder/types";
 import type { AdminFormFieldHook } from "@/core/forms/admin-field-types";
+import type { ResourceUrlHook } from "@/core/assets/urls";
 import type { PluginAdminMenuGroup, PluginAdminPage } from "./admin-page-types";
 
 export interface ShortcodeRenderContext {
@@ -63,6 +64,7 @@ export interface FrontendPlugin {
     builder: { register: (definition: BuilderComponentDefinition) => void };
     formFields: { register: (hook: AdminFormFieldHook) => void };
     workspaceCards: { register: (card: WorkspaceCardDefinition) => void };
+    resources?: { register: (rewrite: ResourceUrlHook) => void };
     adminPages: {
       register: (page: PluginAdminPage) => void;
       registerGroup: (group: PluginAdminMenuGroup) => void;

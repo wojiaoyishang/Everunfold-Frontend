@@ -1,43 +1,27 @@
 import { stat } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { join } from "node:path";
-import type { CdnFrontend } from "@/core/contracts/settings";
+import {
+  extractStaticResource,
+  originResourceUrl,
+  type ResolveResource,
+} from "@/core/assets/urls";
+import { originAssetsCookie, prefersOriginAssets } from "./assets/request";
 
 const sourcePrefix = "/_cdn/origin";
-const localCookie = "everunfold_cdn_local=1";
 const noStore = { "Cache-Control": "no-store" };
 const cors = { "Access-Control-Allow-Origin": "*" };
-const pathRoots = [
-  "/_next/static/",
-  "/__plugins/assets/",
-  "/content-features/",
-  "/themes/",
-  "/reference/",
-] as const;
-
-function assetGroup(path: string): keyof CdnFrontend | undefined {
-  if (
-    !pathRoots.some((root) => path.startsWith(root)) ||
-    !/^\/(?:[a-z0-9_@.~-]+\/)*[a-z0-9_@.~-]+$/i.test(path) ||
-    path.split("/").some((part) => part === "." || part === "..")
-  )
-    return;
-  if (/\.m?js$/i.test(path)) return "javascript";
-  if (/\.css$/i.test(path)) return "css";
-  if (/\.(?:woff2?|ttf|otf)$/i.test(path)) return "fonts";
-  if (/\.(?:avif|gif|ico|jpe?g|png|svg|webp)$/i.test(path)) return "images";
-}
 
 export function frontendCdn(
   root: string,
-  read: () => Promise<CdnFrontend | null>,
+  read: () => Promise<ResolveResource>,
 ) {
   let validUntil = 0;
-  let pending: Promise<CdnFrontend | null> | undefined;
+  let pending: Promise<ResolveResource> | undefined;
   function current() {
     if (!pending || Date.now() >= validUntil) {
       validUntil = Date.now() + 2_000;
-      pending = read().catch(() => null);
+      pending = read().catch(() => originResourceUrl);
     }
     return pending;
   }
@@ -63,7 +47,7 @@ export function frontendCdn(
         ...noStore,
         Location: "/admin",
         "Set-Cookie":
-          localCookie + "; Path=/; Max-Age=1800; HttpOnly; SameSite=Lax",
+          originAssetsCookie + "; Path=/; Max-Age=1800; HttpOnly; SameSite=Lax",
       });
       response.end();
       return true;
@@ -73,7 +57,7 @@ export function frontendCdn(
     const path = search < 0 ? url : url.slice(0, search);
     if (path.startsWith(sourcePrefix + "/")) {
       const source = path.slice(sourcePrefix.length);
-      if (!assetGroup(source) || !(await staticFile(source))) {
+      if (!extractStaticResource(source) || !(await staticFile(source))) {
         response.writeHead(404, noStore).end();
         return true;
       }
@@ -82,27 +66,26 @@ export function frontendCdn(
       return false;
     }
 
-    const group = assetGroup(path);
     if (
-      !group ||
       search >= 0 ||
-      request.headers.authorization !== undefined ||
-      request.headers.cookie
-        ?.split(";")
-        .some((part) => part.trim() === localCookie)
+      prefersOriginAssets(request.headers) ||
+      !extractStaticResource(path)
     )
       return false;
-    const target = (await current())?.[group];
+    const destination = (await current())(path);
+    if (destination === path) return false;
+    const target = new URL(destination);
+    // A same-host theme prefix may already serve the canonical request path.
     if (
-      !target ||
-      !/^https:\/\/[a-z0-9.\-:\[\]]+(?:\/[a-z0-9._~-]+)*$/i.test(target) ||
+      (target.host === request.headers.host?.toLowerCase() &&
+        target.pathname === path) ||
       !(await staticFile(path))
     )
       return false;
     response.writeHead(307, {
       ...noStore,
       ...cors,
-      Location: target + sourcePrefix + path,
+      Location: destination,
     });
     response.end();
     return true;

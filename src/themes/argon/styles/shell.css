@@ -3,8 +3,8 @@
   inset: 0;
   z-index: -2;
   background: #18152f
-    var(--site-background, url("/reference/campfire-background.webp")) center /
-    cover no-repeat;
+    var(--site-background, url("/themes/argon/background/campfire.webp"))
+    center / cover no-repeat;
   overflow: hidden;
   pointer-events: none;
 }

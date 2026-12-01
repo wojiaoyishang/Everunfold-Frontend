@@ -2,14 +2,16 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   readSettings,
+  readCdnSettings,
   readQueryCacheReport,
   uploadMedia,
   queryMedia,
   saveSettings,
+  saveCdnSettings,
   saveCachePolicy,
   retrySettingsSync,
 } from "@/core/contracts/settings";
-import type { PublicSettings } from "@/core/contracts/settings";
+import type { CdnSettings, PublicSettings } from "@/core/contracts/settings";
 import { RequestError } from "../src/core/http/request";
 import { siteNavigation } from "../src/themes/argon/navigation";
 import { snapshot } from "./fixtures";
@@ -54,6 +56,47 @@ test("settings reads and writes use generated direct API paths, private transpor
     },
   });
   assert.equal(saved.data.revision, 2);
+});
+
+test("the CDN settings client keeps media, frontend images and theme prefixes separate", async () => {
+  const base = "https://api.example.test";
+  const endpoint = `${base}/v1/admin/settings/cdn`;
+  const settings: CdnSettings = {
+    enabled: true,
+    media: { images: "https://cdn.example.test/uploads" },
+    frontend: {
+      images: "https://static.example.test/images",
+      theme: "https://static.example.test/themes",
+    },
+  };
+  const revision = 4;
+  const saved = await saveCdnSettings(
+    base,
+    { expected_revision: revision - 1, settings },
+    "csrf",
+    {
+      fetcher: async (url, options) => {
+        assert.equal(String(url), endpoint);
+        assert.equal(options?.method, "PATCH");
+        assert.equal(options?.credentials, "include");
+        assert.equal(new Headers(options?.headers).get("X-CSRF-Token"), "csrf");
+        assert.deepEqual(JSON.parse(String(options?.body)), {
+          expected_revision: revision - 1,
+          settings,
+        });
+        return ok({ revision, settings });
+      },
+    },
+  );
+  assert.deepEqual(saved.data.settings, settings);
+  const loaded = await readCdnSettings(base, {
+    fetcher: async (url, options) => {
+      assert.equal(String(url), endpoint);
+      assert.equal(options?.cache, "no-store");
+      return ok({ revision, settings });
+    },
+  });
+  assert.deepEqual(loaded.data, saved.data);
 });
 
 test("configuration conflicts and offline writes are surfaced once without replay", async () => {

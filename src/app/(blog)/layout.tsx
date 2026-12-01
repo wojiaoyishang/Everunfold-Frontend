@@ -12,8 +12,10 @@ import { PublicTheme } from "@/core/themes/presentation";
 import { readActiveTheme } from "@/core/themes/server";
 import { themeProfile } from "@/core/settings/theme-options";
 import { BlogShell } from "@/themes/argon/components/shell";
+import { argonAssets } from "@/themes/argon/assets";
 import { PageInjectionRuntime } from "@/core/page-injections/runtime";
 import { pageInjectionPluginAvailable } from "@/server/plugins/page-injection";
+import { readPublicResourceResolver } from "@/server/assets/current";
 
 export async function generateMetadata(): Promise<Metadata> {
   try {
@@ -67,15 +69,28 @@ export default async function BlogLayout({
 }: {
   children: ReactNode;
 }) {
-  const { site } = await readPublicSnapshot();
-  const backendBaseUrl = await readBrowserBackendBaseUrl();
+  const [{ site }, backendBaseUrl, resolve] = await Promise.all([
+    readPublicSnapshot(),
+    readBrowserBackendBaseUrl(),
+    readPublicResourceResolver(),
+  ]);
+  const shellAssets = Object.fromEntries(
+    [argonAssets.backgroundImage, argonAssets.backgroundVideo].map((url) => [
+      url,
+      resolve(url, { kind: "theme" }),
+    ]),
+  );
   const rules = site.settings?.page_injections;
   return (
     <PublicTheme
       theme={await readActiveTheme()}
       defaultFontScale={themeProfile(site.settings)?.font_scale_percent}
     >
-      <BlogShell site={site} backendBaseUrl={backendBaseUrl}>
+      <BlogShell
+        site={site}
+        backendBaseUrl={backendBaseUrl}
+        shellAssets={shellAssets}
+      >
         {children}
         {!!rules?.length && (await pageInjectionPluginAvailable()) && (
           <PageInjectionRuntime surface="public" rules={rules} />

@@ -1,11 +1,13 @@
 import "server-only";
 import { cache } from "react";
 import { readPageConfiguration } from "@/core/config/server";
+import { projectGlossaryTermResources } from "@/core/content/public-resources";
 import {
   readGlossaryDetail,
   type GlossaryContract,
 } from "@/core/contracts/glossary";
 import { RequestError } from "@/core/http/request";
+import { readPublicResourceResolver } from "@/server/assets/current";
 
 type GlossaryDetail = GlossaryContract["public_detail"]["data"];
 
@@ -25,7 +27,11 @@ export const readPublicGlossaryTerm = cache(
           timeoutMs: config.backend.requestTimeoutSeconds * 1000,
         },
       );
-      return { status: "ready", term: response.data };
+      const resolve = await readPublicResourceResolver();
+      return {
+        status: "ready",
+        term: projectGlossaryTermResources(response.data, resolve),
+      };
     } catch (error) {
       if (error instanceof RequestError) {
         if (error.status === 404) return { status: "missing" };

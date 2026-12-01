@@ -17,6 +17,7 @@ import {
 } from "@/core/plugins/runtime/manifest";
 import { createPluginRegistry } from "@/core/plugins/create-registry";
 import type { FrontendPlugin } from "@/core/plugins/types";
+import type { ResourceUrlHook } from "@/core/assets/urls";
 import type {
   PluginPackage,
   PublicPluginPackage,
@@ -33,6 +34,7 @@ export interface AcceptedPlugin {
   manifest: PluginPackage;
   plugin: FrontendPlugin;
   serverEntry?: string;
+  resourceUrlHooks: readonly ResourceUrlHook[];
   files: ReadonlyMap<string, Uint8Array>;
 }
 interface ReaderState {
@@ -176,7 +178,13 @@ async function scanInstalledPlugins(directory: string, cacheDirectory: string) {
           JSON.stringify(manifest.shortcodes.map((item) => item.definition))
       )
         throw new Error("Plugin declaration mismatch");
-      const candidate = { manifest, plugin, files, serverEntry };
+      const candidate = {
+        manifest,
+        plugin,
+        files,
+        serverEntry,
+        resourceUrlHooks: registry.resourceUrlHooks,
+      };
       const proposed = [...state.accepted]
         .filter(([name]) => name !== entry.name)
         .map(([, item]) => item.plugin);

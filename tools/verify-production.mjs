@@ -159,6 +159,10 @@ try {
       interactive: process.argv.includes("--interactive"),
     });
   }
+  if (code === 0 && process.argv.includes("--cdn")) {
+    const { verifyCdnRuntime } = await import("./verify-cdn-runtime.mjs");
+    await verifyCdnRuntime({ workspace, projectRoot });
+  }
 } finally {
   // Only a verified tool-created tree is removed. All dependencies above are
   // copied with symlinks dereferenced; the running project's files stay intact.

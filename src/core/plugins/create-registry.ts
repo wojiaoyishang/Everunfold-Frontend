@@ -1,4 +1,5 @@
 import type { PublicShortcode } from "@/core/contracts/settings";
+import type { ResourceUrlHook } from "@/core/assets/urls";
 import type { CustomPageDefinition } from "@/core/pages/registration";
 import { collectCustomPages } from "@/core/pages/registration";
 import type { FontDefinition } from "@/core/fonts/types";
@@ -54,6 +55,7 @@ export function createPluginRegistry(
   const adminPages: RegisteredPluginAdminPage[] = [];
   const workspaceCards: RegisteredWorkspaceCard[] = [];
   const adminMenuGroups: RegisteredPluginAdminMenuGroup[] = [];
+  const resourceUrlHooks: ResourceUrlHook[] = [];
   for (const plugin of plugins) {
     if (
       !identity.test(plugin.id) ||
@@ -65,6 +67,7 @@ export function createPluginRegistry(
       throw new Error(`Invalid or duplicate frontend plugin: ${plugin.id}`);
     pluginIds.add(plugin.id);
     let collecting = true;
+    let resourceUrlHook: ResourceUrlHook | undefined;
     const assertPublicContribution = () => {
       if (plugin.surface === "admin")
         throw new Error(
@@ -155,6 +158,17 @@ export function createPluginRegistry(
       const result: unknown = plugin.setup(
         Object.freeze({
           shortcodes: Object.freeze({ register }),
+          resources: Object.freeze({
+            register(rewrite: ResourceUrlHook) {
+              if (
+                !collecting ||
+                typeof rewrite !== "function" ||
+                resourceUrlHook
+              )
+                throw new Error(`Invalid resource URL hook: ${plugin.id}`);
+              resourceUrlHook = rewrite;
+            },
+          }),
           adminPages: Object.freeze({
             register(page: PluginAdminPage) {
               assertAdminRegistration(page, ownAdminPages);
@@ -299,6 +313,7 @@ export function createPluginRegistry(
     } finally {
       collecting = false;
     }
+    if (resourceUrlHook) resourceUrlHooks.push(resourceUrlHook);
     for (const shortcode of ownShortcodes)
       if (shortcode.editor && components.get(shortcode.editor) !== plugin.id)
         throw new Error(
@@ -364,6 +379,7 @@ export function createPluginRegistry(
     shortcodes.map((item) => [item.definition.name, item]),
   );
   return Object.freeze({
+    resourceUrlHooks: Object.freeze(resourceUrlHooks),
     fonts: createFontRegistry(fonts).all,
     builderComponents: Object.freeze([...builderComponents.values()]),
     adminFormFieldHooks: Object.freeze(

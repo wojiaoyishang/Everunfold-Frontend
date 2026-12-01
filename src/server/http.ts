@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { withAssetRequest } from "./assets/request";
 import { withNodeRequestPeer } from "./nodes/request-peer";
 import { syncFailure } from "./sync-diagnostics";
 
@@ -60,7 +61,9 @@ export function frontendHandler(
         await internal(request, response);
       else {
         if (onVisit && publicRead(request, path)) onVisit();
-        await withNodeRequestPeer(request, () => web(request, response));
+        await withAssetRequest(request.headers, () =>
+          withNodeRequestPeer(request, () => web(request, response)),
+        );
       }
     } catch (error) {
       if (request.url?.startsWith("/internal"))

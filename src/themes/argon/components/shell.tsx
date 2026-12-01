@@ -3,7 +3,13 @@ import { UiText } from "@/core/i18n/provider";
 
 import { TextLink } from "@/themes/argon/components/ui/primitives";
 
-import { useEffect, type CSSProperties, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import type { Site } from "@/core/content/types";
 import { setSiteAppearance } from "@/core/browser/appearance";
 import { resourceUrl } from "@/core/content/urls";
@@ -24,15 +30,20 @@ import { themeProfile } from "@/core/settings/theme-options";
 import { GlossaryHooks } from "./glossary-hooks";
 import { argonAssets, argonAssetUrl } from "../assets";
 
+type ShellAssets = Readonly<Record<string, string>>;
+const ShellAssetsContext = createContext<ShellAssets | undefined>(undefined);
+
 export function BlogShell({
   site,
   backendBaseUrl,
   embeddedPreview,
+  shellAssets,
   children,
 }: {
   site: Site;
   backendBaseUrl: string;
   embeddedPreview?: boolean;
+  shellAssets?: ShellAssets;
   children: ReactNode;
 }) {
   return (
@@ -41,9 +52,11 @@ export function BlogShell({
         <ReadingStateProvider>
           <ReaderDataProvider baseUrl={backendBaseUrl}>
             <FeedbackProvider>
-              <ExtensionComponent name="public.shell">
-                {children}
-              </ExtensionComponent>
+              <ShellAssetsContext.Provider value={shellAssets}>
+                <ExtensionComponent name="public.shell">
+                  {children}
+                </ExtensionComponent>
+              </ShellAssetsContext.Provider>
             </FeedbackProvider>
           </ReaderDataProvider>
         </ReadingStateProvider>
@@ -55,16 +68,21 @@ export function BlogShell({
 export function ShellFrame({ children }: { children: ReactNode }) {
   const { site, toc, presentationId } = useRouteState();
   const theme = themeProfile(site.settings);
+  const assets = useContext(ShellAssetsContext);
   useEffect(() => {
     setSiteAppearance({
       mode: theme?.mode ?? "system",
       accent: theme?.accent ?? "#673bb7",
     });
   }, [theme?.mode, theme?.accent]);
-  const background = argonAssetUrl(
+  function themeAsset(url: string) {
+    const source = argonAssetUrl(url);
+    return assets?.[source] ?? source;
+  }
+  const background = themeAsset(
     resourceUrl(site.hero_url) ?? argonAssets.backgroundImage,
   );
-  const backgroundVideo = argonAssetUrl(theme?.background_video_url ?? "");
+  const backgroundVideo = themeAsset(theme?.background_video_url ?? "");
   const themeFont =
     theme?.font_media_id && theme.font_url && theme.font_info
       ? fontFace(theme.font_media_id, {

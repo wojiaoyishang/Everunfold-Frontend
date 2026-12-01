@@ -11,6 +11,7 @@ export type {
   ShortcodeRenderContext,
   ShortcodeEditorProps,
 } from "@/core/plugins/types";
+export type { ResourceUrlHook } from "@/core/assets/urls";
 export type { SettingsModel, SettingField } from "@/core/forms/schema";
 export type {
   PluginAdminMenuGroup,

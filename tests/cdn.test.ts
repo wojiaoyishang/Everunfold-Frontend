@@ -5,9 +5,12 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { stringify } from "yaml";
+import { createResourceResolver } from "../src/core/assets/urls";
+import { resolveCdnResource } from "../src/plugins/cdn/resources";
+import { originAssetsRequested } from "../src/server/assets/request";
 import { frontendCdn } from "../src/server/cdn";
 import { frontendHandler } from "../src/server/http";
 import { publishNodePolicy } from "../src/server/plugins/worker-state";
@@ -18,19 +21,35 @@ test("the frontend routes only allowlisted static assets through the selected CD
   const root = await mkdtemp(join(tmpdir(), "everunfold-cdn-test-"));
   const publicFonts = join(root, "public/content-features/version");
   const chunks = join(root, ".next/static/chunks");
+  const themeFiles = join(root, "public/themes/argon/background");
   await mkdir(publicFonts, { recursive: true });
   await mkdir(chunks, { recursive: true });
+  await mkdir(themeFiles, { recursive: true });
   await writeFile(join(publicFonts, "font.woff2"), "fixture");
   await writeFile(join(chunks, "asset.js"), "fixture");
   await writeFile(join(chunks, "asset.css"), "fixture");
-  const cdn = frontendCdn(root, async () => ({
-    javascript: "https://scripts.example.test",
-    css: "https://styles.example.test/prefix",
-    fonts: "https://fonts.example.test",
-  }));
+  await writeFile(join(themeFiles, "campfire.webp"), "fixture");
+  await writeFile(join(themeFiles, "campfire.webm"), "fixture");
+  const cdn = frontendCdn(root, async () =>
+    createResourceResolver(
+      {
+        cdn: {
+          javascript: "https://scripts.example.test",
+          css: "https://styles.example.test/prefix",
+          fonts: "https://fonts.example.test",
+          images: "https://generic.example.test/uploads",
+          theme: "https://themes.example.test/themes",
+        },
+      },
+      [resolveCdnResource],
+    ),
+  );
   const server = createServer(
     frontendHandler(
-      (request, response) => response.end(request.url),
+      (request, response) => {
+        if (originAssetsRequested()) response.setHeader("X-Origin-Assets", "1");
+        response.end(request.url);
+      },
       (_request, response) => response.writeHead(204).end(),
       undefined,
       cdn,
@@ -58,11 +77,32 @@ test("the frontend routes only allowlisted static assets through the selected CD
       assert.equal(origin.headers.get("access-control-allow-origin"), "*");
       assert.equal(await origin.text(), path);
     }
+    for (const file of ["campfire.webp", "campfire.webm"]) {
+      const path = `/themes/argon/background/${file}`;
+      const redirect = await request(path, { method: "HEAD" });
+      assert.equal(redirect.status, 307);
+      assert.equal(
+        redirect.headers.get("location"),
+        `https://themes.example.test${path}`,
+      );
+      assert.equal(await (await request("/_cdn/origin" + path)).text(), path);
+      assert.equal(
+        await (await request(path + "?version=1")).text(),
+        path + "?version=1",
+      );
+      assert.equal(
+        await (
+          await request(path, { headers: { authorization: "test" } })
+        ).text(),
+        path,
+      );
+    }
     for (const path of [
       "/_next/static/asset.webp",
       "/_next/image?url=%2Fx.jpg",
       "/__plugins/admin/assets/feature/settings.mjs",
       "/_next/static/asset.js?signature=private",
+      "/themes/argon/background/missing.webp",
     ]) {
       const result = await request(path);
       assert.equal(result.status, 200);
@@ -91,6 +131,10 @@ test("the frontend routes only allowlisted static assets through the selected CD
       headers: { cookie },
     });
     assert.equal(await local.text(), "/_next/static/chunks/asset.js");
+    const localPage = await request("/", { headers: { cookie } });
+    const publicPage = await request("/");
+    assert.equal(localPage.headers.get("x-origin-assets"), "1");
+    assert.equal(publicPage.headers.get("x-origin-assets"), null);
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
     await rm(root, { recursive: true });
@@ -99,6 +143,8 @@ test("the frontend routes only allowlisted static assets through the selected CD
 
 test("enabled nodes use only the published site CDN rules", async (t) => {
   const root = await mkdtemp(join(tmpdir(), "everunfold-cdn-runtime-"));
+  const { buildPlugin } = await import("../tools/plugins/build.mjs");
+  await buildPlugin(resolve("."), "cdn", { output: join(root, "plugins") });
   const config = join(root, "config.yaml");
   const directory = join(root, "settings");
   const previousConfig = process.env.CONFIG_FILE;
@@ -203,4 +249,68 @@ test("enabled nodes use only the published site CDN rules", async (t) => {
   await store.apply({ ...delivery, revision: 2, value });
   applyNode(3, true);
   assert.equal((await request(script)).status, 200);
+});
+
+test("resources stay on origin unless the correct independent rule applies", () => {
+  const selected = "b7bc11d8-3341-5d89-ae4d-9d610af5b2ac";
+  const file = (ext: string) => `2026/11/${selected}/original.${ext}`;
+  const origin = "https://origin.example.test/media";
+  const canonical = (ext: string) => `${origin}/${file(ext)}`;
+  const imagePrefix = "https://media.example.test/uploads";
+  const videoPrefix = "https://video.example.test/uploads";
+  const audioPrefix = "https://audio.example.test/uploads";
+  const fontsPrefix = "https://font.example.test/uploads";
+  const attachmentPrefix = "https://files.example.test/uploads";
+  const themePath = "/themes/argon/background/campfire.webp";
+  const resolve = createResourceResolver(
+    {
+      cdn: {
+        media_base_url: origin,
+        media: {
+          images: imagePrefix,
+          videos: videoPrefix,
+          audio: audioPrefix,
+          fonts: fontsPrefix,
+          attachments: attachmentPrefix,
+        },
+        images: "https://generic.example.test/assets",
+      },
+    },
+    [resolveCdnResource],
+  );
+  assert.equal(resolve(canonical("webp")), `${imagePrefix}/${file("webp")}`);
+  assert.equal(resolve(canonical("webm")), `${videoPrefix}/${file("webm")}`);
+  assert.equal(resolve(canonical("mp3")), `${audioPrefix}/${file("mp3")}`);
+  assert.equal(
+    resolve(canonical("woff2"), {
+      kind: "media",
+      group: "fonts",
+      mediaId: selected,
+    }),
+    `${fontsPrefix}/${file("woff2")}`,
+  );
+  assert.equal(resolve(canonical("gif")), `${attachmentPrefix}/${file("gif")}`);
+  assert.equal(resolve(canonical("woff2")), canonical("woff2"));
+  assert.equal(resolve(themePath), themePath);
+  const external = `https://elsewhere.example.test/media/${file("webp")}`;
+  const legacyUpload = "/uploads/wordpress/2026/11/portrait.webp";
+  for (const url of [
+    external,
+    canonical("webp") + "?version=1",
+    legacyUpload,
+  ]) {
+    assert.equal(resolve(url), url);
+  }
+  assert.equal(
+    resolve(canonical("webp"), {
+      kind: "media",
+      group: "images",
+      mediaId: "a3aa30bd-275a-43b3-ab2a-7fb32ba9a208",
+    }),
+    canonical("webp"),
+  );
+  assert.equal(
+    resolve(canonical("gif"), { kind: "media", group: "images" }),
+    canonical("gif"),
+  );
 });

@@ -1,6 +1,6 @@
 "use client";
 import { useNodeSwitchGuard } from "@/core/admin/node-switch-guard";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import type { CdnSettings, CdnState } from "@/core/contracts/settings";
 import { UiText, useT } from "@/core/i18n/provider";
 import {
@@ -37,6 +37,14 @@ const frontend = [
   keyof NonNullable<CdnSettings["frontend"]>,
   string,
 ][];
+
+const themeCdnPrefix = "https://static.example.com/themes";
+const themeCdnFields = [["theme", "主题资源 HTTPS 前缀"]] as const;
+const themeCdnReferences = [
+  ["示例链接", `${themeCdnPrefix}/argon/background/campfire.webp`],
+  ["主题源码目录（Argon）", "src/themes/argon/assets/"],
+  ["资源发布目录", "public/themes/"],
+] as const;
 
 export function CdnSettingsPage() {
   const { baseUrl } = useAdminRequest();
@@ -81,14 +89,18 @@ function Origins<Key extends string>({
   title,
   fields,
   value,
+  placeholder,
   onChange,
   saving,
+  children,
 }: {
   title: string;
   fields: readonly (readonly [Key, string])[];
   value?: Partial<Record<Key, string>>;
+  placeholder: string;
   onChange: (key: Key, address: string) => void;
   saving: boolean;
+  children?: ReactNode;
 }) {
   const id = useId();
   return (
@@ -99,7 +111,9 @@ function Origins<Key extends string>({
         </h2>
       </div>
       <div className="admin-settings-fields">
-        <div className="admin-settings-two-col">
+        <div
+          className={fields.length > 1 ? "admin-settings-two-col" : undefined}
+        >
           {fields.map(([key, label]) => (
             <div className="admin-settings-field" key={key}>
               <label htmlFor={`${id}-${key}`}>
@@ -111,7 +125,7 @@ function Origins<Key extends string>({
                 maxLength={512}
                 spellCheck={false}
                 autoComplete="off"
-                placeholder="https://cdn.example.com"
+                placeholder={placeholder}
                 disabled={saving}
                 value={value?.[key] ?? ""}
                 onChange={(event) => onChange(key, event.target.value)}
@@ -119,6 +133,7 @@ function Origins<Key extends string>({
             </div>
           ))}
         </div>
+        {children}
       </div>
     </section>
   );
@@ -142,6 +157,16 @@ function Editor({ initial }: { initial: CdnState }) {
     (!saved.settings?.enabled ||
       saved.settings.frontend?.javascript !== draft.frontend.javascript);
 
+  function changeFrontend(
+    key: keyof NonNullable<CdnSettings["frontend"]>,
+    address: string,
+  ) {
+    setDraft((current) => ({
+      ...current,
+      frontend: { ...current.frontend, [key]: address },
+    }));
+  }
+
   async function save() {
     if (!dirty || saving) return false;
     setError("");
@@ -158,6 +183,7 @@ function Editor({ initial }: { initial: CdnState }) {
         id: "cdn-settings-saved",
         title: "CDN 设置已保存",
         tone: "success",
+        placement: "top-center",
       });
       return true;
     } catch (cause) {
@@ -204,6 +230,7 @@ function Editor({ initial }: { initial: CdnState }) {
         title="媒体库资源"
         fields={media}
         value={draft.media}
+        placeholder="https://cdn.example.com/uploads"
         saving={saving}
         onChange={(key, address) =>
           setDraft({ ...draft, media: { ...draft.media, [key]: address } })
@@ -213,14 +240,31 @@ function Editor({ initial }: { initial: CdnState }) {
         title="前端静态文件"
         fields={frontend}
         value={draft.frontend}
+        placeholder="https://static.example.com"
         saving={saving}
-        onChange={(key, address) =>
-          setDraft({
-            ...draft,
-            frontend: { ...draft.frontend, [key]: address },
-          })
-        }
+        onChange={changeFrontend}
       />
+      <Origins
+        title="主题 CDN"
+        fields={themeCdnFields}
+        value={draft.frontend}
+        placeholder={themeCdnPrefix}
+        saving={saving}
+        onChange={changeFrontend}
+      >
+        <dl className="admin-runtime-list">
+          {themeCdnReferences.map(([label, value]) => (
+            <div key={label}>
+              <dt>
+                <UiText text={label} />
+              </dt>
+              <dd>
+                <code>{value}</code>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </Origins>
       {error && !confirm ? (
         <p className="admin-settings-message is-error" role="alert">
           {error}

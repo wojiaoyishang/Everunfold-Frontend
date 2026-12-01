@@ -12,6 +12,9 @@ import {
 } from "@/server/content/store";
 import { syncFailure } from "@/server/sync-diagnostics";
 import { pluginEnabled } from "@/core/settings/plugin-activation";
+import { originResourceUrl } from "@/core/assets/urls";
+import { readPublicResourceResolver } from "@/server/assets/current";
+import { projectPublicResources } from "./public-resources";
 
 export class SnapshotUnavailable extends Error {
   constructor(
@@ -62,10 +65,11 @@ async function readContentReplica(
 export const readPublicSnapshot = cache(async (): Promise<PublicSnapshot> => {
   try {
     const configuration = readPageConfiguration();
-    const [catalog, applied, snapshot] = await Promise.all([
+    const [catalog, applied, snapshot, resolve] = await Promise.all([
       readRuntimeCatalog(),
       readAppliedSettings(),
       readContentReplica(configuration),
+      readPublicResourceResolver(),
     ]);
     if (!snapshot) throw new SnapshotUnavailable("unsynced");
     const disabledPages = new Set(
@@ -81,7 +85,7 @@ export const readPublicSnapshot = cache(async (): Promise<PublicSnapshot> => {
     const cachePolicy = applied.policy ? { ...applied.policy } : null;
     if (cachePolicy) delete cachePolicy.plugins;
     const value = applied.publicSettings;
-    return {
+    const publicView: PublicSnapshot = {
       ...snapshot,
       pages: snapshot.pages?.filter(
         (page) =>
@@ -118,6 +122,9 @@ export const readPublicSnapshot = cache(async (): Promise<PublicSnapshot> => {
         ...(cachePolicy ? { cachePolicy } : {}),
       },
     };
+    return resolve === originResourceUrl || !value?.cdn?.media_base_url
+      ? publicView
+      : projectPublicResources(publicView, resolve);
   } catch (error) {
     const failure =
       error instanceof SnapshotUnavailable

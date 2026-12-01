@@ -62,6 +62,10 @@ export default definePlugin({
 
 版本用于语义兼容，不出现在目录名中；资源和构建摘要自动变化。页面registration.version变化后须核对已有发布快照及数据兼容，再显式保存/应用，不用改版本号触发缓存刷新。
 
+## 注册公开资源 URL 规则
+
+随包发布的 `plugin.ts` 可用 `resources?.register(rewrite)` 注册一个同步的 `ResourceUrlHook`。这是 URL 规则，不是 HTTP 路由。宿主只从已启用的验证包取规则，并传入已识别的媒体对象、主题文件或静态资源，以及公开 CDN 设置。规则返回绝对 HTTPS URL 或 `undefined`；故障、未匹配或应急回源时保留原地址。不要读网络、写状态或提交未处理的请求地址。`resources` 在旧 SDK 2 宿主上可能不存在。示例见 [`core.cdn`](../../src/plugins/cdn/resources.ts)。
+
 ## 注册服务端 HTTP 路由
 
 插件可在目录中加入 `server.ts`。在节点 TOML 的 `[plugins].server_enabled` 或部署 YAML 的 `application.plugins.server_enabled` 列出允许运行服务端入口的插件 ID。此列表默认为空。管理员在插件管理中独立启停每个节点的插件，worker 按部署授权及本节点启用状态加载服务。包内共享声明仍走 `plugin.ts`，服务端代码由独立的 Node 入口提供。

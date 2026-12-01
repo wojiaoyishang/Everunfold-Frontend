@@ -15,9 +15,10 @@ import {
 } from "./receiver";
 import { replicaRecovery } from "./recovery";
 import { FileContentStore } from "../content/store";
-import { activeNodePolicy } from "../plugins/worker-state";
 import type { WorkspaceRenderer } from "./workspace-render";
 import { frontendCdn } from "../cdn";
+import { originResourceUrl } from "@/core/assets/urls";
+import { resourceResolverForNode } from "../assets/resolver";
 import type { CachePolicy, PublicSettings } from "@/core/contracts/settings";
 
 function configuredReplicas(root: string) {
@@ -126,20 +127,17 @@ export function configuredSettingsRuntime(
   return {
     handler,
     cdn: frontendCdn(root, async () => {
-      if (!currentConfiguration()) return null;
-      const applied = await store.read("public-settings");
-      const defaults = (applied?.value as PublicSettings | undefined)?.cdn;
-      const local = activeNodePolicy(
-        config.frontendNodeId,
-        config.settings.sourceEpoch,
+      if (!currentConfiguration()) return originResourceUrl;
+      const [applied, received] = await Promise.all([
+        store.read("public-settings"),
+        store.read("cache-policy"),
+      ]);
+      return resourceResolverForNode(
+        root,
+        config,
+        (applied?.value as PublicSettings | undefined) ?? null,
+        Boolean((received?.value as CachePolicy | undefined)?.plugins),
       );
-      if (!local) {
-        const received = (await store.read("cache-policy"))?.value as
-          CachePolicy | undefined;
-        return received?.plugins ? null : (defaults ?? null);
-      }
-      if (!local.policy.enabled?.includes("core.cdn")) return null;
-      return defaults ?? null;
     }),
     visit: () => control.visit(),
     start: () => {
