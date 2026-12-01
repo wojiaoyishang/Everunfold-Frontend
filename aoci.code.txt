@@ -361,7 +361,7 @@ render.py[XV5S]: F:将手册 JSON 中的步骤与分支生成可审阅 SVG | R:c
 
 ===/<repository>/docs/handoff/===
 AGENTS.md[SG7T]: F:保留跨仓协作规范、接手顺序与交付边界 | R:code:AGENTS.md,code:docs/handoff/STATUS.md,code:docs/development/protocol.md | A:- | S:根协作入口为本仓执行入口，后端规则不代表前端实现；不能用历史交接扩大当前授权
-STATUS.md[SG7L]: F:交接前端版本变化、实测条件及升级事项，包含资源目录、构建器、正文与插件 SDK 的复用检查 | R:code:docs/handoff/optimization-todo.md,code:tools/verify-builder-inspector.mjs,code:tools/verify-plugin-sdk.mjs | A:- | S:体积比较限定同一 Node 与锁定依赖；浏览器回归使用本机夹具，记录可复现的视口及范围。
+STATUS.md[SG7L]: F:按交付日期说明前端实现、升级条件与验收结果，含组件复用、插件体积及阅读回归 | R:code:docs/handoff/optimization-todo.md,code:tools/verify-content-markup.mjs,code:tools/verify-plugin-sdk.mjs | A:- | S:区分生产构建、合成站点的 HTTP 验收和真实控件的 Chromium 夹具；体积对照限定同一 Node 与锁文件。
 accounts-verification.md[SQ6T]: F:记录账号、个人头像、API Key 及缓存授权的阶段验证 | R:code:docs/development/accounts.md,code:docs/development/api-key-applications.md | A:- | S:记录当期实测，不能外推未跑浏览器和容量组合
 admin-cloud-manual-verification.md[SQ5T]: F:记录标签词云、后台导航和手动调度的真实验证 | R:code:docs/development/runtime-tasks.md,code:docs/architecture/admin-navigation.md | A:- | S:词云只读跳转；并发任务入队证据来自隔离进程，未重复后端全套
 admin-glossary-menu-verification.md[SQ5T]: F:记录术语管理导航权限筛选修复及其定向检查 | R:code:docs/development/glossary.md,code:docs/architecture/admin-navigation.md | A:- | S:菜单可见性单独核验权限，不等同公开术语或后台写授权
@@ -1881,10 +1881,10 @@ comment-text.tsx[AU4T]: F:渲染纯文本评论 | R:code:src/themes/argon/compon
 content-edit-link.module.css[FU4T]: F:前台编辑链接样式 | R:code:src/themes/argon/components/content-edit-link.tsx | A:- | S:模块样式
 content-edit-link.tsx[AU5T]: F:按会话显示前台编辑链接 | R:code:src/core/auth/use-session.ts | A:ContentEditLink | S:肯定动作经私有读获得
 content-languages.tsx[AU6S]: F:渲染内容语言切换 | R:code:src/core/content/types.ts | A:ContentLanguages | S:只跳真实已发布成员
-content-markup-enhancer.tsx[AU7S]: F:按目标元素增强服务端正文，接入代码偏好、术语工具及共享标记处理 | R:code:src/themes/argon/hooks/use-markup-enhancements.ts,code:src/themes/argon/hooks/use-code-tools.tsx | A:ContentMarkupEnhancer | S:术语自动匹配需要内容身份与修订，实际组件延后加载。
+content-markup-enhancer.tsx[AU7S]: F:为已输出的正文绑定代码偏好、交互工具与术语提示或脚注 | R:code:src/themes/argon/hooks/use-markup-enhancements.ts,code:src/themes/argon/hooks/use-deferred-glossary.ts | A:ContentMarkupEnhancer | S:按当前目标和修订调度自动术语；作者显式插入的术语弹窗独立挂载。
 content-markup-static.tsx[AU5T]: F:服务端渲染静态内容标记 | R:code:src/themes/argon/components/content-markup-view.tsx | A:StaticContentMarkup | S:不做客户端增强
 content-markup-view.tsx[AU6S]: F:展示客户端正文与预览的 HTML、资源、代码工具及共享增强 | R:code:src/themes/argon/hooks/use-markup-enhancements.ts,code:src/themes/argon/components/content-resources.tsx | A:ContentMarkupView | S:预览禁止启动短代码脚本；标记更新时使用新正文重建增强。
-content-markup.tsx[AU5T]: F:选择静态或增强内容标记 | R:code:src/themes/argon/components/content-markup-static.tsx | A:ContentMarkup | S:按上下文分派
+content-markup.tsx[AU5T]: F:在客户端正文视图外按设置挂载自动术语提示 | R:code:src/themes/argon/components/content-markup-view.tsx,code:src/themes/argon/hooks/use-deferred-glossary.ts | A:ContentMarkup | S:仅开脚注不会触发该入口的自动提示；加载状态属于当前内容修订。
 content-resources.tsx[AU5T]: F:按内容特性声明资源 | R:code:src/core/rendering/features/model.ts | A:ContentResources | S:只当前正文声明，布局不预载
 controls.tsx[AU5T]: F:切换主题外观 | R:code:src/core/browser/appearance.ts | A:ThemeToggle | S:只切换外观，不改设置
 empty-state.tsx[AU4T]: F:渲染空状态 | R:code:src/themes/argon/components/feed.tsx | A:EmptyState | S:只做占位
@@ -2085,6 +2085,7 @@ glossary.module.css[FU4M]: F:术语样式 | R:code:src/themes/argon/glossary/dir
 dialog-motion.ts[AU5T]: F:在对话框退场后完成一次 | R:code:src/themes/argon/components/ui/modal.tsx | A:afterDialogMotion | S:子 spinner 不阻止关闭
 use-appearance.ts[AU5T]: F:读取主题外观 | R:code:src/core/browser/appearance-policy.ts | A:useAppearance | S:只读
 use-code-tools.tsx[AU7S]: F:为清洗正文门控代码工具 | R:code:src/themes/argon/components/reader/code-tools.tsx | A:useCodeTools | S:只增强不透明正文 HTML，不增强编辑器
+use-deferred-glossary.ts[CU6T]: F:为空闲时启用术语组件生成与当前内容修订绑定的就绪状态 | R:- | A:useDeferredGlossary | S:关闭功能、切换文章或卸载会清理调度；重新启用相同修订也须等待本次回调。
 use-details-motion.ts[AU6T]: F:动画 details 而不替换键盘语义 | R:code:src/themes/argon/components/ui/primitives.tsx | A:useDetailsMotion | S:测量包含边框
 use-dialog-dismiss.ts[AU5T]: F:模态退出时保持焦点 | R:code:src/themes/argon/components/ui/modal.tsx | A:useDialogDismiss | S:只做关闭
 use-dialog-surface.ts[AU4T]: F:原生顶层对话框焦点与触发恢复 | R:code:src/themes/argon/hooks/use-modal-dialog.ts | A:useDialogSurface | S:只做焦点
@@ -2181,7 +2182,7 @@ verify-asset-libraries.mjs[TU6S]: F:在窄屏 Chromium 验证字体、图标和�
 verify-builder-inspector.mjs[TU7S]: F:在真实编辑器和预览 iframe 验证字段、数值、媒体和源码编辑、键盘导航与撤销 | R:code:tools/fixtures/browser.mjs,code:src/themes/argon/admin/builder/inspector.tsx,code:src/themes/argon/admin/builder/live-canvas.tsx | A:- | S:从实际 iframe 阅读面检查变更可见，并以一步撤销恢复各字段的原值。
 verify-cdn-runtime.mjs[TN7M]: F:用隔离构建和浏览器、HTTP 请求验证公开媒体及主题静态分发、关闭插件和回源 | R:code:src/server/cdn.ts,code:src/server/assets/resolver.ts,code:tools/verify-production.mjs | A:verifyCdnRuntime | S:同时核对浏览器实际 URL、原站兼容入口和节点策略；不会向外部 CDN 写文件。
 verify-cdn-settings.mjs[TC6S]: F:在桌面和窄屏浏览器验证独立与通用宿主中的 CDN 保存、撤销、确认和失败重试 | R:code:tools/fixtures/browser.mjs,code:src/themes/argon/admin/settings/cdn-global.tsx | A:- | S:检查页面仅有一组操作，确认后按最新版本写入，失败后草稿仍可再次提交。
-verify-content-markup.mjs[TU6T]: F:在两种视口检查静态正文增强和客户端预览的高亮、排版与可聚焦表格 | R:code:tools/fixtures/browser.mjs,code:src/themes/argon/hooks/use-markup-enhancements.ts | A:- | S:切换正文修订与功能位时，标记行号仍正确，滚动区域不重复。
+verify-content-markup.mjs[TU6M]: F:用 Chromium 检查两种正文入口的高亮、公式、可聚焦表格及术语请求 | R:code:tools/fixtures/browser.mjs,code:src/themes/argon/hooks/use-deferred-glossary.ts | A:- | S:控制空闲回调以分开观察停用、同一修订重新启用、仅脚注与卸载后的请求数。
 verify-frontend-workers.mts[TQ7M]: F:验证多 Worker 生产前端 | R:code:tools/frontend-cluster.ts | A:- | S:隔离构建，失败打印日志
 verify-media-sync.mjs[TQ8L]: F:使用桌面及窄屏夹具验证媒体镜像接收配置、补扫和全量同步反馈 | R:code:tools/fixtures/browser.mjs,code:src/themes/argon/admin/settings/mirror-sender.tsx,code:src/core/admin/use-media-mirror.ts | A:- | S:用受控的新旧契约与注册状态检查入队、接收确认、失败和跳过，不连接部署节点。
 verify-not-found.mjs[TQ7T]: F:在桌面和窄屏浏览器验证框架回退的独立全页 404 与返回首页 | R:code:src/app/not-found.tsx,code:src/app/not-found.css,code:tools/verify-admin-runtime.mjs | A:verifyNotFoundBrowser | S:既检查 HTTP 404 和视口占用，也检查周边布局、横向溢出及首页链接焦点；返回后应恢复正常壳
