@@ -1,4 +1,6 @@
 "use client";
+import { useGeneralSaveSource } from "@/core/admin/general-settings/save";
+
 import { AdminLoadingState } from "@/themes/argon/admin/components/loading-state";
 import { AdminPagination } from "../components/admin-pagination";
 
@@ -580,8 +582,21 @@ export function TranslationSettingsPage() {
       }
     }
     setValidationError("");
-    if (await editor.save(dirtyChanges)) setDrafts({});
+    const ok = await editor.save(dirtyChanges);
+    if (ok) setDrafts({});
+    return ok;
   };
+  const hosted = useGeneralSaveSource({
+    dirty: dirtyChanges.length > 0,
+    busy: editor.busy,
+    invalid:
+      !editable ||
+      dirtyChanges.some(
+        (c) => !!c.value && unknownPlaceholders(c.value, c.source).length > 0,
+      ),
+    save,
+    reset: resetDrafts,
+  });
   const importTranslations = async (files: File[]) => {
     setTransferError("");
     setTransferMessage("");
@@ -722,6 +737,7 @@ export function TranslationSettingsPage() {
         description="以只读内置语言包为基础，只为当前站点保存差异覆盖。"
       />
       <Form
+        data-general-submit
         onSubmit={(event) => {
           event.preventDefault();
           void save();
@@ -1046,7 +1062,11 @@ export function TranslationSettingsPage() {
             {transferMessage}
           </p>
         )}
-        <div className="admin-settings-savebar">
+        <div
+          className={
+            hosted ? "admin-settings-message" : "admin-settings-savebar"
+          }
+        >
           <div>
             <span>
               {dirtyChanges.length ? (
@@ -1068,23 +1088,25 @@ export function TranslationSettingsPage() {
               )}
             </span>
           </div>
-          <div className="admin-settings-actions">
-            <Button
-              className="admin-button"
-              disabled={!dirtyChanges.length || editor.busy}
-              onClick={resetDrafts}
-            >
-              <UiText text="撤销修改" />
-            </Button>
-            <Button
-              className="admin-button admin-button-primary"
-              type="submit"
-              disabled={!editable || !dirtyChanges.length || editor.busy}
-            >
-              <Icon name={editor.busy ? "refresh" : "upload"} />
-              <UiText text={editor.busy ? "正在发布" : "发布"} />
-            </Button>
-          </div>
+          {!hosted && (
+            <div className="admin-settings-actions">
+              <Button
+                className="admin-button"
+                disabled={!dirtyChanges.length || editor.busy}
+                onClick={resetDrafts}
+              >
+                <UiText text="撤销修改" />
+              </Button>
+              <Button
+                className="admin-button admin-button-primary"
+                type="submit"
+                disabled={!editable || !dirtyChanges.length || editor.busy}
+              >
+                <Icon name={editor.busy ? "refresh" : "upload"} />
+                <UiText text={editor.busy ? "正在发布" : "发布"} />
+              </Button>
+            </div>
+          )}
         </div>
       </Form>
     </SettingsLayout>

@@ -3,7 +3,7 @@ import { definePlugin } from "@everunfold/plugin-sdk";
 export default definePlugin({
   id: "core.media-mirror",
   title: "媒体镜像接收",
-  version: "1.5.0",
+  version: "1.6.0",
   description: "接收后端单向推送的媒体，并可直接提供节点文件。",
   author: "Everunfold",
   preview: "asset:assets/preview.webp",
@@ -27,7 +27,23 @@ export default definePlugin({
       },
     ],
   },
-  setup({ adminPages, components }) {
+  setup({ adminPages, components, generalSettings }) {
+    components.register("core.media-mirror.receiver");
+    generalSettings.registerControl("core.media-mirror.receiver", "panel");
+    generalSettings.extend((settings) => {
+      const menu = settings
+        .menus()
+        .find((m) => m.meta.page_id === "core.settings.media-mirror");
+      if (menu)
+        settings.page(menu.meta)?.components.add({
+          id: "core.media-mirror.receiver",
+          section: "core.settings.media-mirror.main",
+          label: "前端接收",
+          kind: "panel",
+          control: "core.media-mirror.receiver",
+          order: 20,
+        });
+    });
     components.register("core.media-mirror.settings");
     adminPages.register({
       id: "settings",

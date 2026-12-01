@@ -23,6 +23,7 @@ export default definePlugin({
     components.register("core.ai-writing.generate");
     adminPages.register({
       id: "settings",
+      type: "general-settings",
       label: "AI 写作助手",
       icon: "writing",
       permission: "settings:write",

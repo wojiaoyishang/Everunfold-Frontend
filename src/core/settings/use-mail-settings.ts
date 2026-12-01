@@ -77,6 +77,7 @@ export function useMailSettings() {
         setDraft(draftFrom(response.data));
         setMessage("邮件发信配置已保存，本次操作未发送邮件。");
       }
+      return !controller.signal.aborted;
     } catch (reason) {
       if (!controller.signal.aborted)
         setError(
@@ -86,6 +87,7 @@ export function useMailSettings() {
               ? "请检查默认配置、服务器、邮箱格式及认证信息；启用时须填写完整配置。"
               : "保存结果尚未确认，当前输入已保留。",
         );
+      return false;
     } finally {
       if (!controller.signal.aborted) setBusy(false);
     }

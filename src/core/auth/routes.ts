@@ -1,3 +1,4 @@
+import { backendSettingsId } from "../admin/registry";
 import { adminDestination } from "../admin/navigation";
 import { pluginAdminRoute } from "../plugins/admin-routes";
 
@@ -9,6 +10,7 @@ export function isManagementRoute(pathname: string): boolean {
     /^\/(?:login(?:\/(?:register|recover))?|account)\/?$/.test(pathname) ||
     /^\/admin\/_nodes(?:\/local)?\/?$/.test(pathname) ||
     !!pluginAdminRoute(pathname) ||
+    !!backendSettingsId(pathname) ||
     !!adminDestination(pathname)
   );
 }
@@ -52,6 +54,7 @@ export function loginReturnPath(input: string | undefined): string | undefined {
         url.pathname !== nodesConsolePath &&
         !pluginAdminRoute(url.pathname) &&
         !adminDestination(url.pathname) &&
+        !backendSettingsId(url.pathname) &&
         !readerComments)
     )
       return "/";

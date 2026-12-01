@@ -105,6 +105,7 @@ export function SitePublishingSettings({
         description="控制公开日期和首页显示。"
       >
         <SettingsText
+          settingId="host.settings-reading.time_zone"
           label="站点时区"
           hint="填写 IANA 时区名称，例如 Asia/Shanghai 或 UTC。"
           value={reading.time_zone ?? "Asia/Shanghai"}
@@ -212,6 +213,7 @@ export function SitePublishingSettings({
           )}
         </div>
         <SettingsToggle
+          settingId="host.settings-writing.comments_open"
           label="新文章默认允许评论"
           value={writing.comments_open ?? true}
           onChange={(comments_open) =>
@@ -219,6 +221,7 @@ export function SitePublishingSettings({
           }
         />
         <SettingsText
+          settingId="host.settings-writing.permalink"
           label="新文章固定链接格式"
           hint="支持 %postname%、%post_id%、%year%、%monthnum%、%day%。语言路径前缀自动添加。已保存文章保留原地址。"
           value={writing.permalink ?? "/%postname%.html"}
@@ -261,6 +264,7 @@ export function SitePublishingSettings({
           </small>
         </div>
         <SettingsText
+          settingId="host.settings-excerpts.default_excerpt"
           label="固定摘要"
           hint="填写后优先使用此文案，留空则从正文自动截取。"
           multiline

@@ -48,6 +48,7 @@ export function SidebarNavigationSettings({
         <div className="admin-sidebar-settings-layout">
           <div className="admin-sidebar-settings-fields">
             <SettingsToggle
+              settingId="host.settings-sidebar-navigation.show_banner"
               label="显示侧栏顶部横幅"
               value={settings.show_banner !== false}
               onChange={(show_banner) => update({ show_banner })}
@@ -55,18 +56,21 @@ export function SidebarNavigationSettings({
             {settings.show_banner !== false && (
               <>
                 <SettingsText
+                  settingId="host.settings-sidebar-navigation.title"
                   label="侧栏标题"
                   value={identity.title}
                   maxLength={160}
                   onChange={(title) => update({ title })}
                 />
                 <SettingsText
+                  settingId="host.settings-sidebar-navigation.alias"
                   label="侧栏别名"
                   value={identity.alias}
                   maxLength={100}
                   onChange={(alias) => update({ alias })}
                 />
                 <SettingsText
+                  settingId="host.settings-sidebar-navigation.tagline"
                   label="侧栏格言"
                   value={identity.tagline}
                   maxLength={300}
@@ -85,12 +89,14 @@ export function SidebarNavigationSettings({
               </>
             )}
             <SettingsToggle
+              settingId="host.settings-sidebar-navigation.show_search"
               label="显示侧栏搜索按钮"
               value={settings.show_search !== false}
               onChange={(show_search) => update({ show_search })}
             />
             {settings.show_search !== false && (
               <SettingsText
+                settingId="host.settings-sidebar-navigation.search_label"
                 label="搜索按钮文字"
                 value={settings.search_label ?? ""}
                 maxLength={60}
@@ -117,6 +123,7 @@ export function SidebarNavigationSettings({
         description="桌面侧栏和手机抽屉使用同一份菜单。"
       >
         <SettingsToggle
+          settingId="host.settings-sidebar-menu.inherits"
           label="沿用顶栏菜单"
           value={inherits}
           onChange={(inherit) =>

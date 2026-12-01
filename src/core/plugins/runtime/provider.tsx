@@ -40,6 +40,7 @@ interface Loaded {
   components: Record<string, React.ComponentType<Record<string, unknown>>>;
   plugin: FrontendPlugin;
   fieldHooks: ReturnType<typeof createPluginRegistry>["adminFormFieldHooks"];
+  settingControls: Readonly<Record<string, string>>;
   workspaceCards: readonly RegisteredWorkspaceCard[];
   adminPages: readonly RegisteredPluginAdminPage[];
   adminMenuGroups: readonly RegisteredPluginAdminMenuGroup[];
@@ -105,6 +106,7 @@ function usePackageRuntime(initial: RuntimeCatalog | null, surface?: "admin") {
     components: RuntimeComponents;
     loading: boolean;
     fieldHooks: ReturnType<typeof createPluginRegistry>["adminFormFieldHooks"];
+    settingControls: Readonly<Record<string, string>>;
     workspaceCards: readonly RegisteredWorkspaceCard[];
     adminPages: readonly RegisteredPluginAdminPage[];
     adminMenuGroups: readonly RegisteredPluginAdminMenuGroup[];
@@ -113,6 +115,7 @@ function usePackageRuntime(initial: RuntimeCatalog | null, surface?: "admin") {
     components: new Map(),
     loading: true,
     fieldHooks: [],
+    settingControls: {},
     workspaceCards: [],
     adminPages: [],
     adminMenuGroups: [],
@@ -267,6 +270,7 @@ function usePackageRuntime(initial: RuntimeCatalog | null, surface?: "admin") {
           components,
           plugin: declaration,
           fieldHooks: registry?.adminFormFieldHooks ?? [],
+          settingControls: registry?.settingControls ?? {},
           workspaceCards: registry?.workspaceCards ?? [],
           adminPages: registry?.adminPages ?? [],
           adminMenuGroups: registry?.adminMenuGroups ?? [],
@@ -294,6 +298,10 @@ function usePackageRuntime(initial: RuntimeCatalog | null, surface?: "admin") {
         components,
         loading: false,
         fieldHooks,
+        settingControls: Object.assign(
+          {},
+          ...[...next.values()].map((p) => p.settingControls),
+        ),
         workspaceCards: [...next.values()].flatMap((item) =>
           item.workspaceCards.filter((card) => item.components[card.component]),
         ),

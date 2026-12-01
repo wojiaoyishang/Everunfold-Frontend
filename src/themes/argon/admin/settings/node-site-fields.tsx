@@ -1,4 +1,6 @@
 "use client";
+import { useGeneralSaveSource } from "@/core/admin/general-settings/save";
+
 import { useEffect, useState } from "react";
 import { useManagedNode } from "@/core/admin/managed-node";
 import { useNodeSwitchGuard } from "@/core/admin/node-switch-guard";
@@ -60,6 +62,16 @@ export function NodeSiteFields({ site }: { site: SitePreferences }) {
       (draft[key] ?? null) !== (base?.value.site_overrides?.[key] ?? null),
   );
   useNodeSwitchGuard(dirty, busy);
+  const hosted = useGeneralSaveSource({
+    dirty,
+    busy,
+    invalid: !writable || !base,
+    save,
+    reset: () => {
+      setDraft(base?.value.site_overrides ?? {});
+      setMessage("");
+    },
+  });
   if (!node) return null;
   async function save() {
     if (!base || !writable || busy || !dirty) return;
@@ -79,8 +91,10 @@ export function NodeSiteFields({ site }: { site: SitePreferences }) {
       setBase(data);
       setDraft(data.value.site_overrides ?? {});
       setMessage("已保存节点设置");
+      return true;
     } catch (e) {
       setMessage(e instanceof Error ? e.message : "保存失败");
+      return false;
     } finally {
       setBusy(false);
     }
@@ -156,14 +170,16 @@ export function NodeSiteFields({ site }: { site: SitePreferences }) {
             >
               重新读取
             </Button>
-            <Button
-              type="button"
-              className="admin-button admin-button-primary"
-              disabled={!dirty || !writable || busy}
-              onClick={() => void save()}
-            >
-              {t("保存到 {node}", { node })}
-            </Button>
+            {!hosted && (
+              <Button
+                type="button"
+                className="admin-button admin-button-primary"
+                disabled={!dirty || !writable || busy}
+                onClick={() => void save()}
+              >
+                {t("保存到 {node}", { node })}
+              </Button>
+            )}
           </div>
           {message && <small role="status">{message}</small>}
         </>

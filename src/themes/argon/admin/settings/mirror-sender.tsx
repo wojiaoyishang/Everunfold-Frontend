@@ -7,6 +7,12 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { useGeneralSaveSource } from "@/core/admin/general-settings/save";
+import {
+  SettingControl,
+  useGeneralPage,
+  useGeneralSettingsCatalog,
+} from "@/core/admin/general-settings/page";
 import { can } from "@/core/accounts/permissions";
 import { useAdminAccount, useAdminRequest } from "@/core/admin/account-context";
 import { useManagedNode } from "@/core/admin/managed-node";
@@ -31,7 +37,12 @@ import styles from "./mirror-sender.module.css";
 type Mirror = ReturnType<typeof useMediaMirror>;
 type MirrorState = NonNullable<Mirror["state"]>;
 type MirrorNode = MirrorState["nodes"][number];
-type ReceiverProps = { node: MirrorNode; state: MirrorState; mirror: Mirror };
+type ReceiverProps = {
+  node: MirrorNode;
+  state: MirrorState;
+  mirror: Mirror;
+  label?: string;
+};
 type FullSyncProgress = NonNullable<MirrorNode["full_sync"]>;
 
 const receiverPluginId = "core.media-mirror";
@@ -97,6 +108,15 @@ function MediaMirrorSettings() {
 function MirrorPanel({ selected }: { selected?: string }) {
   const mirror = useMediaMirror(selected);
   const { state, readError } = mirror;
+  const page = useGeneralPage();
+  const effective = useGeneralSettingsCatalog()?.pages.find(
+    (p) => p.menu.meta.page_id === page?.menu.meta.page_id,
+  );
+  const contributions = effective?.components?.filter(
+    (c) =>
+      c.id === "core.media-mirror-sender.sender" ||
+      c.id === "core.media-mirror.receiver",
+  );
   const node = state?.nodes.find((item) => item.node_id === selected);
   return (
     <>
@@ -126,18 +146,63 @@ function MirrorPanel({ selected }: { selected?: string }) {
       {!state && !readError && (
         <AdminLoadingState compact label="正在检测媒体同步…" />
       )}
-      {state && (
-        <>
-          <BackendSender
-            state={state}
-            mirror={mirror}
-            progress={node?.full_sync}
-          />
-          {node?.receiver_enabled && (
-            <ReceiverContribution node={node} state={state} mirror={mirror} />
-          )}
-        </>
-      )}
+      {state &&
+        (contributions ? (
+          <>
+            {!contributions.some(
+              (c) => c.id === "core.media-mirror-sender.sender",
+            ) && (
+              <BackendSender
+                state={state}
+                mirror={mirror}
+                progress={node?.full_sync}
+              />
+            )}
+            {contributions.map((c) =>
+              c.id === "core.media-mirror-sender.sender" &&
+              c.control === "host.media-mirror.sender" ? (
+                <BackendSender
+                  key={c.id}
+                  label={c.label}
+                  state={state}
+                  mirror={mirror}
+                  progress={node?.full_sync}
+                />
+              ) : c.id === "core.media-mirror.receiver" ? (
+                node?.receiver_enabled ? (
+                  <ReceiverContext
+                    key={c.id}
+                    value={{ node, state, mirror, label: c.label }}
+                  >
+                    <SettingControl
+                      component={c}
+                      disabled={false}
+                      onChange={() => {}}
+                    />
+                  </ReceiverContext>
+                ) : null
+              ) : (
+                <SettingControl
+                  key={c.id}
+                  component={c}
+                  disabled={false}
+                  onChange={() => {}}
+                />
+              ),
+            )}
+          </>
+        ) : (
+          <>
+            <BackendSender
+              state={state}
+              mirror={mirror}
+              progress={node?.full_sync}
+            />
+            {node?.receiver_enabled && (
+              <ReceiverContribution node={node} state={state} mirror={mirror} />
+            )}
+          </>
+        ))}
     </>
   );
 }
@@ -173,7 +238,7 @@ function ReceiverSection(props: ReceiverProps) {
     <section className="admin-settings-section" aria-labelledby={id}>
       <header className="admin-settings-section-heading">
         <h2 id={id}>
-          <UiText text="前端接收" />
+          <UiText text={props.label ?? "前端接收"} />
         </h2>
       </header>
       <Receiver {...props} />
@@ -247,6 +312,7 @@ function MirrorProgress({
 }
 
 function BackendSender({
+  label = "后端发送",
   state,
   mirror,
   progress,
@@ -254,6 +320,7 @@ function BackendSender({
   state: MirrorState;
   mirror: Mirror;
   progress?: FullSyncProgress | null;
+  label?: string;
 }) {
   const t = useT();
   const id = useId();
@@ -271,7 +338,7 @@ function BackendSender({
       <header className="admin-settings-section-heading">
         <div>
           <h2 id={id}>
-            <UiText text="后端发送" />
+            <UiText text={label} />
           </h2>
           <p>
             <UiText text="全站 · 部署配置只读" />
@@ -414,11 +481,21 @@ function Receiver({ node, state, mirror }: ReceiverProps) {
     if (current.mode !== "inherit")
       options.public_prefix = current.mode === "private" ? "" : path;
     const notice = await mirror.changeReceiver(node, { options });
-    if (!notice) return;
+    if (!notice) return false;
     if (notice.tone === "success") setDraft(undefined);
     notify(notice.message, notice.tone);
+    return notice.tone === "success";
   }
-
+  const hosted = useGeneralSaveSource({
+    dirty,
+    busy: mirror.busy,
+    invalid:
+      conflict ||
+      !pathsWritable ||
+      (current.mode === "custom" && !current.prefix.trim()),
+    save,
+    reset: () => setDraft(undefined),
+  });
   return (
     <section className="admin-settings-fields" aria-labelledby={id}>
       <div className={styles.targetHeader}>
@@ -461,6 +538,7 @@ function Receiver({ node, state, mirror }: ReceiverProps) {
       <div className={styles.form}>
         {settings ? (
           <Form
+            data-general-submit
             id={`${id}-paths`}
             className={styles.pathFields}
             noValidate
@@ -564,7 +642,7 @@ function Receiver({ node, state, mirror }: ReceiverProps) {
           </p>
         )}
         <div className={`admin-settings-actions ${styles.actions}`}>
-          {settings && (
+          {settings && !hosted && (
             <Button
               className="admin-button admin-button-primary"
               type="submit"
@@ -575,7 +653,7 @@ function Receiver({ node, state, mirror }: ReceiverProps) {
               <UiText text="保存接收设置" />
             </Button>
           )}
-          {dirty && (
+          {dirty && !hosted && (
             <Button
               className="admin-button"
               disabled={mirror.busy}

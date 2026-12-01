@@ -153,12 +153,14 @@ export function CodeSettingsSection({
         </small>
       </div>
       <SettingsToggle
+        settingId="host.settings-code.line_numbers"
         label="默认显示行号"
         hint="自动换行时，行号仍与原代码行对齐。"
         value={value.line_numbers ?? true}
         onChange={(line_numbers) => update({ line_numbers })}
       />
       <SettingsToggle
+        settingId="host.settings-code.wrap"
         label="默认自动换行"
         hint="关闭后使用代码框内的横向滚动，读者仍可临时切换。"
         value={value.wrap ?? false}

@@ -1,4 +1,5 @@
 "use client";
+import { useGeneralSaveSource } from "@/core/admin/general-settings/save";
 
 import { useId } from "react";
 import { UiText } from "@/core/i18n/provider";
@@ -101,15 +102,24 @@ export function CachePolicySection({
   busy: boolean;
 }) {
   const { value } = policy;
-  if (!value) return null;
-  const valid = fields.every((field) => {
-    const number = value[field.key] ?? field.fallback;
-    return (
-      Number.isInteger(number) && number >= field.min && number <= field.max
-    );
-  });
+  const valid =
+    !!value &&
+    fields.every((field) => {
+      const number = value[field.key] ?? field.fallback;
+      return (
+        Number.isInteger(number) && number >= field.min && number <= field.max
+      );
+    });
   const canSave =
     editable && !busy && policy.dirty && valid && !policy.conflict;
+  const hosted = useGeneralSaveSource({
+    dirty: policy.dirty,
+    busy,
+    invalid: !editable || !valid || policy.conflict,
+    save: policy.save,
+    reset: policy.reset,
+  });
+  if (!value) return null;
   const notice = policy.conflict
     ? {
         type: "error",
@@ -125,6 +135,7 @@ export function CachePolicySection({
       action={<span className={styles.policyNode}>{node}</span>}
     >
       <Form
+        data-general-submit
         className={styles.policyForm}
         noValidate
         onSubmit={(event) => {
@@ -161,7 +172,7 @@ export function CachePolicySection({
             <UiText text={notice.text} />
           </p>
         )}
-        {editable && (
+        {editable && !hosted && (
           <div className="admin-settings-inline-actions">
             <Button
               className="admin-button admin-button-primary"

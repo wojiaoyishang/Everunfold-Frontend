@@ -1,39 +1,49 @@
 import { pluginAdminRoute } from "@/core/plugins/admin-routes";
 
 /** Trusted page metadata. A registry entry never grants permission. */
-export type AdminPageIcon =
-  | "comment"
-  | "discussion"
-  | "distribution"
-  | "lock"
-  | "shield"
-  | "users"
-  | "book"
-  | "glossary"
-  | "font"
-  | "leaf"
-  | "overview"
-  | "content"
-  | "media"
-  | "extension"
-  | "settings"
-  | "theme"
-  | "icons"
-  | "shortcode"
-  | "writing"
-  | "applications"
-  | "navigation"
-  | "languages"
-  | "taxonomy"
-  | "mail"
-  | "notification"
-  | "notification-platform"
-  | "notification-template"
-  | "notification-delivery"
-  | "node-settings"
-  | "runtime"
-  | "page"
-  | "system";
+const pageIcons = [
+  "comment",
+  "discussion",
+  "distribution",
+  "lock",
+  "shield",
+  "users",
+  "book",
+  "glossary",
+  "font",
+  "leaf",
+  "overview",
+  "content",
+  "media",
+  "extension",
+  "settings",
+  "theme",
+  "icons",
+  "shortcode",
+  "writing",
+  "applications",
+  "navigation",
+  "languages",
+  "taxonomy",
+  "mail",
+  "notification",
+  "notification-platform",
+  "notification-template",
+  "notification-delivery",
+  "node-settings",
+  "runtime",
+  "page",
+  "system",
+] as const;
+export type AdminPageIcon = (typeof pageIcons)[number];
+export function adminPageIcon(value: string): AdminPageIcon {
+  return pageIcons.find((icon) => icon === value) ?? "extension";
+}
+export function backendSettingsId(path: string) {
+  return /^\/admin\/settings\/general\/(backend\.[a-z0-9_-]+(?:\.[a-z0-9_-]+)+)\/?$/.exec(
+    path,
+  )?.[1];
+}
 export interface AdminMenuGroup {
   readonly id: string;
   readonly label: string;
@@ -45,6 +55,8 @@ export interface AdminMenuBranch extends AdminMenuGroup {
   readonly icon: AdminPageIcon;
 }
 export interface AdminPageRegistration {
+  readonly type?: "general-settings";
+  readonly meta?: import("@/core/contracts/settings").GeneralMeta;
   readonly id: string;
   readonly href: string;
   readonly label: string;
@@ -123,7 +135,11 @@ export function createAdminRegistry(
     const validateId = (id: string) => {
       if (
         !id.startsWith(`${registration.id}.`) ||
-        !/^[a-z0-9-]+\.[a-z][a-z0-9.-]*$/.test(id)
+        !(
+          registration.id === "backend"
+            ? /^backend\.[a-z0-9_-]+(?:\.[a-z0-9_-]+)+$/
+            : /^[a-z0-9-]+\.[a-z][a-z0-9.-]*$/
+        ).test(id)
       )
         throw new Error(
           `Admin entry must use module namespace ${registration.id}: ${id}`,
@@ -151,12 +167,22 @@ export function createAdminRegistry(
     }
     for (const page of registration.pages) {
       validateId(page.id);
+      if (
+        (page.type || page.meta) &&
+        (page.type !== "general-settings" ||
+          page.meta?.page_id !== page.id ||
+          page.meta.schema_version !== 1 ||
+          !page.menu)
+      )
+        throw new Error(`Invalid general settings menu: ${page.id}`);
       if (pageMap.has(page.id) || routeMap.has(page.href))
         throw new Error(
           `Duplicate admin page or route: ${page.id} (${page.href})`,
         );
       if (
-        (!routePattern.test(page.href) && !pluginAdminRoute(page.href)) ||
+        (!routePattern.test(page.href) &&
+          !pluginAdminRoute(page.href) &&
+          backendSettingsId(page.href) !== page.id) ||
         !page.label.trim()
       )
         throw new Error(`Invalid admin destination: ${page.id} (${page.href})`);

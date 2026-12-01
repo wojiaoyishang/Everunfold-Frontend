@@ -127,6 +127,7 @@ export function DiscussionPage() {
         countdown: true,
         duration: 3500,
       });
+    return ok;
   }
 
   function refresh() {
@@ -156,6 +157,7 @@ export function DiscussionPage() {
         <AdminLoadingState label="正在读取设置…" />
       ) : (
         <Form
+          data-general-submit
           onSubmit={(event) => {
             event.preventDefault();
             void save();
@@ -171,17 +173,20 @@ export function DiscussionPage() {
               description="各篇内容仍可单独关闭评论。"
             >
               <SettingsToggle
+                settingId="host.discussion-participation.disabled"
                 label="全站关闭评论入口"
                 hint="隐藏前台评论与发评入口，并停止接收新评论。已发表的评论和单篇设置会保留。"
                 value={draft.disabled}
                 onChange={(disabled) => setDraft({ ...draft, disabled })}
               />
               <SettingsToggle
+                settingId="host.discussion-participation.guests"
                 label="允许访客发表评论"
                 value={draft.guests}
                 onChange={(guests) => setDraft({ ...draft, guests })}
               />
               <SettingsToggle
+                settingId="host.discussion-participation.trusted"
                 label="自动通过有审核记录的用户"
                 hint="账号需通过邮箱验证，且已有至少一条通过审核的评论。"
                 value={draft.trusted}
@@ -215,6 +220,7 @@ export function DiscussionPage() {
                 </small>
               </div>
               <SettingsText
+                settingId="host.discussion-moderation.moderation"
                 label="待审核关键词"
                 placeholder="每行填写一个关键词"
                 value={draft.moderation}
@@ -223,6 +229,7 @@ export function DiscussionPage() {
                 multiline
               />
               <SettingsText
+                settingId="host.discussion-moderation.blocked"
                 label="拒绝关键词"
                 placeholder="每行填写一个关键词"
                 value={draft.blocked}
@@ -242,6 +249,8 @@ export function DiscussionPage() {
           )}
           {canEdit && (
             <SettingsSaveBar
+              onSave={save}
+              invalid={invalidKeywords || !canEdit}
               dirty={dirty}
               busy={action.busy}
               status={<UiText text="设置已读取" />}

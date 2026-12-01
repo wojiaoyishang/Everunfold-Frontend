@@ -35,12 +35,14 @@ export function DiscoverySettings() {
         description="自动跟随已发布内容更新；预览、受保护内容和不允许收录的内容不会列入。"
       >
         <SettingsToggle
+          settingId="host.settings-discovery.sitemap_enabled"
           label="生成站点地图"
           hint="包含首页、文章、说说、术语和已启用页面，关联可收录的多语言版本。"
           value={value.sitemap_enabled ?? true}
           onChange={(sitemap_enabled) => update({ sitemap_enabled })}
         />
         <SettingsToggle
+          settingId="host.settings-discovery.feeds_enabled"
           label="启用 RSS / Atom 订阅"
           hint="关闭站点收录时也停止输出订阅。"
           value={value.feeds_enabled ?? true}
@@ -125,6 +127,7 @@ export function DiscoverySettings() {
         description="为搜索引擎和分享卡片提供明确的页面信息。"
       >
         <SettingsText
+          settingId="host.settings-search-details.site_alternate_name"
           label="站点简称"
           hint="可填常用简称，供搜索引擎识别站点名称。"
           maxLength={120}
@@ -132,12 +135,14 @@ export function DiscoverySettings() {
           onChange={(site_alternate_name) => update({ site_alternate_name })}
         />
         <SettingsText
+          settingId="host.settings-search-details.share_image"
           label="默认分享图片"
           hint="填写图片地址。文章有封面时优先使用文章封面。"
           value={value.share_image ?? ""}
           onChange={(share_image) => update({ share_image })}
         />
         <SettingsToggle
+          settingId="host.settings-search-details.structured_data"
           label="输出结构化数据"
           hint="按内容类型输出 JSON-LD，首页包含站点名称和简称。"
           value={value.structured_data ?? true}
@@ -145,6 +150,7 @@ export function DiscoverySettings() {
         />
         <div className="admin-settings-two-col">
           <SettingsText
+            settingId="host.settings-search-details.google_verification"
             label="Google 站长验证"
             hint="只填写验证标签的 content 值，不粘贴整段 HTML。"
             maxLength={200}
@@ -152,6 +158,7 @@ export function DiscoverySettings() {
             onChange={(google_verification) => update({ google_verification })}
           />
           <SettingsText
+            settingId="host.settings-search-details.bing_verification"
             label="Bing 站长验证"
             hint="只填写 msvalidate.01 标签的 content 值。"
             maxLength={200}

@@ -1,6 +1,17 @@
 import { createPluginRegistry } from "../../src/core/plugins/create-registry";
-import type { FrontendPlugin } from "../../src/core/plugins/types";
-import type { PluginManagementReport } from "../../src/core/contracts/settings";
+import {
+  builtinSettingsTemplates,
+  pluginTemplates,
+} from "../../src/core/admin/general-settings/templates";
+import { generalSettings } from "../../src/core/admin/general-settings/catalog";
+import Ajv from "ajv";
+import addFormats from "ajv-formats";
+import settingsSchema from "../../var/cache/contracts/settings-v1.schema.json";
+import type {
+  GeneralEdit,
+  GeneralPage,
+  PluginManagementReport,
+} from "../../src/core/contracts/settings";
 import { configurationEnvironment } from "../../src/core/config/deployment";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
@@ -22,12 +33,19 @@ const inventoryErrors: Partial<Record<number, string>> = {
   422: "inventory_schema_invalid",
 };
 
+const ajv = new Ajv({ strict: false });
+addFormats(ajv);
+ajv.addSchema(settingsSchema, "settings");
+const validPage = ajv.compile<GeneralPage>({
+  $ref: "settings#/$defs/GeneralPage",
+});
+type Registration = { templates?: GeneralPage[] };
 async function registration(
   response: Response,
   node: string,
-): Promise<boolean> {
+): Promise<Registration | undefined> {
   const reader = response.body?.getReader();
-  if (!reader) return false;
+  if (!reader) return;
   try {
     const chunks: Uint8Array[] = [];
     let size = 0;
@@ -35,24 +53,38 @@ async function registration(
       const part = await reader.read();
       if (part.done) break;
       size += part.value.length;
-      if (size > 8192) return false;
+      if (size > 2 * 1024 * 1024) return;
       chunks.push(part.value);
     }
     const value = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-    return (
-      value?.success === true &&
-      value?.code === response.status &&
-      value?.data?.node_id === node &&
-      value?.data?.registered === true
-    );
+    if (
+      value?.success !== true ||
+      value.code !== response.status ||
+      value.data?.node_id !== node ||
+      value.data?.registered !== true
+    )
+      return;
+    const templates: unknown = value.data.templates;
+    if (templates === undefined) return {};
+    if (
+      Array.isArray(templates) &&
+      templates.length <= 200 &&
+      templates.every((p) => validPage(p))
+    )
+      return { templates };
   } finally {
     await reader.cancel();
   }
 }
 
-function workspaceDeclaration(plugin: FrontendPlugin) {
-  const registry = createPluginRegistry([plugin]);
+function workspaceDeclaration(
+  registry: ReturnType<typeof createPluginRegistry>,
+  manifest: import("../../src/core/contracts/settings").GeneralManifest,
+) {
   return {
+    ...(manifest.pages?.length || manifest.edits?.length
+      ? { general_settings: manifest }
+      : {}),
     pages: registry.adminPages.map(({ id, label, permission, menu }) => ({
       id,
       label,
@@ -69,7 +101,11 @@ function workspaceDeclaration(plugin: FrontendPlugin) {
   };
 }
 
-export async function readInventory(root: string, pluginDirectory?: string) {
+export async function readInventory(
+  root: string,
+  pluginDirectory?: string,
+  pairedTemplates: readonly GeneralPage[] = [],
+) {
   const themes = JSON.parse(
     await readFile(
       path.join(root, "var/cache/build/theme-catalog.json"),
@@ -80,12 +116,55 @@ export async function readInventory(root: string, pluginDirectory?: string) {
     pluginDirectory ?? path.join(root, "plugins"),
     path.join(root, "var/cache/plugin-packages"),
   );
+  const admin = new Map(
+    installed.packages
+      .filter((p) => p.manifest.surface === "admin")
+      .map((p) => [p.plugin.id, createPluginRegistry([p.plugin])] as const),
+  );
+  const templates = [
+    ...builtinSettingsTemplates,
+    ...Array.from(admin.values()).flatMap((r) => pluginTemplates(r.adminPages)),
+  ];
+  const byPage = new Map(pairedTemplates.map((p) => [p.menu.meta.page_id, p]));
+  let composed = [
+    ...templates.map((page) => byPage.get(page.menu.meta.page_id) ?? page),
+    ...pairedTemplates.filter((p) =>
+      p.menu.meta.page_id.startsWith("backend."),
+    ),
+  ];
+  const workspaces = new Map(
+    [...admin]
+      .sort(([a], [b]) => a.localeCompare(b, "en"))
+      .map(([id, r]) => {
+        const edits: GeneralEdit[] = [];
+        for (const contribute of r.settingsContributions) {
+          const directory = generalSettings(composed, id);
+          try {
+            contribute(directory);
+            composed = directory.snapshot();
+            edits.push(...directory.operations());
+          } catch {
+            runtimeLog("warn", "plugins", "通用设置贡献无效", {
+              plugin_id: id,
+            });
+          }
+        }
+        return [
+          id,
+          workspaceDeclaration(r, {
+            pages: pluginTemplates(r.adminPages),
+            edits,
+          }),
+        ] as const;
+      }),
+  );
   return {
     protocol: "extensions-1",
+    general_settings: { pages: builtinSettingsTemplates },
     themes,
     plugins: installed.packages.map(({ manifest: p, plugin }) => ({
       ...(p.surface === "admin"
-        ? { workspace: workspaceDeclaration(plugin) }
+        ? { workspace: workspaces.get(plugin.id) }
         : {}),
       id: p.id,
       title: p.title,
@@ -128,6 +207,8 @@ export function watchInventory(
     lastReport = 0,
     lastFailure = "",
     lastErrorLog = 0;
+  let paired:
+    { target: string; token: string; templates: GeneralPage[] } | undefined;
   const cycle = async () => {
     const context: Parameters<typeof syncFailure>[0] = {
       direction: "frontend_to_backend",
@@ -165,9 +246,17 @@ export function watchInventory(
       failure = "inventory_token_missing";
       if (!token) throw new SyncValidationError(failure);
       failure = "inventory_read_failed";
+      const target = JSON.stringify([
+        url,
+        config.settings.sourceEpoch,
+        config.frontendNodeId,
+      ]);
       const inventory = await readInventory(
         root,
         pluginDirectory ?? path.resolve(root, config.plugins.directory),
+        paired?.target === target && paired.token === token
+          ? paired.templates
+          : [],
       );
       const body = JSON.stringify({
         ...inventory,
@@ -203,6 +292,7 @@ export function watchInventory(
           headers: {
             Authorization: `Bearer ${token}`,
             "Content-Type": "application/json",
+            "X-Everunfold-General-Settings": "1",
             "X-Everunfold-Sync-Id": trace.sync_request_id,
             "X-Everunfold-Public-Url": config.publicSiteUrl ?? "",
           },
@@ -219,8 +309,9 @@ export function watchInventory(
           throw new SyncValidationError(failure);
         }
         failure = "inventory_invalid_response";
-        if (!(await registration(response, config.frontendNodeId)))
-          throw new SyncValidationError(failure);
+        const receipt = await registration(response, config.frontendNodeId);
+        if (!receipt) throw new SyncValidationError(failure);
+        paired = { target, token, templates: receipt.templates ?? [] };
         if (lastFailure || report !== accepted)
           runtimeLog(
             "info",

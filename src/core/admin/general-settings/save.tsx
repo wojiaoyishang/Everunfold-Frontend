@@ -1,0 +1,191 @@
+"use client";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { useNodeSwitchGuard } from "../node-switch-guard";
+import { UiText } from "@/core/i18n/provider";
+import { UnsavedAccountChanges } from "@/themes/argon/account/unsaved";
+import { Button } from "@/themes/argon/components/ui/primitives";
+import { Icon } from "@/themes/argon/components/icon";
+
+import {
+  saveSources,
+  type GeneralSaveSource,
+  type ReadSource,
+} from "./save-sources";
+export type { GeneralSaveSource } from "./save-sources";
+const SaveContext = createContext<
+  ((id: string, source?: ReadSource) => void) | null
+>(null);
+
+/** A standalone plugin dialog keeps its existing actions; the page has one host-owned bar. */
+export function useGeneralSaveSource(
+  source: GeneralSaveSource,
+  participate = true,
+) {
+  const context = useContext(SaveContext);
+  const register = participate ? context : null;
+  const id = useId();
+  const latest = useRef(source);
+  useLayoutEffect(() => {
+    latest.current = source;
+  });
+  const read = useCallback(() => latest.current, []);
+  useLayoutEffect(() => () => register?.(id), [register, id]);
+  useLayoutEffect(() => {
+    register?.(id, read);
+  }, [register, id, read, source.dirty, source.busy, source.invalid]);
+  return Boolean(register);
+}
+
+export function GeneralSaveFrame({ children }: { children: ReactNode }) {
+  const frame = useRef<HTMLDivElement>(null);
+  const sources = useRef(new Map<string, ReadSource>());
+  const [flags, setFlags] = useState({
+    dirty: false,
+    busy: false,
+    invalid: false,
+  });
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(false);
+  const active = useRef(false);
+  const register = useCallback((id: string, read?: ReadSource) => {
+    if (read) sources.current.set(id, read);
+    else sources.current.delete(id);
+    const all = [...sources.current.values()].map((read) => read());
+    const next = {
+      dirty: all.some((s) => s.dirty),
+      busy: all.some((s) => s.busy),
+      invalid: all.some((s) => s.dirty && s.invalid),
+    };
+    setFlags((old) =>
+      old.dirty === next.dirty &&
+      old.busy === next.busy &&
+      old.invalid === next.invalid
+        ? old
+        : next,
+    );
+  }, []);
+  const busy = saving || flags.busy;
+  useNodeSwitchGuard(flags.dirty, busy);
+  async function submit() {
+    const all = [...sources.current.values()].map((read) => read());
+    if (active.current || all.some((s) => s.busy || (s.dirty && s.invalid)))
+      return;
+    for (const form of frame.current?.querySelectorAll<HTMLFormElement>(
+      "form[data-general-submit]",
+    ) ?? []) {
+      if (
+        !form.noValidate &&
+        !form.closest('[role="dialog"]') &&
+        !form.reportValidity()
+      )
+        return;
+    }
+    active.current = true;
+    setSaving(true);
+    setError(false);
+    try {
+      setError(!(await saveSources(sources.current)));
+    } finally {
+      active.current = false;
+      setSaving(false);
+    }
+  }
+  return (
+    <SaveContext.Provider value={register}>
+      <UnsavedAccountChanges dirty={flags.dirty} busy={busy} />
+      <div
+        ref={frame}
+        onSubmitCapture={(e) => {
+          const form = e.target as HTMLFormElement;
+          if (
+            form.matches("form[data-general-submit]") &&
+            !form.closest('[role="dialog"]')
+          ) {
+            e.preventDefault();
+            e.stopPropagation();
+            void submit();
+          }
+        }}
+        onKeyDown={(e) => {
+          if (
+            !e.defaultPrevented &&
+            !e.nativeEvent.isComposing &&
+            (e.ctrlKey || e.metaKey) &&
+            e.key.toLowerCase() === "s" &&
+            !(e.target as Element).closest('[role="dialog"]')
+          ) {
+            e.preventDefault();
+            if (flags.dirty) void submit();
+          }
+        }}
+      >
+        {children}
+        <div className="admin-settings-savebar" data-general-save-bar>
+          <span role="status">
+            <UiText
+              text={
+                flags.invalid
+                  ? "请检查设置项"
+                  : error && flags.dirty
+                    ? "部分修改尚未保存"
+                    : flags.dirty
+                      ? "有尚未保存的修改"
+                      : "没有待保存的修改"
+              }
+            />
+          </span>
+          <div className="admin-settings-actions">
+            <Button
+              className="admin-button"
+              disabled={!flags.dirty || busy}
+              onClick={() => {
+                for (const read of sources.current.values())
+                  if (read().dirty) read().reset();
+                setError(false);
+              }}
+            >
+              <UiText text="撤销修改" />
+            </Button>
+            <Button
+              className="admin-button admin-button-primary"
+              disabled={!flags.dirty || busy || flags.invalid}
+              onClick={() => void submit()}
+            >
+              <Icon name={busy ? "refresh" : "check"} />
+              <UiText text={busy ? "正在保存" : "保存更改"} />
+            </Button>
+          </div>
+        </div>
+      </div>
+    </SaveContext.Provider>
+  );
+}
+
+/** Resolve only after the domain dialog finishes or cancels. Unmount also releases the page save. */
+export function useGeneralSaveConfirmation(open: () => void) {
+  const waiting = useRef<((ok: boolean) => void) | null>(null);
+  const finish = useCallback((ok: boolean) => {
+    waiting.current?.(ok);
+    waiting.current = null;
+  }, []);
+  useEffect(() => () => finish(false), [finish]);
+  return {
+    request: () =>
+      new Promise<boolean>((resolve) => {
+        finish(false);
+        waiting.current = resolve;
+        open();
+      }),
+    finish,
+  };
+}

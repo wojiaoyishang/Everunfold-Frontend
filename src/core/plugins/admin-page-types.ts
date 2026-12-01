@@ -2,6 +2,9 @@ import type { AdminPageIcon } from "@/core/admin/registry";
 
 /** Pages mount inside the confirmed administration workspace. */
 export interface PluginAdminPage {
+  readonly type?: "general-settings";
+  readonly sections?: import("@/core/contracts/settings").GeneralSection[];
+  readonly settingsComponents?: import("@/core/contracts/settings").GeneralComponent[];
   readonly id: string;
   readonly label: string;
   readonly component: string;

@@ -13,8 +13,7 @@ import {
 } from "../../components/ui/primitives";
 import { PasswordField } from "../../components/ui/password-field";
 import { Select } from "../../components/ui/select";
-import { Icon } from "../../components/icon";
-import { SettingsSection, SettingsToggle } from "./shared";
+import { SettingsSaveBar, SettingsSection, SettingsToggle } from "./shared";
 import { UnsavedAccountChanges } from "../../account/unsaved";
 import { AccountCaptchaSection } from "./account-captcha";
 import styles from "./captcha.module.css";
@@ -58,6 +57,7 @@ export function CaptchaSettingsPanel() {
         draft &&
         saved && (
           <Form
+            data-general-submit
             onSubmit={(event) => {
               event.preventDefault();
               void editor.save();
@@ -207,6 +207,7 @@ export function CaptchaSettingsPanel() {
                 group="验证码"
               >
                 <SettingsToggle
+                  settingId="host.captcha-api-keys.api_key_bypass"
                   label="允许明确授权的 Key 免验证码"
                   hint="仅对授予“阅读免验证码”或“评论免验证码”的 Key 生效。已有 Key 不自动获得授权，登录和文章密码仍独立校验。"
                   value={draft.api_key_bypass ?? true}
@@ -239,35 +240,14 @@ export function CaptchaSettingsPanel() {
                 </div>
               </SettingsSection>
             </fieldset>
-            <div className="admin-settings-savebar">
-              <div>
-                <UiText
-                  text={editor.dirty ? "有尚未保存的修改" : "设置已读取"}
-                />
-                {editor.message && (
-                  <p role="status">
-                    <UiText text={editor.message} />
-                  </p>
-                )}
-              </div>
-              <div className="admin-settings-actions">
-                <Button
-                  className="admin-button"
-                  disabled={editor.busy || !editor.dirty}
-                  onClick={editor.reset}
-                >
-                  <UiText text="撤销修改" />
-                </Button>
-                <Button
-                  type="submit"
-                  className="admin-button admin-button-primary"
-                  disabled={!editable || editor.busy || !editor.dirty}
-                >
-                  <Icon name={editor.busy ? "refresh" : "save"} />
-                  <UiText text={editor.busy ? "正在保存" : "保存更改"} />
-                </Button>
-              </div>
-            </div>
+            <SettingsSaveBar
+              dirty={editor.dirty}
+              busy={editor.busy}
+              invalid={!editable}
+              onSave={editor.save}
+              onReset={editor.reset}
+              status={<UiText text={editor.message || "设置已读取"} />}
+            />
           </Form>
         )
       )}

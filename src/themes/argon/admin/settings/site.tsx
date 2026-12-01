@@ -57,12 +57,14 @@ export function SiteSettingsPage() {
           >
             <div className="admin-settings-two-col">
               <SettingsText
+                settingId="host.settings-profile.name"
                 label="站点名称"
                 value={site.name}
                 maxLength={120}
                 onChange={(name) => update({ name })}
               />
               <SettingsText
+                settingId="host.settings-profile.author"
                 label="作者名称"
                 value={site.author}
                 maxLength={100}
@@ -86,6 +88,7 @@ export function SiteSettingsPage() {
               onChange={(description) => update({ description })}
             />
             <SettingsText
+              settingId="host.settings-profile.author_tagline"
               label="作者格言"
               hint="显示在侧栏作者名称下方；留空时使用站点简介。"
               value={site.author_tagline ?? ""}
@@ -105,6 +108,7 @@ export function SiteSettingsPage() {
               }
             />
             <SettingsText
+              settingId="host.settings-profile.notice_title"
               label="公告标题"
               hint="可留空；未填写标题时，首页直接显示公告内容。"
               value={site.notice_title ?? ""}
@@ -112,6 +116,7 @@ export function SiteSettingsPage() {
               onChange={(notice_title) => update({ notice_title })}
             />
             <SettingsText
+              settingId="host.settings-profile.notice"
               label="公告内容"
               hint="超过一行可展开阅读；清空标题和内容后隐藏公告。"
               value={site.notice ?? ""}
@@ -156,6 +161,7 @@ export function SiteSettingsPage() {
               </div>
             </div>
             <SettingsText
+              settingId="host.settings-footer.copyright"
               label="版权说明"
               value={site.footer?.copyright ?? ""}
               maxLength={300}
@@ -266,6 +272,7 @@ export function SiteSettingsPage() {
             description="这些内容会输出在页面的搜索元信息中。"
           >
             <SettingsText
+              settingId="host.settings-seo.title_template"
               label="页面标题格式"
               hint="%s 表示页面标题，%site% 表示站点名称。"
               value={site.title_template ?? "%s · %site%"}
@@ -299,6 +306,7 @@ export function SiteSettingsPage() {
               </p>
             </div>
             <SettingsToggle
+              settingId="host.settings-seo.allow_indexing"
               label="允许搜索引擎收录"
               hint="关闭后页面输出 noindex。搜索引擎处理需要时间，这不是访问权限控制。"
               value={site.allow_indexing ?? true}
@@ -314,6 +322,7 @@ export function SiteSettingsPage() {
             description="这里是全站匹配总开关；每篇文章、说说和页面可在各自设置中关闭悬浮提示或脚注。"
           >
             <SettingsToggle
+              settingId="host.settings-glossary.auto_match"
               label="启用正文术语识别"
               hint="只处理正文中的普通文字，不处理代码、链接和公式；逐内容显示设置在此开关启用后生效。"
               value={site.glossary?.auto_match ?? true}

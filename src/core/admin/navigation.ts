@@ -1,5 +1,6 @@
 import { builtinAdminModule } from "./builtin-module";
-import { createAdminRegistry } from "./registry";
+import type { GeneralMenu } from "../contracts/settings";
+import { adminPageIcon, createAdminRegistry } from "./registry";
 import { contentAdminModule } from "@/core/content-management/registry";
 import type {
   RegisteredPluginAdminMenuGroup,
@@ -7,7 +8,7 @@ import type {
 } from "@/core/plugins/admin-page-types";
 import { pluginAdminHref } from "@/core/plugins/admin-routes";
 
-/** Explicit trusted imports only. Backend responses must never mutate this catalog. */
+/** Explicit trusted imports only. The immutable host catalog is distinct from node-scoped settings templates. */
 const modules = [builtinAdminModule, contentAdminModule];
 export const adminRegistry = createAdminRegistry(modules);
 export const adminNavigationGroups = adminRegistry.navigation;
@@ -36,10 +37,28 @@ function coreMenuGroup(id?: string) {
 export function createAdminPluginRegistry(
   pages: readonly RegisteredPluginAdminPage[],
   groups: readonly RegisteredPluginAdminMenuGroup[],
+  templates: readonly GeneralMenu[] = [],
 ) {
-  if (!pages.length) return adminRegistry;
+  if (!pages.length && !templates.length) return adminRegistry;
   return createAdminRegistry([
     ...modules,
+    {
+      id: "backend",
+      pages: templates
+        .filter((menu) =>
+          /^backend\.[a-z0-9_-]+(?:\.[a-z0-9_-]+)+$/.test(menu.meta.page_id),
+        )
+        .map((menu) => ({
+          id: menu.meta.page_id,
+          href: `/admin/settings/general/${menu.meta.page_id}`,
+          label: menu.label,
+          type: "general-settings",
+          meta: { ...menu.meta, schema_version: menu.meta.schema_version ?? 1 },
+          icon: adminPageIcon(menu.icon),
+          description: "",
+          menu: { group: "core.settings", order: 85 },
+        })),
+    },
     {
       id: "plugins",
       groups: groups
@@ -71,6 +90,15 @@ export function createAdminPluginRegistry(
         const branch = group ? undefined : hostMenuBranch(menu?.group);
         return {
           id: `plugins.${page.pluginId}.page.${page.id}`,
+          ...(page.type === "general-settings"
+            ? {
+                type: page.type,
+                meta: {
+                  page_id: `plugins.${page.pluginId}.page.${page.id}`,
+                  schema_version: 1 as const,
+                },
+              }
+            : {}),
           href: pluginAdminHref(page.pluginId, page.id),
           label: page.label,
           description: page.description ?? "",

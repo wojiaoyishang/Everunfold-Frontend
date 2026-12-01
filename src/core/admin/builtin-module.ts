@@ -24,6 +24,8 @@ export const builtinAdminModule = {
   pages: [
     {
       id: "core.notifications.policy",
+      type: "general-settings",
+      meta: { page_id: "core.notifications.policy", schema_version: 1 },
       href: "/admin/notifications",
       label: "通知策略",
       description: "按事件选择接收人与通知平台",
@@ -32,6 +34,8 @@ export const builtinAdminModule = {
     },
     {
       id: "core.notifications.templates",
+      type: "general-settings",
+      meta: { page_id: "core.notifications.templates", schema_version: 1 },
       href: "/admin/notifications/templates",
       label: "通知模板",
       description: "按事件、平台和语言维护通知内容",
@@ -40,6 +44,8 @@ export const builtinAdminModule = {
     },
     {
       id: "core.notifications.platforms",
+      type: "general-settings",
+      meta: { page_id: "core.notifications.platforms", schema_version: 1 },
       href: "/admin/notifications/platforms",
       label: "通知平台",
       description: "站内、邮件与插件投递渠道",
@@ -56,6 +62,8 @@ export const builtinAdminModule = {
     },
     {
       id: "core.settings.translations",
+      type: "general-settings",
+      meta: { page_id: "core.settings.translations", schema_version: 1 },
       href: "/admin/translations",
       label: "翻译字符串",
       description: "以内置语言包为基础维护站点自定义翻译",
@@ -88,6 +96,8 @@ export const builtinAdminModule = {
     },
     {
       id: "core.settings.discussion",
+      type: "general-settings",
+      meta: { page_id: "core.settings.discussion", schema_version: 1 },
       href: "/admin/settings/discussion",
       label: "讨论设置",
       description: "全站评论权限与审核规则",
@@ -96,6 +106,8 @@ export const builtinAdminModule = {
     },
     {
       id: "core.settings.plugins",
+      type: "general-settings",
+      meta: { page_id: "core.settings.plugins", schema_version: 1 },
       href: "/admin/settings/plugins",
       label: "插件管理",
       description: "已部署插件与启用设置",
@@ -118,6 +130,8 @@ export const builtinAdminModule = {
     },
     {
       id: "core.access",
+      type: "general-settings",
+      meta: { page_id: "core.access", schema_version: 1 },
       href: "/admin/access",
       label: "访问与安全",
       description: "登录验证与认证邮件",
@@ -127,6 +141,8 @@ export const builtinAdminModule = {
     },
     {
       id: "core.settings.real-ip",
+      type: "general-settings",
+      meta: { page_id: "core.settings.real-ip", schema_version: 1 },
       href: "/admin/settings/real-ip",
       label: "真实 IP 来源配置",
       description: "可信代理、来源规则与请求诊断",
@@ -135,6 +151,8 @@ export const builtinAdminModule = {
     },
     {
       id: "core.settings.media-mirror",
+      type: "general-settings",
+      meta: { page_id: "core.settings.media-mirror", schema_version: 1 },
       href: "/admin/settings/media-mirror",
       matchesChild: (path: string) =>
         path === "/admin/settings/media-mirror-sender",
@@ -145,6 +163,8 @@ export const builtinAdminModule = {
     },
     {
       id: "core.settings.api-keys",
+      type: "general-settings",
+      meta: { page_id: "core.settings.api-keys", schema_version: 1 },
       href: "/admin/settings/api-keys",
       label: "应用程序接入",
       description: "应用签名、权限目录与回调投递",
@@ -177,6 +197,8 @@ export const builtinAdminModule = {
     },
     {
       id: "core.settings.site",
+      type: "general-settings",
+      meta: { page_id: "core.settings.site", schema_version: 1 },
       href: "/admin/settings",
       label: "站点设置",
       description: "站点资料、语言与搜索展示",
@@ -185,6 +207,8 @@ export const builtinAdminModule = {
     },
     {
       id: "core.settings.theme",
+      type: "general-settings",
+      meta: { page_id: "core.settings.theme", schema_version: 1 },
       href: "/admin/settings/theme",
       label: "主题设置",
       description: "阅读界面的默认外观",
@@ -193,6 +217,8 @@ export const builtinAdminModule = {
     },
     {
       id: "core.settings.navigation",
+      type: "general-settings",
+      meta: { page_id: "core.settings.navigation", schema_version: 1 },
       href: "/admin/settings/navigation",
       label: "导航菜单",
       description: "当前主题的站点导航、图标和多语言名称",
@@ -201,6 +227,8 @@ export const builtinAdminModule = {
     },
     {
       id: "core.settings.system",
+      type: "general-settings",
+      meta: { page_id: "core.settings.system", schema_version: 1 },
       href: "/admin/settings/system",
       label: "系统设置",
       description: "验证码提供方与应用规则",
@@ -209,6 +237,8 @@ export const builtinAdminModule = {
     },
     {
       id: "core.settings.nodes",
+      type: "general-settings",
+      meta: { page_id: "core.settings.nodes", schema_version: 1 },
       href: "/admin/settings/nodes",
       label: "节点状态与维护",
       description: "节点缓存、部署、站点健康与数据导入导出",

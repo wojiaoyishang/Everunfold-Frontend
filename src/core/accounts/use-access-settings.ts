@@ -34,7 +34,7 @@ export function useAccessSettings() {
 
   function save(patch: Omit<AccessSettingsInput, "expected_revision">) {
     if (!draft) return;
-    void action.run(async (signal) => {
+    return action.run(async (signal) => {
       const { data } = await saveAccessSettings(
         baseUrl,
         { expected_revision: draft.revision, ...patch },

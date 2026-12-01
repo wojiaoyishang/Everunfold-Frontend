@@ -54,6 +54,9 @@ export function createPluginRegistry(
   const adminFormFieldHooks: RegisteredAdminFormFieldHook[] = [];
   const adminPages: RegisteredPluginAdminPage[] = [];
   const workspaceCards: RegisteredWorkspaceCard[] = [];
+  const settingsContributions: import("@/core/admin/general-settings/catalog").GeneralSettingsContribution[] =
+    [];
+  const settingControls = new Map<string, string>();
   const adminMenuGroups: RegisteredPluginAdminMenuGroup[] = [];
   const resourceUrlHooks: ResourceUrlHook[] = [];
   for (const plugin of plugins) {
@@ -167,6 +170,40 @@ export function createPluginRegistry(
               )
                 throw new Error(`Invalid resource URL hook: ${plugin.id}`);
               resourceUrlHook = rewrite;
+            },
+          }),
+          generalSettings: Object.freeze({
+            extend(
+              callback: import("@/core/admin/general-settings/catalog").GeneralSettingsContribution,
+            ) {
+              if (
+                !collecting ||
+                plugin.surface !== "admin" ||
+                typeof callback !== "function"
+              )
+                throw new Error(
+                  `Invalid general settings contribution: ${plugin.id}`,
+                );
+              settingsContributions.push(callback);
+            },
+            registerControl(name: string, kind: string) {
+              if (
+                !collecting ||
+                plugin.surface !== "admin" ||
+                components.get(name) !== plugin.id ||
+                !name.startsWith(plugin.id + ".") ||
+                settingControls.has(name) ||
+                ![
+                  "string",
+                  "boolean",
+                  "integer",
+                  "panel",
+                  "status",
+                  "action",
+                ].includes(kind)
+              )
+                throw new Error(`Invalid general settings control: ${name}`);
+              settingControls.set(name, kind);
             },
           }),
           adminPages: Object.freeze({
@@ -386,6 +423,8 @@ export function createPluginRegistry(
       adminFormFieldHooks.sort(compareAdminFormFieldHooks),
     ),
     adminPages: Object.freeze(adminPages),
+    settingsContributions: Object.freeze(settingsContributions),
+    settingControls: Object.freeze(Object.fromEntries(settingControls)),
     workspaceCards: Object.freeze(workspaceCards),
     adminMenuGroups: Object.freeze(adminMenuGroups),
     shortcodes,

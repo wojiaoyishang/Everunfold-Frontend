@@ -1,4 +1,12 @@
 "use client";
+import {
+  GeneralLabel,
+  GeneralNativeSection,
+} from "@/core/admin/general-settings/page";
+import {
+  useGeneralSaveSource,
+  useGeneralSaveConfirmation,
+} from "@/core/admin/general-settings/save";
 import { useNodeSwitchGuard } from "@/core/admin/node-switch-guard";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import type { CdnSettings, CdnState } from "@/core/contracts/settings";
@@ -86,6 +94,7 @@ export function CdnSettingsPage() {
 }
 
 function Origins<Key extends string>({
+  section,
   title,
   fields,
   value,
@@ -94,6 +103,7 @@ function Origins<Key extends string>({
   saving,
   children,
 }: {
+  section: string;
   title: string;
   fields: readonly (readonly [Key, string])[];
   value?: Partial<Record<Key, string>>;
@@ -104,38 +114,40 @@ function Origins<Key extends string>({
 }) {
   const id = useId();
   return (
-    <section className="admin-settings-section" aria-labelledby={id}>
-      <div className="admin-settings-section-heading">
-        <h2 id={id}>
-          <UiText text={title} />
-        </h2>
-      </div>
-      <div className="admin-settings-fields">
-        <div
-          className={fields.length > 1 ? "admin-settings-two-col" : undefined}
-        >
-          {fields.map(([key, label]) => (
-            <div className="admin-settings-field" key={key}>
-              <label htmlFor={`${id}-${key}`}>
-                <UiText text={label} />
-              </label>
-              <TextField
-                id={`${id}-${key}`}
-                type="url"
-                maxLength={512}
-                spellCheck={false}
-                autoComplete="off"
-                placeholder={placeholder}
-                disabled={saving}
-                value={value?.[key] ?? ""}
-                onChange={(event) => onChange(key, event.target.value)}
-              />
-            </div>
-          ))}
+    <GeneralNativeSection section={section}>
+      <section className="admin-settings-section" aria-labelledby={id}>
+        <div className="admin-settings-section-heading">
+          <h2 id={id}>
+            <GeneralLabel section={section} text={title} />
+          </h2>
         </div>
-        {children}
-      </div>
-    </section>
+        <div className="admin-settings-fields">
+          <div
+            className={fields.length > 1 ? "admin-settings-two-col" : undefined}
+          >
+            {fields.map(([key, label]) => (
+              <div className="admin-settings-field" key={key}>
+                <label htmlFor={`${id}-${key}`}>
+                  <UiText text={label} />
+                </label>
+                <TextField
+                  id={`${id}-${key}`}
+                  type="url"
+                  maxLength={512}
+                  spellCheck={false}
+                  autoComplete="off"
+                  placeholder={placeholder}
+                  disabled={saving}
+                  value={value?.[key] ?? ""}
+                  onChange={(event) => onChange(key, event.target.value)}
+                />
+              </div>
+            ))}
+          </div>
+          {children}
+        </div>
+      </section>
+    </GeneralNativeSection>
   );
 }
 
@@ -194,8 +206,16 @@ function Editor({ initial }: { initial: CdnState }) {
     }
   }
 
+  const confirmation = useGeneralSaveConfirmation(() => setConfirm(true));
+  const hosted = useGeneralSaveSource({
+    dirty,
+    busy: saving,
+    reset: () => setDraft(saved.settings ?? {}),
+    save: () => (addsJavascript ? confirmation.request() : save()),
+  });
   return (
     <Form
+      data-general-submit
       className="admin-settings-page admin-settings-form admin-density-controls"
       onSubmit={(event) => {
         event.preventDefault();
@@ -204,29 +224,32 @@ function Editor({ initial }: { initial: CdnState }) {
         else void save();
       }}
     >
-      <section className="admin-settings-section" aria-labelledby={enabledId}>
-        <div className="admin-settings-fields">
-          <div className="admin-settings-toggle">
-            <div>
-              <label id={enabledId} htmlFor={`${enabledId}-switch`}>
-                <UiText text="启用 CDN 分发" />
-              </label>
-              <small id={`${enabledId}-hint`}>
-                <UiText text="留空的资源类型继续使用原站。" />
-              </small>
+      <GeneralNativeSection section="cdn-switch">
+        <section className="admin-settings-section" aria-labelledby={enabledId}>
+          <div className="admin-settings-fields">
+            <div className="admin-settings-toggle">
+              <div>
+                <label id={enabledId} htmlFor={`${enabledId}-switch`}>
+                  <GeneralLabel section="cdn-switch" text="启用 CDN 分发" />
+                </label>
+                <small id={`${enabledId}-hint`}>
+                  <UiText text="留空的资源类型继续使用原站。" />
+                </small>
+              </div>
+              <Switch
+                id={`${enabledId}-switch`}
+                aria-labelledby={enabledId}
+                aria-describedby={`${enabledId}-hint`}
+                checked={draft.enabled ?? false}
+                disabled={saving}
+                onCheckedChange={(enabled) => setDraft({ ...draft, enabled })}
+              />
             </div>
-            <Switch
-              id={`${enabledId}-switch`}
-              aria-labelledby={enabledId}
-              aria-describedby={`${enabledId}-hint`}
-              checked={draft.enabled ?? false}
-              disabled={saving}
-              onCheckedChange={(enabled) => setDraft({ ...draft, enabled })}
-            />
           </div>
-        </div>
-      </section>
+        </section>
+      </GeneralNativeSection>
       <Origins
+        section="cdn-media"
         title="媒体库资源"
         fields={media}
         value={draft.media}
@@ -237,6 +260,7 @@ function Editor({ initial }: { initial: CdnState }) {
         }
       />
       <Origins
+        section="cdn-frontend"
         title="前端静态文件"
         fields={frontend}
         value={draft.frontend}
@@ -245,6 +269,7 @@ function Editor({ initial }: { initial: CdnState }) {
         onChange={changeFrontend}
       />
       <Origins
+        section="cdn-theme"
         title="主题 CDN"
         fields={themeCdnFields}
         value={draft.frontend}
@@ -270,7 +295,9 @@ function Editor({ initial }: { initial: CdnState }) {
           {error}
         </p>
       ) : null}
-      <div className="admin-settings-savebar">
+      <div
+        className={hosted ? "admin-settings-actions" : "admin-settings-savebar"}
+      >
         <TextLink
           className="admin-text-action"
           href="/_cdn/local"
@@ -280,16 +307,18 @@ function Editor({ initial }: { initial: CdnState }) {
           <Icon name="external" />
           <UiText text="用原站资源打开后台" />
         </TextLink>
-        <div className="admin-settings-actions">
-          <Button
-            className="admin-button admin-button-primary"
-            type="submit"
-            disabled={!dirty || saving}
-          >
-            <Icon name={saving ? "refresh" : "check"} />
-            <UiText text={saving ? "正在保存…" : "保存设置"} />
-          </Button>
-        </div>
+        {!hosted && (
+          <div className="admin-settings-actions">
+            <Button
+              className="admin-button admin-button-primary"
+              type="submit"
+              disabled={!dirty || saving}
+            >
+              <Icon name={saving ? "refresh" : "check"} />
+              <UiText text={saving ? "正在保存…" : "保存设置"} />
+            </Button>
+          </div>
+        )}
       </div>
       <ConfirmDialog
         open={confirm}
@@ -300,8 +329,12 @@ function Editor({ initial }: { initial: CdnState }) {
         error={error}
         busy={saving}
         onConfirm={save}
-        onConfirmed={() => setConfirm(false)}
+        onConfirmed={() => {
+          setConfirm(false);
+          confirmation.finish(true);
+        }}
         onCancel={() => {
+          confirmation.finish(false);
           setError("");
           setConfirm(false);
         }}

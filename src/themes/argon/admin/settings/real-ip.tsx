@@ -179,7 +179,7 @@ export function RequestIPPage({ nodeId }: { nodeId: string }) {
 
   function submit() {
     if (!policy || !draft || !dirty) return;
-    void save.run(async (signal) => {
+    return save.run(async (signal) => {
       const { data } = await saveRequestIPPolicy(
         baseUrl,
         {
@@ -255,6 +255,7 @@ export function RequestIPPage({ nodeId }: { nodeId: string }) {
       ) : (
         <>
           <Form
+            data-general-submit
             id={form}
             onSubmit={(event) => {
               event.preventDefault();
@@ -306,6 +307,7 @@ export function RequestIPPage({ nodeId }: { nodeId: string }) {
                   </small>
                 </div>
                 <SettingsText
+                  settingId="host.ip-source.proxies"
                   multiline
                   maxLength={4096}
                   label="可信代理 IP/CIDR"
@@ -356,6 +358,8 @@ export function RequestIPPage({ nodeId }: { nodeId: string }) {
             </div>
           </SettingsSection>
           <SettingsSaveBar
+            onSave={submit}
+            invalid={!isAdmin}
             dirty={dirty}
             busy={save.busy}
             status={<UiText text={save.message || "已保存"} />}

@@ -90,3 +90,13 @@ export type {
   PageInjection,
   PageInjectionState,
 } from "@/core/contracts/settings";
+
+export type {
+  GeneralComponent,
+  GeneralMenu,
+  GeneralMeta,
+  GeneralPage,
+  GeneralPatch,
+  GeneralSection,
+} from "@/core/contracts/settings";
+export type { GeneralSettingsContribution } from "@/core/admin/general-settings/catalog";

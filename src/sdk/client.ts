@@ -78,5 +78,15 @@ export {
   savePageInjectionSettings,
 } from "@/core/contracts/settings";
 
+export {
+  useGeneralSaveSource,
+  useGeneralSaveConfirmation,
+} from "@/core/admin/general-settings/save";
+export {
+  useGeneralSettingsCatalog,
+  GeneralOutlet,
+  GeneralNativeSection,
+  GeneralLabel,
+} from "@/core/admin/general-settings/page";
 export { usePluginSettings } from "@/core/plugins/runtime/context";
 export { CdnSettingsPage, SenderSettings } from "./site-settings";

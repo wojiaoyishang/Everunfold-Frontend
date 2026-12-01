@@ -4,6 +4,8 @@
 
 ## 插件运行与编写
 
+- [x] **内置与插件通用设置使用同一页面接口。** 支持按菜单元数据枚举和编辑组件、后端模板路由和统一保存，前端可独立提供自定义控件。媒体同步为跨端实例。[接口与示例](../development/general-settings.md) · [回归](../../tests/general-settings.test.ts)。
+
 - [x] **媒体同步免单独配置。** [宿主配对入口](../../src/server/settings/receiver.ts)统一鉴权；后台支持启停所选节点和手动同步，自动报告状态。[浏览器验收](../../tools/verify-media-sync.mjs)覆盖桌面和窄屏的完整操作流程。
 - [x] **媒体同步接收设置、操作吐司与远程后台等待文本。** [ADR 0198](../decisions/0198-media-sync-receiver-settings.md)区分全站发送参数、节点接收目录和公开资源路径；[交接状态](STATUS.md)记录接收器和远程后台的隔离实测。
 - [x] **跨版本媒体状态与插件应用等待。** [ADR 0199](../decisions/0199-media-sync-and-plugin-application.md)保留旧后端的基本操作；单个和批量插件启用以顶部吐司显示等待和结果，并按目标节点回执更新清单，不遮挡插件列表。[交接状态](STATUS.md)记录浏览器回归。

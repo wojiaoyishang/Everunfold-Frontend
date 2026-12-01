@@ -1,6 +1,7 @@
 /** Node CLI/tests use the same metadata discovery as Turbopack, without writing source files. */
 import { register, createRequire } from "node:module";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { nodeCatalogSource } from "./node-catalog.mjs";
 register(new URL("./node-loader.mjs", import.meta.url));
 const require = createRequire(import.meta.url);
@@ -19,7 +20,7 @@ require.extensions[".ts"] = (module, filename) => {
 };
 
 // Test/CLI execution consumes the same independent packages as production.
-const root = path.resolve(new URL("../../", import.meta.url).pathname);
+const root = fileURLToPath(new URL("../../", import.meta.url));
 const {
   readInstalledPlugins,
 } = require("../../src/server/plugins/packages.ts");

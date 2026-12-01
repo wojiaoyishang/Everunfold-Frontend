@@ -64,6 +64,15 @@ export interface FrontendPlugin {
     builder: { register: (definition: BuilderComponentDefinition) => void };
     formFields: { register: (hook: AdminFormFieldHook) => void };
     workspaceCards: { register: (card: WorkspaceCardDefinition) => void };
+    generalSettings: {
+      extend: (
+        callback: import("@/core/admin/general-settings/catalog").GeneralSettingsContribution,
+      ) => void;
+      registerControl: (
+        name: string,
+        kind: "string" | "boolean" | "integer" | "panel" | "status" | "action",
+      ) => void;
+    };
     resources?: { register: (rewrite: ResourceUrlHook) => void };
     adminPages: {
       register: (page: PluginAdminPage) => void;

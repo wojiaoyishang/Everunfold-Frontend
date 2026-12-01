@@ -1,5 +1,6 @@
 "use client";
 
+import { useGeneralSettingsCatalog } from "@/core/admin/general-settings/page";
 import { useId, useMemo, useState } from "react";
 import { UiText, useT } from "@/core/i18n/provider";
 import {
@@ -70,9 +71,15 @@ export function AdminNavigation({
   const t = useT();
   const user = useAdminAccount();
   const id = useId();
+  const catalog = useGeneralSettingsCatalog();
   const registry = useMemo(
-    () => createAdminPluginRegistry(adminPages, adminMenuGroups),
-    [adminPages, adminMenuGroups],
+    () =>
+      createAdminPluginRegistry(
+        adminPages,
+        adminMenuGroups,
+        catalog?.pages.map((p) => p.menu),
+      ),
+    [adminPages, adminMenuGroups, catalog],
   );
   const current = registry.resolve(pathname);
   const groups = registry.navigation
@@ -80,6 +87,7 @@ export function AdminNavigation({
       ...group,
       entries: adminMenuEntries(group, (item) => {
         if (!deliveryMenuVisible(item.href)) return false;
+        if (item.id.startsWith("backend.")) return true; // The paired catalog has already applied the session permission.
         const route = pluginAdminRoute(item.href);
         if (route)
           return adminPages.some(

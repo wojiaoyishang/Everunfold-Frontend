@@ -1,4 +1,10 @@
 "use client";
+import {
+  GeneralDirectoryProvider,
+  GeneralPageHost,
+  useGeneralSettingsCatalog,
+} from "@/core/admin/general-settings/page";
+import { useManagedNode } from "@/core/admin/managed-node";
 import { UiText } from "@/core/i18n/provider";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -6,6 +12,7 @@ import { usePathname } from "next/navigation";
 import type { AuthUser } from "@/core/contracts/auth";
 import type { AdminSiteBrand } from "@/core/admin/site-brand";
 import type { AdminPreferences } from "@/core/admin/preferences";
+import { backendSettingsId } from "@/core/admin/registry";
 import { adminDestination } from "@/core/admin/navigation";
 import { isLivePreviewPath } from "@/core/preview/routes";
 import { previewPeer } from "@/core/preview/bridge";
@@ -30,7 +37,7 @@ import { NotificationCenter } from "../notifications/center";
 import { pluginAdminRoute } from "@/core/plugins/admin-routes";
 import { useAdminPluginRuntime } from "@/core/plugins/runtime/context";
 
-export function AdminShell({
+function AdminShellContent({
   user,
   siteBrand,
   parentOrigin,
@@ -49,6 +56,7 @@ export function AdminShell({
   onSignOut: () => Promise<void>;
   children: ReactNode;
 }) {
+  const selectedNode = useManagedNode()?.selected;
   const pathname = usePathname();
   const sidebar = useRef<HTMLElement>(null);
   useSidebarScrollPosition(sidebar, adminSidebarScrollKey(user.id, pathname));
@@ -77,15 +85,20 @@ export function AdminShell({
     adminPages.find(
       (page) => page.pluginId === route.pluginId && page.id === route.pageId,
     );
+  const backendMenu = useGeneralSettingsCatalog()?.pages.find(
+    (p) => p.menu.meta.page_id === backendSettingsId(pathname),
+  )?.menu;
   const name = user.display_name || user.username;
   const capability = adminRoutePermission(pathname);
-  const allowed = route
-    ? !pluginPage || can(user, pluginPage.permission, null)
-    : (!capability || can(user, capability)) &&
-      (!/\/(?:new|edit)$/.test(pathname) ||
-        can(user, "content:write") ||
-        pathname.startsWith("/admin/users") ||
-        (pathname.startsWith("/admin/pages") && can(user, "pages:write")));
+  const allowed = backendSettingsId(pathname)
+    ? !backendMenu || can(user, backendMenu.permission, null)
+    : route
+      ? !pluginPage || can(user, pluginPage.permission, null)
+      : (!capability || can(user, capability)) &&
+        (!/\/(?:new|edit)$/.test(pathname) ||
+          can(user, "content:write") ||
+          pathname.startsWith("/admin/users") ||
+          (pathname.startsWith("/admin/pages") && can(user, "pages:write")));
   // Keep the confirmed account/request boundary, while the preview owns the public theme shell.
   if (
     allowed &&
@@ -98,6 +111,15 @@ export function AdminShell({
   const accountInEntry =
     parentOrigin &&
     /^\/admin\/(?:users|access|settings\/api-keys)(?:\/|$)/.test(pathname);
+  const generalId =
+    backendSettingsId(pathname) ??
+    (pluginPage?.type === "general-settings" && pluginPage.menu !== false
+      ? `plugins.${pluginPage.pluginId}.page.${pluginPage.id}`
+      : (destination?.href === pathname ||
+            pathname === "/admin/access/captcha") &&
+          destination?.type === "general-settings"
+        ? destination.meta?.page_id
+        : undefined);
   const content = accountInEntry ? (
     <section className="admin-panel">
       <h1>
@@ -118,6 +140,13 @@ export function AdminShell({
     </section>
   ) : loading ? (
     <AdminRouteState />
+  ) : generalId ? (
+    <GeneralPageHost
+      key={`${user.id}:${selectedNode}:${generalId}`}
+      pageId={generalId}
+    >
+      {children}
+    </GeneralPageHost>
   ) : (
     children
   );
@@ -186,7 +215,12 @@ export function AdminShell({
               <Icon name="chevron" />
               <span className="admin-breadcrumb-current" key={pathname}>
                 <UiText
-                  text={pluginPage?.label ?? destination?.label ?? "后台"}
+                  text={
+                    backendMenu?.label ??
+                    pluginPage?.label ??
+                    destination?.label ??
+                    "后台"
+                  }
                 />
               </span>
             </div>
@@ -266,5 +300,14 @@ export function AdminShell({
         </div>
       </div>
     </AdminLanguageCatalog>
+  );
+}
+
+export function AdminShell(props: Parameters<typeof AdminShellContent>[0]) {
+  const node = useManagedNode()?.selected;
+  return (
+    <GeneralDirectoryProvider key={`${props.user.id}:${node ?? ""}`}>
+      <AdminShellContent {...props} />
+    </GeneralDirectoryProvider>
   );
 }

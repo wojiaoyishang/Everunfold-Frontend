@@ -50,6 +50,7 @@ export function HeaderBrandSettings({
         />
       </div>
       <SettingsText
+        settingId="host.settings-brand-images.header_brand_text"
         label="顶栏文字"
         value={theme.header_brand_text ?? ""}
         maxLength={160}

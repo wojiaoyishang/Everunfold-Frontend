@@ -184,18 +184,21 @@ export default function ArgonThemeSettings({ taxonomies }: ThemeSettingsProps) {
         description="设置页面上方的标题、副标题和入场动效。"
       >
         <SettingsText
+          settingId="host.settings-hero.hero_title"
           label="横幅标题"
           value={theme.hero_title}
           maxLength={160}
           onChange={(hero_title) => update({ hero_title })}
         />
         <SettingsText
+          settingId="host.settings-hero.hero_subtitle"
           label="横幅副标题"
           value={theme.hero_subtitle}
           maxLength={300}
           onChange={(hero_subtitle) => update({ hero_subtitle })}
         />
         <SettingsToggle
+          settingId="host.settings-hero.hero_show_subtitle"
           label="显示横幅副标题"
           value={theme.hero_show_subtitle}
           onChange={(hero_show_subtitle) => update({ hero_show_subtitle })}
@@ -332,6 +335,7 @@ export default function ArgonThemeSettings({ taxonomies }: ThemeSettingsProps) {
           }
         />
         <SettingsToggle
+          settingId="host.settings-background.background_play"
           label="默认播放动态背景"
           hint="离开标签页时自动暂停。访客可以在阅读设置中单独关闭。"
           value={theme.background_play}

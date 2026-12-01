@@ -16,6 +16,8 @@ export default definePlugin({
     components.register("core.cdn.settings");
     adminPages.register({
       id: "settings",
+      type: "general-settings",
+      icon: "distribution",
       label: "CDN 分发",
       component: "core.cdn.settings",
       permission: "settings:cdn",

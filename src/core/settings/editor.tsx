@@ -65,6 +65,11 @@ function useEditor() {
     previous: PublicSettings;
     changedIds: string[];
   } | null>(null);
+  const completion = useRef<((ok: boolean) => void) | null>(null);
+  const finish = (ok: boolean) => {
+    completion.current?.(ok);
+    completion.current = null;
+  };
   const inFlight = useRef(false);
   const pluginChangeTrigger = useRef<HTMLElement | null>(null);
   const [loading, setLoading] = useState(true);
@@ -74,6 +79,7 @@ function useEditor() {
     mounted.current = true;
     return () => {
       mounted.current = false;
+      finish(false);
     };
   }, []);
   const acceptSettings = useCallback(
@@ -205,7 +211,7 @@ function useEditor() {
     });
   }
   async function save() {
-    if (!saved || !draft || inFlight.current || pluginImpact) return;
+    if (!saved || !draft || inFlight.current || pluginImpact) return false;
     if (!pluginChangeTrigger.current?.isConnected)
       pluginChangeTrigger.current =
         document.activeElement instanceof HTMLElement
@@ -232,7 +238,7 @@ function useEditor() {
           );
           plugins.push(...report.data.plugins.filter(pluginNeedsConfirmation));
         }
-        if (!mounted.current) return;
+        if (!mounted.current) return false;
         setCheckingPlugins(false);
         if (plugins.length) {
           setPluginImpact({
@@ -241,10 +247,12 @@ function useEditor() {
             previous: saved.value,
             changedIds: ids,
           });
-          return;
+          return new Promise<boolean>((resolve) => {
+            completion.current = resolve;
+          });
         }
       }
-      await persist(input);
+      return await persist(input);
     } catch (error) {
       if (mounted.current)
         setError(
@@ -253,6 +261,7 @@ function useEditor() {
             ? settingsFailure(error)
             : "无法检查插件使用情况，设置尚未保存。请稍后重试。",
         );
+      return false;
     } finally {
       inFlight.current = false;
       if (mounted.current) {
@@ -285,6 +294,7 @@ function useEditor() {
         : current,
     );
     setPluginImpact(null);
+    finish(false);
   }
   return {
     saved,
@@ -298,7 +308,10 @@ function useEditor() {
     pluginChangeTrigger,
     confirmPluginChange,
     cancelPluginChange,
-    dismissPluginImpact: () => setPluginImpact(null),
+    dismissPluginImpact: () => {
+      setPluginImpact(null);
+      finish(true);
+    },
     loading,
     dirty,
     save,

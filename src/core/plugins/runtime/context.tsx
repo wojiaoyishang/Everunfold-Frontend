@@ -25,6 +25,7 @@ export const AdminPluginRuntimeContext = createContext<{
   components: RuntimeComponents;
   loading: boolean;
   fieldHooks: readonly RegisteredAdminFormFieldHook[];
+  settingControls: Readonly<Record<string, string>>;
   workspaceCards: readonly RegisteredWorkspaceCard[];
   adminPages: readonly RegisteredPluginAdminPage[];
   adminMenuGroups: readonly RegisteredPluginAdminMenuGroup[];
@@ -34,6 +35,7 @@ export const AdminPluginRuntimeContext = createContext<{
   loading: false,
   backendPlugins: null,
   fieldHooks: [],
+  settingControls: {},
   workspaceCards: [],
   adminPages: [],
   adminMenuGroups: [],

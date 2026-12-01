@@ -79,7 +79,12 @@ export function BooleanControl({
     </div>
   );
 }
-export function SelectControl({ field, value, onChange }: FormFieldProps) {
+export function SelectControl({
+  field,
+  value,
+  onChange,
+  disabled,
+}: FormFieldProps) {
   const t = useT();
   const choices = (
     Array.isArray(field.props?.choices) ? field.props.choices : []
@@ -98,6 +103,7 @@ export function SelectControl({ field, value, onChange }: FormFieldProps) {
         name={field.key}
         value={text(value)}
         options={choices}
+        disabled={disabled}
         onValueChange={onChange}
       />
     </div>

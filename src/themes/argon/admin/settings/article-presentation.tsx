@@ -47,11 +47,13 @@ export function ArticlePresentationSettings({
   return (
     <>
       <SettingsToggle
+        settingId="host.settings-article.show_updated"
         label="显示更新时间"
         value={value.show_updated}
         onChange={(show_updated) => onChange({ show_updated })}
       />
       <SettingsToggle
+        settingId="host.settings-article.show_toc"
         label="显示文章目录"
         value={value.show_toc}
         onChange={(show_toc) => onChange({ show_toc })}
@@ -155,6 +157,7 @@ export function ArticlePresentationSettings({
         </div>
       </div>
       <SettingsText
+        settingId="host.settings-article.afterword"
         label="文章文末附加内容"
         value={value.afterword}
         multiline

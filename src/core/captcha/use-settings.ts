@@ -84,6 +84,7 @@ export function useCaptchaSettings() {
         setDraft(draftFromState(result.data));
         setMessage("验证码设置已保存。阅读规则将在节点同步后更新。");
       }
+      return !controller.signal.aborted;
     } catch (reason) {
       if (!controller.signal.aborted)
         setError(
@@ -93,6 +94,7 @@ export function useCaptchaSettings() {
               ? "请检查验证码配置和请求频率。当前输入已保留。"
               : "保存结果尚未确认，当前输入已保留，请重新检查服务器设置。",
         );
+      return false;
     } finally {
       if (!controller.signal.aborted) setBusy(false);
     }

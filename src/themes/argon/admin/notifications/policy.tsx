@@ -1,4 +1,7 @@
 "use client";
+import { GeneralNativeSection } from "@/core/admin/general-settings/page";
+import { useGeneralSaveSource } from "@/core/admin/general-settings/save";
+
 import { AdminLoadingState } from "@/themes/argon/admin/components/loading-state";
 
 import { useMemo, useState } from "react";
@@ -407,15 +410,13 @@ export function NotificationPolicyPage() {
     setLocalDrafts(routes);
     editor.clearMessage();
   };
+  const invalid = drafts.some(
+    (route) =>
+      !route.event_type || !route.recipient_value.trim() || !route.platform_id,
+  );
   const save = async () => {
-    if (!editable) return;
-    const invalid = drafts.some(
-      (route) =>
-        !route.event_type ||
-        !route.recipient_value.trim() ||
-        !route.platform_id,
-    );
-    if (invalid) return;
+    if (!editable) return false;
+    if (invalid) return false;
     const saved = await editor.saveRoutes(
       drafts.map((route) => ({
         event_type: route.event_type,
@@ -428,7 +429,18 @@ export function NotificationPolicyPage() {
       })),
     );
     if (saved) setLocalDrafts(null);
+    return saved;
   };
+  const hosted = useGeneralSaveSource({
+    dirty,
+    busy: editor.busy,
+    invalid: !editable || invalid,
+    save,
+    reset: () => {
+      setLocalDrafts(null);
+      editor.clearMessage();
+    },
+  });
   return (
     <SettingsLayout>
       <UnsavedAccountChanges dirty={dirty} busy={editor.busy} />
@@ -469,62 +481,68 @@ export function NotificationPolicyPage() {
               <UiText text={editor.message} />
             </div>
           )}
-          <div className={styles.eventGrid}>
-            {editor.state.events.map((event) => (
-              <EventRoutes
-                key={event.id}
-                event={event}
-                routes={drafts.filter((route) => route.event_type === event.id)}
-                platforms={platformOptions}
-                permissionOptions={permissionOptions}
-                mailProfiles={mailProfiles}
-                editable={
-                  editable &&
-                  !editor.busy &&
-                  (eventGroup(event) !== "账号安全" || manageAccess)
-                }
-                onChange={(eventRoutes) => {
-                  const others = drafts.filter(
-                    (route) => route.event_type !== event.id,
-                  );
-                  change([...others, ...eventRoutes]);
-                }}
-              />
-            ))}
-          </div>
-          <div className={styles.savebar}>
-            <span>
-              {dirty ? (
-                <UiText text="有尚未保存的策略修改" />
-              ) : (
-                <UiText
-                  text="已读取版本 {revision}"
-                  values={{ revision: editor.state.revision }}
+          <GeneralNativeSection section="notifications-policy-rules">
+            <div className={styles.eventGrid}>
+              {editor.state.events.map((event) => (
+                <EventRoutes
+                  key={event.id}
+                  event={event}
+                  routes={drafts.filter(
+                    (route) => route.event_type === event.id,
+                  )}
+                  platforms={platformOptions}
+                  permissionOptions={permissionOptions}
+                  mailProfiles={mailProfiles}
+                  editable={
+                    editable &&
+                    !editor.busy &&
+                    (eventGroup(event) !== "账号安全" || manageAccess)
+                  }
+                  onChange={(eventRoutes) => {
+                    const others = drafts.filter(
+                      (route) => route.event_type !== event.id,
+                    );
+                    change([...others, ...eventRoutes]);
+                  }}
                 />
-              )}
-            </span>
-            <div className={styles.sectionActions}>
-              <Button
-                className="admin-button"
-                disabled={!dirty || editor.busy}
-                onClick={() => {
-                  setLocalDrafts(null);
-                  editor.clearMessage();
-                }}
-              >
-                <Icon name="undo" />
-                <UiText text="撤销修改" />
-              </Button>
-              <Button
-                className="admin-button admin-button-primary"
-                disabled={!editable || !dirty || editor.busy}
-                onClick={() => void save()}
-              >
-                <Icon name={editor.busy ? "refresh" : "save"} />
-                <UiText text={editor.busy ? "正在保存" : "保存策略"} />
-              </Button>
+              ))}
             </div>
-          </div>
+          </GeneralNativeSection>
+          {!hosted && (
+            <div className={styles.savebar}>
+              <span>
+                {dirty ? (
+                  <UiText text="有尚未保存的策略修改" />
+                ) : (
+                  <UiText
+                    text="已读取版本 {revision}"
+                    values={{ revision: editor.state.revision }}
+                  />
+                )}
+              </span>
+              <div className={styles.sectionActions}>
+                <Button
+                  className="admin-button"
+                  disabled={!dirty || editor.busy}
+                  onClick={() => {
+                    setLocalDrafts(null);
+                    editor.clearMessage();
+                  }}
+                >
+                  <Icon name="undo" />
+                  <UiText text="撤销修改" />
+                </Button>
+                <Button
+                  className="admin-button admin-button-primary"
+                  disabled={!editable || !dirty || editor.busy}
+                  onClick={() => void save()}
+                >
+                  <Icon name={editor.busy ? "refresh" : "save"} />
+                  <UiText text={editor.busy ? "正在保存" : "保存策略"} />
+                </Button>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </SettingsLayout>

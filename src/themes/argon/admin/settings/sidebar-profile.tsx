@@ -111,6 +111,7 @@ export function SidebarProfileSettings({
   return (
     <>
       <SettingsText
+        settingId="host.settings-sidebar-profile.display_name"
         label="博主显示名称"
         value={value.display_name ?? ""}
         placeholder={author}
@@ -118,11 +119,13 @@ export function SidebarProfileSettings({
         onChange={(display_name) => update({ display_name })}
       />
       <SettingsToggle
+        settingId="host.settings-sidebar-profile.show_tagline"
         label="在博主卡片显示格言"
         value={profile.show_tagline}
         onChange={(show_tagline) => update({ show_tagline })}
       />
       <SettingsToggle
+        settingId="host.settings-sidebar-profile.show_stats"
         label="显示文章、分类和标签统计"
         value={profile.show_stats}
         onChange={(show_stats) => update({ show_stats })}
@@ -147,6 +150,7 @@ export function SidebarProfileSettings({
         onChange={(personal_links) => update({ personal_links })}
       />
       <SettingsText
+        settingId="host.settings-sidebar-profile.friends_title"
         label="友情链接标题"
         value={profile.friends_title}
         maxLength={60}

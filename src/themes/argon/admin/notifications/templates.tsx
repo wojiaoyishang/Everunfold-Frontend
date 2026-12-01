@@ -1,4 +1,10 @@
 "use client";
+import {
+  GeneralLabel,
+  GeneralNativeSection,
+} from "@/core/admin/general-settings/page";
+import { useGeneralSaveSource } from "@/core/admin/general-settings/save";
+
 import { AdminLoadingState } from "@/themes/argon/admin/components/loading-state";
 
 import { useMemo, useRef, useState } from "react";
@@ -262,7 +268,15 @@ export function NotificationTemplatesPage() {
         return next;
       });
     }
+    return saved;
   };
+  const hosted = useGeneralSaveSource({
+    dirty,
+    busy: editor.busy,
+    invalid: !editable,
+    save: () => save(),
+    reset: resetDrafts,
+  });
   const appendVariable = (variable: string) => {
     if (!draft) return;
     const token = `{{${variable}}}`;
@@ -422,295 +436,315 @@ export function NotificationTemplatesPage() {
             <>
               <div className={styles.editorGrid}>
                 <div className={styles.editorMain}>
-                  <section className={styles.panel}>
-                    <div className={styles.panelHeading}>
-                      <div>
-                        <h2>
-                          <UiText text="模板内容" />
-                        </h2>
-                        <span>
-                          {view.custom ? (
-                            <UiText
-                              text="已自定义 · 修订 {revision}"
-                              values={{ revision: view.revision }}
+                  <GeneralNativeSection section="notification-template-body">
+                    <section className={styles.panel}>
+                      <div className={styles.panelHeading}>
+                        <div>
+                          <h2>
+                            <GeneralLabel
+                              section="notification-template-body"
+                              text="模板内容"
                             />
-                          ) : (
-                            <UiText text="正在使用内置默认模板" />
-                          )}
-                        </span>
-                      </div>
-                      <Switch
-                        checked={draft.enabled ?? true}
-                        disabled={!editable || editor.busy}
-                        onCheckedChange={(enabled) => update({ enabled })}
-                        aria-label={t("启用通知模板")}
-                      />
-                    </div>
-                    <label className={styles.toolbarField}>
-                      <UiText text="主题" />
-                      <TextField
-                        ref={subjectField}
-                        value={draft.subject ?? ""}
-                        maxLength={300}
-                        placeholder={t("通知主题")}
-                        disabled={!editable || editor.busy}
-                        onFocus={() => setInsertTarget("subject")}
-                        onChange={(input) =>
-                          update({ subject: input.target.value })
-                        }
-                      />
-                    </label>
-                    <div
-                      className={`${styles.toolbarField} ${styles.bodyEditor}`}
-                      onFocusCapture={() => setInsertTarget("body")}
-                    >
-                      <div className={styles.bodyEditorHeading}>
-                        <span>
-                          <UiText text="正文" />
-                        </span>
-                        {selectedPlatform === "email" && (
-                          <div className={styles.bodyEditorControls}>
-                            <label className={styles.htmlBodyToggle}>
-                              <span>
-                                <UiText text="启用 HTML" />
-                              </span>
-                              <Switch
-                                checked={!!draft.html_enabled}
-                                disabled={!editable || editor.busy}
-                                aria-label={t("启用 HTML 正文")}
-                                onCheckedChange={setHtmlEnabled}
+                          </h2>
+                          <span>
+                            {view.custom ? (
+                              <UiText
+                                text="已自定义 · 修订 {revision}"
+                                values={{ revision: view.revision }}
                               />
-                            </label>
-                            {htmlEnabled && (
-                              <div
-                                className={styles.bodyModeTabs}
-                                role="tablist"
-                                aria-label={t("HTML 编辑视图")}
-                              >
-                                <Button
-                                  role="tab"
-                                  aria-selected={htmlView === "visual"}
-                                  data-current={
-                                    htmlView === "visual" || undefined
-                                  }
-                                  onClick={() => setHtmlView("visual")}
-                                >
-                                  <Icon name="eye" />
-                                  <UiText text="可视化" />
-                                </Button>
-                                <Button
-                                  role="tab"
-                                  aria-selected={htmlView === "source"}
-                                  data-current={
-                                    htmlView === "source" || undefined
-                                  }
-                                  onClick={() => setHtmlView("source")}
-                                >
-                                  <Icon name="code" />
-                                  <UiText text="HTML 源码" />
-                                </Button>
-                              </div>
+                            ) : (
+                              <UiText text="正在使用内置默认模板" />
                             )}
+                          </span>
+                        </div>
+                        <Switch
+                          checked={draft.enabled ?? true}
+                          disabled={!editable || editor.busy}
+                          onCheckedChange={(enabled) => update({ enabled })}
+                          aria-label={t("启用通知模板")}
+                        />
+                      </div>
+                      <label className={styles.toolbarField}>
+                        <UiText text="主题" />
+                        <TextField
+                          ref={subjectField}
+                          value={draft.subject ?? ""}
+                          maxLength={300}
+                          placeholder={t("通知主题")}
+                          disabled={!editable || editor.busy}
+                          onFocus={() => setInsertTarget("subject")}
+                          onChange={(input) =>
+                            update({ subject: input.target.value })
+                          }
+                        />
+                      </label>
+                      <div
+                        className={`${styles.toolbarField} ${styles.bodyEditor}`}
+                        onFocusCapture={() => setInsertTarget("body")}
+                      >
+                        <div className={styles.bodyEditorHeading}>
+                          <span>
+                            <UiText text="正文" />
+                          </span>
+                          {selectedPlatform === "email" && (
+                            <div className={styles.bodyEditorControls}>
+                              <label className={styles.htmlBodyToggle}>
+                                <span>
+                                  <UiText text="启用 HTML" />
+                                </span>
+                                <Switch
+                                  checked={!!draft.html_enabled}
+                                  disabled={!editable || editor.busy}
+                                  aria-label={t("启用 HTML 正文")}
+                                  onCheckedChange={setHtmlEnabled}
+                                />
+                              </label>
+                              {htmlEnabled && (
+                                <div
+                                  className={styles.bodyModeTabs}
+                                  role="tablist"
+                                  aria-label={t("HTML 编辑视图")}
+                                >
+                                  <Button
+                                    role="tab"
+                                    aria-selected={htmlView === "visual"}
+                                    data-current={
+                                      htmlView === "visual" || undefined
+                                    }
+                                    onClick={() => setHtmlView("visual")}
+                                  >
+                                    <Icon name="eye" />
+                                    <UiText text="可视化" />
+                                  </Button>
+                                  <Button
+                                    role="tab"
+                                    aria-selected={htmlView === "source"}
+                                    data-current={
+                                      htmlView === "source" || undefined
+                                    }
+                                    onClick={() => setHtmlView("source")}
+                                  >
+                                    <Icon name="code" />
+                                    <UiText text="HTML 源码" />
+                                  </Button>
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                        {htmlEnabled && htmlView === "visual" ? (
+                          <RichTextEditor
+                            key={key}
+                            template
+                            editorRef={bodyEditor}
+                            value={sourceHtml}
+                            label={t("HTML 正文可视化")}
+                            disabled={!editable || editor.busy}
+                            onChange={(html) => update({ html })}
+                            toolbar={(instance) => (
+                              <RichToolbar editor={instance} emailTemplate />
+                            )}
+                          />
+                        ) : (
+                          <CodeEditor
+                            key={key}
+                            ref={(instance) => {
+                              bodyEditor.current = instance;
+                            }}
+                            value={
+                              htmlEnabled
+                                ? (draft.html ?? "")
+                                : (draft.text ?? "")
+                            }
+                            onChange={(value) =>
+                              update(
+                                htmlEnabled ? { html: value } : { text: value },
+                              )
+                            }
+                            label={
+                              htmlEnabled ? t("HTML 正文源码") : t("通知正文")
+                            }
+                            language={
+                              htmlEnabled ? emailHtmlLanguage : textLanguage
+                            }
+                            disabled={!editable || editor.busy}
+                          />
+                        )}
+                      </div>
+                      <div>
+                        <p className={styles.muted}>
+                          <UiText
+                            text={
+                              insertTarget === "subject"
+                                ? "插入变量到主题"
+                                : "插入变量到正文"
+                            }
+                          />
+                        </p>
+                        {[
+                          { label: "事件变量", keys: event.variables },
+                          { label: "通用邮件变量", keys: emailVariables },
+                        ].map(({ label, keys }) =>
+                          keys.length ? (
+                            <div key={label} className={styles.variableGroup}>
+                              <small className={styles.muted}>
+                                <UiText text={label} />
+                              </small>
+                              <div className={styles.variables}>
+                                {keys.map((variable) => (
+                                  <Button
+                                    key={variable}
+                                    title={t(
+                                      variableLabels[variable] ?? variable,
+                                    )}
+                                    disabled={
+                                      !editable ||
+                                      editor.busy ||
+                                      (requiresCode &&
+                                        insertTarget === "subject" &&
+                                        variable === "verification.code")
+                                    }
+                                    onClick={() => appendVariable(variable)}
+                                  >
+                                    {`{{${variable}}}`}
+                                  </Button>
+                                ))}
+                              </div>
+                            </div>
+                          ) : null,
+                        )}
+                      </div>
+                    </section>
+                  </GeneralNativeSection>
+                  <GeneralNativeSection section="notification-template-preview">
+                    <section className={styles.panel}>
+                      <div className={styles.panelHeading}>
+                        <h2>
+                          <GeneralLabel
+                            section="notification-template-preview"
+                            text="安全预览"
+                          />
+                        </h2>
+                        {htmlEnabled && (
+                          <div
+                            className={`${styles.previewControls} ${styles.variables}`}
+                          >
+                            {(
+                              [
+                                ["html", "HTML"],
+                                ["no-icon", "无图标"],
+                              ] as const
+                            ).map(([mode, label]) => (
+                              <Button
+                                key={mode}
+                                aria-pressed={previewMode === mode}
+                                onClick={() => setPreviewMode(mode)}
+                              >
+                                <UiText text={label} />
+                              </Button>
+                            ))}
                           </div>
                         )}
                       </div>
-                      {htmlEnabled && htmlView === "visual" ? (
-                        <RichTextEditor
-                          key={key}
-                          template
-                          editorRef={bodyEditor}
-                          value={sourceHtml}
-                          label={t("HTML 正文可视化")}
-                          disabled={!editable || editor.busy}
-                          onChange={(html) => update({ html })}
-                          toolbar={(instance) => (
-                            <RichToolbar editor={instance} emailTemplate />
-                          )}
-                        />
+                      <div className={styles.previewSubject}>
+                        {interpolateEmail(draft.subject ?? "", previewValues) ||
+                          t("未填写主题")}
+                      </div>
+                      {htmlEnabled ? (
+                        <>
+                          {!site.support_url &&
+                            sourceHtml.includes("site.support_url") && (
+                              <small className={styles.muted}>
+                                <UiText text="帮助链接预览使用示例地址，可在邮件品牌中设置实际地址。" />
+                              </small>
+                            )}
+                          <iframe
+                            className={styles.previewFrame}
+                            title={t("HTML 通知安全预览")}
+                            sandbox=""
+                            srcDoc={previewDocument}
+                          />
+                        </>
                       ) : (
-                        <CodeEditor
-                          key={key}
-                          ref={(instance) => {
-                            bodyEditor.current = instance;
-                          }}
-                          value={
-                            htmlEnabled
-                              ? (draft.html ?? "")
-                              : (draft.text ?? "")
-                          }
-                          onChange={(value) =>
-                            update(
-                              htmlEnabled ? { html: value } : { text: value },
-                            )
-                          }
-                          label={
-                            htmlEnabled ? t("HTML 正文源码") : t("通知正文")
-                          }
-                          language={
-                            htmlEnabled ? emailHtmlLanguage : textLanguage
-                          }
-                          disabled={!editable || editor.busy}
-                        />
+                        <pre className={styles.previewBody}>
+                          {interpolateEmail(draft.text ?? "", previewValues) ||
+                            t("未填写正文")}
+                        </pre>
                       )}
-                    </div>
-                    <div>
-                      <p className={styles.muted}>
-                        <UiText
-                          text={
-                            insertTarget === "subject"
-                              ? "插入变量到主题"
-                              : "插入变量到正文"
-                          }
-                        />
-                      </p>
-                      {[
-                        { label: "事件变量", keys: event.variables },
-                        { label: "通用邮件变量", keys: emailVariables },
-                      ].map(({ label, keys }) =>
-                        keys.length ? (
-                          <div key={label} className={styles.variableGroup}>
-                            <small className={styles.muted}>
-                              <UiText text={label} />
-                            </small>
-                            <div className={styles.variables}>
-                              {keys.map((variable) => (
-                                <Button
-                                  key={variable}
-                                  title={t(
-                                    variableLabels[variable] ?? variable,
-                                  )}
-                                  disabled={
-                                    !editable ||
-                                    editor.busy ||
-                                    (requiresCode &&
-                                      insertTarget === "subject" &&
-                                      variable === "verification.code")
-                                  }
-                                  onClick={() => appendVariable(variable)}
-                                >
-                                  {`{{${variable}}}`}
-                                </Button>
-                              ))}
-                            </div>
-                          </div>
-                        ) : null,
-                      )}
-                    </div>
-                  </section>
-                  <section className={styles.panel}>
-                    <div className={styles.panelHeading}>
-                      <h2>
-                        <UiText text="安全预览" />
-                      </h2>
-                      {htmlEnabled && (
-                        <div
-                          className={`${styles.previewControls} ${styles.variables}`}
-                        >
-                          {(
-                            [
-                              ["html", "HTML"],
-                              ["no-icon", "无图标"],
-                            ] as const
-                          ).map(([mode, label]) => (
-                            <Button
-                              key={mode}
-                              aria-pressed={previewMode === mode}
-                              onClick={() => setPreviewMode(mode)}
-                            >
-                              <UiText text={label} />
-                            </Button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                    <div className={styles.previewSubject}>
-                      {interpolateEmail(draft.subject ?? "", previewValues) ||
-                        t("未填写主题")}
-                    </div>
-                    {htmlEnabled ? (
-                      <>
-                        {!site.support_url &&
-                          sourceHtml.includes("site.support_url") && (
-                            <small className={styles.muted}>
-                              <UiText text="帮助链接预览使用示例地址，可在邮件品牌中设置实际地址。" />
-                            </small>
-                          )}
-                        <iframe
-                          className={styles.previewFrame}
-                          title={t("HTML 通知安全预览")}
-                          sandbox=""
-                          srcDoc={previewDocument}
-                        />
-                      </>
-                    ) : (
-                      <pre className={styles.previewBody}>
-                        {interpolateEmail(draft.text ?? "", previewValues) ||
-                          t("未填写正文")}
-                      </pre>
-                    )}
-                  </section>
+                    </section>
+                  </GeneralNativeSection>
                 </div>
                 <aside className={styles.editorAside}>
-                  <section className={styles.panel}>
-                    <div className={styles.panelHeading}>
-                      <h3>
-                        <UiText text="事件信息" />
-                      </h3>
-                    </div>
-                    <dl className={styles.metaList}>
-                      <div>
-                        <dt>
-                          <UiText text="事件" />
-                        </dt>
-                        <dd>{event.id}</dd>
+                  <GeneralNativeSection section="notification-template-event">
+                    <section className={styles.panel}>
+                      <div className={styles.panelHeading}>
+                        <h3>
+                          <GeneralLabel
+                            section="notification-template-event"
+                            text="事件信息"
+                          />
+                        </h3>
                       </div>
-                      <div>
-                        <dt>
-                          <UiText text="平台" />
-                        </dt>
-                        <dd>
-                          {
-                            editor.state.platforms.find(
-                              (item) => item.id === selectedPlatform,
-                            )?.title
-                          }
-                        </dd>
+                      <dl className={styles.metaList}>
+                        <div>
+                          <dt>
+                            <UiText text="事件" />
+                          </dt>
+                          <dd>{event.id}</dd>
+                        </div>
+                        <div>
+                          <dt>
+                            <UiText text="平台" />
+                          </dt>
+                          <dd>
+                            {
+                              editor.state.platforms.find(
+                                (item) => item.id === selectedPlatform,
+                              )?.title
+                            }
+                          </dd>
+                        </div>
+                        <div>
+                          <dt>
+                            <UiText text="语言" />
+                          </dt>
+                          <dd>{currentLanguage?.label ?? selectedLocale}</dd>
+                        </div>
+                        <div>
+                          <dt>
+                            <UiText text="模板来源" />
+                          </dt>
+                          <dd>{view.custom ? "站点自定义" : "内置默认"}</dd>
+                        </div>
+                      </dl>
+                    </section>
+                  </GeneralNativeSection>
+                  <GeneralNativeSection section="notification-template-variables">
+                    <section className={styles.panel}>
+                      <div className={styles.panelHeading}>
+                        <h3>
+                          <GeneralLabel
+                            section="notification-template-variables"
+                            text="变量填充"
+                          />
+                        </h3>
                       </div>
-                      <div>
-                        <dt>
-                          <UiText text="语言" />
-                        </dt>
-                        <dd>{currentLanguage?.label ?? selectedLocale}</dd>
-                      </div>
-                      <div>
-                        <dt>
-                          <UiText text="模板来源" />
-                        </dt>
-                        <dd>{view.custom ? "站点自定义" : "内置默认"}</dd>
-                      </div>
-                    </dl>
-                  </section>
-                  <section className={styles.panel}>
-                    <div className={styles.panelHeading}>
-                      <h3>
-                        <UiText text="变量填充" />
-                      </h3>
-                    </div>
-                    <NotificationVariableValues
-                      variables={variables}
-                      values={previewValues}
-                      onChange={(variable, value) =>
-                        setSampleOverrides((current) => ({
-                          ...current,
-                          [variable]: value,
-                        }))
-                      }
-                      onReset={() => setSampleOverrides({})}
-                    />
-                  </section>
+                      <NotificationVariableValues
+                        variables={variables}
+                        values={previewValues}
+                        onChange={(variable, value) =>
+                          setSampleOverrides((current) => ({
+                            ...current,
+                            [variable]: value,
+                          }))
+                        }
+                        onReset={() => setSampleOverrides({})}
+                      />
+                    </section>
+                  </GeneralNativeSection>
                 </aside>
               </div>
-              <div className={styles.savebar}>
+              <div className={hosted ? styles.sectionActions : styles.savebar}>
                 <span>
                   <UiText
                     text={dirty ? "有尚未保存的模板修改" : "模板已同步"}
@@ -739,21 +773,26 @@ export function NotificationTemplatesPage() {
                     <Icon name="undo" />
                     <UiText text="恢复默认" />
                   </Button>
-                  <Button
-                    className="admin-button"
-                    disabled={!dirty || editor.busy}
-                    onClick={resetDrafts}
-                  >
-                    <UiText text="撤销修改" />
-                  </Button>
-                  <Button
-                    className="admin-button admin-button-primary"
-                    disabled={!editable || !dirty || editor.busy}
-                    onClick={() => void save()}
-                  >
-                    <Icon name={editor.busy ? "refresh" : "save"} />
-                    <UiText text={editor.busy ? "正在保存" : "保存模板"} />
-                  </Button>
+                  {!hosted && (
+                    <>
+                      {" "}
+                      <Button
+                        className="admin-button"
+                        disabled={!dirty || editor.busy}
+                        onClick={resetDrafts}
+                      >
+                        <UiText text="撤销修改" />
+                      </Button>
+                      <Button
+                        className="admin-button admin-button-primary"
+                        disabled={!editable || !dirty || editor.busy}
+                        onClick={() => void save()}
+                      >
+                        <Icon name={editor.busy ? "refresh" : "save"} />
+                        <UiText text={editor.busy ? "正在保存" : "保存模板"} />
+                      </Button>{" "}
+                    </>
+                  )}
                 </div>
               </div>
             </>

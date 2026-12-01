@@ -11,6 +11,8 @@ export default definePlugin({
     components.register("core.page-injections.settings");
     adminPages.register({
       id: "settings",
+      type: "general-settings",
+      icon: "content",
       label: "页面代码注入",
       component: "core.page-injections.settings",
       permission: "settings:page-code",

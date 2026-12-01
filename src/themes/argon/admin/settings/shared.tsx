@@ -1,4 +1,11 @@
 "use client";
+import {
+  GeneralNativePanel,
+  GeneralSectionContents,
+  SettingControl,
+  useGeneralComponent,
+} from "@/core/admin/general-settings/page";
+import { useGeneralSaveSource } from "@/core/admin/general-settings/save";
 import { DeliveryDots } from "./node-status-dots";
 import { AdminLoadingState } from "@/themes/argon/admin/components/loading-state";
 import { UiText } from "@/core/i18n/provider";
@@ -34,34 +41,44 @@ export function SettingsSection({
   action?: ReactNode;
   children: ReactNode;
 }) {
+  const template = useGeneralComponent(`host.${id}`);
+  title = template?.label ?? title;
+  description = template?.help || description;
   return (
-    <section
-      id={id}
-      className="admin-settings-section"
-      data-settings-section={title}
-      data-settings-group={group}
-      tabIndex={-1}
-    >
-      <div className="admin-settings-section-heading">
-        <div>
-          <h2>
-            <UiText text={title} />
-          </h2>
-          {description && (
-            <p>
-              <UiText text={description} />
-            </p>
+    <GeneralNativePanel id={`host.${id}`}>
+      <section
+        id={id}
+        className="admin-settings-section"
+        data-settings-section={title}
+        data-settings-group={group}
+        tabIndex={-1}
+      >
+        <div className="admin-settings-section-heading">
+          <div>
+            <h2>
+              <UiText text={title} />
+            </h2>
+            {description && (
+              <p>
+                <UiText text={description} />
+              </p>
+            )}
+          </div>
+          {action && (
+            <div className="admin-settings-section-action">{action}</div>
           )}
         </div>
-        {action && (
-          <div className="admin-settings-section-action">{action}</div>
-        )}
-      </div>
-      <div className="admin-settings-fields">{children}</div>
-    </section>
+        <div className="admin-settings-fields">
+          <GeneralSectionContents section={id}>
+            {children}
+          </GeneralSectionContents>
+        </div>
+      </section>
+    </GeneralNativePanel>
   );
 }
 export function SettingsText({
+  settingId,
   label,
   hint,
   value,
@@ -71,6 +88,7 @@ export function SettingsText({
   placeholder,
   required = false,
 }: {
+  settingId?: string;
   label: string;
   hint?: string;
   value: string;
@@ -81,6 +99,23 @@ export function SettingsText({
   required?: boolean;
 }) {
   const id = useId();
+  const setting = useGeneralComponent(settingId);
+  label = setting?.label ?? label;
+  hint = setting?.help || hint;
+  if (
+    setting &&
+    setting.control !== (multiline ? "form.textarea" : "form.text")
+  )
+    return (
+      <SettingControl
+        component={setting}
+        value={value}
+        disabled={false}
+        onChange={(v) => {
+          if (typeof v === "string" && v.length <= maxLength) onChange(v);
+        }}
+      />
+    );
   const props = {
     id,
     value,
@@ -107,12 +142,14 @@ export function SettingsText({
   );
 }
 export function SettingsToggle({
+  settingId,
   label,
   hint,
   value,
   onChange,
   disabled,
 }: {
+  settingId?: string;
   label: string;
   hint?: string;
   value: boolean;
@@ -120,6 +157,20 @@ export function SettingsToggle({
   disabled?: boolean;
 }) {
   const id = useId();
+  const setting = useGeneralComponent(settingId);
+  label = setting?.label ?? label;
+  hint = setting?.help || hint;
+  if (setting && setting.control !== "form.boolean")
+    return (
+      <SettingControl
+        component={setting}
+        value={value}
+        disabled={!!disabled}
+        onChange={(v) => {
+          if (typeof v === "boolean" && !disabled) onChange(v);
+        }}
+      />
+    );
   return (
     <div className="admin-settings-toggle">
       <div>
@@ -173,6 +224,8 @@ export function SettingsSaveBar({
   delivery,
   form,
   onReset,
+  onSave,
+  invalid = false,
 }: {
   dirty: boolean;
   busy: boolean;
@@ -181,7 +234,23 @@ export function SettingsSaveBar({
   delivery?: ReactNode;
   form?: string;
   onReset: () => void;
+  onSave: () => unknown;
+  invalid?: boolean;
 }) {
+  const hosted = useGeneralSaveSource({
+    dirty,
+    busy,
+    invalid,
+    save: onSave,
+    reset: onReset,
+  });
+  if (hosted)
+    return (
+      <div className="admin-settings-message">
+        <span>{status}</span>
+        {delivery && <div className="admin-settings-delivery">{delivery}</div>}
+      </div>
+    );
   return (
     <div className="admin-settings-savebar">
       <div>
@@ -200,7 +269,7 @@ export function SettingsSaveBar({
           className="admin-button admin-button-primary"
           type="submit"
           form={form}
-          disabled={busy || !dirty}
+          disabled={busy || !dirty || invalid}
         >
           <Icon name={busy ? "refresh" : "check"} />
           <UiText
@@ -249,6 +318,7 @@ export function SettingsFrame({
         </div>
       ) : (
         <Form
+          data-general-submit
           onSubmit={(event) => {
             event.preventDefault();
             void editor.save();
@@ -278,6 +348,8 @@ export function SettingsFrame({
             </p>
           )}
           <SettingsSaveBar
+            onSave={editor.save}
+            invalid={!editable}
             dirty={editor.dirty}
             busy={editor.busy}
             checking={editor.checkingPlugins}

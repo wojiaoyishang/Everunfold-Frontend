@@ -1,4 +1,5 @@
 "use client";
+import { useGeneralSaveSource } from "@/core/admin/general-settings/save";
 import { AdminLoadingState } from "@/themes/argon/admin/components/loading-state";
 
 import { useAccessSettings } from "@/core/accounts/use-access-settings";
@@ -61,20 +62,29 @@ export function AccountCaptchaPage() {
     !!draft &&
     !!saved &&
     accountRules.some(({ field }) => draft[field] !== saved[field]);
+  const submit = () =>
+    draft &&
+    save({
+      login_captcha: draft.login_captcha,
+      registration_captcha: draft.registration_captcha,
+      email_verification_captcha: draft.email_verification_captcha,
+    });
+  const hosted = useGeneralSaveSource({
+    dirty,
+    busy,
+    save: submit,
+    reset: () => setDraft(saved),
+  });
   return (
     <SettingsLayout>
       <AdminPageHeading title="验证码配置" />
-      <UnsavedAccountChanges dirty={dirty} busy={busy} />
+      {!hosted && <UnsavedAccountChanges dirty={dirty} busy={busy} />}
       {draft ? (
         <Form
+          data-general-submit
           onSubmit={(event) => {
             event.preventDefault();
-            if (dirty)
-              save({
-                login_captcha: draft.login_captcha,
-                registration_captcha: draft.registration_captcha,
-                email_verification_captcha: draft.email_verification_captcha,
-              });
+            if (dirty) void submit();
           }}
         >
           <fieldset className="admin-settings-form" disabled={busy}>
@@ -93,13 +103,15 @@ export function AccountCaptchaPage() {
             />
           </fieldset>
           <div className="account-actions">
-            <Button
-              type="submit"
-              className="admin-button admin-button-primary"
-              disabled={!dirty || busy}
-            >
-              <UiText text="保存设置" />
-            </Button>
+            {!hosted && (
+              <Button
+                type="submit"
+                className="admin-button admin-button-primary"
+                disabled={!dirty || busy}
+              >
+                <UiText text="保存设置" />
+              </Button>
+            )}
             {message && (
               <span role="status">
                 <UiText text={message} />

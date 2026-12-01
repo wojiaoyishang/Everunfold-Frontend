@@ -10,6 +10,9 @@ import {
   Switch,
   TextField,
   randomUUID,
+  useGeneralSaveSource,
+  GeneralNativeSection,
+  GeneralLabel,
   useNodeSwitchGuard,
   useAdminRequest,
 } from "@everunfold/plugin-sdk/client";
@@ -247,14 +250,12 @@ function ConfigurationForm({
     clearFeedback();
   }
 
-  async function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    event.stopPropagation();
-    if (!dirty || saving || test.busy) return;
+  async function save() {
+    if (!dirty || saving || test.busy) return false;
     clearFeedback();
     if (enabled && !providers.length) {
       setError("启用写作助手前，请至少配置一个服务商。");
-      return;
+      return false;
     }
     const names = new Set<string>();
     for (const provider of providers) {
@@ -273,7 +274,7 @@ function ConfigurationForm({
       if (problem) {
         setSelectedId(provider.id);
         setError(problem);
-        return;
+        return false;
       }
       names.add(name);
     }
@@ -301,8 +302,10 @@ function ConfigurationForm({
       setDraft(createDraft(next));
       setNotice("配置已保存");
       refreshAvailability(admin);
+      return true;
     } catch (cause) {
       setError(requestError(cause, true));
+      return false;
     } finally {
       setSaving(false);
     }
@@ -314,6 +317,19 @@ function ConfigurationForm({
       ? jobError(test.status.error)
       : "";
   const disabled = saving || test.busy;
+  const hosted = useGeneralSaveSource(
+    {
+      dirty,
+      busy: disabled,
+      reset: () => {
+        setDraft(createDraft(saved));
+        setSelectedId(saved.default_provider_id);
+        clearFeedback();
+      },
+      save,
+    },
+    page,
+  );
   useNodeSwitchGuard(dirty, disabled);
   const generalSection = page ? "ai-writing-general" : `${id}-general`;
   const providerSection = page ? "ai-writing-providers" : `${id}-providers`;
@@ -322,183 +338,200 @@ function ConfigurationForm({
     <Form
       className={`admin-density-controls ${styles.flow} ${page ? styles.settingsPage : ""}`}
       noValidate
-      onSubmit={save}
+      data-general-submit={page || undefined}
+      onSubmit={(e: FormEvent<HTMLFormElement>) => {
+        e.preventDefault();
+        e.stopPropagation();
+        void save();
+      }}
     >
       <fieldset className={styles.form} disabled={disabled}>
-        <section
-          id={generalSection}
-          className={styles.settingsSection}
-          data-settings-section="通用"
-          tabIndex={page ? -1 : undefined}
-          aria-label={t("通用")}
-        >
-          <div className={styles.switchRow}>
-            <label htmlFor={`${id}-enabled`}>{t("启用 AI 写作助手")}</label>
-            <Switch
-              id={`${id}-enabled`}
-              checked={enabled}
-              onCheckedChange={(next) => update({ enabled: next })}
-            />
-          </div>
-        </section>
-        <section
-          id={providerSection}
-          className={styles.settingsSection}
-          data-settings-section="模型服务商"
-          tabIndex={page ? -1 : undefined}
-          aria-labelledby={`${id}-providers-heading`}
-        >
-          <div className={styles.settingsHeading}>
-            <h2 id={`${id}-providers-heading`}>{t("模型服务商")}</h2>
-            <Button
-              className="admin-button"
-              disabled={providers.length >= providerLimit}
-              onClick={addProvider}
-            >
-              <Icon name="plus" />
-              {t("添加服务商")}
-            </Button>
-          </div>
-          {selected ? (
-            <>
-              <div className={styles.providerToolbar}>
-                <Select
-                  name="editing_provider"
-                  label={t("编辑服务商")}
-                  disabled={disabled}
-                  value={selected.id}
-                  onValueChange={setSelectedId}
-                  options={providers.map((provider) => ({
-                    value: provider.id,
-                    label: provider.name.trim() || t("未命名服务商"),
-                  }))}
-                />
-                {selected.id === default_provider_id ? (
-                  <span className={styles.defaultProvider}>
-                    <Icon name="check" />
-                    {t("默认服务商")}
-                  </span>
-                ) : (
-                  <Button
-                    className="admin-button"
-                    onClick={() => update({ default_provider_id: selected.id })}
-                  >
-                    {t("设为默认")}
-                  </Button>
-                )}
-              </div>
-              <ProviderFields
-                key={selected.id}
-                selected={selected}
-                showOriginWarning={
-                  changedOrigin(selected, savedProvider(selected.id)) &&
-                  !selected.clearKey &&
-                  !selected.key
-                }
-                onChange={(patch) => updateProvider(selected.id, patch)}
+        <GeneralNativeSection section={generalSection}>
+          <section
+            id={generalSection}
+            className={styles.settingsSection}
+            data-settings-section="通用"
+            tabIndex={page ? -1 : undefined}
+            aria-label={t("通用")}
+          >
+            <div className={styles.switchRow}>
+              <label htmlFor={`${id}-enabled`}>{t("启用 AI 写作助手")}</label>
+              <Switch
+                id={`${id}-enabled`}
+                checked={enabled}
+                onCheckedChange={(next) => update({ enabled: next })}
               />
-              <div className={styles.providerActions}>
-                <Button
-                  className="admin-button"
-                  disabled={!testable || disabled}
-                  onClick={() => {
-                    const request_id = randomUUID();
-                    const provider_id = selected.id;
-                    setTesting({
-                      providerId: provider_id,
-                      revision: saved.revision,
-                    });
-                    clearFeedback();
-                    void test.run(request_id, (signal) =>
-                      startTest(
-                        admin,
-                        {
-                          request_id,
-                          provider_id,
-                          expected_revision: saved.revision,
-                        },
-                        signal,
-                      ),
-                    );
-                  }}
-                >
-                  <Icon name="plug" />
-                  {t("测试连接")}
-                </Button>
-                <div className={styles.providerFeedback} role="status">
-                  {!testable && t("保存更改后即可测试连接。")}
-                  {showTest &&
-                    test.busy &&
-                    t(
-                      test.status?.status === "queued"
-                        ? "正在排队…"
-                        : "正在测试…",
-                    )}
-                  {showTest &&
-                    !test.busy &&
-                    test.status?.status === "succeeded" && (
-                      <span className={styles.providerSuccess}>
-                        <Icon name="check" />
-                        {t("测试通过")}
-                      </span>
-                    )}
-                  {showTest && testError && (
-                    <span className={styles.error}>{t(testError)}</span>
+            </div>
+          </section>
+        </GeneralNativeSection>
+        <GeneralNativeSection section={providerSection}>
+          <section
+            id={providerSection}
+            className={styles.settingsSection}
+            data-settings-section="模型服务商"
+            tabIndex={page ? -1 : undefined}
+            aria-labelledby={`${id}-providers-heading`}
+          >
+            <div className={styles.settingsHeading}>
+              <h2 id={`${id}-providers-heading`}>
+                <GeneralLabel section={providerSection} text="模型服务商" />
+              </h2>
+              <Button
+                className="admin-button"
+                disabled={providers.length >= providerLimit}
+                onClick={addProvider}
+              >
+                <Icon name="plus" />
+                {t("添加服务商")}
+              </Button>
+            </div>
+            {selected ? (
+              <>
+                <div className={styles.providerToolbar}>
+                  <Select
+                    name="editing_provider"
+                    label={t("编辑服务商")}
+                    disabled={disabled}
+                    value={selected.id}
+                    onValueChange={setSelectedId}
+                    options={providers.map((provider) => ({
+                      value: provider.id,
+                      label: provider.name.trim() || t("未命名服务商"),
+                    }))}
+                  />
+                  {selected.id === default_provider_id ? (
+                    <span className={styles.defaultProvider}>
+                      <Icon name="check" />
+                      {t("默认服务商")}
+                    </span>
+                  ) : (
+                    <Button
+                      className="admin-button"
+                      onClick={() =>
+                        update({ default_provider_id: selected.id })
+                      }
+                    >
+                      {t("设为默认")}
+                    </Button>
                   )}
                 </div>
-                {showTest && Boolean(test.failure) && test.requestId && (
+                <ProviderFields
+                  key={selected.id}
+                  selected={selected}
+                  showOriginWarning={
+                    changedOrigin(selected, savedProvider(selected.id)) &&
+                    !selected.clearKey &&
+                    !selected.key
+                  }
+                  onChange={(patch) => updateProvider(selected.id, patch)}
+                />
+                <div className={styles.providerActions}>
                   <Button
                     className="admin-button"
-                    disabled={disabled}
-                    onClick={() => void test.run(test.requestId)}
+                    disabled={!testable || disabled}
+                    onClick={() => {
+                      const request_id = randomUUID();
+                      const provider_id = selected.id;
+                      setTesting({
+                        providerId: provider_id,
+                        revision: saved.revision,
+                      });
+                      clearFeedback();
+                      void test.run(request_id, (signal) =>
+                        startTest(
+                          admin,
+                          {
+                            request_id,
+                            provider_id,
+                            expected_revision: saved.revision,
+                          },
+                          signal,
+                        ),
+                      );
+                    }}
                   >
-                    {t("查看结果")}
+                    <Icon name="plug" />
+                    {t("测试连接")}
                   </Button>
-                )}
-                <Button
-                  className={`admin-button ${styles.removeProvider}`}
-                  onClick={() => setRemoveId(selected.id)}
-                >
-                  <Icon name="trash" />
-                  {t("删除服务商")}
-                </Button>
-              </div>
-            </>
-          ) : (
-            <p className={styles.hint}>{t("未配置服务商。")}</p>
-          )}
-        </section>
-        <section
-          id={fieldSection}
-          className={styles.settingsSection}
-          data-settings-section="生成入口"
-          tabIndex={page ? -1 : undefined}
-          aria-labelledby={`${id}-fields-heading`}
-        >
-          <h2 id={`${id}-fields-heading`}>{t("生成入口")}</h2>
-          <div className={styles.sceneGrid}>
-            {writingScenes.map(({ scene, label, fields: choices }) => (
-              <fieldset className={styles.scene} key={scene}>
-                <legend>{t(label)}</legend>
-                {Object.entries(choices).map(([field, title]) => (
-                  <div className={styles.switchRow} key={field}>
-                    <label htmlFor={`${id}-${scene}-${field}`}>
-                      {t(title)}
-                    </label>
-                    <Switch
-                      id={`${id}-${scene}-${field}`}
-                      className={styles.sceneSwitch}
-                      checked={Boolean(fields[scene]?.includes(field))}
-                      onCheckedChange={(checked) =>
-                        toggle(scene, field, checked)
-                      }
-                    />
+                  <div className={styles.providerFeedback} role="status">
+                    {!testable && t("保存更改后即可测试连接。")}
+                    {showTest &&
+                      test.busy &&
+                      t(
+                        test.status?.status === "queued"
+                          ? "正在排队…"
+                          : "正在测试…",
+                      )}
+                    {showTest &&
+                      !test.busy &&
+                      test.status?.status === "succeeded" && (
+                        <span className={styles.providerSuccess}>
+                          <Icon name="check" />
+                          {t("测试通过")}
+                        </span>
+                      )}
+                    {showTest && testError && (
+                      <span className={styles.error}>{t(testError)}</span>
+                    )}
                   </div>
-                ))}
-              </fieldset>
-            ))}
-          </div>
-        </section>
+                  {showTest && Boolean(test.failure) && test.requestId && (
+                    <Button
+                      className="admin-button"
+                      disabled={disabled}
+                      onClick={() => void test.run(test.requestId)}
+                    >
+                      {t("查看结果")}
+                    </Button>
+                  )}
+                  <Button
+                    className={`admin-button ${styles.removeProvider}`}
+                    onClick={() => setRemoveId(selected.id)}
+                  >
+                    <Icon name="trash" />
+                    {t("删除服务商")}
+                  </Button>
+                </div>
+              </>
+            ) : (
+              <p className={styles.hint}>{t("未配置服务商。")}</p>
+            )}
+          </section>
+        </GeneralNativeSection>
+        <GeneralNativeSection section={fieldSection}>
+          <section
+            id={fieldSection}
+            className={styles.settingsSection}
+            data-settings-section="生成入口"
+            tabIndex={page ? -1 : undefined}
+            aria-labelledby={`${id}-fields-heading`}
+          >
+            <h2 id={`${id}-fields-heading`}>
+              <GeneralLabel section={fieldSection} text="生成入口" />
+            </h2>
+            <div className={styles.sceneGrid}>
+              {writingScenes.map(({ scene, label, fields: choices }) => (
+                <fieldset className={styles.scene} key={scene}>
+                  <legend>{t(label)}</legend>
+                  {Object.entries(choices).map(([field, title]) => (
+                    <div className={styles.switchRow} key={field}>
+                      <label htmlFor={`${id}-${scene}-${field}`}>
+                        {t(title)}
+                      </label>
+                      <Switch
+                        id={`${id}-${scene}-${field}`}
+                        className={styles.sceneSwitch}
+                        checked={Boolean(fields[scene]?.includes(field))}
+                        onCheckedChange={(checked) =>
+                          toggle(scene, field, checked)
+                        }
+                      />
+                    </div>
+                  ))}
+                </fieldset>
+              ))}
+            </div>
+          </section>
+        </GeneralNativeSection>
       </fieldset>
       <div className={styles.actions}>
         {error && (
@@ -515,14 +548,16 @@ function ConfigurationForm({
         <div className={styles.notice} role="status">
           {notice && t(notice)}
         </div>
-        <Button
-          type="submit"
-          className="admin-button admin-button-primary"
-          disabled={!dirty || disabled}
-        >
-          <Icon name="save" />
-          {t(saving ? "正在保存…" : "保存更改")}
-        </Button>
+        {!hosted && (
+          <Button
+            type="submit"
+            className="admin-button admin-button-primary"
+            disabled={!dirty || disabled}
+          >
+            <Icon name="save" />
+            {t(saving ? "正在保存…" : "保存更改")}
+          </Button>
+        )}
       </div>
       {removeId && (
         <ConfirmDialog

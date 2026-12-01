@@ -35,6 +35,14 @@ export function AccessSettingsPage() {
     (draft.registration_mode !== saved.registration_mode ||
       draft.mail_profile_id !== saved.mail_profile_id ||
       draft.password_recovery_enabled !== saved.password_recovery_enabled);
+  const submit = () =>
+    draft &&
+    dirty &&
+    save({
+      registration_mode: draft.registration_mode,
+      password_recovery_enabled: draft.password_recovery_enabled,
+      mail_profile_id: draft.mail_profile_id,
+    });
   return (
     <SettingsLayout>
       <AdminPageHeading title="访问与安全" />
@@ -50,15 +58,11 @@ export function AccessSettingsPage() {
       </SettingsSection>
       {draft ? (
         <Form
+          data-general-submit
           id={formId}
           onSubmit={(event) => {
             event.preventDefault();
-            if (dirty)
-              save({
-                registration_mode: draft.registration_mode,
-                password_recovery_enabled: draft.password_recovery_enabled,
-                mail_profile_id: draft.mail_profile_id,
-              });
+            void submit();
           }}
         >
           <fieldset className="admin-settings-form" disabled={busy}>
@@ -99,6 +103,7 @@ export function AccessSettingsPage() {
               description="开启后，登录页会显示找回密码入口，用户可通过已验证邮箱自行重置密码。"
             >
               <SettingsToggle
+                settingId="host.access-password-recovery.password_recovery_enabled"
                 label="允许全站找回密码"
                 value={draft.password_recovery_enabled}
                 onChange={(enabled) =>
@@ -194,6 +199,8 @@ export function AccessSettingsPage() {
       {saved && <RegistrationInvitations />}
       {saved && draft && (
         <SettingsSaveBar
+          onSave={submit}
+          invalid={false}
           form={formId}
           dirty={dirty}
           busy={busy}
