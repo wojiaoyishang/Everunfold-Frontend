@@ -4,7 +4,7 @@ import { useGeneralSaveSource } from "@/core/admin/general-settings/save";
 import { AdminLoadingState } from "@/themes/argon/admin/components/loading-state";
 import { AdminPagination } from "../components/admin-pagination";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type {
   TranslationCatalogEntry,
@@ -15,8 +15,7 @@ import english from "@/core/i18n/en.json";
 import { useTranslationSettings } from "@/core/settings/use-translations";
 import { useAdminAccount, useAdminRequest } from "@/core/admin/account-context";
 import { can } from "@/core/accounts/permissions";
-import { Button, Form, TextField } from "../../components/ui/primitives";
-import { Select } from "../../components/ui/select";
+import { Button, Form } from "../../components/ui/primitives";
 import { CodeEditor } from "../../components/ui/code-editor";
 import { DownloadButton } from "../../components/ui/download-button";
 import { FilePicker } from "../../components/ui/file-picker";
@@ -31,16 +30,18 @@ import {
   parseTranslationBundle,
   serializeTranslationBundle,
 } from "@/core/settings/translation-transfer";
+import { translationDraftKey } from "@/core/settings/translation-draft-storage";
 import {
-  readTranslationDrafts,
-  translationDraftKey,
-  writeTranslationDrafts,
-} from "@/core/settings/translation-draft-storage";
+  TranslationProgress,
+  TranslationTable,
+  TranslationToolbar,
+  type ScopeFilter,
+  type TranslationStatus,
+  type TranslationRow,
+} from "./translation-list";
 import styles from "./translations.module.css";
 
-type Scope = "public" | "admin" | "backend";
-type ScopeFilter = Scope | "all";
-type Status = "all" | "custom" | "missing" | "fallback" | "stale";
+type Scope = TranslationCatalogEntry["scope"];
 type Item = TranslationCatalogEntry;
 
 const scopes: { value: Scope; label: string; hint: string }[] = [
@@ -83,9 +84,7 @@ const frontendCatalog: Item[] = Object.entries(
   defaults: { "zh-CN": source, en: value },
 }));
 
-function identity(scope: Scope, locale: string, key: string) {
-  return `${scope}\0${locale}\0${key}`;
-}
+const frontendByKey = new Map(frontendCatalog.map((item) => [item.key, item]));
 
 function unknownPlaceholders(value: string, source: string) {
   const allowed = new Set(
@@ -110,315 +109,41 @@ function parseScopeFilter(value: string | null): ScopeFilter | undefined {
   return scopeFilters.find((item) => item.value === value)?.value;
 }
 
-type TranslationRow = {
-  item: Item;
-  current: string;
-  state: "custom" | "fallback" | "missing";
-};
-
-function TranslationToolbar({
-  scope,
-  locale,
-  status,
-  search,
-  languageOptions,
-  onScope,
-  onLocale,
-  onStatus,
-  onSearch,
-}: {
-  scope: ScopeFilter;
-  locale: string;
-  status: Status;
-  search: string;
-  languageOptions: {
-    value: string;
-    label: string;
-    flag?: string;
-  }[];
-  onScope: (value: ScopeFilter) => void;
-  onLocale: (value: string) => void;
-  onStatus: (value: Status) => void;
-  onSearch: (value: string) => void;
-}) {
-  return (
-    <div className={styles.filters}>
-      <div className={styles.filter}>
-        <span className={styles.fieldLabel}>
-          <UiText text="翻译范围" />
-        </span>
-        <Select
-          programOptions
-          name="translation-scope"
-          label="翻译范围"
-          value={scope}
-          options={scopeFilters.map((item) => ({
-            value: item.value,
-            label: item.label,
-          }))}
-          onValueChange={(value) => onScope(value as ScopeFilter)}
-        />
-      </div>
-      <div className={styles.filter}>
-        <span className={styles.fieldLabel}>
-          <UiText text="翻译语言" />
-        </span>
-        <Select
-          programOptions
-          name="translation-locale"
-          label="翻译语言"
-          value={locale}
-          options={languageOptions}
-          onValueChange={onLocale}
-        />
-      </div>
-      <div className={styles.filter}>
-        <span className={styles.fieldLabel}>
-          <UiText text="翻译状态" />
-        </span>
-        <Select
-          programOptions
-          name="translation-status"
-          label="翻译状态"
-          value={status}
-          options={[
-            { value: "all", label: "全部" },
-            { value: "custom", label: "已自定义" },
-            { value: "missing", label: "未翻译" },
-            { value: "fallback", label: "使用回退" },
-            { value: "stale", label: "原文已变化" },
-          ]}
-          onValueChange={(value) => onStatus(value as Status)}
-        />
-      </div>
-      <div className={styles.filter}>
-        <span className={styles.fieldLabel}>
-          <UiText text="搜索" />
-        </span>
-        <label className="admin-search">
-          <Icon name="search" />
-          <TextField
-            type="search"
-            aria-label="搜索翻译字符串"
-            placeholder="原文、消息键或当前翻译"
-            value={search}
-            onChange={(event) => onSearch(event.target.value)}
-          />
-        </label>
-      </div>
-    </div>
-  );
-}
-
-function TranslationProgress({
-  translated,
-  fallback,
-  missing,
-}: {
-  translated: number;
-  fallback: number;
-  missing: number;
-}) {
-  const t = useT();
-  const total = translated + fallback + missing;
-  const percent = (value: number) => (total ? (value / total) * 100 : 0);
-  const translatedPercent = percent(translated);
-  const fallbackPercent = percent(fallback);
-  const missingPercent = Math.max(0, 100 - translatedPercent - fallbackPercent);
-  const percentLabel = (value: number) =>
-    value > 0 && value < 0.1 ? "<0.1" : String(Math.round(value * 10) / 10);
-  return (
-    <div className={styles.progressPanel}>
-      <div className={styles.progressHeading}>
-        <strong>
-          <UiText text="翻译进度" />
-        </strong>
-        <span>
-          {percentLabel(translatedPercent)}% · {total}
-        </span>
-      </div>
-      <div
-        className={styles.progressTrack}
-        role="progressbar"
-        aria-label={t(
-          "已翻译 {translated}%，默认翻译 {fallback}%，未翻译 {missing}%",
-          {
-            translated: translatedPercent,
-            fallback: fallbackPercent,
-            missing: missingPercent,
-          },
-        )}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={translatedPercent}
-      >
-        <span
-          data-kind="translated"
-          data-empty={translated === 0 || undefined}
-          style={{ width: `${translatedPercent}%` }}
-        />
-        <span
-          data-kind="fallback"
-          data-empty={fallback === 0 || undefined}
-          style={{ width: `${fallbackPercent}%` }}
-        />
-        <span
-          data-kind="missing"
-          data-empty={missing === 0 || undefined}
-          style={{ width: `${missingPercent}%` }}
-        />
-      </div>
-      <div className={styles.progressLegend}>
-        <span data-kind="translated">
-          <i />
-          <UiText text="已翻译" />
-          <b>{translated}</b>
-        </span>
-        <span data-kind="fallback">
-          <i />
-          <UiText text="默认翻译" />
-          <b>{fallback}</b>
-        </span>
-        <span data-kind="missing">
-          <i />
-          <UiText text="未翻译" />
-          <b>{missing}</b>
-        </span>
-      </div>
-    </div>
-  );
-}
-
-function TranslationTable({
-  rows,
-  activeItem,
-  compact = false,
-  onOpen,
-}: {
-  rows: TranslationRow[];
-  activeItem?: Pick<Item, "scope" | "key">;
-  compact?: boolean;
-  onOpen: (item: Item) => void;
-}) {
-  const t = useT();
-  return (
-    <div className={`${styles.list} ${compact ? styles.compactList : ""}`}>
-      <div className={styles.columns} aria-hidden="true">
-        <span>
-          <UiText text="翻译键名" />
-        </span>
-        <span>
-          <UiText text="原文" />
-        </span>
-        <span>
-          <UiText text="译文" />
-        </span>
-      </div>
-      <div className={styles.rows}>
-        {rows.map(({ item, current, state }) => {
-          const active =
-            item.key === activeItem?.key && item.scope === activeItem.scope;
-          return (
-            <Button
-              type="button"
-              className={styles.rowButton}
-              aria-label={t("编辑翻译：{key}", { key: item.key })}
-              aria-current={active ? "true" : undefined}
-              data-active={active || undefined}
-              key={`${item.scope}:${item.key}`}
-              onClick={() => onOpen(item)}
-            >
-              <span className={styles.keyCell} data-label={t("翻译键名")}>
-                <code>{item.key}</code>
-                <span className="admin-badge">{item.owner}</span>
-              </span>
-              <span className={styles.originalCell} data-label={t("原文")}>
-                {item.source}
-              </span>
-              <span className={styles.translationCell} data-label={t("译文")}>
-                <span
-                  className={styles.translationValue}
-                  data-empty={current ? undefined : true}
-                >
-                  {current || t("暂无译文")}
-                </span>
-                <small>
-                  <Icon
-                    name={
-                      state === "custom"
-                        ? "check"
-                        : state === "fallback"
-                          ? "chevron"
-                          : "edit"
-                    }
-                  />
-                  {state === "custom" ? (
-                    <UiText text="已自定义" />
-                  ) : state === "fallback" ? (
-                    <UiText text="基础文本" />
-                  ) : (
-                    <UiText text="未翻译" />
-                  )}
-                </small>
-              </span>
-            </Button>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
 export function TranslationSettingsPage() {
+  const account = useAdminAccount();
+  const { baseUrl } = useAdminRequest();
+  const draftKey = translationDraftKey(baseUrl, account.id);
+  return (
+    <TranslationWorkspace
+      key={draftKey}
+      draftKey={draftKey}
+      editable={can(account, "settings:write")}
+    />
+  );
+}
+
+function TranslationWorkspace({
+  draftKey,
+  editable,
+}: {
+  draftKey: string;
+  editable: boolean;
+}) {
   const t = useT();
   const languages = useLanguageCatalog();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const account = useAdminAccount();
-  const { baseUrl } = useAdminRequest();
-  const editable = can(account, "settings:write");
-  const editor = useTranslationSettings();
+  const editor = useTranslationSettings(draftKey);
+  const { drafts, updateDrafts, draftStorage, overrides, saved } = editor;
   const [scope, setScope] = useState<ScopeFilter>("all");
   const [locale, setLocale] = useState("");
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState<Status>("all");
+  const [status, setStatus] = useState<TranslationStatus>("all");
   const [page, setPage] = useState(0);
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [validationError, setValidationError] = useState("");
   const [transferError, setTransferError] = useState("");
   const [transferMessage, setTransferMessage] = useState("");
-  const [draftStorage, setDraftStorage] = useState<
-    "idle" | "saving" | "saved" | "error"
-  >("idle");
-  const draftHydrated = useRef(false);
-  const draftKey = translationDraftKey(baseUrl, account.id);
-  useEffect(() => {
-    if (!editor.saved || draftHydrated.current) return;
-    const stored = readTranslationDrafts(window.localStorage, draftKey);
-    if (!stored) {
-      draftHydrated.current = true;
-      return;
-    }
-    queueMicrotask(() => {
-      draftHydrated.current = true;
-      setDrafts((current) => (Object.keys(current).length ? current : stored));
-      setDraftStorage("saved");
-    });
-  }, [draftKey, editor.saved]);
-  useEffect(() => {
-    if (!draftHydrated.current) return;
-    setDraftStorage("saving");
-    const timer = window.setTimeout(() => {
-      try {
-        writeTranslationDrafts(window.localStorage, draftKey, drafts);
-        setDraftStorage(Object.keys(drafts).length ? "saved" : "idle");
-      } catch {
-        setDraftStorage("error");
-      }
-    }, 160);
-    return () => window.clearTimeout(timer);
-  }, [draftKey, drafts]);
   const languageOptions = languages.languages
     .filter((item) => item.enabled)
     .map((item) => ({
@@ -459,13 +184,8 @@ export function TranslationSettingsPage() {
   const catalog = allCatalog.filter(
     (item) => viewScope === "all" || item.scope === viewScope,
   );
-  const overrides = new Map(
-    (editor.saved?.overrides ?? [])
-      .filter((item) => item.locale === viewLocale)
-      .map((item) => [identity(item.scope, viewLocale, item.key), item]),
-  );
   const overrideFor = (item: Item) =>
-    overrides.get(identity(item.scope, viewLocale, item.key));
+    overrides?.get(draftIdentity(item.scope, viewLocale, item.key));
   const defaultFor = (item: Item) =>
     item.defaults?.[viewLocale] ??
     item.defaults?.[fallbackLocale] ??
@@ -512,7 +232,7 @@ export function TranslationSettingsPage() {
     (currentPage + 1) * pageSize,
   );
   const draftFor = (item: Item) =>
-    drafts[identity(item.scope, viewLocale, item.key)] ??
+    drafts[draftIdentity(item.scope, viewLocale, item.key)] ??
     overrideFor(item)?.value ??
     "";
   const translationRows: TranslationRow[] = rows.map((item) => {
@@ -526,29 +246,26 @@ export function TranslationSettingsPage() {
   const setDraft = (item: Item, value: string) => {
     setValidationError("");
     setTransferError("");
-    setDrafts((current) => ({
+    updateDrafts((current) => ({
       ...current,
-      [identity(item.scope, viewLocale, item.key)]: value,
+      [draftIdentity(item.scope, viewLocale, item.key)]: value,
     }));
   };
+  const backendByKey = useMemo(
+    () => new Map(saved?.backend_catalog.map((item) => [item.key, item])),
+    [saved?.backend_catalog],
+  );
   const dirtyChanges = useMemo(() => {
     const changes: TranslationChange[] = [];
+    if (!overrides) return changes;
     for (const [id, value] of Object.entries(drafts)) {
       const [draftScope, draftLocale, ...parts] = id.split("\0");
       const key = parts.join("\0");
       const item = (
-        draftScope === "backend"
-          ? (editor.saved?.backend_catalog ?? [])
-          : frontendCatalog
-      ).find((entry) => entry.key === key);
+        draftScope === "backend" ? backendByKey : frontendByKey
+      ).get(key);
       if (!item) continue;
-      const previous =
-        editor.saved?.overrides.find(
-          (entry) =>
-            entry.scope === draftScope &&
-            entry.locale === draftLocale &&
-            entry.key === key,
-        )?.value ?? "";
+      const previous = overrides.get(id)?.value ?? "";
       if (value.trim() !== previous) {
         changes.push({
           scope: draftScope as Scope,
@@ -560,13 +277,14 @@ export function TranslationSettingsPage() {
       }
     }
     return changes;
-  }, [drafts, editor.saved]);
+  }, [backendByKey, drafts, overrides]);
   const resetDrafts = () => {
-    setDrafts({});
+    updateDrafts(() => ({}));
     setTransferMessage("");
     setTransferError("");
   };
   const save = async () => {
+    if (!editable || editor.loading) return false;
     setTransferMessage("");
     for (const change of dirtyChanges) {
       if (
@@ -582,15 +300,14 @@ export function TranslationSettingsPage() {
       }
     }
     setValidationError("");
-    const ok = await editor.save(dirtyChanges);
-    if (ok) setDrafts({});
-    return ok;
+    return editor.save(dirtyChanges);
   };
   const hosted = useGeneralSaveSource({
     dirty: dirtyChanges.length > 0,
     busy: editor.busy,
     invalid:
       !editable ||
+      editor.loading ||
       dirtyChanges.some(
         (c) => !!c.value && unknownPlaceholders(c.value, c.source).length > 0,
       ),
@@ -632,7 +349,7 @@ export function TranslationSettingsPage() {
           throw new Error(`翻译“${entry.key}”包含原文中不存在的占位符。`);
         imported[draftIdentity(entry.scope, entry.locale, entry.key)] = value;
       }
-      setDrafts((current) => ({ ...current, ...imported }));
+      updateDrafts((current) => ({ ...current, ...imported }));
       setTransferMessage(
         t("已导入 {count} 项翻译，发布后生效。", {
           count: parsed.entries.length,
@@ -658,8 +375,14 @@ export function TranslationSettingsPage() {
     : undefined;
   const detailOverride = detailItem ? overrideFor(detailItem) : undefined;
   const detailFallback = detailItem ? defaultFor(detailItem) : "";
+  const detailId =
+    detailItem && draftIdentity(detailItem.scope, viewLocale, detailItem.key);
+  const detailDraft = detailId ? drafts[detailId] : undefined;
   const detailIndex = detailItem
-    ? filtered.findIndex((item) => item.key === detailItem.key)
+    ? filtered.findIndex(
+        (item) =>
+          item.scope === detailItem.scope && item.key === detailItem.key,
+      )
     : -1;
   const openDetail = (item: Item) => {
     const params = new URLSearchParams();
@@ -671,15 +394,9 @@ export function TranslationSettingsPage() {
   };
   const openAdjacent = (offset: number) => {
     const nextItem = filtered[detailIndex + offset];
-    if (!detail || !nextItem) return;
-    const params = new URLSearchParams();
-    params.set("scope", detail.scope);
-    params.set("filter", detail.filter);
-    params.set("locale", detail.locale);
-    params.set("key", nextItem.key);
-    router.push(`${pathname}?${params.toString()}`);
+    if (detail && nextItem) openDetail(nextItem);
   };
-  const changeDetailLocale = (value: string) => {
+  const changeLocale = (value: string) => {
     setLocale(value);
     setPage(0);
     if (!detail) return;
@@ -690,7 +407,7 @@ export function TranslationSettingsPage() {
     params.set("key", detail.key);
     router.replace(`${pathname}?${params.toString()}`);
   };
-  const changeDetailScope = (value: ScopeFilter) => {
+  const changeScope = (value: ScopeFilter) => {
     setScope(value);
     setPage(0);
     if (!detail) return;
@@ -701,6 +418,29 @@ export function TranslationSettingsPage() {
     params.set("key", detail.key);
     router.replace(`${pathname}?${params.toString()}`);
   };
+  const listControls = (
+    <>
+      <TranslationToolbar
+        scope={viewScope}
+        locale={viewLocale}
+        status={status}
+        search={search}
+        languageOptions={languageOptions}
+        scopeOptions={scopeFilters}
+        onScope={changeScope}
+        onLocale={changeLocale}
+        onStatus={(value) => {
+          setStatus(value);
+          setPage(0);
+        }}
+        onSearch={(value) => {
+          setSearch(value);
+          setPage(0);
+        }}
+      />
+      <TranslationProgress {...progress} />
+    </>
+  );
   const closeDetail = () => router.replace(pathname);
   const transferActions = editor.saved ? (
     <div className={styles.transferActions}>
@@ -772,32 +512,7 @@ export function TranslationSettingsPage() {
                 </div>
               ) : (
                 <div className={styles.detail}>
-                  <TranslationToolbar
-                    scope={detail.filter}
-                    locale={viewLocale}
-                    status={status}
-                    search={search}
-                    languageOptions={languageOptions}
-                    onScope={(value) => {
-                      changeDetailScope(value);
-                    }}
-                    onLocale={(value) => {
-                      changeDetailLocale(value);
-                    }}
-                    onStatus={(value) => {
-                      setStatus(value);
-                      setPage(0);
-                    }}
-                    onSearch={(value) => {
-                      setSearch(value);
-                      setPage(0);
-                    }}
-                  />
-                  <TranslationProgress
-                    translated={progress.translated}
-                    fallback={progress.fallback}
-                    missing={progress.missing}
-                  />
+                  {listControls}
                   <TranslationTable
                     rows={translationRows}
                     activeItem={detailItem}
@@ -929,6 +644,35 @@ export function TranslationSettingsPage() {
                               </span>
                             </dd>
                           </div>
+                          {detailId &&
+                            detailDraft !== undefined &&
+                            detailDraft.trim() !==
+                              (detailOverride?.value ?? "") && (
+                              <div>
+                                <dt>
+                                  <UiText text="服务器上的最新内容" />
+                                </dt>
+                                <dd>
+                                  {detailOverride?.value ??
+                                    (detailFallback || t("暂无译文"))}
+                                </dd>
+                                <dd>
+                                  <Button
+                                    className="admin-button"
+                                    disabled={!editable || editor.busy}
+                                    onClick={() =>
+                                      updateDrafts((current) => {
+                                        const next = { ...current };
+                                        delete next[detailId];
+                                        return next;
+                                      })
+                                    }
+                                  >
+                                    <UiText text="撤销修改" />
+                                  </Button>
+                                </dd>
+                              </div>
+                            )}
                         </dl>
                         <Button
                           className="admin-button metaActions"
@@ -979,34 +723,7 @@ export function TranslationSettingsPage() {
               }
             >
               <div className={styles.workspace}>
-                <TranslationToolbar
-                  scope={scope}
-                  locale={selectedLocale}
-                  status={status}
-                  search={search}
-                  languageOptions={languageOptions}
-                  onScope={(value) => {
-                    setScope(value);
-                    setPage(0);
-                  }}
-                  onLocale={(value) => {
-                    setLocale(value);
-                    setPage(0);
-                  }}
-                  onStatus={(value) => {
-                    setStatus(value);
-                    setPage(0);
-                  }}
-                  onSearch={(value) => {
-                    setSearch(value);
-                    setPage(0);
-                  }}
-                />
-                <TranslationProgress
-                  translated={progress.translated}
-                  fallback={progress.fallback}
-                  missing={progress.missing}
-                />
+                {listControls}
                 <p className={styles.scopeHint}>
                   <UiText text={currentScope.hint} />
                   <span>
@@ -1040,7 +757,7 @@ export function TranslationSettingsPage() {
             <span>
               {validationError ||
                 (transferError ? t(transferError) : "") ||
-                editor.error}
+                t(editor.error)}
             </span>
             {editor.error && (
               <Button
@@ -1054,7 +771,7 @@ export function TranslationSettingsPage() {
         )}
         {editor.message && (
           <p className="admin-settings-message" role="status">
-            {editor.message}
+            {t(editor.message)}
           </p>
         )}
         {transferMessage && (
@@ -1100,7 +817,12 @@ export function TranslationSettingsPage() {
               <Button
                 className="admin-button admin-button-primary"
                 type="submit"
-                disabled={!editable || !dirtyChanges.length || editor.busy}
+                disabled={
+                  !editable ||
+                  !dirtyChanges.length ||
+                  editor.busy ||
+                  editor.loading
+                }
               >
                 <Icon name={editor.busy ? "refresh" : "upload"} />
                 <UiText text={editor.busy ? "正在发布" : "发布"} />
