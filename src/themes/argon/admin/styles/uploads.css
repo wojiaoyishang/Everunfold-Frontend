@@ -16,7 +16,7 @@
 .admin-upload-queue {
   margin: 16px 0;
   border: 1px solid var(--admin-border);
-  border-radius: 9px;
+  border-radius: 8px;
   background: var(--admin-surface);
   overflow: hidden;
 }
@@ -37,9 +37,10 @@
   overflow: auto;
 }
 .admin-upload-entry {
-  display: flex;
-  align-items: center;
-  gap: 13px;
+  display: grid;
+  grid-template-columns: 17px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px;
   padding: 13px 16px;
 }
 .admin-upload-entry + .admin-upload-entry {
@@ -48,15 +49,14 @@
 .admin-upload-entry > .icon {
   width: 17px;
   color: var(--admin-accent);
-  flex-shrink: 0;
+  margin-top: 5px;
 }
 .admin-upload-entry-body {
-  flex: 1;
   min-width: 0;
 }
 .admin-upload-entry-title {
   display: flex;
-  gap: 12px;
+  min-height: 26px;
   align-items: center;
   font-size: 13px;
 }
@@ -65,23 +65,76 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.admin-upload-entry-title small {
-  margin-left: auto;
-  flex-shrink: 0;
+.admin-upload-entry-meta {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 26px;
+  gap: 12px;
+}
+.admin-upload-entry-meta > small {
   color: var(--admin-muted);
   font-size: 11px;
+  white-space: nowrap;
+}
+.admin-upload-entry-meta > .ui-button {
+  min-height: 26px;
+}
+.admin-upload-entry-meta > .admin-icon-button {
+  width: 26px;
+  height: 26px;
+  padding: 0;
 }
 .admin-upload-status {
   display: block;
   color: var(--admin-muted);
   font-size: 11px;
-  margin-top: 4px;
+  overflow-wrap: anywhere;
 }
 .admin-upload-entry[data-state="failed"] .admin-upload-status {
   color: var(--admin-danger);
 }
 .admin-upload-entry[data-state="done"] .admin-upload-status {
   color: var(--admin-accent);
+}
+.admin-upload-entry[data-warning="true"] .admin-upload-status,
+.admin-upload-entry[data-warning="true"] > .icon {
+  color: var(--admin-warning);
+}
+.admin-upload-entry[data-state="failed"] > .icon {
+  color: var(--admin-danger);
+}
+.admin-upload-steps {
+  display: grid;
+  gap: 4px;
+  color: var(--admin-muted);
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  font-size: 11px;
+}
+.admin-upload-steps > li {
+  display: flex;
+  gap: 0 8px;
+  align-items: baseline;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.admin-upload-steps small {
+  font-size: inherit;
+}
+.admin-upload-steps [data-status="running"] > small {
+  color: var(--admin-accent);
+  font-weight: 600;
+}
+.admin-upload-steps [data-status="warning"] > small {
+  color: var(--admin-warning);
+}
+.admin-upload-steps [data-status="failed"] > small {
+  color: var(--admin-danger);
+}
+.admin-upload-step-message {
+  flex-basis: 100%;
 }
 .admin-upload-progress {
   height: 4px;
@@ -166,6 +219,10 @@
   }
   .admin-upload-entry {
     padding: 12px;
+    gap: 8px;
+  }
+  .admin-upload-entry-meta {
+    gap: 8px;
   }
   .admin-upload-hint {
     font-size: 11px;

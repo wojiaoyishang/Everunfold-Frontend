@@ -1,7 +1,11 @@
 "use client";
 import { useMemo } from "react";
 import { randomUUID } from "@/core/browser/crypto";
-import { queryMedia, uploadMedia } from "@/core/contracts/settings";
+import {
+  queryMedia,
+  readMediaUpload,
+  startMediaUpload,
+} from "@/core/contracts/settings";
 import type {
   MediaItem,
   MediaQuery,
@@ -12,7 +16,39 @@ import {
   InvalidUpload,
   type LibraryAdapter,
 } from "./asset-library";
+import {
+  awaitUploadWorkflow,
+  type WorkflowRequestOptions,
+} from "./upload-workflow";
 export type MediaUploadPayload = { metadata: MediaUpload; file: File };
+
+export function uploadMediaResource(
+  base: string,
+  { metadata, file }: MediaUploadPayload,
+  csrf: string,
+  options: WorkflowRequestOptions,
+) {
+  return awaitUploadWorkflow(
+    metadata.upload_id,
+    async () =>
+      (
+        await startMediaUpload(base, { ...metadata, defer: true }, file, csrf, {
+          ...options,
+          timeoutMs: 120000,
+        })
+      ).data,
+    async () =>
+      (
+        await readMediaUpload(
+          base,
+          { upload_id: metadata.upload_id },
+          { ...options, timeoutMs: 10000 },
+        )
+      ).data,
+    options,
+  );
+}
+
 async function readMediaCatalog(
   base: string,
   query: string,
@@ -68,13 +104,7 @@ export const mediaLibraryAdapter: LibraryAdapter<
       file,
     };
   },
-  write: async (base, payload, csrf, options) =>
-    (
-      await uploadMedia(base, payload.metadata, payload.file, csrf, {
-        ...options,
-        timeoutMs: 120000,
-      })
-    ).data,
+  write: uploadMediaResource,
   unavailable: "媒体库暂时无法读取，请稍后重试。",
   rejected: "文件格式或大小不符合要求，请检查后重新选择。",
 };

@@ -10,7 +10,7 @@ import { UiText, useLocale } from "@/core/i18n/provider";
 import { Button } from "../../components/ui/primitives";
 import { Select } from "../../components/ui/select";
 import { RouteLink } from "../../components/ui/route-link";
-import { Avatar } from "../../components/ui/avatar";
+import { AccountAvatar } from "../../components/ui/account-avatar";
 import { AdminPageHeading } from "../components/page-heading";
 import { AccountField } from "../../account/fields";
 import { AvatarPolicyEditor } from "./avatar-policy";
@@ -141,7 +141,7 @@ export function UsersPage() {
         )}
         {list?.items.map((user) => (
           <div className="account-user-row" key={user.id}>
-            <Avatar
+            <AccountAvatar
               name={user.display_name || user.username}
               src={user.avatar_url}
               size={42}

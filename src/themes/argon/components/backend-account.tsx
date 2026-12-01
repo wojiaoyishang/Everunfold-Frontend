@@ -2,17 +2,19 @@
 import type { SessionView } from "@/core/auth/session-check";
 import type { ReactNode } from "react";
 import { UiText, useT } from "@/core/i18n/provider";
-import { Avatar } from "./ui/avatar";
+import { AccountAvatar } from "./ui/account-avatar";
 import { Button } from "./ui/primitives";
 import { RouteLink } from "./ui/route-link";
 import { Icon } from "./icon";
 
 export function BackendAccount({
+  baseUrl,
   state,
   onRetry,
   onNavigate,
   children,
 }: {
+  baseUrl: string;
   state: SessionView;
   onRetry: () => void;
   onNavigate: (event: { preventDefault: () => void }) => void;
@@ -24,7 +26,8 @@ export function BackendAccount({
     <section className="backend-account" aria-label={t("账号")}>
       <div className="backend-account-summary">
         {user ? (
-          <Avatar
+          <AccountAvatar
+            baseUrl={baseUrl}
             src={user.avatar_url}
             name={user.display_name || user.username}
             size={38}

@@ -4,7 +4,17 @@ import {
   uploadTransport,
   type UploadProgress,
 } from "../src/core/http/upload-transport";
-import { UploadQueue, InvalidUpload } from "../src/core/media/upload-queue";
+import {
+  UploadQueue,
+  InvalidUpload,
+  uploadStages,
+  type UploadEntry,
+} from "../src/core/media/upload-queue";
+import {
+  awaitUploadWorkflow,
+  UploadStatusUnavailable,
+  type UploadWorkflowStep,
+} from "../src/core/media/upload-workflow";
 import { postBinary, RequestError } from "../src/core/http/request";
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 class FakeXHR {
@@ -327,4 +337,333 @@ test("completion callbacks keep block identity and clearing one queue group pres
     [b[0].id],
   );
   queue.dispose();
+});
+
+const mediaStored = {
+  id: "store",
+  label: "存入媒体库",
+  status: "succeeded",
+} as const;
+
+test("non-media queues can show transfer and their own processing step", () => {
+  const entry: UploadEntry<unknown> = {
+    id: "backup",
+    name: "backup.json",
+    size: 100,
+    state: "uploading",
+    percent: 50,
+  };
+  assert.deepEqual(uploadStages(entry), []);
+  assert.deepEqual(uploadStages(entry, "导入预览"), [
+    { id: "transfer", label: "上传文件", status: "running" },
+    { id: "process", label: "导入预览", status: "pending" },
+  ]);
+  assert.deepEqual(
+    uploadStages({ ...entry, state: "saving", transferred: true }, "导入预览"),
+    [
+      { id: "transfer", label: "上传文件", status: "succeeded" },
+      { id: "process", label: "导入预览", status: "running" },
+    ],
+  );
+});
+const mediaLink = {
+  id: "link",
+  label: "生成资源链接",
+  status: "succeeded",
+} as const;
+const processingMirror = {
+  id: "media-mirror-sender.mirror",
+  label: "媒体同步",
+  status: "running",
+  completed: 1,
+  total: 2,
+} as const;
+function afterQueueUpdate(queue: {
+  snapshot: () => object[];
+  subscribe: (listener: () => void) => () => void;
+}) {
+  return new Promise<void>((resolve) => {
+    const unsubscribe = queue.subscribe(() => {
+      unsubscribe();
+      resolve();
+    });
+  });
+}
+function untilReleased() {
+  let release!: () => void;
+  const waiting = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return { waiting, release };
+}
+
+test("a separately admitted file is not ready until its receipt confirms all targets", async () => {
+  const accepted = untilReleased();
+  const confirmed = untilReleased();
+  const done: string[] = [];
+  let writes = 0;
+  let queries = 0;
+  const queue = new UploadQueue({
+    workflow: true,
+    prepare: async () => "file-one",
+    send: (upload_id: string, signal, transfer, tracking) =>
+      awaitUploadWorkflow(
+        upload_id,
+        async () => {
+          ++writes;
+          transfer({ loaded: 1, total: 1, complete: true });
+          accepted.release();
+          return {
+            upload_id,
+            status: "processing",
+            steps: [
+              mediaStored,
+              processingMirror,
+              { ...mediaLink, status: "pending" },
+            ],
+          };
+        },
+        async () => {
+          ++queries;
+          await confirmed.waiting;
+          return {
+            upload_id,
+            status: "ready",
+            steps: [
+              mediaStored,
+              { ...processingMirror, status: "succeeded", completed: 2 },
+              mediaLink,
+            ],
+            item: "usable link",
+          };
+        },
+        { signal, ...tracking },
+        0,
+      ),
+    completed: (result: string) => done.push(result),
+    rejected: "bad",
+  });
+  queue.add([new File(["a"], "a.png")], "image");
+  await accepted.waiting;
+  await tick();
+  assert.equal(queue.snapshot()[0].state, "saving");
+  assert.equal(queue.snapshot()[0].percent, 50);
+  assert.equal(queue.snapshot()[0].result, undefined);
+  assert.deepEqual(done, []);
+  assert.deepEqual(
+    uploadStages(queue.snapshot()[0]).map((stage) => stage.status),
+    ["succeeded", "succeeded", "running", "pending"],
+  );
+  confirmed.release();
+  await tick();
+  assert.equal(writes, 1);
+  assert.equal(queries, 1);
+  assert.deepEqual(done, ["usable link"]);
+});
+
+test("after an accepted upload, interrupted polling can resume without reuploading bytes", async () => {
+  const ready = untilReleased();
+  const queue = new UploadQueue({
+    workflow: true,
+    prepare: async () => "same-id",
+    send: (upload_id: string, signal, _transfer, tracking) =>
+      awaitUploadWorkflow(
+        upload_id,
+        async () => {
+          assert.equal(tracking.workflowRetry, undefined);
+          return { upload_id, status: "processing", steps: [processingMirror] };
+        },
+        async () => {
+          if (tracking.workflowRetry === undefined)
+            throw new RequestError("network");
+          assert.equal(tracking.workflowRetry, "resume");
+          return {
+            upload_id,
+            status: "ready",
+            steps: [mediaLink],
+            item: "link",
+          };
+        },
+        { signal, ...tracking },
+        0,
+      ),
+    completed: () => ready.release(),
+    rejected: "bad",
+  });
+  queue.add([new File(["a"], "a.png")], "image");
+  while (queue.snapshot()[0].state !== "failed") await afterQueueUpdate(queue);
+  const failed = queue.snapshot()[0];
+  assert.match(failed.error!, /请重试查询/);
+  assert.equal(failed.result, undefined);
+  assert.equal(failed.steps?.[0].status, "running");
+  queue.retry(failed.id);
+  await ready.waiting;
+  assert.equal(queue.snapshot()[0].result, "link");
+});
+
+test("a terminal rollback does not insert a link, and retry starts a fresh operation", async () => {
+  let attempts = 0;
+  const done: string[] = [];
+  const queue = new UploadQueue({
+    workflow: true,
+    prepare: async () => `start-${++attempts}`,
+    send: (upload_id: string, signal, _transfer, tracking) =>
+      awaitUploadWorkflow(
+        upload_id,
+        async () =>
+          upload_id === "start-1"
+            ? {
+                upload_id,
+                status: "failed",
+                steps: [{ ...processingMirror, status: "failed" }],
+                message: "同步失败，已撤销本次上传。",
+              }
+            : {
+                upload_id,
+                status: "ready",
+                steps: [
+                  {
+                    ...processingMirror,
+                    status: "warning",
+                    failure_policy: "continue",
+                  },
+                  mediaLink,
+                ],
+                item: "origin link",
+              },
+        async () => assert.fail("terminal replies must not poll"),
+        { signal, ...tracking },
+      ),
+    completed: (result: string) => done.push(result),
+    rejected: "bad",
+  });
+  const entry = queue.add([new File(["a"], "a.png")], "image")![0];
+  await tick();
+  assert.equal(queue.snapshot()[0].error, "同步失败，已撤销本次上传。");
+  assert.equal(queue.snapshot()[0].state, "failed");
+  assert.equal(queue.snapshot()[0].result, undefined);
+  assert.deepEqual(done, []);
+  queue.retry(entry.id);
+  await tick();
+  assert.equal(attempts, 2);
+  assert.equal(queue.snapshot()[0].state, "done");
+  assert.equal(queue.snapshot()[0].steps?.[0].status, "warning");
+  assert.deepEqual(done, ["origin link"]);
+});
+
+test("a status response for another file or a ready receipt without a result is rejected", async () => {
+  const steps: UploadWorkflowStep[] = [mediaStored, mediaLink];
+  for (const upload_id of ["different", "file-one"]) {
+    await assert.rejects(
+      awaitUploadWorkflow(
+        "file-one",
+        async () => ({ upload_id, status: "ready", steps }),
+        async () => assert.fail("invalid receipt must not poll"),
+      ),
+      UploadStatusUnavailable,
+    );
+  }
+});
+
+test("retry discovers a receipt before deciding whether to transfer again", async () => {
+  let writes = 0;
+  const ready = {
+    upload_id: "file-one",
+    status: "ready",
+    steps: [mediaStored, mediaLink],
+    item: "confirmed",
+  } as const;
+  const start = async () => {
+    writes++;
+    return { ...ready, steps: [...ready.steps] };
+  };
+  const notFound = async () => {
+    throw new RequestError("http", 404);
+  };
+  assert.equal(
+    await awaitUploadWorkflow("file-one", start, notFound, {
+      workflowRetry: "check",
+    }),
+    "confirmed",
+  );
+  await assert.rejects(
+    awaitUploadWorkflow("file-one", start, notFound, {
+      workflowRetry: "resume",
+    }),
+    UploadStatusUnavailable,
+  );
+  assert.equal(writes, 1);
+});
+
+test("generated media and avatar clients negotiate and query the same file receipt", async () => {
+  const { startMediaUpload, readMediaUpload } =
+    await import("@/core/contracts/settings");
+  const { startAccountAvatarUpload, readAccountAvatarUpload } =
+    await import("@/core/contracts/accounts");
+  const base = "https://upload-fixture.example";
+  const filename = "picture.png";
+  const upload_id = "6bd44bb5-5f17-4be9-be1c-a0719a7ef2c2";
+  const file = new Blob(["bytes"]);
+  const csrf = "proof";
+  const data = {
+    upload_id,
+    status: "processing",
+    item: null,
+    steps: [mediaStored, processingMirror],
+  };
+  for (const [path, start, read] of [
+    ["/v1/admin/media/upload", startMediaUpload, readMediaUpload],
+    [
+      "/v1/account/avatars/upload",
+      startAccountAvatarUpload,
+      readAccountAvatarUpload,
+    ],
+  ] as const) {
+    let writes = 0;
+    let reads = 0;
+    const fetcher: typeof fetch = async (input, init) => {
+      const url = new URL(String(input));
+      const headers = new Headers(init?.headers);
+      assert.equal(url.pathname, path);
+      assert.equal(url.searchParams.get("upload_id"), upload_id);
+      assert.equal(init?.credentials, "include");
+      if (init?.method === "POST") {
+        writes++;
+        assert.equal(url.searchParams.get("defer"), "true");
+        assert.equal(url.searchParams.get("filename"), filename);
+        assert.equal(headers.get("content-type"), "application/octet-stream");
+        assert.equal(headers.get("x-csrf-token"), csrf);
+        assert.equal(init?.body, file);
+      } else {
+        reads++;
+        assert.equal(init?.method, "GET");
+        assert.deepEqual([...url.searchParams.keys()], ["upload_id"]);
+        assert.equal(init?.body, undefined);
+      }
+      return Response.json({ success: true, code: 200, msg: "", data });
+    };
+    assert.deepEqual(
+      (
+        await start(base, { upload_id, filename, defer: true }, file, csrf, {
+          fetcher,
+        })
+      ).data,
+      data,
+    );
+    assert.deepEqual((await read(base, { upload_id }, { fetcher })).data, data);
+    assert.deepEqual([writes, reads], [1, 1]);
+    await assert.rejects(
+      start(base, { upload_id, filename, defer: true }, file, csrf, {
+        fetcher: async () =>
+          Response.json({
+            success: true,
+            code: 200,
+            msg: "",
+            data: { id: upload_id, url: "/media/file" },
+          }),
+      }),
+      (error: unknown) =>
+        error instanceof RequestError && error.kind === "invalid",
+    );
+  }
 });

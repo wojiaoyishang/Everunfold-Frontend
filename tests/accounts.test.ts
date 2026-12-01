@@ -13,6 +13,7 @@ import {
 import { clientNavigationHref } from "../src/core/navigation/targets";
 import type { AuthUser } from "@/core/contracts/auth";
 import { checkedSession } from "../src/core/auth/session";
+import { accountAvatarSource } from "../src/core/accounts/avatar-source";
 
 const user: AuthUser = {
   id: "00000000-0000-0000-0000-000000000001",
@@ -87,4 +88,27 @@ test("initial-password accounts and ordinary readers cannot enter administration
     ).user?.id,
     user.id,
   );
+});
+
+test("owned avatars use the backend origin on entry and the asset relay in a workspace", () => {
+  const avatar =
+    "/media/2026/11/473bc0a0-af7c-572a-997f-3b167279874c/original.webp";
+  assert.equal(
+    accountAvatarSource(avatar, "https://api.example.test"),
+    "https://api.example.test/_cdn/origin" + avatar,
+  );
+  assert.equal(
+    accountAvatarSource(avatar, "https://entry.example.test", true),
+    avatar,
+  );
+  const legacy = "https://legacy.example.test" + avatar;
+  assert.equal(accountAvatarSource(legacy, "https://api.example.test"), legacy);
+  assert.equal(
+    accountAvatarSource(
+      "/themes/argon/avatar.webp",
+      "https://api.example.test",
+    ),
+    "/themes/argon/avatar.webp",
+  );
+  assert.equal(accountAvatarSource("", "https://api.example.test"), undefined);
 });

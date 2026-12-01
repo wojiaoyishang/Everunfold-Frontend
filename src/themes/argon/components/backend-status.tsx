@@ -14,6 +14,7 @@ import { useAnchoredPopover } from "./ui/use-anchored-popover";
 import { Icon, type IconName } from "./icon";
 import { BackendAccount } from "./backend-account";
 import { BackendStatusAvatar } from "./backend-status-avatar";
+import { useAccountAvatarSource } from "./ui/account-avatar";
 import { afterDialogMotion } from "../hooks/dialog-motion";
 
 const phases = {
@@ -52,6 +53,7 @@ export function BackendStatus() {
     authFailureMessage(error, "logout"),
   );
   const user = account.phase === "ready" ? account.session.user : null;
+  const avatar = useAccountAvatarSource(user?.avatar_url, store.baseUrl);
   const phase = readerPhase(snapshot);
   const presentation = phases[phase];
   const loading = phase === "updating";
@@ -84,10 +86,10 @@ export function BackendStatus() {
         popoverTarget={id}
         disabled={!ready}
       >
-        {user?.avatar_url ? (
+        {avatar ? (
           <BackendStatusAvatar
-            key={`${user.id}:${user.avatar_url}`}
-            src={user.avatar_url}
+            key={`${user?.id}:${avatar}`}
+            src={avatar}
             settled={!loading && !checking}
             fallback={presentation.icon}
           />
@@ -119,6 +121,7 @@ export function BackendStatus() {
         onKeyDown={onPanelKeyDown}
       >
         <BackendAccount
+          baseUrl={store.baseUrl}
           state={account}
           onRetry={() => void check()}
           onNavigate={(event) => {

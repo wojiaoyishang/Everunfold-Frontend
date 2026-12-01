@@ -26,10 +26,12 @@ export function useInlineImageUploads({
     () =>
       new UploadQueue<MediaItem, MediaUploadPayload>({
         prepare: (file) => mediaLibraryAdapter.prepare(file, "image"),
-        send: (payload, signal, onUploadProgress) =>
+        workflow: true,
+        send: (payload, signal, onUploadProgress, tracking) =>
           mediaLibraryAdapter.write(baseUrl, payload, csrfToken, {
             signal,
             onUploadProgress,
+            ...tracking,
           }),
         completed: () => {},
         rejected: mediaLibraryAdapter.rejected,

@@ -1,6 +1,12 @@
 import { randomUUID } from "@/core/browser/crypto";
 import type { UploadProgress } from "../http/upload-transport";
 import { RequestError } from "../http/request";
+import {
+  UploadStatusUnavailable,
+  UploadWorkflowFailed,
+  type UploadWorkflowStep,
+  type UploadWorkflowTracking,
+} from "./upload-workflow";
 export class InvalidUpload extends Error {}
 export type UploadState =
   "queued" | "uploading" | "saving" | "done" | "failed" | "cancelled";
@@ -13,6 +19,10 @@ export interface UploadEntry<T> {
   percent: number | null;
   error?: string;
   retryable?: boolean;
+  workflow?: boolean;
+  workflowMessage?: string;
+  transferred?: boolean;
+  steps?: readonly UploadWorkflowStep[];
   result?: T;
 }
 interface Job<P> {
@@ -20,6 +30,8 @@ interface Job<P> {
   context: string;
   payload?: P;
   controller?: AbortController;
+  attempted?: boolean;
+  receiptSeen?: boolean;
 }
 interface Handler<T, P> {
   prepare(file: File, context: string): Promise<P>;
@@ -27,9 +39,83 @@ interface Handler<T, P> {
     payload: P,
     signal: AbortSignal,
     progress: (value: UploadProgress) => void,
+    tracking: UploadWorkflowTracking,
   ): Promise<T>;
   completed(result: T, entry: { id: string; context: string }): void;
   rejected: string;
+  workflow?: boolean;
+}
+
+export function uploadInProgress(state: UploadState) {
+  return state === "queued" || state === "uploading" || state === "saving";
+}
+
+export function currentUploadStep(steps?: readonly UploadWorkflowStep[]) {
+  return steps?.find((step) => step.status === "running");
+}
+
+function stepPercent(step?: UploadWorkflowStep) {
+  return step?.total != null && step.total > 0 && step.completed != null
+    ? Math.max(
+        0,
+        Math.min(100, Math.floor((step.completed / step.total) * 100)),
+      )
+    : null;
+}
+
+type DisplayUploadStep = Pick<UploadWorkflowStep, "id" | "label" | "status"> &
+  Partial<Pick<UploadWorkflowStep, "message" | "completed" | "total">>;
+
+export function uploadStages(
+  entry: UploadEntry<unknown>,
+  processingStepLabel?: string,
+): readonly DisplayUploadStep[] {
+  if (!entry.workflow && !processingStepLabel) return [];
+  const status: DisplayUploadStep["status"] =
+    entry.state === "done"
+      ? "succeeded"
+      : entry.state === "failed"
+        ? "failed"
+        : entry.state === "cancelled"
+          ? "skipped"
+          : "pending";
+  const transfer: DisplayUploadStep = {
+    id: "transfer",
+    label: "上传文件",
+    status: entry.transferred
+      ? "succeeded"
+      : entry.state === "uploading"
+        ? "running"
+        : status,
+  };
+  const processing =
+    entry.state === "saving"
+      ? "running"
+      : entry.transferred
+        ? status
+        : "pending";
+  if (!entry.workflow && processingStepLabel)
+    return [
+      transfer,
+      { id: "process", label: processingStepLabel, status: processing },
+    ];
+  return [
+    transfer,
+    ...(entry.steps?.length
+      ? entry.steps
+      : ([
+          {
+            id: "store",
+            label: "存入媒体库",
+            status: processing,
+          },
+          {
+            id: "link",
+            label: "生成资源链接",
+            status: entry.state === "done" ? "succeeded" : "pending",
+          },
+        ] satisfies DisplayUploadStep[])),
+  ];
 }
 /** Shared by every upload surface. Stable payloads survive retries; individual failures are isolated. */
 export class UploadQueue<T, P> {
@@ -73,6 +159,7 @@ export class UploadQueue<T, P> {
         size: file.size,
         state: "queued" as const,
         percent: null,
+        workflow: this.handler.workflow,
       };
     });
     this.entries = [...this.entries, ...added];
@@ -82,20 +169,28 @@ export class UploadQueue<T, P> {
   }
   retry(id: string) {
     const item = this.entries.find((entry) => entry.id === id);
+    const job = this.jobs.get(id);
     if (
       !item ||
       !["failed", "cancelled"].includes(item.state) ||
       item.retryable === false ||
-      !this.jobs.has(id)
+      !job
     )
       return;
-    this.patch(id, { state: "queued", error: undefined, percent: null });
+    this.patch(id, {
+      state: "queued",
+      error: undefined,
+      retryable: undefined,
+      percent: null,
+      ...(!job.receiptSeen
+        ? { transferred: false, steps: undefined, workflowMessage: undefined }
+        : {}),
+    });
     this.pump();
   }
   cancel(id: string) {
     const item = this.entries.find((entry) => entry.id === id);
-    if (!item || !["queued", "uploading", "saving"].includes(item.state))
-      return;
+    if (!item || !uploadInProgress(item.state)) return;
     this.patch(id, { state: "cancelled", percent: null, retryable: true });
     this.jobs.get(id)?.controller?.abort();
   }
@@ -136,10 +231,19 @@ export class UploadQueue<T, P> {
     const job = this.jobs.get(id)!;
     const controller = new AbortController();
     job.controller = controller;
-    this.patch(id, { state: "uploading", percent: null });
+    this.patch(id, {
+      state: job.receiptSeen ? "saving" : "uploading",
+      percent: null,
+    });
     try {
       job.payload ??= await this.handler.prepare(job.file, job.context);
       if (controller.signal.aborted) return;
+      const workflowRetry = job.receiptSeen
+        ? "resume"
+        : job.attempted
+          ? "check"
+          : undefined;
+      job.attempted = this.handler.workflow;
       const result = await this.handler.send(
         job.payload,
         controller.signal,
@@ -150,15 +254,40 @@ export class UploadQueue<T, P> {
               percent: value.total
                 ? Math.min(100, Math.floor((value.loaded / value.total) * 100))
                 : null,
+              ...(value.complete ? { transferred: true } : {}),
             });
+        },
+        {
+          workflowRetry,
+          onWorkflowProgress: (steps, workflowMessage) => {
+            if (controller.signal.aborted) return;
+            job.receiptSeen = true;
+            this.patch(id, {
+              state: "saving",
+              transferred: true,
+              steps,
+              workflowMessage,
+              percent: stepPercent(currentUploadStep(steps)),
+            });
+          },
         },
       );
       if (controller.signal.aborted) return;
-      this.patch(id, { state: "done", percent: 100, result });
+      this.patch(id, {
+        state: "done",
+        percent: 100,
+        transferred: true,
+        result,
+      });
       this.jobs.delete(id);
       this.handler.completed(result, { id, context: job.context });
     } catch (error) {
       if (!controller.signal.aborted) {
+        if (error instanceof UploadWorkflowFailed) {
+          job.payload = undefined;
+          job.attempted = false;
+          job.receiptSeen = false;
+        }
         const rejected =
           error instanceof InvalidUpload ||
           (error instanceof RequestError &&
@@ -170,7 +299,9 @@ export class UploadQueue<T, P> {
           percent: null,
           retryable: !rejected,
           error:
-            error instanceof InvalidUpload
+            error instanceof InvalidUpload ||
+            error instanceof UploadWorkflowFailed ||
+            error instanceof UploadStatusUnavailable
               ? error.message
               : error instanceof RequestError &&
                   [401, 403].includes(error.status ?? 0)

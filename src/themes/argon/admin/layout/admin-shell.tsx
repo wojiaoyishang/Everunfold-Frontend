@@ -22,7 +22,7 @@ import { AdminMobileNavigation } from "./mobile-navigation";
 import { InterfaceLanguage } from "../../components/language-switcher";
 import { AdminLanguageCatalog } from "@/core/i18n/admin-languages";
 import { adminRoutePermission, can } from "@/core/accounts/permissions";
-import { Avatar } from "../../components/ui/avatar";
+import { AccountAvatar } from "../../components/ui/account-avatar";
 import { adminSidebarScrollKey } from "@/core/admin/sidebar-scroll";
 import { useSidebarScrollPosition } from "./use-sidebar-scroll-position";
 import { NodeSwitcher } from "./node-switcher";
@@ -220,7 +220,7 @@ export function AdminShell({
                 title="账号中心"
                 aria-label="账号中心"
               >
-                <Avatar
+                <AccountAvatar
                   name={name}
                   src={user.avatar_url}
                   size={32}

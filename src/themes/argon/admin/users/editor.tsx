@@ -24,7 +24,7 @@ import { Button, Form } from "../../components/ui/primitives";
 import { RouteLink } from "../../components/ui/route-link";
 import { Select } from "../../components/ui/select";
 import { Switch } from "../../components/ui/switch";
-import { Avatar } from "../../components/ui/avatar";
+import { AccountAvatar } from "../../components/ui/account-avatar";
 import {
   AccountField,
   ProfileFieldsEditor,
@@ -213,7 +213,7 @@ export function UserEditor({ id }: { id?: string }) {
           >
             <section className="account-card">
               <header className="account-managed-identity">
-                <Avatar
+                <AccountAvatar
                   name={fields.display_name || username || "?"}
                   src={fields.avatar_url}
                   size={60}

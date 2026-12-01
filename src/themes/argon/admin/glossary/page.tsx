@@ -29,6 +29,7 @@ import { useAppliedShortcodes } from "@/core/shortcodes/use-library";
 import { glossaryTermPath } from "@/core/glossary/routes";
 import { authoringProse, glossaryScene } from "@/core/forms/authoring-source";
 import { AuthoringField } from "../components/authoring-field";
+import { InlineUploadToasts } from "../content/inline-upload-toasts";
 import { SeoDisclosure, SeoFieldsEditor } from "../components/seo-fields";
 import { mediaReferenceId } from "@/core/media/references";
 import { AdminPageHeading } from "../components/page-heading";
@@ -442,6 +443,7 @@ export function GlossaryAdminPage() {
   };
   return (
     <div className={`admin-settings-page ${styles.page}`}>
+      <InlineUploadToasts uploads={uploads} />
       <AdminPageHeading
         title="术语表"
         description="维护正文自动命中的术语、标题规则、别名与正文提示。"

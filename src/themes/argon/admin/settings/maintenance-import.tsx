@@ -275,6 +275,7 @@ export function MaintenanceImport({
             onClear={clearPlan}
             completedLabel="已生成预览"
             processingLabel="正在生成预览…"
+            processingStepLabel="导入预览"
           />
         </div>
       )}

@@ -597,15 +597,17 @@
 }
 .account-avatar-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 122px), 1fr));
   gap: 12px;
   margin-top: 18px;
 }
 .account-avatar-option {
-  position: relative;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: 4px;
   border: 1px solid var(--admin-border);
-  border-radius: 10px;
-  padding: 10px;
+  border-radius: 8px;
+  padding: 6px;
   min-width: 0;
 }
 .account-avatar-choice {
@@ -613,17 +615,19 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   width: 100%;
-  padding: 8px;
+  min-width: 0;
+  padding: 8px 6px;
   color: var(--admin-text);
   background: transparent;
   border-radius: 8px;
 }
-.account-avatar-choice > span:not(.ui-avatar) {
+.account-avatar-filename {
+  display: block;
+  width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 100%;
   white-space: nowrap;
   font-size: 12px;
 }
@@ -634,24 +638,30 @@
 .account-avatar-choice:hover {
   background: var(--admin-subtle);
 }
-.account-avatar-choice > i {
+.account-avatar-selected {
   position: absolute;
   top: 4px;
   right: 4px;
   color: var(--admin-accent);
 }
-.account-avatar-choice > i svg {
+.account-avatar-selected svg {
   width: 18px;
   height: 18px;
 }
 .account-avatar-remove {
-  display: block;
-  margin: 8px auto 0;
-  padding: 3px 12px;
+  display: grid;
+  place-items: center;
+  justify-self: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
   border-radius: 5px;
   color: var(--admin-muted);
   background: transparent;
-  font-size: 12px;
+}
+.account-avatar-remove svg {
+  width: 16px;
+  height: 16px;
 }
 .account-avatar-remove:hover {
   background: var(--admin-subtle);

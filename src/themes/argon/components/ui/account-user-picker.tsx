@@ -8,7 +8,7 @@ import { can } from "@/core/accounts/permissions";
 import { UiText, useT } from "@/core/i18n/provider";
 import { Button, TextField } from "./primitives";
 import { ActionPopover } from "./action-popover";
-import { Avatar } from "./avatar";
+import { AccountAvatar } from "./account-avatar";
 import { Icon } from "../icon";
 import styles from "./account-user-picker.module.css";
 
@@ -156,7 +156,7 @@ export function AccountUserPicker({
         triggerContent={
           <span className={styles.triggerContent}>
             {selected?.id === value ? (
-              <Avatar
+              <AccountAvatar
                 name={displayName(selected)}
                 src={selected.avatar_url}
                 size={24}
@@ -216,7 +216,7 @@ export function AccountUserPicker({
                       close();
                     }}
                   >
-                    <Avatar
+                    <AccountAvatar
                       name={displayName(user)}
                       src={user.avatar_url}
                       size={32}

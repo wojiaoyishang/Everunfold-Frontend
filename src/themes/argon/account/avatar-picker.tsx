@@ -14,7 +14,7 @@ import { Button } from "../components/ui/primitives";
 import { FilePicker } from "../components/ui/file-picker";
 import { UploadQueueView } from "../components/ui/upload-queue";
 import { ConfirmDialog } from "../components/ui/confirm-dialog";
-import { Avatar } from "../components/ui/avatar";
+import { AccountAvatar } from "../components/ui/account-avatar";
 import { Icon } from "../components/icon";
 import { AccountField } from "./fields";
 
@@ -146,12 +146,14 @@ export function AvatarPicker({
                 disabled={item.status !== "ready" || closing}
                 onClick={() => select(item)}
               >
-                <Avatar src={item.url} name={item.filename} size={84} />
-                <span title={item.filename}>{item.filename}</span>
+                <AccountAvatar src={item.url} name={item.filename} size={72} />
+                <span className="account-avatar-filename" title={item.filename}>
+                  {item.filename}
+                </span>
                 {selectedId === item.id && (
-                  <i>
+                  <span className="account-avatar-selected" aria-hidden="true">
                     <Icon name="check" />
-                  </i>
+                  </span>
                 )}
                 {item.status !== "ready" && (
                   <small>
@@ -168,16 +170,17 @@ export function AvatarPicker({
               <Button
                 className="account-avatar-remove"
                 disabled={protectedId === item.id || action.busy}
+                aria-label={t("移除") + " " + item.filename}
                 title={
                   protectedId === item.id
                     ? t("当前头像需先更换或清除")
-                    : undefined
+                    : t("移除")
                 }
                 onClick={() => {
                   setRemove(item);
                 }}
               >
-                <UiText text="移除" />
+                <Icon name="trash" />
               </Button>
             </div>
           ))}

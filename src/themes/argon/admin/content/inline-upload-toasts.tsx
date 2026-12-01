@@ -1,7 +1,14 @@
 "use client";
 import { useEffect, useRef } from "react";
 import type { InlineImageUploads } from "@/core/content-management/use-inline-image-uploads";
+import { useT } from "@/core/i18n/provider";
+import {
+  currentUploadStep,
+  uploadInProgress,
+  uploadStages,
+} from "@/core/media/upload-queue";
 import { useToast } from "../../components/ui/toast/toast-provider";
+import { uploadStepDetail } from "../../components/ui/upload-queue";
 /** Adapts the existing queue; notifications never own transfer or write article content. */
 export function InlineUploadToasts({
   uploads,
@@ -9,57 +16,93 @@ export function InlineUploadToasts({
   uploads: InlineImageUploads;
 }) {
   const toast = useToast();
+  const t = useT();
   const ids = useRef(new Set<string>()),
     previous = useRef(new Map<string, string>());
   useEffect(() => {
     for (const entry of uploads.entries) {
       const id = "inline-image:" + entry.id;
       ids.current.add(id);
+      const stages = uploadStages(entry);
+      const step = currentUploadStep(entry.steps);
+      const warning = stages.some((stage) => stage.status === "warning");
+      const message = entry.error || entry.workflowMessage || step?.message;
+      const description = [
+        entry.name,
+        stages
+          .map((stage) => `${t(stage.label)} (${uploadStepDetail(stage, t)})`)
+          .join(" · "),
+        message ? t(message) : undefined,
+        ...stages.flatMap((stage) =>
+          stage.status === "warning" && stage.message ? [t(stage.message)] : [],
+        ),
+      ]
+        .filter(Boolean)
+        .join(" · ");
       const signature = JSON.stringify([
         entry.state,
         entry.percent,
-        entry.error,
+        description,
         entry.result?.reused,
       ]);
       if (previous.current.get(id) === signature) continue;
       previous.current.set(id, signature);
-      const active = ["queued", "uploading", "saving"].includes(entry.state);
+      const active = uploadInProgress(entry.state);
       const done = entry.state === "done";
       toast.show({
         id,
-        title: done
-          ? entry.result?.reused
-            ? "图片已复用"
-            : "图片已插入"
-          : entry.state === "saving"
-            ? "正在保存图片"
-            : entry.state === "queued"
-              ? "等待上传图片"
-              : entry.state === "failed"
-                ? "图片上传失败"
-                : entry.state === "cancelled"
-                  ? "图片上传已停止"
-                  : "正在上传图片",
-        description: entry.name + (entry.error ? " · " + entry.error : ""),
-        tone: active ? "loading" : done ? "success" : "error",
+        title: t(
+          done
+            ? warning
+              ? "图片已插入，部分步骤失败"
+              : entry.result?.reused
+                ? "图片已复用"
+                : "图片已插入"
+            : entry.state === "saving"
+              ? entry.workflowMessage ||
+                step?.label ||
+                (entry.steps ? "等待上传处理" : "正在存入媒体库")
+              : entry.state === "queued"
+                ? "等待上传图片"
+                : entry.state === "failed"
+                  ? "图片上传失败"
+                  : entry.state === "cancelled"
+                    ? entry.transferred
+                      ? "已停止等待，可继续查询"
+                      : "图片上传已停止"
+                    : "正在上传图片",
+        ),
+        description,
+        tone: active
+          ? "loading"
+          : done
+            ? warning
+              ? "info"
+              : "success"
+            : "error",
         progress: active ? entry.percent : undefined,
-        duration: done ? 3500 : 0,
+        duration: done ? (warning ? 9000 : 3500) : 0,
         dismissible: done,
         actions: active
-          ? [{ label: "停止", onClick: () => uploads.queue.cancel(entry.id) }]
+          ? [
+              {
+                label: t(entry.transferred ? "停止等待" : "停止"),
+                onClick: () => uploads.queue.cancel(entry.id),
+              },
+            ]
           : done
             ? []
             : [
                 ...(entry.retryable
                   ? [
                       {
-                        label: "重试",
+                        label: t("重试"),
                         onClick: () => uploads.queue.retry(entry.id),
                       },
                     ]
                   : []),
                 {
-                  label: "移除占位",
+                  label: t("移除占位"),
                   onClick: () => {
                     uploads.remove(entry.id, entry.context!);
                     uploads.queue.clearFinished([entry.id]);
@@ -69,7 +112,7 @@ export function InlineUploadToasts({
               ],
       });
     }
-  }, [uploads, toast]);
+  }, [uploads, toast, t]);
   useEffect(() => {
     const activeIds = ids.current;
     return () => {

@@ -1,8 +1,8 @@
 "use client";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useAdminRequest } from "@/core/admin/account-context";
-import type { RequestOptions } from "@/core/http/request";
 import { UploadQueue } from "./upload-queue";
+import type { WorkflowRequestOptions } from "./upload-workflow";
 export { InvalidUpload } from "./upload-queue";
 export interface LibraryAdapter<T, P> {
   read: (
@@ -18,7 +18,7 @@ export interface LibraryAdapter<T, P> {
     base: string,
     payload: P,
     csrf: string,
-    options: RequestOptions,
+    options: WorkflowRequestOptions,
   ) => Promise<T>;
   unavailable: string;
   rejected: string;
@@ -69,10 +69,12 @@ export function useAssetLibrary<T, P>(
     () =>
       new UploadQueue<T, P>({
         prepare: adapter.prepare,
-        send: (payload, signal, onUploadProgress) =>
+        workflow: true,
+        send: (payload, signal, onUploadProgress, tracking) =>
           adapter.write(baseUrl, payload, csrfToken, {
             signal,
             onUploadProgress,
+            ...tracking,
           }),
         completed: () => {
           setRefresh((v) => v + 1);

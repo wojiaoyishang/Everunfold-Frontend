@@ -2,7 +2,8 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import {
   readAccountAvatars,
-  uploadAccountAvatar,
+  readAccountAvatarUpload,
+  startAccountAvatarUpload,
 } from "@/core/contracts/accounts";
 import type {
   AvatarCatalog,
@@ -12,6 +13,7 @@ import type {
 } from "@/core/contracts/accounts";
 import { useAdminRequest } from "@/core/admin/account-context";
 import { UploadQueue, InvalidUpload } from "@/core/media/upload-queue";
+import { awaitUploadWorkflow } from "@/core/media/upload-workflow";
 import { randomUUID } from "@/core/browser/crypto";
 import { RequestError } from "@/core/http/request";
 import { accountFailure } from "./use-action";
@@ -57,17 +59,36 @@ export function useAvatarLibrary() {
     () =>
       new UploadQueue<AvatarItem, { file: File; metadata: AvatarUpload }>({
         prepare: rules.prepare,
-        send: async (payload, signal, onUploadProgress) => {
+        workflow: true,
+        send: async (
+          { metadata, file },
+          signal,
+          onUploadProgress,
+          tracking,
+        ) => {
           try {
-            return (
-              await uploadAccountAvatar(
-                baseUrl,
-                payload.metadata,
-                payload.file,
-                csrfToken,
-                { signal, onUploadProgress, timeoutMs: 60000 },
-              )
-            ).data;
+            return await awaitUploadWorkflow(
+              metadata.upload_id,
+              async () =>
+                (
+                  await startAccountAvatarUpload(
+                    baseUrl,
+                    { ...metadata, defer: true },
+                    file,
+                    csrfToken,
+                    { signal, onUploadProgress, timeoutMs: 60000 },
+                  )
+                ).data,
+              async () =>
+                (
+                  await readAccountAvatarUpload(
+                    baseUrl,
+                    { upload_id: metadata.upload_id },
+                    { signal, timeoutMs: 10000 },
+                  )
+                ).data,
+              { signal, ...tracking },
+            );
           } catch (failure) {
             if (
               failure instanceof RequestError &&

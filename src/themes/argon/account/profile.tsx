@@ -14,7 +14,7 @@ import { Button, Form } from "../components/ui/primitives";
 import { ProfileFieldsEditor, profileFields } from "./fields";
 import { UnsavedAccountChanges } from "./unsaved";
 import { AvatarPicker } from "./avatar-picker";
-import { Avatar } from "../components/ui/avatar";
+import { AccountAvatar } from "../components/ui/account-avatar";
 import { Icon } from "../components/icon";
 import {
   EmailVerificationControl,
@@ -69,7 +69,7 @@ export function AccountProfileEditor({
           disabled={action.busy || profile.must_change_password}
           onClick={() => setPickingAvatar(true)}
         >
-          <Avatar
+          <AccountAvatar
             name={value.display_name || profile.username}
             src={value.avatar_url}
             size={104}

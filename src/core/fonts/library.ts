@@ -1,13 +1,16 @@
 "use client";
 import { randomUUID } from "@/core/browser/crypto";
-import { queryFonts, uploadMedia } from "@/core/contracts/settings";
+import { queryFonts } from "@/core/contracts/settings";
 import type { FontAsset } from "@/core/contracts/settings";
 import {
   useAssetLibrary,
   InvalidUpload,
   type LibraryAdapter,
 } from "../media/asset-library";
-import type { MediaUploadPayload } from "../media/media-library";
+import {
+  uploadMediaResource,
+  type MediaUploadPayload,
+} from "../media/media-library";
 
 const adapter: LibraryAdapter<FontAsset, MediaUploadPayload> = {
   read: async (base, query, page, _kind, csrf, signal) =>
@@ -29,14 +32,12 @@ const adapter: LibraryAdapter<FontAsset, MediaUploadPayload> = {
     };
   },
   write: async (base, payload, csrf, options) => {
-    const result = (
-      await uploadMedia(base, payload.metadata, payload.file, csrf, {
-        ...options,
-        timeoutMs: 120000,
+    const result = await uploadMediaResource(base, payload, csrf, options);
+    const fonts = (
+      await queryFonts(base, { query: result.id, page: 1 }, csrf, {
+        signal: options.signal,
       })
     ).data;
-    const fonts = (await queryFonts(base, { query: result.id, page: 1 }, csrf))
-      .data;
     const font = fonts.items.find((item) => item.id === result.id);
     if (!font) throw new Error("字体已上传，请重新读取列表。");
     return { ...font, reused: result.reused };
