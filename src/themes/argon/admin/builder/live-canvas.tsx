@@ -277,8 +277,9 @@ export function LiveBuilderCanvas({
   useEffect(() => {
     const iframe = viewRef.current;
     const page = iframe?.contentDocument;
-    if (interactive || !page || !iframe) return;
-    page.documentElement.setAttribute(
+    const root = page?.documentElement;
+    if (interactive || !page || !iframe || !root) return;
+    root.setAttribute(
       "data-builder-editor",
       canInsert ? "editable" : "readonly",
     );
@@ -446,7 +447,7 @@ export function LiveBuilderCanvas({
     observer.observe(iframe);
     if (page.body) observer.observe(page.body);
     const mutation = new MutationObserver(schedule);
-    mutation.observe(page.documentElement, {
+    mutation.observe(root, {
       childList: true,
       subtree: true,
       attributes: true,
@@ -466,14 +467,14 @@ export function LiveBuilderCanvas({
     page.addEventListener("submit", submit, true);
     page.addEventListener("contextmenu", context, true);
     page.addEventListener("pointerover", hover, true);
-    page.documentElement.addEventListener("pointerleave", leave);
+    root.addEventListener("pointerleave", leave);
     schedule();
     return () => {
       cancelAnimationFrame(animation);
       scheduleMeasure.current = null;
       observer.disconnect();
       mutation.disconnect();
-      page.documentElement.removeAttribute("data-builder-editor");
+      root.removeAttribute("data-builder-editor");
       page.removeEventListener("scroll", schedule, true);
       page.removeEventListener("load", schedule, true);
       page.removeEventListener("click", click, true);
@@ -481,7 +482,7 @@ export function LiveBuilderCanvas({
       page.removeEventListener("submit", submit, true);
       page.removeEventListener("contextmenu", context, true);
       page.removeEventListener("pointerover", hover, true);
-      page.documentElement.removeEventListener("pointerleave", leave);
+      root.removeEventListener("pointerleave", leave);
     };
   }, [viewRef, src, load, interactive, canInsert, canOpenContextMenu]);
 

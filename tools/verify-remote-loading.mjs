@@ -1,19 +1,11 @@
 /** Isolated browser smoke for remote workspace switching with a deferred reply. */
 import assert from "node:assert/strict";
-import { once } from "node:events";
-import { createServer } from "node:http";
-import { createRequire } from "node:module";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { build } from "esbuild";
 
-const require = createRequire(import.meta.url);
-const { chromium } = require(process.env.PLAYWRIGHT_MODULE ?? "playwright");
-const bundle = await build({
-  stdin: {
-    resolveDir: process.cwd(),
-    loader: "tsx",
-    contents: `
+import { openBrowserFixture } from "./fixtures/browser.mjs";
+
+const { browser, origin, close } = await openBrowserFixture(`
       import {createRoot} from "react-dom/client";
       import {AppRouterContext} from "next/dist/shared/lib/app-router-context.shared-runtime";
       import {AdminAccountContext, AdminRequestContext} from "./src/core/admin/account-context";
@@ -40,47 +32,8 @@ const bundle = await build({
               </ManagedNodeProvider>
             </AdminRequestContext.Provider>
           </AdminAccountContext.Provider>
-        </AppRouterContext.Provider>);`,
-  },
-  bundle: true,
-  platform: "browser",
-  outfile: "workspace.js",
-  write: false,
-  jsx: "automatic",
-  define: { "process.env.NODE_ENV": '"production"' },
-  banner: { js: "var process = { env: {}, browser: true };" },
-  external: ["/content-features/*"],
-  loader: { ".woff2": "empty", ".woff": "empty", ".svg": "empty" },
-  logLevel: "silent",
-});
-const files = new Map(
-  bundle.outputFiles.map((file) => [
-    file.path.split(/[\\/]/).pop(),
-    file.contents,
-  ]),
-);
-const server = createServer((req, res) => {
-  const asset = files.get(req.url.slice(1));
-  if (asset)
-    return res
-      .setHeader(
-        "Content-Type",
-        req.url.endsWith(".js") ? "text/javascript" : "text/css",
-      )
-      .end(asset);
-  if (req.url !== "/") return res.writeHead(404).end();
-  res
-    .setHeader("Content-Type", "text/html;charset=utf-8")
-    .end(
-      '<!doctype html><html lang="zh-CN"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/workspace.css"><div id="root"></div><script src="/workspace.js"></script>',
-    );
-}).listen(0, "127.0.0.1");
-await once(server, "listening");
-let browser;
+        </AppRouterContext.Provider>);`);
 try {
-  browser = await chromium.launch({
-    executablePath: process.env.CHROMIUM_EXECUTABLE,
-  });
   for (const width of [1280, 390]) {
     const reducedMotion = width === 390 ? "reduce" : "no-preference";
     const page = await browser.newPage({
@@ -126,7 +79,7 @@ try {
           {type:"everunfold:workspace-state", node:"remote", path:"/admin"}, "*");</script>`,
       });
     });
-    await page.goto(`http://127.0.0.1:${server.address().port}/`);
+    await page.goto(origin);
     const chooser = page.getByRole("combobox", { name: /管理节点/ });
     const presence = page.getByRole("option", { name: /remote/ });
     await chooser.press("Enter");
@@ -184,7 +137,5 @@ try {
     );
   }
 } finally {
-  await browser?.close();
-  server.close();
-  server.closeAllConnections();
+  await close();
 }

@@ -1,0 +1,117 @@
+import assert from "node:assert/strict";
+import { openBrowserFixture } from "./fixtures/browser.mjs";
+
+const {
+  browser,
+  origin: base,
+  close,
+} = await openBrowserFixture(
+  `
+    import {createRoot} from "react-dom/client";
+    import {AdminAccountContext,AdminRequestContext} from "@/core/admin/account-context";
+    import {FontLibraryPage} from "@/themes/argon/admin/fonts/page";
+    import {IconBrowser} from "@/themes/argon/admin/icons/icon-browser";
+    import {MediaBrowser} from "@/themes/argon/admin/media/media-browser";
+    import "./src/app/globals.css";
+    import "./src/themes/argon/shared.css";
+    import "./src/themes/argon/admin/admin.css";
+    const library = location.search.slice(1);
+    createRoot(document.querySelector("#root")).render(
+      <AdminAccountContext.Provider value={{id:"fixture",role:"admin"}}>
+        <AdminRequestContext.Provider value={{baseUrl:location.origin,csrfToken:"fixture"}}>
+          <main className="admin-root" data-surface="admin">
+            {library === "icons" ? <IconBrowser /> : library === "fonts" ? <FontLibraryPage compact onSelect={() => {}} /> : <MediaBrowser />}
+          </main>
+        </AdminRequestContext.Provider>
+      </AdminAccountContext.Provider>);
+  `,
+);
+try {
+  for (const library of ["fonts", "icons", "media"]) {
+    const page = await browser.newPage({
+      viewport: { width: 390, height: 840 },
+    });
+    const errors = [];
+    const requests = [];
+    let fail = true;
+    let total = 5;
+    page.on("pageerror", (error) => errors.push(error.message));
+    page.setDefaultTimeout(6000);
+    await page.route("**/v1/**", async (route) => {
+      const query = route.request().postDataJSON();
+      const current = query.page ?? 1;
+      requests.push(current);
+      if (fail) {
+        fail = false;
+        return route.fulfill({ status: 503 });
+      }
+      const start = (current - 1) * 2;
+      const items = Array.from(
+        { length: Math.max(0, Math.min(2, total - start)) },
+        (_, i) => {
+          const name = `Asset ${start + i + 1}`;
+          return {
+            id: `media:00000000-0000-4000-8000-00000000000${start + i + 1}`,
+            label: name,
+            url: "/asset",
+            mime: "application/octet-stream",
+            size: 100,
+            created_at: "2026-01-01T00:00:00Z",
+            ...(library === "media"
+              ? { kind: "file" }
+              : library === "fonts"
+                ? {
+                    css_family: name,
+                    info: {
+                      family: name,
+                      format: "woff2",
+                      style: "normal",
+                      weight_min: 400,
+                      weight_max: 400,
+                    },
+                  }
+                : {}),
+          };
+        },
+      );
+      await route.fulfill({
+        json: {
+          success: true,
+          code: 200,
+          msg: "ok",
+          data: { items, total, page: current, page_size: 2 },
+        },
+      });
+    });
+    await page.goto(base + "/?" + library);
+    if (library === "icons")
+      await page.getByRole("button", { name: /我的上传/ }).click();
+    await page.getByRole("button", { name: "重试", exact: true }).click();
+    const pagination = page.getByRole("navigation", { name: "分页" });
+    await pagination
+      .getByRole("button", { name: "第 2 页", exact: true })
+      .click();
+    await page.getByText("Asset 3", { exact: true }).first().waitFor();
+    assert.equal(
+      await pagination.locator('[aria-current="page"]').textContent(),
+      "2",
+    );
+
+    // Another user removes the last three items while the old page links are visible.
+    total = 2;
+    await pagination
+      .getByRole("button", { name: "第 3 页", exact: true })
+      .click();
+    await pagination.waitFor({ state: "detached" });
+    await page.getByText("Asset 1", { exact: true }).first().waitFor();
+    assert.deepEqual(requests, [1, 1, 2, 3, 1]);
+    assert.deepEqual(errors, []);
+    await page.close();
+    console.log(
+      library +
+        ": retries, server page size, and recovery from a removed last page",
+    );
+  }
+} finally {
+  await close();
+}

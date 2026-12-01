@@ -6,6 +6,7 @@ import {
   uploadInProgress,
   uploadStages,
   type UploadEntry,
+  type UploadQueue,
 } from "@/core/media/upload-queue";
 import { Button } from "./primitives";
 import { Icon } from "../icon";
@@ -35,8 +36,7 @@ export function uploadStepDetail(
 
 export function UploadQueueView<T extends object>({
   items,
-  onRetry,
-  onCancel,
+  queue,
   onClear,
   onSelect,
   selectionState,
@@ -45,9 +45,8 @@ export function UploadQueueView<T extends object>({
   processingStepLabel,
 }: {
   items: UploadEntry<T>[];
-  onRetry: (id: string) => void;
-  onCancel: (id: string) => void;
-  onClear: () => void;
+  queue: Pick<UploadQueue<T, unknown>, "retry" | "cancel" | "clearFinished">;
+  onClear?: () => void;
   onSelect?: (result: T) => void;
   selectionState?: (result: T) => UploadSelectionState;
   completedLabel?: string;
@@ -69,7 +68,10 @@ export function UploadQueueView<T extends object>({
         {items.some((item) =>
           ["done", "failed", "cancelled"].includes(item.state),
         ) && (
-          <Button className="admin-upload-text-button" onClick={onClear}>
+          <Button
+            className="admin-upload-text-button"
+            onClick={onClear ?? (() => queue.clearFinished())}
+          >
             <UiText text="清除已结束" />
           </Button>
         )}
@@ -184,7 +186,7 @@ export function UploadQueueView<T extends object>({
                       { name: item.name },
                     )}
                     title={t(stopWaiting ? "停止等待" : "停止上传")}
-                    onClick={() => onCancel(item.id)}
+                    onClick={() => queue.cancel(item.id)}
                   >
                     <Icon name="close" />
                   </Button>
@@ -208,7 +210,7 @@ export function UploadQueueView<T extends object>({
                   item.retryable && (
                     <Button
                       className="admin-upload-text-button"
-                      onClick={() => onRetry(item.id)}
+                      onClick={() => queue.retry(item.id)}
                     >
                       <UiText text="重试" />
                     </Button>

@@ -1,23 +1,26 @@
 /** Isolated Chromium fixture for the shared upload stage view and editor toast. */
 import assert from "node:assert/strict";
-import { once } from "node:events";
-import { createServer } from "node:http";
-import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
-import { build } from "esbuild";
+import { join } from "node:path";
+import { openBrowserFixture } from "./fixtures/browser.mjs";
 
-const require = createRequire(import.meta.url);
-const { chromium } = require(process.env.PLAYWRIGHT_MODULE ?? "playwright");
-const bundle = await build({
-  stdin: {
-    resolveDir: process.cwd(),
-    loader: "tsx",
-    contents: `
-      import { useRef, useState, useSyncExternalStore } from "react";
+const upload = (page, name) =>
+  page.getByLabel("添加测试文件").setInputFiles({
+    name,
+    mimeType: "image/png",
+    buffer: Buffer.alloc(131_072),
+  });
+
+const {
+  browser,
+  origin: base,
+  close,
+} = await openBrowserFixture(`
+      import { useRef, useState } from "react";
       import { createRoot } from "react-dom/client";
       import { UploadQueue } from "./src/core/media/upload-queue";
       import { awaitUploadWorkflow } from "./src/core/media/upload-workflow";
+      import { useUploadEntries } from "./src/core/media/use-upload-entries";
       import { UploadQueueView } from "./src/themes/argon/components/ui/upload-queue";
       import { InlineUploadToasts } from "./src/themes/argon/admin/content/inline-upload-toasts";
       import { ToastProvider } from "./src/themes/argon/components/ui/toast/toast-provider";
@@ -61,7 +64,7 @@ const bundle = await build({
           completed: () => {},
           rejected: "上传失败",
         }));
-        const entries = useSyncExternalStore(queue.subscribe, queue.snapshot);
+        const entries = useUploadEntries(queue);
         return (
           <main className="admin-root" data-surface="admin" data-admin-motion="system"
             style={{ minHeight: "100dvh", maxWidth: 960, margin: "auto", padding: 16 }}>
@@ -72,58 +75,15 @@ const bundle = await build({
             {location.search === "?editor" ? (
               <InlineUploadToasts uploads={{ entries, queue, remove: () => {} }} />
             ) : (
-              <UploadQueueView items={entries}
-                onRetry={(id) => queue.retry(id)} onCancel={(id) => queue.cancel(id)}
-                onSelect={(item) => select(item.id)} onClear={() => queue.clearFinished()} />
+              <UploadQueueView items={entries} queue={queue}
+                onSelect={(item) => select(item.id)} />
             )}
           </main>
         );
       }
       createRoot(document.querySelector("#root")).render(<ToastProvider><Fixture /></ToastProvider>);
-    `,
-  },
-  bundle: true,
-  platform: "browser",
-  outfile: "upload-workflow.js",
-  write: false,
-  jsx: "automatic",
-  define: { "process.env.NODE_ENV": '"production"' },
-  external: ["/themes/*", "/content-features/*"],
-  loader: { ".woff2": "empty", ".woff": "empty", ".svg": "empty" },
-});
-const files = new Map(
-  bundle.outputFiles.map((file) => ["/" + basename(file.path), file.contents]),
-);
-const server = createServer((request, response) => {
-  const { pathname } = new URL(request.url, "http://localhost");
-  const file = files.get(pathname);
-  if (file)
-    return response
-      .setHeader(
-        "Content-Type",
-        pathname.endsWith(".js") ? "text/javascript" : "text/css",
-      )
-      .end(file);
-  if (pathname !== "/") return response.writeHead(404).end();
-  response
-    .setHeader("Content-Type", "text/html;charset=utf-8")
-    .end(
-      '<!doctype html><html lang="zh-CN"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/upload-workflow.css"><div id="root"></div><script src="/upload-workflow.js"></script></html>',
-    );
-}).listen(0, "127.0.0.1");
-await once(server, "listening");
-const base = `http://127.0.0.1:${server.address().port}`;
-const upload = (page, name) =>
-  page.getByLabel("添加测试文件").setInputFiles({
-    name,
-    mimeType: "image/png",
-    buffer: Buffer.alloc(131_072),
-  });
-let browser;
+    `);
 try {
-  browser = await chromium.launch({
-    executablePath: process.env.CHROMIUM_EXECUTABLE,
-  });
   for (const width of [1280, 390]) {
     const page = await browser.newPage({
       viewport: { width, height: 850 },
@@ -219,7 +179,5 @@ try {
     );
   }
 } finally {
-  await browser?.close();
-  server.close();
-  server.closeAllConnections();
+  await close();
 }

@@ -1,6 +1,7 @@
 "use client";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useAdminRequest } from "@/core/admin/account-context";
+import { useUploadEntries } from "./use-upload-entries";
 import { UploadQueue } from "./upload-queue";
 import type { WorkflowRequestOptions } from "./upload-workflow";
 export { InvalidUpload } from "./upload-queue";
@@ -12,7 +13,7 @@ export interface LibraryAdapter<T, P> {
     kind: string,
     csrf: string,
     signal: AbortSignal,
-  ) => Promise<{ items: T[]; total: number }>;
+  ) => Promise<{ items: T[]; total: number; page_size?: number }>;
   prepare: (file: File, kind: string) => Promise<P>;
   write: (
     base: string,
@@ -23,16 +24,19 @@ export interface LibraryAdapter<T, P> {
   unavailable: string;
   rejected: string;
 }
-/** Shared lifecycle for the icon library and filtered image/video pickers. */
+/** Shared query and upload lifecycle for the font, icon and media libraries. */
 export function useAssetLibrary<T, P>(
   adapter: LibraryAdapter<T, P>,
   kind = "all",
 ) {
   const { baseUrl, csrfToken } = useAdminRequest();
-  const [items, setItems] = useState<T[]>([]);
+  const [catalog, setCatalog] = useState({
+    items: [] as T[],
+    total: 0,
+    pages: 1,
+  });
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
-  const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [queryError, setQueryError] = useState("");
   const [refresh, setRefresh] = useState(0);
@@ -49,16 +53,21 @@ export function useAssetLibrary<T, P>(
           csrfToken,
           abort.signal,
         );
-        if (!abort.signal.aborted) {
-          setQueryError("");
-          setItems(result.items);
-          setTotal(result.total);
+        if (abort.signal.aborted) return;
+        const pageSize =
+          result.page_size && result.page_size > 0 ? result.page_size : 60;
+        const pages = Math.max(1, Math.ceil(result.total / pageSize));
+        setQueryError("");
+        if (page > pages) {
+          setPage(pages);
+          return;
         }
+        setCatalog({ items: result.items, total: result.total, pages });
       } catch {
-        if (!abort.signal.aborted) setQueryError(adapter.unavailable);
-      } finally {
-        if (!abort.signal.aborted) setLoading(false);
+        if (abort.signal.aborted) return;
+        setQueryError(adapter.unavailable);
       }
+      setLoading(false);
     }, 180);
     return () => {
       clearTimeout(timer);
@@ -83,17 +92,9 @@ export function useAssetLibrary<T, P>(
       }),
     [adapter, baseUrl, csrfToken],
   );
-  useEffect(() => {
-    queue.start();
-    return () => queue.dispose();
-  }, [queue]);
-  const uploads = useSyncExternalStore(
-    queue.subscribe,
-    queue.snapshot,
-    queue.snapshot,
-  );
+  const uploads = useUploadEntries(queue);
   return {
-    items,
+    ...catalog,
     query,
     setQuery: (q: string) => {
       setQuery(q);
@@ -101,12 +102,9 @@ export function useAssetLibrary<T, P>(
     },
     page,
     setPage,
-    total,
     loading,
     error: queryError,
-    canRetry: Boolean(queryError),
     refresh: () => setRefresh((v) => v + 1),
-    retry: () => setRefresh((v) => v + 1),
     queue,
     uploads,
     upload: (files: File[]) => queue.add(files, kind),

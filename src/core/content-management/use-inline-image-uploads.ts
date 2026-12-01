@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useMemo, useSyncExternalStore } from "react";
+import { useEffect, useMemo } from "react";
+import { useUploadEntries } from "@/core/media/use-upload-entries";
 import { useAdminRequest } from "@/core/admin/account-context";
 import type { DraftBlock } from "@/core/contracts/content-admin";
 import type { MediaItem } from "@/core/contracts/settings";
@@ -50,15 +51,7 @@ export function useInlineImageUploads({
       );
     });
   }, [queue, onTransform, onMedia]);
-  useEffect(() => {
-    queue.start();
-    return () => queue.dispose();
-  }, [queue]);
-  const entries = useSyncExternalStore(
-    queue.subscribe,
-    queue.snapshot,
-    queue.snapshot,
-  );
+  const entries = useUploadEntries(queue);
   const remove = (id: string, blockId: string) => {
     queue.cancel(id);
     onTransform(blockId, (block) => replaceUploadMarker(block.content, id, ""));

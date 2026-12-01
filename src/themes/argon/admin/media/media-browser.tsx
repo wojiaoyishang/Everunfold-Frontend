@@ -1,5 +1,8 @@
 "use client";
-import { AdminPagination } from "../components/admin-pagination";
+import {
+  LibraryFeedback,
+  LibraryPagination,
+} from "../components/asset-library-controls";
 import { FileDropZone } from "../../components/ui/file-drop-zone";
 import { UiText } from "@/core/i18n/provider";
 
@@ -160,24 +163,10 @@ export function MediaBrowser({
           )}
         </div>
       )}
-      {library.error && (
-        <div className="admin-library-feedback" role="status">
-          {library.error}
-          {library.canRetry && (
-            <Button
-              className="admin-button"
-              onClick={() => void library.retry()}
-            >
-              <UiText text="重试" />
-            </Button>
-          )}
-        </div>
-      )}
+      <LibraryFeedback error={library.error} onRetry={library.refresh} />
       <UploadQueueView
         items={library.uploads}
-        onRetry={(id) => library.queue.retry(id)}
-        onCancel={(id) => library.queue.cancel(id)}
-        onClear={() => library.queue.clearFinished()}
+        queue={library.queue}
         onSelect={onSelect ? pick : undefined}
         selectionState={selection ? selectionState : undefined}
       />
@@ -290,15 +279,7 @@ export function MediaBrowser({
               )}
             </p>
           )}
-          {library.total > 60 && (
-            <AdminPagination
-              className="admin-library-pagination"
-              page={library.page}
-              pages={Math.ceil(library.total / 60)}
-              disabled={library.loading}
-              onChange={library.setPage}
-            />
-          )}
+          <LibraryPagination library={library} />
         </>
       )}
       {selected && !onSelect && (

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   readAccountAvatars,
   readAccountAvatarUpload,
@@ -11,6 +11,7 @@ import type {
   AvatarUpload,
   AvatarPolicyState,
 } from "@/core/contracts/accounts";
+import { useUploadEntries } from "@/core/media/use-upload-entries";
 import { useAdminRequest } from "@/core/admin/account-context";
 import { UploadQueue, InvalidUpload } from "@/core/media/upload-queue";
 import { awaitUploadWorkflow } from "@/core/media/upload-workflow";
@@ -104,15 +105,7 @@ export function useAvatarLibrary() {
       }),
     [baseUrl, csrfToken, rules],
   );
-  useEffect(() => {
-    queue.start();
-    return () => queue.dispose();
-  }, [queue]);
-  const uploads = useSyncExternalStore(
-    queue.subscribe,
-    queue.snapshot,
-    queue.snapshot,
-  );
+  const uploads = useUploadEntries(queue);
   return {
     catalog,
     error,

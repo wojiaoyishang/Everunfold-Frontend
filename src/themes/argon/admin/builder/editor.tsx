@@ -17,6 +17,7 @@ import {
   createBuilderNode,
   emptyBuilderDocument,
   findBuilderNode,
+  findBuilderLocation,
   insertBuilderNode,
   moveBuilderNode,
   removeBuilderNode,
@@ -56,19 +57,6 @@ export type LivePanel =
   "content" | "library" | "properties" | "settings" | "parameters";
 const endPosition: BuilderPosition = { parentId: null, beforeId: null };
 const railSizes = { initial: 300, min: 250, max: 720, previewMin: 360 };
-function after(
-  nodes: BuilderNode[],
-  id: string,
-  parentId: string | null = null,
-): BuilderPosition | undefined {
-  const index = nodes.findIndex((node) => node.id === id);
-  if (index >= 0) return { parentId, beforeId: nodes[index + 1]?.id ?? null };
-  for (const node of nodes) {
-    const position = after(node.children ?? [], id, node.id);
-    if (position) return position;
-  }
-}
-
 export function LiveEditorSurface({
   builder,
   changeBuilder,
@@ -306,8 +294,14 @@ export function LiveEditorSurface({
     const nodes = moveBuilderNode(value.nodes, item.id, position);
     if (nodes) change(nodes);
   };
-  const duplicate = (node: BuilderNode, position: BuilderPosition) =>
-    added(cloneBuilderNode(node), position);
+  const duplicate = (node: BuilderNode) => {
+    const location = findBuilderLocation(value.nodes, node.id);
+    if (!location) return;
+    added(cloneBuilderNode(node), {
+      parentId: location.parentId,
+      beforeId: location.siblings[location.index + 1]?.id ?? null,
+    });
+  };
   const removeNode = (id: string) => {
     const nodes = removeBuilderNode(value.nodes, id);
     change(nodes);
@@ -644,10 +638,7 @@ export function LiveEditorSurface({
           </Button>
           <Button
             onClick={() => {
-              duplicate(
-                menuNode,
-                after(value.nodes, menuNode.id) ?? endPosition,
-              );
+              duplicate(menuNode);
               setMenu(null);
             }}
           >

@@ -1,14 +1,8 @@
 "use client";
 import { AdminPagination } from "../components/admin-pagination";
 
-import {
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useUploadEntries } from "@/core/media/use-upload-entries";
 import { useAdminRequest } from "@/core/admin/account-context";
 import {
   applyMaintenanceImport,
@@ -156,11 +150,7 @@ export function MaintenanceImport({
     () => maintenanceImportQueue(baseUrl, csrfToken),
     [baseUrl, csrfToken],
   );
-  const entries = useSyncExternalStore(
-    queue.subscribe,
-    queue.snapshot,
-    queue.snapshot,
-  );
+  const entries = useUploadEntries(queue);
   const [confirm, setConfirm] = useState(false);
   const [error, setError] = useState("");
   const [stale, setStale] = useState(false);
@@ -173,13 +163,7 @@ export function MaintenanceImport({
   const plan = entries.at(-1)?.result;
   const canImport = !!plan?.preview.counts.create && !stale;
 
-  useEffect(() => {
-    queue.start();
-    return () => {
-      queue.dispose();
-      apply.current?.abort();
-    };
-  }, [queue]);
+  useEffect(() => () => apply.current?.abort(), [queue]);
 
   const importBundle = async () => {
     if (!plan || !canImport || apply.current) return false;
@@ -270,8 +254,7 @@ export function MaintenanceImport({
         <div className={styles.upload}>
           <UploadQueueView
             items={entries}
-            onCancel={(id) => queue.cancel(id)}
-            onRetry={(id) => queue.retry(id)}
+            queue={queue}
             onClear={clearPlan}
             completedLabel="已生成预览"
             processingLabel="正在生成预览…"

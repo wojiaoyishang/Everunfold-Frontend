@@ -1,9 +1,12 @@
 "use client";
-import { AdminPagination } from "../components/admin-pagination";
+import {
+  LibraryFeedback,
+  LibraryPagination,
+} from "../components/asset-library-controls";
 import { FileDropZone } from "../../components/ui/file-drop-zone";
 import { UiText } from "@/core/i18n/provider";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useFontPreviews } from "@/core/fonts/preview";
 import { useFontLibrary } from "@/core/fonts/library";
 import { Button, TextField } from "../../components/ui/primitives";
@@ -24,6 +27,7 @@ export function FontLibraryPage({
   compact = false,
 }: { onSelect?: (font: FontAsset) => void; compact?: boolean } = {}) {
   const library = useFontLibrary();
+  const sampleId = useId();
   const uploadAllowed = can(useAdminAccount(), "media:upload");
   useFontPreviews(library.items);
   const [sample, setSample] = useState(
@@ -62,17 +66,15 @@ export function FontLibraryPage({
       </div>
       <UploadQueueView
         items={library.uploads}
-        onRetry={(id) => library.queue.retry(id)}
-        onCancel={(id) => library.queue.cancel(id)}
-        onClear={() => library.queue.clearFinished()}
+        queue={library.queue}
         onSelect={onSelect}
       />
       <div className={styles.previewBar}>
-        <label htmlFor="font-sample">
+        <label htmlFor={sampleId}>
           <UiText text="预览文字" />
         </label>
         <TextField
-          id="font-sample"
+          id={sampleId}
           value={sample}
           maxLength={240}
           onChange={(e) => setSample(e.target.value)}
@@ -82,14 +84,11 @@ export function FontLibraryPage({
         </span>
       </div>
       {!onSelect && <RegisteredFonts search={library.query} sample={sample} />}
-      {library.error && (
-        <div className="admin-library-feedback" role="alert">
-          {library.error}
-          <Button className="admin-button" onClick={library.retry}>
-            <UiText text="重试" />
-          </Button>
-        </div>
-      )}
+      <LibraryFeedback
+        error={library.error}
+        onRetry={library.refresh}
+        role="alert"
+      />
       {!onSelect && (
         <h2 className={styles.sectionTitle}>
           <UiText text="已上传字体" />
@@ -155,15 +154,7 @@ export function FontLibraryPage({
           </span>
         </div>
       )}
-      {library.total > 60 && (
-        <AdminPagination
-          className="admin-library-pagination"
-          page={library.page}
-          pages={Math.ceil(library.total / 60)}
-          disabled={library.loading}
-          onChange={library.setPage}
-        />
-      )}
+      <LibraryPagination library={library} />
       {selected && (
         <MediaDetailsDialog
           item={{ ...selected, kind: "file" }}

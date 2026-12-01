@@ -42,9 +42,21 @@ export function findBuilderNode(
   nodes: readonly BuilderNode[],
   id: string,
 ): BuilderNode | undefined {
-  for (const node of nodes) {
-    if (node.id === id) return node;
-    const nested = node.children && findBuilderNode(node.children, id);
+  const location = findBuilderLocation(nodes, id);
+  return location?.siblings[location.index];
+}
+
+export function findBuilderLocation(
+  siblings: readonly BuilderNode[],
+  id: string,
+  parentId: string | null = null,
+):
+  | { parentId: string | null; siblings: readonly BuilderNode[]; index: number }
+  | undefined {
+  for (const [index, node] of siblings.entries()) {
+    if (node.id === id) return { parentId, siblings, index };
+    const nested =
+      node.children && findBuilderLocation(node.children, id, node.id);
     if (nested) return nested;
   }
 }

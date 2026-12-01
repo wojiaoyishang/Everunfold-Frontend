@@ -117,9 +117,7 @@ export function AvatarPicker({
         )}
         <UploadQueueView
           items={library.uploads}
-          onCancel={(id) => library.queue.cancel(id)}
-          onRetry={(id) => library.queue.retry(id)}
-          onClear={() => library.queue.clearFinished()}
+          queue={library.queue}
           onSelect={select}
         />
         <AccountField
