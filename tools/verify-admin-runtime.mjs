@@ -311,9 +311,10 @@ directory = "./var/absent-admin-verification-cache"
     const honorsPage = await fetch(base + "/honors-page");
     assert.equal(honorsPage.status, 200);
     assert.match(await honorsPage.text(), /Fixture Honor/);
+    assert.equal((await fetch(base + "/uninstalled-page")).status, 404);
     assert.equal((await fetch(base + "/unavailable-page")).status, 503);
     console.log(
-      "Managed pages: isolated source 200, registered people/honors 200, unavailable implementation 503.",
+      "Managed pages: isolated source 200, registered people/honors 200, uninstalled page 404, incompatible implementation 503.",
     );
     const richArticle = await fetch(base + "/second.html");
     assert.equal(richArticle.status, 200);

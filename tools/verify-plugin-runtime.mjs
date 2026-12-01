@@ -3,14 +3,33 @@ import assert from "node:assert/strict";
 import { launchChromium } from "./fixtures/chromium.mjs";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { setTimeout } from "node:timers/promises";
 import { mkdir, writeFile, readFile, rm } from "node:fs/promises";
 import path from "node:path";
 const execute = promisify(execFile);
+// Managed workers restore their policy asynchronously and periodically rescan for new packages.
+async function waitForActivation(base, id) {
+  const deadline = Date.now() + 20_000;
+  while (Date.now() < deadline) {
+    const response = await fetch(base + "/__plugins/catalog");
+    assert.equal(response.status, 200);
+    const catalog = await response.json();
+    assert.deepEqual(catalog.errors, []);
+    if (
+      catalog.plugins.some((item) => item.id === id) &&
+      !catalog.disabled.includes(id)
+    )
+      return catalog;
+    await setTimeout(250);
+  }
+  throw new Error(`Node policy did not activate ${id}`);
+}
+
 export async function verifyRuntimePlugins({ base, workspace, projectRoot }) {
-  const catalog = await (await fetch(base + "/__plugins/catalog")).json();
-  assert.equal(catalog.errors.length, 0);
+  const catalog = await waitForActivation(base, "verification.plugin");
   assert.ok(
-    catalog.plugins.some((plugin) => plugin.id === "verification.plugin"),
+    catalog.disabled.includes("core.gallery"),
+    "unselected installed packages stay disabled",
   );
   assert.ok(catalog.plugins.every((plugin) => !("node" in plugin.entries)));
   const pkg = catalog.plugins[0];
@@ -67,10 +86,28 @@ export async function verifyRuntimePlugins({ base, workspace, projectRoot }) {
   try {
     const page = await browser.newPage();
     const errors = [];
+    const disabledDirectories = new Set(
+      catalog.plugins
+        .filter((p) => catalog.disabled.includes(p.id))
+        .map((p) => p.directory),
+    );
+    const disabledImports = [];
+    page.on("request", (request) => {
+      const asset = new URL(request.url()).pathname.match(
+        /^\/__plugins\/assets\/([^/]+)\/[^/]+\.mjs$/,
+      );
+      if (asset && disabledDirectories.has(asset[1]))
+        disabledImports.push(asset[0]);
+    });
     page.on("pageerror", (error) => errors.push(error.message));
+    await page.clock.install();
+    // Exercise the public runtime's production poll without waiting a minute for each build.
+    const poll = () => page.clock.fastForward(61_000);
     await page.goto(base + "/health/extension-verification");
     await page.locator('[data-extension-plugin="true"]').waitFor();
     await compile("Late");
+    await waitForActivation(base, "verification.late");
+    await poll();
     await page.getByRole("button", { name: "Late 0", exact: true }).waitFor();
     const image = page.locator("[data-late-plugin] img");
     await page.waitForFunction(() => {
@@ -90,6 +127,7 @@ export async function verifyRuntimePlugins({ base, workspace, projectRoot }) {
     // Exercise the editor-update guard without impersonating a logged-in editor.
     await page.evaluate(() => history.pushState({}, "", "/admin/pages/qa"));
     await compile("Updated late");
+    await poll();
     await page
       .getByText("扩展已更新，重新打开编辑器后应用。当前编辑内容已保留。", {
         exact: true,
@@ -102,6 +140,7 @@ export async function verifyRuntimePlugins({ base, workspace, projectRoot }) {
     await page.evaluate(() =>
       history.pushState({}, "", "/health/extension-verification"),
     );
+    await poll();
     await page
       .getByRole("button", { name: "Updated late 0", exact: true })
       .waitFor();
@@ -112,10 +151,12 @@ export async function verifyRuntimePlugins({ base, workspace, projectRoot }) {
     );
     assert.ok(await page.evaluate(() => window.__lateDisposals >= 1));
     await compile("Broken");
+    await poll();
     await page
       .getByText("verification.late-control", { exact: true })
       .waitFor();
     await compile("Recovered");
+    await poll();
     await page
       .getByRole("button", { name: "Recovered 0", exact: true })
       .waitFor();
@@ -133,10 +174,16 @@ export async function verifyRuntimePlugins({ base, workspace, projectRoot }) {
     );
     await writeFile(manifest, bytes);
     await rm(path.join(workspace, "plugins/late"), { recursive: true });
+    await poll();
     await page
       .getByRole("button", { name: "Recovered 0", exact: true })
       .waitFor({ state: "detached" });
     assert.deepEqual(errors, []);
+    assert.deepEqual(
+      disabledImports,
+      [],
+      "disabled packages must not fetch executable modules",
+    );
     console.log(
       "Production runtime plugins passed: no host plugin source, post-build install, shared React hooks, hot replacement, editor guard, retained assets, lifecycle disposal, render-error recovery and partial-upload rollback.",
     );

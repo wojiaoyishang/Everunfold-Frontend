@@ -15,6 +15,12 @@ if (
 )
   throw new Error("Expected an isolated verification workspace");
 const epoch = "00000000-0000-0000-0000-000000000001";
+const enabledPlugins = [
+  "verification.plugin",
+  "verification.late",
+  "core.people",
+  "core.honors",
+];
 const value = snapshot();
 const multilingual = process.argv[3] === "languages";
 value.contents[1].content = [
@@ -128,12 +134,22 @@ value.pages = [
   {
     id: "00000000-0000-4000-8000-000000000083",
     source: "registered",
-    title: "缺失实现",
-    path: "/unavailable-page",
+    title: "未安装的页面",
+    path: "/uninstalled-page",
     enabled: true,
     revision: 1,
     implementation_id: "removed.people",
     implementation_version: "1.0.0",
+  },
+  {
+    id: "00000000-0000-4000-8000-000000000084",
+    source: "registered",
+    title: "页面实现版本不匹配",
+    path: "/unavailable-page",
+    enabled: true,
+    revision: 1,
+    implementation_id: "core.people",
+    implementation_version: "0.0.0",
   },
 ];
 if (multilingual) {
@@ -252,6 +268,7 @@ await store.apply({
       title_template: "%s — %site%",
       allow_indexing: false,
     },
+    extensions: { enabled_plugins: enabledPlugins },
     theme: {
       hero_title: "离线主题标题",
       hero_subtitle: "离线主题副标题",
@@ -283,6 +300,7 @@ await store.apply({
   resource: "cache-policy",
   revision: 3,
   value: {
+    plugins: { enabled: enabledPlugins, services: [] },
     dynamic_freshness_seconds: 17,
     request_timeout_seconds: 3,
     retry_delay_ms: 400,
