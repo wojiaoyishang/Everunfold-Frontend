@@ -3,14 +3,20 @@ import { AdminLoadingState } from "@/themes/argon/admin/components/loading-state
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
-import type { GlossaryContract } from "@/core/contracts/glossary";
 import {
-  createGlossaryHook,
-  createGlossaryTerm,
-  queryGlossaryTerms,
   readGlossaryTerm,
-  updateGlossaryTerm,
+  type GlossaryContract,
 } from "@/core/contracts/glossary";
+import {
+  blankFields,
+  detailFields,
+  slugify,
+  saveTermFields,
+  confirmPendingHooks,
+  type GlossaryTerm as Detail,
+  type TermFields as Fields,
+  type PendingGlossaryHook,
+} from "@/core/glossary/term-draft";
 import { useAdminAccount, useAdminRequest } from "@/core/admin/account-context";
 import { randomUUID } from "@/core/browser/crypto";
 import { UiText, useLanguageCatalog, useT } from "@/core/i18n/provider";
@@ -26,6 +32,7 @@ import { hasUploadMarkers } from "@/core/editor/upload-placeholders";
 import { useEditorResources } from "@/core/content-management/use-editor-resources";
 import { useInlineImageUploads } from "@/core/content-management/use-inline-image-uploads";
 import { useAppliedShortcodes } from "@/core/shortcodes/use-library";
+import { useTermCatalog } from "@/core/glossary/use-term-catalog";
 import { glossaryTermPath } from "@/core/glossary/routes";
 import { authoringProse, glossaryScene } from "@/core/forms/authoring-source";
 import { AuthoringField } from "../components/authoring-field";
@@ -51,14 +58,15 @@ import { Button, Form, TextField } from "../../components/ui/primitives";
 import { Select } from "../../components/ui/select";
 import { TokenField } from "../../components/ui/token-field";
 import { Icon } from "../../components/icon";
+import { UnsavedAccountChanges } from "../../account/unsaved";
+import { SettingsSaveBar } from "../settings/settings-save-bar";
+import { useGlossarySelection } from "./discard-changes";
 import { MatchingRulesEditor } from "./matching-rules";
-import { GlossaryTermHooks, type PendingGlossaryHook } from "./term-hooks";
+import { GlossaryTermHooks } from "./term-hooks";
 import styles from "./glossary.module.css";
 
 type List = NonNullable<GlossaryContract["list"]["data"]>;
 type ListItem = List["items"][number];
-type Detail = NonNullable<GlossaryContract["detail"]["data"]>;
-type Fields = GlossaryContract["create"]["fields"];
 
 const glossaryContentType = {
   id: "glossary",
@@ -79,63 +87,6 @@ const statusMeta = {
   archived: { label: "已归档", icon: "archive", tone: "warning" },
 } as const;
 
-const blankFields = (): Fields => ({
-  language: "*",
-  slug: "",
-  title: "",
-  summary: "",
-  feature_media_id: null,
-  show_image_viewer: true,
-  body: [
-    {
-      id: randomUUID(),
-      type: "markdown",
-      content: "",
-    },
-  ],
-  aliases: [],
-  auto_match_title: true,
-  match_rules: [],
-  status: "draft",
-});
-
-function slugify(value: string) {
-  return value
-    .normalize("NFKC")
-    .trim()
-    .toLocaleLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 120);
-}
-
-function detailFields(value: Detail): Fields {
-  return {
-    language: value.language,
-    slug: value.slug,
-    title: value.title,
-    summary: value.summary,
-    feature_media_id: value.feature_media_id ?? null,
-    allow_indexing: value.allow_indexing,
-    seo_title: value.seo_title,
-    seo_description: value.seo_description,
-    seo_canonical_path: value.seo_canonical_path,
-    seo_share_title: value.seo_share_title,
-    seo_share_description: value.seo_share_description,
-    seo_image_alt: value.seo_image_alt,
-    seo_max_snippet: value.seo_max_snippet,
-    seo_image_preview: value.seo_image_preview,
-    seo_structured_data: value.seo_structured_data,
-    share_image_media_id: value.share_image_media_id,
-    show_image_viewer: value.show_image_viewer !== false,
-    body: value.body.map((block) => ({ ...block })),
-    aliases: value.aliases,
-    auto_match_title: value.auto_match_title,
-    match_rules: value.match_rules,
-    status: value.status,
-  };
-}
-
 function failureMessage(error: unknown) {
   if (error instanceof RequestError) {
     if (error.status === 409)
@@ -150,6 +101,11 @@ function failureMessage(error: unknown) {
 }
 
 export function GlossaryAdminPage() {
+  const { baseUrl } = useAdminRequest();
+  return <GlossaryEditor key={baseUrl} />;
+}
+
+function GlossaryEditor() {
   const { baseUrl, csrfToken } = useAdminRequest();
   const user = useAdminAccount();
   const writable = can(user, "content:write", null);
@@ -161,7 +117,7 @@ export function GlossaryAdminPage() {
   const statusHintId = useId();
   const resources = useEditorResources();
   const shortcodes = useAppliedShortcodes();
-  const [catalog, setCatalog] = useState<List | null>(null);
+
   const [selected, setSelected] = useState<Detail | null>(null);
   const [fields, setFields] = useState<Fields>(() => blankFields());
   const [baselineFields, setBaselineFields] = useState<Fields>(() => fields);
@@ -169,7 +125,15 @@ export function GlossaryAdminPage() {
   const [appliedSearch, setAppliedSearch] = useState("");
   const [status, setStatus] =
     useState<GlossaryContract["query"]["status"]>("all");
-  const [loading, setLoading] = useState(true);
+  const {
+    catalog,
+    loading,
+    error: catalogError,
+    reload,
+  } = useTermCatalog(baseUrl, csrfToken, appliedSearch, status);
+  const [selecting, setSelecting] = useState(false);
+  const detailRequest = useRef<AbortController | null>(null);
+  const saveInFlight = useRef(false);
   const [saving, setSaving] = useState(false);
   const [previewing, setPreviewing] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -197,7 +161,8 @@ export function GlossaryAdminPage() {
     }),
   };
   const slugTouched = useRef(false);
-  const pendingHooks = useRef<PendingGlossaryHook[]>([]);
+  const [pendingHooks, setPendingHooks] = useState<PendingGlossaryHook[]>([]);
+  const [hookState, setHookState] = useState({ dirty: false, busy: false });
   const operation = useRef<{ fingerprint: string; id: string } | null>(null);
   const transformBlock = useCallback(
     (id: string, change: (block: DraftBlock) => string) =>
@@ -211,16 +176,8 @@ export function GlossaryAdminPage() {
       })),
     [],
   );
-  const updateBlockContent = useCallback(
-    (id: string, content: string) =>
-      setFields((current) => ({
-        ...current,
-        body: current.body.map((block) =>
-          block.id === id ? { ...block, content } : block,
-        ),
-      })),
-    [],
-  );
+  const updateBlockContent = (id: string, content: string) =>
+    transformBlock(id, () => content);
   const uploads = useInlineImageUploads({
     onTransform: transformBlock,
     onMedia: resources.remember,
@@ -250,41 +207,17 @@ export function GlossaryAdminPage() {
     body: fields.body,
   } as DraftFields;
 
-  const load = async (signal?: AbortSignal) => {
-    setLoading(true);
-    setError("");
-    try {
-      const response = await queryGlossaryTerms(
-        baseUrl,
-        {
-          search: appliedSearch,
-          status,
-          language: null,
-          page: 1,
-          page_size: 100,
-        },
-        csrfToken,
-        { signal },
-      );
-      setCatalog(response.data);
-    } catch (cause) {
-      if (!signal?.aborted) setError(failureMessage(cause));
-    } finally {
-      if (!signal?.aborted) setLoading(false);
-    }
+  useEffect(() => () => detailRequest.current?.abort(), []);
+  const cancelUploads = () => {
+    for (const entry of uploads.queue.snapshot())
+      uploads.queue.cancel(entry.id);
+    uploads.queue.clearFinished();
   };
 
-  useEffect(() => {
-    const controller = new AbortController();
-    queueMicrotask(() => {
-      if (!controller.signal.aborted) void load(controller.signal);
-    });
-    return () => controller.abort();
-    // Applied filters intentionally drive requests; input text does not.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [appliedSearch, baseUrl, csrfToken, status]);
-
   const startNew = () => {
+    detailRequest.current?.abort();
+    setSelecting(false);
+    cancelUploads();
     const value = blankFields();
     setSelected(null);
     setFields(value);
@@ -294,17 +227,26 @@ export function GlossaryAdminPage() {
     setPreviewing(false);
     setFeaturePick(null);
     slugTouched.current = false;
-    pendingHooks.current = [];
+    setPendingHooks([]);
     setNewTermSession(randomUUID());
     operation.current = null;
   };
 
   const edit = async (item: ListItem) => {
-    setLoading(true);
+    detailRequest.current?.abort();
+    const controller = new AbortController();
+    detailRequest.current = controller;
+    setSelecting(true);
     setError("");
     setMessage("");
     try {
-      const response = await readGlossaryTerm(baseUrl, item.id);
+      const response = await readGlossaryTerm(baseUrl, item.id, {
+        signal: controller.signal,
+      });
+      if (controller.signal.aborted) return;
+      cancelUploads();
+      setPendingHooks([]);
+      setNewTermSession(randomUUID());
       setSelected(response.data);
       const savedValue = detailFields(response.data);
       setFields(savedValue);
@@ -314,28 +256,43 @@ export function GlossaryAdminPage() {
       slugTouched.current = true;
       operation.current = null;
     } catch (cause) {
-      setError(failureMessage(cause));
+      if (!controller.signal.aborted) setError(failureMessage(cause));
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setSelecting(false);
     }
   };
 
   const update = (patch: Partial<Fields>) =>
     setFields((current) => ({ ...current, ...patch }));
   const uploading = hasUploadMarkers(fields.body as DraftBlock[]);
+  const fieldsDirty = JSON.stringify(fields) !== JSON.stringify(baselineFields);
+  const dirty = fieldsDirty || pendingHooks.length > 0 || hookState.dirty;
+  const busy = saving || hookState.busy;
+  const selection = useGlossarySelection(dirty, busy || dragging);
   const reset = () => {
+    cancelUploads();
     setFields(baselineFields);
     setFeaturePick(null);
     setError("");
     setMessage("");
-    if (!selected) {
-      pendingHooks.current = [];
-      setNewTermSession(randomUUID());
-    }
+    setPendingHooks([]);
+    setNewTermSession(randomUUID());
+    slugTouched.current = Boolean(selected);
+    operation.current = null;
   };
 
   async function save() {
-    if (saving || dragging || uploading) return;
+    if (
+      !writable ||
+      !dirty ||
+      saveInFlight.current ||
+      selecting ||
+      busy ||
+      uploading ||
+      dragging ||
+      hookState.dirty
+    )
+      return;
     const value: Fields = {
       ...fields,
       summary: (fields.summary ?? "").trim(),
@@ -352,89 +309,71 @@ export function GlossaryAdminPage() {
     ]);
     if (operation.current?.fingerprint !== fingerprint)
       operation.current = { fingerprint, id: randomUUID() };
+    saveInFlight.current = true;
     setSaving(true);
     setError("");
     setMessage("");
     try {
-      const response = selected
-        ? await updateGlossaryTerm(
-            baseUrl,
-            selected.id,
-            {
-              operation_id: operation.current.id,
-              expected_revision: selected.revision,
-              fields: value,
-            },
-            csrfToken,
-          )
-        : await createGlossaryTerm(
-            baseUrl,
-            {
-              operation_id: operation.current.id,
-              term_id: randomUUID(),
-              fields: value,
-            },
-            csrfToken,
+      let savedTerm = selected;
+      if (!selected || fieldsDirty) {
+        savedTerm = await saveTermFields(
+          baseUrl,
+          csrfToken,
+          {
+            id: selected?.id ?? newTermSession,
+            revision: selected?.revision ?? null,
+          },
+          value,
+          operation.current.id,
+        );
+        const savedValue = detailFields(savedTerm);
+        setSelected(savedTerm);
+        setBaselineFields(savedValue);
+        setFields(savedValue);
+        setFeaturePick(null);
+        slugTouched.current = true;
+        operation.current = null;
+        reload();
+      }
+      if (!savedTerm) return;
+      if (pendingHooks.length) {
+        const remaining = await confirmPendingHooks(
+          baseUrl,
+          csrfToken,
+          savedTerm.id,
+          pendingHooks,
+        );
+        setPendingHooks(remaining);
+        setNewTermSession(randomUUID());
+        if (remaining.length) {
+          setError(
+            remaining[0].failure === "invalid"
+              ? t("术语已保存。请修正未通过校验的页面触发，再次保存。")
+              : t("术语已保存。还有 {count} 个页面触发等待确认，请再次保存。", {
+                  count: remaining.length,
+                }),
           );
-      let hookError = "";
-      let savedHooks = 0;
-      if (!selected && pendingHooks.current.length) {
-        for (const hook of pendingHooks.current) {
-          try {
-            await createGlossaryHook(
-              baseUrl,
-              {
-                operation_id: hook.operationId,
-                hook_id: hook.hookId,
-                term_id: response.data.id,
-                fields: hook.fields,
-              },
-              csrfToken,
-            );
-            savedHooks += 1;
-          } catch {
-            hookError =
-              savedHooks > 0
-                ? t(
-                    "术语已保存，但只成功保存 {saved}/{total} 个页面触发。未成功的触发请重新添加。",
-                    {
-                      saved: savedHooks,
-                      total: pendingHooks.current.length,
-                    },
-                  )
-                : t("术语已保存，但页面触发暂未保存。请在新词条中重新添加。");
-            break;
-          }
+          return;
         }
       }
-      const pendingCount = pendingHooks.current.length;
-      pendingHooks.current = [];
-      setSelected(response.data);
-      const savedValue = detailFields(response.data);
-      setFields(savedValue);
-      setBaselineFields(savedValue);
-      setFeaturePick(null);
-      operation.current = null;
       setMessage(
-        hookError
-          ? ""
-          : pendingCount
-            ? t("术语与 {count} 个页面触发已保存。", { count: savedHooks })
-            : response.data.status === "published"
-              ? "术语已发布。"
-              : "术语已保存。",
+        pendingHooks.length
+          ? t("术语与 {count} 个页面触发已保存。", {
+              count: pendingHooks.length,
+            })
+          : savedTerm.status === "published"
+            ? "术语已发布。"
+            : "术语已保存。",
       );
-      if (hookError) setError(hookError);
-      await load();
     } catch (cause) {
       setError(failureMessage(cause));
     } finally {
+      saveInFlight.current = false;
       setSaving(false);
     }
   }
 
   const items = catalog?.items ?? [];
-  const dirty = JSON.stringify(fields) !== JSON.stringify(baselineFields);
   const command = (change: BlockCommand) => {
     const body = commandBody(fields.body as DraftBlock[], change);
     if (!body) return false;
@@ -444,12 +383,19 @@ export function GlossaryAdminPage() {
   return (
     <div className={`admin-settings-page ${styles.page}`}>
       <InlineUploadToasts uploads={uploads} />
+      {selection.dialog}
+      <UnsavedAccountChanges dirty={dirty} busy={busy || dragging} />
       <AdminPageHeading
         title="术语表"
         description="维护正文自动命中的术语、标题规则、别名与正文提示。"
         action={
           writable ? (
-            <AdminActionButton icon="plus" tone="accent" onClick={startNew}>
+            <AdminActionButton
+              icon="plus"
+              tone="accent"
+              disabled={busy || dragging}
+              onClick={() => selection.request(startNew)}
+            >
               <UiText text="新建术语" />
             </AdminActionButton>
           ) : undefined
@@ -478,7 +424,7 @@ export function GlossaryAdminPage() {
                 aria-label="刷新术语目录"
                 title="刷新术语目录"
                 disabled={loading}
-                onClick={() => void load()}
+                onClick={reload}
               >
                 <Icon
                   name="refresh"
@@ -530,6 +476,11 @@ export function GlossaryAdminPage() {
               )}
             </div>
           </div>
+          {catalogError && (
+            <p className="admin-settings-message is-error" role="alert">
+              <UiText text="暂时无法读取术语目录，请刷新重试。" />
+            </p>
+          )}
           <div className={styles.list} aria-busy={loading}>
             {loading && !catalog ? (
               <div className="admin-draft-empty" role="status">
@@ -537,7 +488,7 @@ export function GlossaryAdminPage() {
                 <AdminLoadingState label="正在读取术语…" />
               </div>
             ) : null}
-            {!loading && items.length === 0 ? (
+            {!loading && !catalogError && items.length === 0 ? (
               <div className="admin-draft-empty">
                 <Icon name="glossary" />
                 <h2>
@@ -557,7 +508,8 @@ export function GlossaryAdminPage() {
                   key={item.id}
                   className={styles.row}
                   aria-current={selected?.id === item.id ? "true" : undefined}
-                  onClick={() => void edit(item)}
+                  disabled={busy || dragging}
+                  onClick={() => selection.request(() => void edit(item))}
                 >
                   <span
                     className={styles.rowGlyph}
@@ -643,7 +595,7 @@ export function GlossaryAdminPage() {
           </header>
           <fieldset
             className={`admin-settings-form ${styles.form}`}
-            disabled={!writable || saving}
+            disabled={!writable || saving || selecting}
           >
             <SettingsSection
               id="glossary-basics"
@@ -711,7 +663,7 @@ export function GlossaryAdminPage() {
                       ) || `/glossary/${fields.slug}`
                     : ""
                 }
-                disabled={!writable || saving}
+                disabled={!writable || saving || selecting}
                 maxLength={120}
                 placeholder="例如：proper-noun"
                 validate={(slug) =>
@@ -768,7 +720,7 @@ export function GlossaryAdminPage() {
                 multiple
                 limit={20}
                 compactLabel
-                disabled={!writable || saving}
+                disabled={!writable || saving || selecting}
               />
             </SettingsSection>
             <SettingsSection
@@ -798,7 +750,7 @@ export function GlossaryAdminPage() {
                   <div className={styles.richEditor}>
                     <BlockComposer
                       body={fields.body as DraftBlock[]}
-                      disabled={!writable || saving || loading}
+                      disabled={!writable || saving || selecting}
                       command={command}
                       onBusyChange={setDragging}
                     >
@@ -809,7 +761,7 @@ export function GlossaryAdminPage() {
                         onChange={(value) =>
                           update({ body: value.body as Fields["body"] })
                         }
-                        disabled={!writable || saving || loading}
+                        disabled={!writable || saving || selecting}
                         onMedia={resources.remember}
                         media={media}
                         onBlockChange={updateBlockContent}
@@ -832,16 +784,16 @@ export function GlossaryAdminPage() {
                 onChange={update}
                 baseUrl={baseUrl}
                 csrfToken={csrfToken}
-                disabled={!writable || saving}
+                disabled={!writable || saving || selecting}
               />
             </SettingsSection>
             <GlossaryTermHooks
-              key={selected?.id ?? newTermSession}
+              key={`${selected?.id ?? "new"}:${newTermSession}`}
               termId={selected?.id ?? null}
               writable={writable}
-              onPendingHooksChange={(hooks) => {
-                pendingHooks.current = hooks;
-              }}
+              pendingHooks={pendingHooks}
+              onStateChange={setHookState}
+              onPendingHooksChange={setPendingHooks}
             />
             <SettingsSection
               id="glossary-content"
@@ -862,7 +814,7 @@ export function GlossaryAdminPage() {
                 value={fields.summary ?? ""}
                 rows={3}
                 maxLength={500}
-                disabled={!writable || saving || loading}
+                disabled={!writable || saving || selecting}
                 placeholder="可留空；默认直接使用上方术语正文作为悬浮内容。"
                 onChange={(summary) => update({ summary })}
                 hint="可选。仅在站点提示内容来源设为“简短提示”时使用。"
@@ -876,7 +828,7 @@ export function GlossaryAdminPage() {
                 authoring={termAuthoring}
                 value={fields}
                 onChange={update}
-                disabled={!writable || saving}
+                disabled={!writable || saving || selecting}
                 content={{
                   kind: "glossary",
                   id: selected?.id,
@@ -949,51 +901,41 @@ export function GlossaryAdminPage() {
               <span>{message}</span>
             </p>
           )}
-          <div className="admin-settings-savebar">
-            <div>
-              <span>
-                {selected
-                  ? `已读取版本 ${selected.revision}`
-                  : writable
-                    ? "新术语尚未保存"
-                    : "当前账号只有读取权限"}
-              </span>
-              <div className="admin-settings-delivery">
-                {selected ? (
-                  <span
-                    className="admin-badge admin-status-badge"
-                    data-tone={statusMeta[selected.status].tone}
-                  >
-                    <Icon name={statusMeta[selected.status].icon} />
-                    <UiText text={statusMeta[selected.status].label} />
-                  </span>
-                ) : (
-                  <span className="admin-badge">
-                    <UiText text="新词条" />
-                  </span>
-                )}
-              </div>
-            </div>
-            <div className="admin-settings-actions">
-              <Button
-                className="admin-button"
-                disabled={!writable || saving || !dirty}
-                onClick={reset}
-              >
-                <UiText text="撤销修改" />
-              </Button>
-              <Button
-                className="admin-button admin-button-primary"
-                type="submit"
-                disabled={
-                  !writable || saving || !dirty || uploading || dragging
-                }
-              >
-                <Icon name="check" />
-                <UiText text={saving ? "正在保存" : "保存更改"} />
-              </Button>
-            </div>
-          </div>
+          <SettingsSaveBar
+            dirty={writable && dirty && !selecting && !dragging}
+            busy={busy}
+            invalid={uploading || hookState.dirty}
+            status={
+              selected
+                ? t("已读取版本 {revision}", { revision: selected.revision })
+                : writable
+                  ? t("新术语尚未保存")
+                  : t("当前账号只有读取权限")
+            }
+            delivery={
+              selected ? (
+                <span
+                  className="admin-badge admin-status-badge"
+                  data-tone={statusMeta[selected.status].tone}
+                >
+                  <Icon name={statusMeta[selected.status].icon} />
+                  <UiText text={statusMeta[selected.status].label} />
+                </span>
+              ) : (
+                <span className="admin-badge">
+                  <UiText text="新词条" />
+                </span>
+              )
+            }
+            onReset={reset}
+            onSave={save}
+          >
+            {hookState.dirty && (
+              <small>
+                <UiText text="请先保存或撤销正在编辑的页面触发。" />
+              </small>
+            )}
+          </SettingsSaveBar>
         </Form>
       </div>
     </div>

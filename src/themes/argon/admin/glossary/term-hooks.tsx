@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
+import type { PendingGlossaryHook } from "@/core/glossary/term-draft";
 import type { GlossaryContract } from "@/core/contracts/glossary";
 import {
   archiveGlossaryHook,
@@ -26,6 +27,7 @@ import { ConfirmDialog } from "../../components/ui/confirm-dialog";
 import { Select } from "../../components/ui/select";
 import { Button, TextField } from "../../components/ui/primitives";
 import { Icon } from "../../components/icon";
+import { useGlossarySelection } from "./discard-changes";
 import styles from "./hooks.module.css";
 
 const ScriptEditor = dynamic(() => import("../components/source-editor"), {
@@ -37,18 +39,12 @@ type HookItem = HookList["items"][number];
 type HookFields = GlossaryContract["hook_create"]["fields"];
 type Target = NonNullable<HookFields["targets"]>[number];
 
-export type PendingGlossaryHook = {
-  hookId: string;
-  operationId: string;
-  fields: HookFields;
-};
-
 type HookEntry = {
   id: string;
   revision: number | null;
   status: HookItem["status"];
   fields: HookFields;
-  operationId?: string;
+  failure?: PendingGlossaryHook["failure"];
   pending: boolean;
 };
 
@@ -86,10 +82,14 @@ export function GlossaryTermHooks({
   termId,
   writable,
   onPendingHooksChange,
+  onStateChange,
+  pendingHooks,
 }: {
   termId: string | null;
   writable: boolean;
-  onPendingHooksChange?: (hooks: PendingGlossaryHook[]) => void;
+  onPendingHooksChange: (hooks: PendingGlossaryHook[]) => void;
+  onStateChange: (state: { dirty: boolean; busy: boolean }) => void;
+  pendingHooks: PendingGlossaryHook[];
 }) {
   const { baseUrl, csrfToken } = useAdminRequest();
   const actor = useAdminAccount();
@@ -109,7 +109,11 @@ export function GlossaryTermHooks({
   const [confirmArchive, setConfirmArchive] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
-  const operation = useRef<{ fingerprint: string; id: string } | null>(null);
+  const operation = useRef<{
+    fingerprint: string;
+    id: string;
+    hookId: string;
+  } | null>(null);
   const editor = useRef<HTMLDivElement>(null);
 
   const load = async (signal?: AbortSignal) => {
@@ -195,6 +199,11 @@ export function GlossaryTermHooks({
   }, [baseUrl, csrfToken, fields.targets, targetNames]);
 
   const dirty = creating || JSON.stringify(fields) !== baseline;
+  const selection = useGlossarySelection(dirty, saving);
+  useEffect(
+    () => onStateChange({ dirty, busy: saving }),
+    [dirty, saving, onStateChange],
+  );
   const begin = () => {
     const next = blankFields();
     setSelected(null);
@@ -207,17 +216,6 @@ export function GlossaryTermHooks({
     requestAnimationFrame(() => {
       editor.current?.scrollIntoView({ block: "nearest" });
     });
-  };
-  const publishPending = (next: HookEntry[]) => {
-    onPendingHooksChange?.(
-      next
-        .filter((item) => item.pending)
-        .map((item) => ({
-          hookId: item.id,
-          operationId: item.operationId ?? randomUUID(),
-          fields: item.fields,
-        })),
-    );
   };
   const edit = async (item: HookEntry) => {
     if (item.pending) {
@@ -288,27 +286,36 @@ export function GlossaryTermHooks({
       value,
     ]);
     if (operation.current?.fingerprint !== fingerprint)
-      operation.current = { fingerprint, id: randomUUID() };
-    if (!termId) {
-      const entry: HookEntry = {
-        id: selected?.id ?? randomUUID(),
+      operation.current = {
+        fingerprint,
+        id: randomUUID(),
+        hookId: randomUUID(),
+      };
+    if (!termId || selected?.pending) {
+      const pending: PendingGlossaryHook = {
+        hookId: selected?.id ?? operation.current.hookId,
+        operationId: operation.current.id,
+        fields: value,
+      };
+      onPendingHooksChange(
+        selected
+          ? pendingHooks.map((hook) =>
+              hook.hookId === selected.id ? pending : hook,
+            )
+          : [...pendingHooks, pending],
+      );
+      setSelected({
+        id: pending.hookId,
         revision: null,
         status: "active",
         fields: value,
-        operationId: selected?.operationId ?? randomUUID(),
         pending: true,
-      };
-      const nextItems = selected
-        ? items.map((item) => (item.id === entry.id ? entry : item))
-        : [...items, entry];
-      setItems(nextItems);
-      setSelected(entry);
+      });
       setCreating(false);
       setFields(value);
       setBaseline(JSON.stringify(value));
       operation.current = null;
       setMessage(t("页面触发将在保存术语时一并保存。"));
-      publishPending(nextItems);
       return;
     }
     setSaving(true);
@@ -337,7 +344,7 @@ export function GlossaryTermHooks({
           baseUrl,
           {
             operation_id: operation.current.id,
-            hook_id: randomUUID(),
+            hook_id: operation.current.hookId,
             term_id: termId,
             fields: value,
           },
@@ -371,15 +378,15 @@ export function GlossaryTermHooks({
 
   const archive = async () => {
     if (!selected) return false;
-    if (!termId) {
-      const nextItems = items.filter((item) => item.id !== selected.id);
-      setItems(nextItems);
+    if (selected.pending) {
+      onPendingHooksChange(
+        pendingHooks.filter((hook) => hook.hookId !== selected.id),
+      );
       setSelected(null);
       setCreating(false);
       setFields(blankFields());
       setBaseline(JSON.stringify(blankFields()));
       setMessage(t("已移除待保存的页面触发。"));
-      publishPending(nextItems);
       return true;
     }
     if (selected.revision === null) return false;
@@ -402,6 +409,22 @@ export function GlossaryTermHooks({
     return true;
   };
 
+  const awaiting: HookEntry[] = pendingHooks.map((hook) => ({
+    id: hook.hookId,
+    revision: null,
+    status: "active",
+    fields: hook.fields,
+    pending: true,
+    failure: hook.failure,
+  }));
+  const visibleItems = awaiting.length
+    ? [
+        ...items.filter(
+          (item) => !awaiting.some((hook) => hook.id === item.id),
+        ),
+        ...awaiting,
+      ]
+    : items;
   return (
     <>
       <SettingsSection
@@ -414,7 +437,8 @@ export function GlossaryTermHooks({
               icon="plus"
               aria-controls="glossary-hook-editor"
               aria-expanded={Boolean(selected || creating || dirty)}
-              onClick={begin}
+              disabled={saving}
+              onClick={() => selection.request(begin)}
             >
               <UiText text="新建页面触发" />
             </AdminActionButton>
@@ -422,15 +446,16 @@ export function GlossaryTermHooks({
         }
       >
         <div className={styles.embedded}>
-          {items.length > 0 && (
+          {visibleItems.length > 0 && (
             <div className={styles.list}>
-              {items.map((item) => (
+              {visibleItems.map((item) => (
                 <Button
                   key={item.id}
                   type="button"
                   className={styles.row}
                   aria-current={selected?.id === item.id ? "true" : undefined}
-                  onClick={() => void edit(item)}
+                  disabled={saving || item.failure === "unconfirmed"}
+                  onClick={() => selection.request(() => void edit(item))}
                 >
                   <span className={styles.rowIcon}>
                     <Icon name="glossary" />
@@ -459,11 +484,13 @@ export function GlossaryTermHooks({
                   >
                     <UiText
                       text={
-                        item.pending
-                          ? "待保存"
-                          : item.fields.enabled && item.status === "active"
-                            ? "启用"
-                            : "停用"
+                        item.failure === "invalid"
+                          ? "需修正"
+                          : item.pending
+                            ? "待保存"
+                            : item.fields.enabled && item.status === "active"
+                              ? "启用"
+                              : "停用"
                       }
                     />
                   </span>
@@ -471,7 +498,7 @@ export function GlossaryTermHooks({
               ))}
             </div>
           )}
-          {!loading && !items.length && (
+          {!loading && !visibleItems.length && (
             <p className={styles.empty}>还没有页面触发。</p>
           )}
           {(selected || creating || dirty) && (
@@ -681,9 +708,8 @@ export function GlossaryTermHooks({
                   className="admin-button"
                   disabled={!dirty || saving}
                   onClick={() => {
-                    try {
-                      setFields(JSON.parse(baseline) as HookFields);
-                    } catch {}
+                    setFields(JSON.parse(baseline) as HookFields);
+                    if (creating) setCreating(false);
                   }}
                 >
                   <UiText text="撤销" />
@@ -736,6 +762,7 @@ export function GlossaryTermHooks({
         />
       )}
 
+      {selection.dialog}
       <ConfirmDialog
         open={confirmArchive}
         title="归档页面触发"

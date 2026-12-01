@@ -17,12 +17,19 @@ export function InlineUploadToasts({
 }) {
   const toast = useToast();
   const t = useT();
-  const ids = useRef(new Set<string>()),
-    previous = useRef(new Map<string, string>());
+  const previous = useRef(new Map<string, string>());
   useEffect(() => {
+    const current = new Set(
+      uploads.entries.map((entry) => "inline-image:" + entry.id),
+    );
+    for (const id of previous.current.keys()) {
+      if (!current.has(id)) {
+        previous.current.delete(id);
+        toast.remove(id);
+      }
+    }
     for (const entry of uploads.entries) {
       const id = "inline-image:" + entry.id;
-      ids.current.add(id);
       const stages = uploadStages(entry);
       const step = currentUploadStep(entry.steps);
       const warning = stages.some((stage) => stage.status === "warning");
@@ -114,9 +121,10 @@ export function InlineUploadToasts({
     }
   }, [uploads, toast, t]);
   useEffect(() => {
-    const activeIds = ids.current;
+    const active = previous.current;
     return () => {
-      activeIds.forEach((id) => toast.remove(id));
+      for (const id of active.keys()) toast.remove(id);
+      active.clear();
     };
   }, [toast]);
   return null;
