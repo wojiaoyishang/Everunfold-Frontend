@@ -1,6 +1,6 @@
 /** Post-build installation and browser execution in a disposable production deployment. */
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
+import { launchChromium } from "./fixtures/chromium.mjs";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { mkdir, writeFile, readFile, rm } from "node:fs/promises";
@@ -34,10 +34,7 @@ export async function verifyRuntimePlugins({ base, workspace, projectRoot }) {
     );
     return;
   }
-  const require = createRequire(import.meta.url),
-    playwright = require(process.env.PLAYWRIGHT_MODULE);
-  const browser = await playwright.chromium.launch({
-    executablePath: process.env.CHROMIUM_EXECUTABLE,
+  const browser = await launchChromium({
     args: ["--no-sandbox"],
   });
   const author = path.join(workspace, "var/cache/late-plugin-author"),

@@ -1,19 +1,10 @@
 /** Isolated browser smoke for revision-bound plugin activation and its progress notice. */
 import assert from "node:assert/strict";
-import { once } from "node:events";
-import { createServer } from "node:http";
-import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { build } from "esbuild";
+import { openBrowserFixture } from "./fixtures/browser.mjs";
 
-const require = createRequire(import.meta.url);
-const { chromium } = require(process.env.PLAYWRIGHT_MODULE ?? "playwright");
-const bundle = await build({
-  stdin: {
-    resolveDir: process.cwd(),
-    loader: "tsx",
-    contents: `
+const { browser, origin, close } = await openBrowserFixture(`
       import {createRoot} from "react-dom/client";
       import {AppRouterContext} from "next/dist/shared/lib/app-router-context.shared-runtime";
       import {AdminAccountContext, AdminRequestContext} from "./src/core/admin/account-context";
@@ -41,46 +32,8 @@ const bundle = await build({
               </ManagedNodeProvider>
             </AdminRequestContext.Provider>
           </AdminAccountContext.Provider>
-        </AppRouterContext.Provider>);`,
-  },
-  bundle: true,
-  platform: "browser",
-  outfile: "workspace.js",
-  write: false,
-  jsx: "automatic",
-  define: { "process.env.NODE_ENV": '"production"' },
-  banner: { js: "var process = { env: {}, browser: true };" },
-  external: ["/content-features/*"],
-  loader: { ".woff2": "empty", ".woff": "empty", ".svg": "empty" },
-  logLevel: "silent",
-});
-
-const assets = new Map(
-  bundle.outputFiles.map((f) => [f.path.split(/[\\/]/).pop(), f.contents]),
-);
-const server = createServer((req, res) => {
-  const asset = assets.get(req.url.slice(1));
-  if (asset)
-    return res
-      .setHeader(
-        "Content-Type",
-        req.url.endsWith(".js") ? "text/javascript" : "text/css",
-      )
-      .end(asset);
-  if (req.url === "/fixture-other") return res.end("Other fixture page");
-  if (req.url !== "/") return res.writeHead(404).end();
-  res
-    .setHeader("Content-Type", "text/html;charset=utf-8")
-    .end(
-      '<!doctype html><html lang="zh-CN"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/workspace.css"><div id="root"></div><script src="/workspace.js"></script>',
-    );
-}).listen(0, "127.0.0.1");
-await once(server, "listening");
-let browser;
+        </AppRouterContext.Provider>);`);
 try {
-  browser = await chromium.launch({
-    executablePath: process.env.CHROMIUM_EXECUTABLE,
-  });
   for (const [scenario, width] of [
     ["single", 1280],
     ["bulk", 390],
@@ -245,7 +198,10 @@ try {
         },
       });
     });
-    const url = `http://127.0.0.1:${server.address().port}/`;
+    await page.route("**/fixture-other", (route) =>
+      route.fulfill({ body: "Other fixture page" }),
+    );
+    const url = origin + "/";
     await page.goto(url);
     let trigger = page.getByRole("button", { name: /启用推荐插件/ });
     if (single) {
@@ -420,7 +376,5 @@ try {
     );
   }
 } finally {
-  await browser?.close();
-  server.close();
-  server.closeAllConnections();
+  await close();
 }

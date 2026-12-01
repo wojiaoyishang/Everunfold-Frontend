@@ -1,12 +1,10 @@
 import { once } from "node:events";
 import { createServer } from "node:http";
-import { createRequire } from "node:module";
+import { launchChromium } from "./chromium.mjs";
 import { basename, dirname, resolve, sep } from "node:path";
 import { globSync, readFileSync } from "node:fs";
 import { build } from "esbuild";
 import { nodeCatalogSource } from "../extensions/node-catalog.mjs";
-
-const require = createRequire(import.meta.url);
 
 // Expand the literal theme-entry globs that Turbopack handles for application bundles.
 const themeCatalog = {
@@ -51,13 +49,12 @@ const themeCatalog = {
   },
 };
 
-/** Serve an isolated React fixture and its bundled styles on a loopback port. */
-export async function openBrowserFixture(contents) {
+export async function bundleBrowserFixture(contents, outfile = "fixture.js") {
   const bundle = await build({
     stdin: { resolveDir: process.cwd(), loader: "tsx", contents },
     bundle: true,
     platform: "browser",
-    outfile: "fixture.js",
+    outfile,
     write: false,
     jsx: "automatic",
     define: { "process.env.NODE_ENV": '"production"' },
@@ -67,13 +64,15 @@ export async function openBrowserFixture(contents) {
     plugins: [themeCatalog],
     logLevel: "error",
   });
-  const files = new Map(
-    bundle.outputFiles.map((file) => [
-      "/" + basename(file.path),
-      file.contents,
-    ]),
+  return new Map(
+    bundle.outputFiles.map((file) => [basename(file.path), file.contents]),
   );
-  const css = files.has("/fixture.css")
+}
+
+/** Serve an isolated React fixture and its bundled styles on a loopback port. */
+export async function openBrowserFixture(contents) {
+  const files = await bundleBrowserFixture(contents);
+  const css = files.has("fixture.css")
     ? '<link rel="stylesheet" href="/fixture.css">'
     : "";
   const server = createServer((request, response) => {
@@ -86,18 +85,17 @@ export async function openBrowserFixture(contents) {
             css +
             '<div id="root"></div><script src="/fixture.js"></script></html>',
         );
-    } else if (files.has(pathname)) {
+    } else if (files.has(pathname.slice(1))) {
       response
         .setHeader(
           "Content-Type",
           pathname.endsWith(".js") ? "text/javascript" : "text/css",
         )
-        .end(files.get(pathname));
+        .end(files.get(pathname.slice(1)));
     } else {
       response.writeHead(404).end();
     }
   });
-  const { chromium } = require(process.env.PLAYWRIGHT_MODULE ?? "playwright");
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   let browser;
@@ -109,9 +107,7 @@ export async function openBrowserFixture(contents) {
     }
   }
   try {
-    browser = await chromium.launch({
-      executablePath: process.env.CHROMIUM_EXECUTABLE,
-    });
+    browser = await launchChromium();
     return {
       browser,
       origin: `http://127.0.0.1:${server.address().port}`,

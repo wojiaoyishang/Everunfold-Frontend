@@ -5,7 +5,7 @@ import { randomBytes } from "node:crypto";
 import { once } from "node:events";
 import { readFile, writeFile } from "node:fs/promises";
 import { createServer as createHttpServer } from "node:http";
-import { createRequire } from "node:module";
+import { launchChromium } from "./fixtures/chromium.mjs";
 import { createServer } from "node:net";
 import path from "node:path";
 import { setTimeout } from "node:timers/promises";
@@ -195,8 +195,6 @@ async function verifyHome(
 }
 
 export async function verifyCdnRuntime({ workspace, projectRoot }) {
-  const require = createRequire(import.meta.url);
-  const { chromium } = require(process.env.PLAYWRIGHT_MODULE ?? "playwright");
   const { stdout } = await promisify(execFile)(
     process.execPath,
     ["--import", "tsx", "tools/fixtures/cdn-snapshot.mts", workspace],
@@ -215,9 +213,7 @@ export async function verifyCdnRuntime({ workspace, projectRoot }) {
   const backendPort = await listen(offlineBackend);
   let browser;
   try {
-    browser = await chromium.launch({
-      executablePath: process.env.CHROMIUM_EXECUTABLE,
-    });
+    browser = await launchChromium();
     for (const entry of fixture.nodes) {
       await withFrontend(
         workspace,

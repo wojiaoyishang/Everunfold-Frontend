@@ -3,14 +3,12 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
-import { createRequire } from "node:module";
+import { launchChromium } from "./fixtures/chromium.mjs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
-import { build } from "esbuild";
+import { bundleBrowserFixture } from "./fixtures/browser.mjs";
 import { workspaceRelay } from "../src/server/workspace-relay.ts";
 
-const require = createRequire(import.meta.url);
-const { chromium } = require(process.env.PLAYWRIGHT_MODULE ?? "playwright");
 const assetId = "473bc0a0-af7c-572a-997f-3b167279874c";
 const newAvatarId = "24cd2993-43ab-5136-8e5c-ae2b30888600";
 const avatar = `/media/2026/11/${assetId}/original.webp`;
@@ -39,11 +37,8 @@ const assets = "a".repeat(43);
 const session = "s".repeat(43);
 const paths = [];
 let siteOrigin;
-const bundle = await build({
-  stdin: {
-    resolveDir: process.cwd(),
-    loader: "tsx",
-    contents: `
+const files = await bundleBrowserFixture(
+  `
       import {useState} from "react";
       import {createRoot} from "react-dom/client";
       import {AppRouterContext} from "next/dist/shared/lib/app-router-context.shared-runtime";
@@ -81,25 +76,7 @@ const bundle = await build({
       }
       createRoot(document.getElementById("root")).render(<Fixture />);
     `,
-  },
-  bundle: true,
-  platform: "browser",
-  outfile: "avatar-fixture.js",
-  write: false,
-  jsx: "automatic",
-  define: {
-    "process.env.NODE_ENV": '"production"',
-    "import.meta.glob": "fixtureGlob",
-  },
-  banner: {
-    js: "var process = { env: {}, browser: true }; const fixtureGlob = () => ({});",
-  },
-  external: ["/themes/*", "/content-features/*"],
-  loader: { ".woff2": "empty", ".woff": "empty", ".svg": "empty" },
-  logLevel: "error",
-});
-const files = new Map(
-  bundle.outputFiles.map((file) => [basename(file.path), file.contents]),
+  "avatar-fixture.js",
 );
 const sendFile = (name, response) =>
   response
@@ -245,9 +222,7 @@ siteOrigin = `http://127.0.0.1:${entry.address().port}`;
 
 let browser;
 try {
-  browser = await chromium.launch({
-    executablePath: process.env.CHROMIUM_EXECUTABLE,
-  });
+  browser = await launchChromium();
   for (const width of [1280, 390]) {
     upload = undefined;
     const page = await browser.newPage({

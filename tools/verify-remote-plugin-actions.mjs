@@ -2,11 +2,9 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { createServer } from "node:http";
-import { createRequire } from "node:module";
-import { build } from "esbuild";
+import { launchChromium } from "./fixtures/chromium.mjs";
+import { bundleBrowserFixture } from "./fixtures/browser.mjs";
 
-const require = createRequire(import.meta.url);
-const { chromium } = require(process.env.PLAYWRIGHT_MODULE ?? "playwright");
 const frameNode = "web-frame";
 const targetNode = "web-target";
 const path = "/admin/settings/plugins";
@@ -24,11 +22,8 @@ const pkg = {
 const staleBuild = "b".repeat(64);
 const packagePath = `/v1/admin/frontend-nodes/${targetNode}/plugins/${pkg.id}`;
 
-const bundle = await build({
-  stdin: {
-    resolveDir: process.cwd(),
-    loader: "tsx",
-    contents: `
+const assets = await bundleBrowserFixture(
+  `
       import {createRoot} from "react-dom/client";
       import {AppRouterContext} from "next/dist/shared/lib/app-router-context.shared-runtime";
       import {AdminAccountContext, AdminRequestContext} from "./src/core/admin/account-context";
@@ -78,25 +73,8 @@ const bundle = await build({
           </AdminAccountContext.Provider>
         </AppRouterContext.Provider>);
     `,
-  },
-  bundle: true,
-  platform: "browser",
-  outfile: "workspace.js",
-  write: false,
-  jsx: "automatic",
-  define: { "process.env.NODE_ENV": '"production"' },
-  banner: { js: "var process = { env: {}, browser: true };" },
-  external: ["/content-features/*"],
-  loader: { ".woff2": "empty", ".woff": "empty", ".svg": "empty" },
-  logLevel: "silent",
-});
-const assets = new Map(
-  bundle.outputFiles.map((file) => [
-    file.path.split(/[\\/]/).pop(),
-    file.contents,
-  ]),
+  "workspace.js",
 );
-
 async function verifyWorkspace(browser, width) {
   const usage = [];
   const writes = [];
@@ -502,9 +480,7 @@ async function verifyWorkspace(browser, width) {
   }
 }
 
-const browser = await chromium.launch({
-  executablePath: process.env.CHROMIUM_EXECUTABLE,
-});
+const browser = await launchChromium();
 try {
   for (const width of [1280, 390]) {
     await verifyWorkspace(browser, width);

@@ -7,12 +7,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import http from "node:http";
 import { createRequire } from "node:module";
+import { launchChromium } from "./fixtures/chromium.mjs";
 import type { AddressInfo } from "node:net";
 import { workspaceRelay } from "../src/server/workspace-relay.ts";
 import { renderWorkspace } from "../src/server/settings/workspace-render.ts";
 
 const require = createRequire(import.meta.url);
-const { chromium } = require(process.env.PLAYWRIGHT_MODULE ?? "playwright");
 const session = "s".repeat(43),
   assets = "a".repeat(43);
 const bootstrap = await readFile(
@@ -188,8 +188,7 @@ const base = await listen(site);
 let browser;
 let tab;
 try {
-  browser = await chromium.launch({
-    executablePath: process.env.CHROMIUM_EXECUTABLE,
+  browser = await launchChromium({
     args: ["--no-sandbox"],
   });
   const page = await browser.newPage();

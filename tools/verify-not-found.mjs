@@ -1,11 +1,9 @@
 /** Browser check against the disposable production build from verify:admin. */
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
+import { launchChromium } from "./fixtures/chromium.mjs";
 
 export async function verifyNotFoundBrowser(base, missingUpload) {
-  const require = createRequire(import.meta.url);
-  const { chromium } = require(process.env.PLAYWRIGHT_MODULE ?? "playwright");
-  const browser = await chromium.launch({ channel: "chrome" });
+  const browser = await launchChromium({ channel: "chrome" });
   try {
     for (const width of [1280, 390]) {
       const page = await browser.newPage({
