@@ -49,14 +49,14 @@ export function ProtectedArticle({
     content.password_required ?? content.access !== "captcha";
   const access = useProtectedContent(baseUrl, content.id, {
     opensAt: content.opens_at,
-    captchaRequired: content.captcha_required,
+    captchaRequired: content.captcha_required || content.access === "captcha",
     remember: content.kind === "article" && passwordRequired,
   });
   const captcha = useCaptcha(
     baseUrl,
     "read",
     content.id,
-    !access.content && !access.restoring,
+    access.needsCaptcha && !access.content && !access.restoring,
   );
   const readable = access.content ?? content;
   const authored = authoredStyle(
@@ -168,7 +168,7 @@ export function ProtectedArticle({
           </div>
         ) : (
           <ReadingAccessForm
-            captcha={captcha}
+            captcha={access.needsCaptcha ? captcha : undefined}
             pending={access.pending}
             error={access.error}
             passwordRequired={passwordRequired}

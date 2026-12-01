@@ -8,6 +8,7 @@ import Ajv from "ajv";
 import addFormats from "ajv-formats";
 import settingsSchema from "../../var/cache/contracts/settings-v1.schema.json";
 import type {
+  CachePolicy,
   GeneralEdit,
   GeneralPage,
   PluginManagementReport,
@@ -18,7 +19,11 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { runtimeLog } from "../../src/server/runtime-log";
 import { readConfigurationFiles } from "../../src/core/config/files";
-import { readInstalledPlugins } from "../../src/server/plugins/packages";
+import { FileSettingsStore } from "../../src/server/settings/store";
+import {
+  activateInstalledPlugins,
+  readPluginManifests,
+} from "../../src/server/plugins/packages";
 import {
   syncErrorDetails,
   syncFailure,
@@ -105,6 +110,7 @@ export async function readInventory(
   root: string,
   pluginDirectory?: string,
   pairedTemplates: readonly GeneralPage[] = [],
+  enabled: readonly string[] = [],
 ) {
   const themes = JSON.parse(
     await readFile(
@@ -112,14 +118,17 @@ export async function readInventory(
       "utf8",
     ),
   );
-  const installed = await readInstalledPlugins(
+  const installed = await readPluginManifests(
     pluginDirectory ?? path.join(root, "plugins"),
     path.join(root, "var/cache/plugin-packages"),
   );
   const admin = new Map(
-    installed.packages
-      .filter((p) => p.manifest.surface === "admin")
-      .map((p) => [p.plugin.id, createPluginRegistry([p.plugin])] as const),
+    (
+      await activateInstalledPlugins(
+        installed,
+        (p) => p.surface === "admin" && enabled.includes(p.id),
+      )
+    ).packages.map((p) => [p.manifest.id, p.registry] as const),
   );
   const templates = [
     ...builtinSettingsTemplates,
@@ -162,10 +171,8 @@ export async function readInventory(
     protocol: "extensions-1",
     general_settings: { pages: builtinSettingsTemplates },
     themes,
-    plugins: installed.packages.map(({ manifest: p, plugin }) => ({
-      ...(p.surface === "admin"
-        ? { workspace: workspaces.get(plugin.id) }
-        : {}),
+    plugins: installed.packages.map(({ manifest: p }) => ({
+      ...(p.surface === "admin" ? { workspace: workspaces.get(p.id) } : {}),
       id: p.id,
       title: p.title,
       description: p.description,
@@ -251,12 +258,20 @@ export function watchInventory(
         config.settings.sourceEpoch,
         config.frontendNodeId,
       ]);
+      const snapshot = config.settings.sourceEpoch
+        ? await new FileSettingsStore(
+            path.resolve(project, config.settings.directory),
+            config.frontendNodeId,
+            config.settings.sourceEpoch,
+          ).read("cache-policy")
+        : null;
       const inventory = await readInventory(
         root,
         pluginDirectory ?? path.resolve(root, config.plugins.directory),
         paired?.target === target && paired.token === token
           ? paired.templates
           : [],
+        (snapshot?.value as CachePolicy | undefined)?.plugins?.enabled ?? [],
       );
       const body = JSON.stringify({
         ...inventory,

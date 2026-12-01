@@ -18,7 +18,7 @@ export function ReadingAccessForm({
   error,
   onUnlock,
 }: {
-  captcha: CaptchaController;
+  captcha?: CaptchaController;
   passwordRequired?: boolean;
   opensAt?: string | null;
   summary?: string;
@@ -50,10 +50,10 @@ export function ReadingAccessForm({
       <Form
         onSubmit={(event) => {
           event.preventDefault();
-          if (pending || !captcha.ready) return;
+          if (pending || (captcha && !captcha.ready)) return;
           void onUnlock(password).then((success) => {
             if (success) setPassword("");
-            else void captcha.refresh();
+            else void captcha?.refresh();
           });
         }}
       >
@@ -68,11 +68,13 @@ export function ReadingAccessForm({
             placeholder={t("文章密码")}
           />
         )}
-        <CaptchaField control={captcha} />
+        {captcha && <CaptchaField control={captcha} />}
         <Button
           type="submit"
           disabled={
-            pending || !captcha.ready || (passwordRequired && !password)
+            pending ||
+            (captcha && !captcha.ready) ||
+            (passwordRequired && !password)
           }
         >
           <Icon name={pending ? "refresh" : "lock"} />

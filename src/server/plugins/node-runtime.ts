@@ -4,7 +4,7 @@ import type { CachePolicy, PublicSettings } from "@/core/contracts/settings";
 import { effectivePluginOptions } from "@/core/plugins/runtime/catalog-scope";
 import { FileSettingsStore } from "../settings/store";
 import { runtimeLog } from "../runtime-log";
-import { readInstalledPlugins } from "./packages";
+import { activateInstalledPlugins, readPluginManifests } from "./packages";
 import { loadPluginHttpRoutes } from "./routes";
 import { publishNodePolicy, type PluginWorkerReport } from "./worker-state";
 import type { ReplicaWrite } from "../settings/receiver";
@@ -65,9 +65,13 @@ export async function nodePluginRuntime(
     if (lastRevision === revision && Date.now() < nextScan) return;
     lastRevision = revision;
     nextScan = Date.now() + 10000;
-    const { packages, errors } = await readInstalledPlugins(
+    const installed = await readPluginManifests(
       path.resolve(root, config.plugins.directory),
       path.join(root, "var/cache/plugin-packages"),
+    );
+    const { packages, errors } = await activateInstalledPlugins(
+      installed,
+      (manifest) => !!policy?.enabled?.includes(manifest.id),
     );
     const site = (await store?.read("public-settings"))?.value as
       PublicSettings | undefined;

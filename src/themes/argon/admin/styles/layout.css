@@ -422,9 +422,6 @@
     min-width: 34px;
     padding-inline: 6px;
   }
-  .admin-main {
-    padding-inline: 16px;
-  }
   .admin-account {
     display: none;
   }

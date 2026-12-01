@@ -13,11 +13,11 @@ import {
 import path from "node:path";
 import {
   parsePluginPackage,
+  validatePackageSet,
   packageFontsMatch,
 } from "@/core/plugins/runtime/manifest";
 import { createPluginRegistry } from "@/core/plugins/create-registry";
 import type { FrontendPlugin } from "@/core/plugins/types";
-import type { ResourceUrlHook } from "@/core/assets/urls";
 import type {
   PluginPackage,
   PublicPluginPackage,
@@ -30,18 +30,29 @@ const nativeModuleCache = Reflect.get(
 ) as NodeJS.Dict<NodeModule>;
 export const sha256 = (value: string | Uint8Array) =>
   createHash("sha256").update(value).digest("hex");
+interface InstalledPlugin {
+  manifest: PluginPackage;
+  source: string;
+  asset: (name: string) => Promise<Uint8Array | undefined>;
+  verify: () => Promise<AcceptedPlugin>;
+}
 export interface AcceptedPlugin {
   manifest: PluginPackage;
-  plugin: FrontendPlugin;
+  nodeEntry: string;
   serverEntry?: string;
-  resourceUrlHooks: readonly ResourceUrlHook[];
   files: ReadonlyMap<string, Uint8Array>;
 }
+interface ActivePlugin extends AcceptedPlugin {
+  plugin: FrontendPlugin;
+  registry: ReturnType<typeof createPluginRegistry>;
+}
 interface ReaderState {
-  accepted: Map<string, AcceptedPlugin>;
+  accepted: Map<string, InstalledPlugin>;
   signatures: Map<string, string>;
 }
 const roots = new Map<string, ReaderState>();
+// An invalid replacement must not evict a previously activated, verified release.
+const lastActive = new Map<string, ActivePlugin>();
 
 async function immutableFile(file: string, data: Uint8Array) {
   const existing = await readFile(file).catch(() => null);
@@ -81,6 +92,60 @@ export function pluginAssetCache(
       : cacheDirectory;
   return path.resolve(root, manifest.directory, name);
 }
+function installedPackage(
+  source: string,
+  cacheDirectory: string,
+  manifest: PluginPackage,
+): InstalledPlugin {
+  async function asset(name: string) {
+    const expected = Object.hasOwn(manifest.assets, name)
+      ? manifest.assets[name]
+      : undefined;
+    if (!expected) return;
+    const bytes = await localBytes(source, name);
+    if (bytes.length !== expected.bytes || sha256(bytes) !== expected.sha256)
+      throw new Error("Plugin asset digest mismatch");
+    await immutableFile(
+      pluginAssetCache(cacheDirectory, manifest, name),
+      bytes,
+    );
+    return bytes;
+  }
+  async function entry(name: string) {
+    const bytes = await localBytes(source, name);
+    if (!name.includes(`.${sha256(bytes)}.`))
+      throw new Error("Plugin Node digest mismatch");
+    const target = path.resolve(cacheDirectory, manifest.directory, name);
+    await immutableFile(target, bytes);
+    return target;
+  }
+  async function verify(): Promise<AcceptedPlugin> {
+    const files = new Map<string, Uint8Array>();
+    for (const name of Object.keys(manifest.assets))
+      files.set(name, (await asset(name))!);
+    return {
+      manifest,
+      files,
+      nodeEntry: await entry(manifest.entries.node),
+      serverEntry: manifest.entries.server
+        ? await entry(manifest.entries.server)
+        : undefined,
+    };
+  }
+  let checked: Promise<AcceptedPlugin> | undefined;
+  return {
+    source,
+    manifest,
+    asset,
+    verify() {
+      return (checked ??= verify().catch((error) => {
+        checked = undefined;
+        throw error;
+      }));
+    },
+  };
+}
+
 async function scanInstalledPlugins(directory: string, cacheDirectory: string) {
   directory = path.resolve(directory);
   let state = roots.get(directory);
@@ -123,72 +188,13 @@ async function scanInstalledPlugins(directory: string, cacheDirectory: string) {
       const { build, ...unsigned } = manifest;
       if (sha256(JSON.stringify(unsigned)) !== build)
         throw new Error("Plugin manifest digest mismatch");
-      const files = new Map<string, Uint8Array>();
-      for (const [name, expected] of Object.entries(manifest.assets)) {
-        const bytes = await localBytes(source, name);
-        if (
-          bytes.length !== expected.bytes ||
-          sha256(bytes) !== expected.sha256
-        )
-          throw new Error("Plugin asset digest mismatch");
-        files.set(name, bytes);
-        await immutableFile(
-          pluginAssetCache(cacheDirectory, manifest, name),
-          bytes,
-        );
-      }
-      // Execute only an immutable verified copy; copying a new release cannot alter old requests.
-      const verifyEntry = async (name: string) => {
-        const bytes = await localBytes(source, name);
-        if (!name.includes(`.${sha256(bytes)}.`))
-          throw new Error("Plugin Node digest mismatch");
-        const target = path.resolve(cacheDirectory, entry.name, name);
-        await immutableFile(target, bytes);
-        return target;
-      };
-      const nodeFile = await verifyEntry(manifest.entries.node);
-      const serverEntry = manifest.entries.server
-        ? await verifyEntry(manifest.entries.server)
-        : undefined;
-      delete nativeModuleCache[nodeFile];
-      const plugin = (
-        nativeRequire(/* turbopackIgnore: true */ nodeFile) as {
-          default: FrontendPlugin;
-        }
-      ).default;
-      delete nativeModuleCache[nodeFile];
-      const registry = createPluginRegistry([plugin], []);
-      if (
-        plugin.id !== manifest.id ||
-        plugin.surface !== manifest.surface ||
-        JSON.stringify(plugin.management) !==
-          JSON.stringify(manifest.management) ||
-        !packageFontsMatch(registry.fonts, manifest) ||
-        JSON.stringify(registry.componentNames) !==
-          JSON.stringify(manifest.components) ||
-        JSON.stringify(registry.builderComponents) !==
-          JSON.stringify(manifest.builderComponents ?? []) ||
-        JSON.stringify(
-          registry.pages.map(({ pluginId, ...page }) => {
-            void pluginId;
-            return page;
-          }),
-        ) !== JSON.stringify(manifest.pages) ||
-        JSON.stringify(registry.shortcodes.map((item) => item.definition)) !==
-          JSON.stringify(manifest.shortcodes.map((item) => item.definition))
-      )
-        throw new Error("Plugin declaration mismatch");
-      const candidate = {
-        manifest,
-        plugin,
-        files,
-        serverEntry,
-        resourceUrlHooks: registry.resourceUrlHooks,
-      };
-      const proposed = [...state.accepted]
-        .filter(([name]) => name !== entry.name)
-        .map(([, item]) => item.plugin);
-      createPluginRegistry([...proposed, plugin], []);
+      validatePackageSet(
+        [...state.accepted.values()]
+          .filter((other) => other.manifest.directory !== manifest.directory)
+          .map((other) => other.manifest)
+          .concat(manifest),
+      );
+      const candidate = installedPackage(source, cacheDirectory, manifest);
       state.accepted.set(entry.name, candidate);
       state.signatures.set(entry.name, signature);
     } catch (error) {
@@ -203,6 +209,7 @@ async function scanInstalledPlugins(directory: string, cacheDirectory: string) {
   }
   for (const name of state.accepted.keys())
     if (!present.has(name)) {
+      lastActive.delete(state.accepted.get(name)!.source);
       state.accepted.delete(name);
       state.signatures.delete(name);
     }
@@ -214,10 +221,7 @@ const reading = new Map<
   Promise<Awaited<ReturnType<typeof scanInstalledPlugins>>>
 >();
 /** Coalesce overlapping scans so an earlier request cannot publish over a newer accepted set. */
-export function readInstalledPlugins(
-  directory: string,
-  cacheDirectory: string,
-) {
+export function readPluginManifests(directory: string, cacheDirectory: string) {
   const key = path.resolve(directory);
   const previous = reading.get(key);
   if (previous) return previous;
@@ -226,4 +230,100 @@ export function readInstalledPlugins(
   });
   reading.set(key, pending);
   return pending;
+}
+
+/** Explicit offline verification before publishing a complete set of packages. */
+export async function readInstalledPlugins(
+  directory: string,
+  cacheDirectory: string,
+) {
+  const installed = await readPluginManifests(directory, cacheDirectory);
+  const packages: AcceptedPlugin[] = [];
+  const errors = [...installed.errors];
+  for (const candidate of installed.packages) {
+    try {
+      packages.push(await candidate.verify());
+    } catch {
+      errors.push({
+        directory: candidate.manifest.directory,
+        message: "插件包校验失败",
+      });
+    }
+  }
+  return { packages, errors };
+}
+
+/** Catalog discovery, asset serving and inventory can inspect verified packages without executing them. */
+export async function activateInstalledPlugins(
+  installed: {
+    packages: InstalledPlugin[];
+    errors: { directory: string; message: string }[];
+  },
+  enabled: (manifest: PluginPackage) => boolean,
+) {
+  const active: ActivePlugin[] = [];
+  const errors = [...installed.errors];
+  for (const candidate of installed.packages) {
+    const { manifest } = candidate;
+    if (!enabled(manifest)) continue;
+    const directory = candidate.source;
+    const previous = lastActive.get(directory);
+    if (previous?.manifest.build === manifest.build) {
+      active.push(previous);
+      continue;
+    }
+    try {
+      const verified = await candidate.verify();
+      const current = lastActive.get(directory);
+      const loaded =
+        current?.manifest.build === manifest.build
+          ? current
+          : activatePackage(verified);
+      active.push(loaded);
+      lastActive.set(directory, loaded);
+    } catch {
+      const compatible =
+        previous?.manifest.id === manifest.id &&
+        previous.manifest.surface === manifest.surface;
+      if (compatible) active.push(previous);
+      errors.push({
+        directory: manifest.directory,
+        message: compatible
+          ? "插件声明无效，继续使用上次可用构建"
+          : "插件声明无效",
+      });
+    }
+  }
+  return { packages: active, errors };
+}
+function activatePackage(candidate: AcceptedPlugin): ActivePlugin {
+  const { manifest, nodeEntry: nodeFile } = candidate;
+  delete nativeModuleCache[nodeFile];
+  const plugin = (
+    nativeRequire(/* turbopackIgnore: true */ nodeFile) as {
+      default: FrontendPlugin;
+    }
+  ).default;
+  delete nativeModuleCache[nodeFile];
+  const registry = createPluginRegistry([plugin], []);
+  if (
+    plugin.id !== manifest.id ||
+    plugin.surface !== manifest.surface ||
+    JSON.stringify(plugin.management) !== JSON.stringify(manifest.management) ||
+    !packageFontsMatch(registry.fonts, manifest) ||
+    JSON.stringify(registry.componentNames) !==
+      JSON.stringify(manifest.components) ||
+    JSON.stringify(registry.builderComponents) !==
+      JSON.stringify(manifest.builderComponents ?? []) ||
+    JSON.stringify(
+      registry.pages.map(({ pluginId, ...page }) => {
+        void pluginId;
+        return page;
+      }),
+    ) !== JSON.stringify(manifest.pages) ||
+    JSON.stringify(registry.shortcodes.map((item) => item.definition)) !==
+      JSON.stringify(manifest.shortcodes.map((item) => item.definition))
+  )
+    throw new Error("Plugin declaration mismatch");
+  return { ...candidate, plugin, registry };
 }

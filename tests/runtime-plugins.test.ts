@@ -14,7 +14,11 @@ import path from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { tmpdir } from "node:os";
-import { readInstalledPlugins } from "../src/server/plugins/packages";
+import {
+  activateInstalledPlugins,
+  readInstalledPlugins,
+  readPluginManifests,
+} from "../src/server/plugins/packages";
 import {
   installRuntimePlugins,
   runtimeStore,
@@ -91,7 +95,13 @@ test("independent packages load without source, preserve last good build, and di
       path.join(root, "tsconfig.json"),
       JSON.stringify({ extends: path.resolve("tsconfig.json") }),
     );
-    await writeFile(path.join(source, "plugin.ts"), declaration());
+    const marker = Symbol.for("test.plugin-evaluated");
+    const globals = globalThis as Record<symbol, number>;
+    await writeFile(
+      path.join(source, "plugin.ts"),
+      `globalThis[Symbol.for("test.plugin-evaluated")] = (globalThis[Symbol.for("test.plugin-evaluated")] ?? 0) + 1;\n` +
+        declaration(),
+    );
     await writeFile(path.join(source, "components.tsx"), control);
     await writeFile(
       path.join(source, "control.module.css"),
@@ -177,7 +187,22 @@ test("independent packages load without source, preserve last good build, and di
       await readFile(path.join(target, first.entries.css!), "utf8"),
       /test_runtime.*control/,
     );
-    let loaded = await readInstalledPlugins(output, cache);
+    // Build-time declaration collection runs in this process. Measure only installed-package reads.
+    const atBuild = globals[marker] ?? 0;
+    let loaded = await readPluginManifests(output, cache);
+    assert.equal(globals[marker] ?? 0, atBuild);
+    assert.deepEqual(
+      (await activateInstalledPlugins(loaded, () => false)).packages,
+      [],
+    );
+    assert.equal(globals[marker] ?? 0, atBuild);
+    await assert.rejects(stat(cache), { code: "ENOENT" });
+    const active = await activateInstalledPlugins(
+      loaded,
+      (p) => p.id === "test.runtime",
+    );
+    assert.equal(active.packages.length, 1);
+    assert.equal(globals[marker], atBuild + 1);
     assert.equal(loaded.packages.length, 1);
     assert.deepEqual(loaded.errors, []);
     assert.equal(
@@ -189,7 +214,7 @@ test("independent packages load without source, preserve last good build, and di
       selector: ".gallery",
     });
     installRuntimePlugins(
-      loaded.packages.map((p) => p.plugin),
+      active.packages.map((p) => p.plugin),
       [],
       "runtime-test-active",
     );
@@ -198,7 +223,7 @@ test("independent packages load without source, preserve last good build, and di
       "test.runtime",
     );
     installRuntimePlugins(
-      loaded.packages.map((p) => p.plugin),
+      active.packages.map((p) => p.plugin),
       ["test.runtime"],
       "runtime-test-disabled",
     );
@@ -211,7 +236,7 @@ test("independent packages load without source, preserve last good build, and di
       first.build,
     );
     await writeFile(path.join(target, "manifest.json"), "{partial upload");
-    loaded = await readInstalledPlugins(output, cache);
+    loaded = await readPluginManifests(output, cache);
     assert.equal(loaded.packages[0].manifest.build, first.build);
     assert.equal(loaded.errors.length, 1);
     await writeFile(
@@ -220,9 +245,13 @@ test("independent packages load without source, preserve last good build, and di
     );
     const next = await buildPlugin(root, "runtime", { output });
     await rm(path.join(root, "src"), { recursive: true });
-    loaded = await readInstalledPlugins(output, cache);
+    loaded = await readPluginManifests(output, cache);
     assert.equal(loaded.packages[0].manifest.build, next.build);
-    assert.equal(loaded.packages[0].plugin.title, "Updated runtime");
+    assert.equal(
+      (await activateInstalledPlugins(loaded, () => true)).packages[0].plugin
+        .title,
+      "Updated runtime",
+    );
     assert.equal(
       (await stat(path.join(cache, "runtime", first.entries.shared))).isFile(),
       true,
@@ -242,6 +271,48 @@ test("independent packages load without source, preserve last good build, and di
       0,
     );
   } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("inventory lists inactive admin packages without opening their entries", async () => {
+  const { buildPlugin } = await import("../tools/plugins/build.mjs");
+  const { readInventory } = await import("../tools/plugins/inventory.mjs");
+  const root = await mkdtemp(path.join(tmpdir(), "everunfold-inventory-"));
+  const marker = Symbol.for("test.inventory-import");
+  const globals = globalThis as Record<symbol, number>;
+  try {
+    await mkdir(path.join(root, "var/cache/build"), { recursive: true });
+    await writeFile(
+      path.join(root, "var/cache/build/theme-catalog.json"),
+      "[]",
+    );
+    const source = path.join(root, "src/plugins/inventory");
+    await mkdir(source, { recursive: true });
+    await writeFile(
+      path.join(root, "tsconfig.json"),
+      JSON.stringify({ extends: path.resolve("tsconfig.json") }),
+    );
+    await writeFile(
+      path.join(source, "plugin.ts"),
+      `globalThis[Symbol.for("test.inventory-import")] = (globalThis[Symbol.for("test.inventory-import")] ?? 0) + 1;
+      export default { id:"test.inventory", title:"Inventory", surface:"admin", version:"1.0.0", setup(){} };`,
+    );
+    const output = path.join(root, "plugins");
+    await buildPlugin(root, "inventory", { output });
+    const before = globals[marker] ?? 0;
+    const disabled = await readInventory(root, output);
+    assert.equal(disabled.plugins[0].id, "test.inventory");
+    assert.equal(disabled.plugins[0].workspace, undefined);
+    assert.equal(globals[marker] ?? 0, before);
+    await assert.rejects(stat(path.join(root, "var/cache/plugin-packages")), {
+      code: "ENOENT",
+    });
+    const enabled = await readInventory(root, output, [], ["test.inventory"]);
+    assert.ok(enabled.plugins[0].workspace);
+    assert.equal(globals[marker], before + 1);
+  } finally {
+    delete globals[marker];
     await rm(root, { recursive: true, force: true });
   }
 });

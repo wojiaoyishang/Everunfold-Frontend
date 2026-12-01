@@ -26,8 +26,8 @@ async function publish(dataDirectory) {
   const require = createRequire(path.resolve("package.json"));
   const { readInstalledPlugins } = require("./src/server/plugins/packages.ts");
   const {
-    createPluginRegistry,
-  } = require("./src/core/plugins/create-registry.ts");
+    validatePackageSet,
+  } = require("./src/core/plugins/runtime/manifest.ts");
   const work = await mkdtemp(path.join(data, ".plugin-publish-"));
   try {
     const cache = path.join(work, "verified");
@@ -51,14 +51,13 @@ async function publish(dataDirectory) {
     const replaced = new Set(
       pending.packages.map(({ manifest }) => manifest.directory),
     );
-    createPluginRegistry(
+    validatePackageSet(
       [
         ...current.packages.filter(
           ({ manifest }) => !replaced.has(manifest.directory),
         ),
         ...pending.packages,
-      ].map(({ plugin }) => plugin),
-      [],
+      ].map(({ manifest }) => manifest),
     );
     const builds = new Map(
       current.packages.map(({ manifest }) => [

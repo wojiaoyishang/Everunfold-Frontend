@@ -1,7 +1,10 @@
+import { useContext } from "react";
 import { UiText } from "@/core/i18n/provider";
+import { defaultSiteName, SiteBrandContext } from "@/core/site/brand";
 import { Button } from "../components/ui/primitives";
 import { RouteLink } from "../components/ui/route-link";
 import { Icon } from "../components/icon";
+import { SiteIcon } from "../components/site-icon";
 
 export function AccountSessionState({
   error,
@@ -10,6 +13,7 @@ export function AccountSessionState({
   error: string;
   onRetry: () => void;
 }) {
+  const brand = useContext(SiteBrandContext);
   return (
     <div className="account-session-state">
       <section
@@ -20,9 +24,16 @@ export function AccountSessionState({
           className="account-session-mark"
           data-error={error ? "true" : undefined}
         >
-          <Icon name={error ? "cloud-off" : "user"} />
+          <SiteIcon
+            url={brand?.icon_url}
+            fallback="leaf"
+            size={32}
+            className="account-session-image"
+          />
         </span>
-        <span className="admin-eyebrow">EVERUNFOLD ACCOUNT</span>
+        <span className="admin-eyebrow" dir="auto">
+          {brand?.name.trim() || defaultSiteName}
+        </span>
         <h1 id="account-state-title">
           <UiText text={error ? "账号服务暂时不可用" : "正在准备账号中心"} />
         </h1>

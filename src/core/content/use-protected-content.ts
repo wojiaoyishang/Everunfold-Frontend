@@ -42,6 +42,8 @@ export function useProtectedContent(
   const restoring = Boolean(receipt && receipt !== failedReceipt && !content);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const [serverRequiresCaptcha, setServerRequiresCaptcha] = useState(false);
+  const needsCaptcha = captchaRequired || serverRequiresCaptcha;
   const inFlight = useRef<AbortController | null>(null);
   const load = useCallback(
     async (password = "", captcha?: CaptchaAnswer) => {
@@ -71,7 +73,9 @@ export function useProtectedContent(
         setReading({ data: response.data, baseUrl, remembered });
         return true;
       } catch (reason) {
-        if (!abort.signal.aborted)
+        if (!abort.signal.aborted) {
+          if (reason instanceof RequestError && reason.code === 40386)
+            setServerRequiresCaptcha(true);
           setError(
             reason instanceof RequestError &&
               [40386, 40387, 40986, 50386, 42986].includes(reason.code ?? 0)
@@ -82,6 +86,7 @@ export function useProtectedContent(
                   ? "尝试较多，请稍后再试。"
                   : "暂时无法获取正文，请稍后重试。",
           );
+        }
         return false;
       } finally {
         if (!abort.signal.aborted) setPending(false);
@@ -115,7 +120,7 @@ export function useProtectedContent(
   }, [baseUrl, id, receipt, restoring]);
 
   useEffect(() => {
-    if (!opensAt || captchaRequired || content || restoring) return;
+    if (!opensAt || needsCaptcha || content || restoring) return;
     let timer: ReturnType<typeof setTimeout>;
     const check = () => {
       const remaining = Date.parse(opensAt) - Date.now();
@@ -125,7 +130,7 @@ export function useProtectedContent(
     };
     check();
     return () => clearTimeout(timer);
-  }, [opensAt, load, captchaRequired, content, restoring]);
+  }, [opensAt, load, needsCaptcha, content, restoring]);
   useEffect(
     () => () => {
       inFlight.current?.abort();
@@ -133,5 +138,12 @@ export function useProtectedContent(
     },
     [baseUrl, id],
   );
-  return { content, pending: pending || restoring, restoring, error, load };
+  return {
+    content,
+    pending: pending || restoring,
+    restoring,
+    needsCaptcha,
+    error,
+    load,
+  };
 }

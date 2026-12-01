@@ -131,6 +131,18 @@ try {
     const presence = page.getByRole("option", { name: /remote/ });
     await chooser.press("Enter");
     await presence.waitFor();
+    for (const control of [chooser, presence]) {
+      const centers = await control.evaluate((el) =>
+        ["i", "strong"].map((selector) => {
+          const box = el.querySelector(selector).getBoundingClientRect();
+          return box.y + box.height / 2;
+        }),
+      );
+      assert.ok(
+        Math.abs(centers[0] - centers[1]) <= 1,
+        "node name and status dot align",
+      );
+    }
     await chooser.press("ArrowDown");
     await chooser.press("Enter");
     const waiting = page.getByRole("status").getByText("等待远程服务器响应……");

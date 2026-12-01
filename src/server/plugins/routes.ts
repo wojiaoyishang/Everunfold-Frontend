@@ -9,7 +9,7 @@ import { readConfigurationFiles, receiverPairing } from "@/core/config/files";
 import type { FrontendConfiguration } from "@/core/config/schema";
 import type { PluginHttpRoute, SetupServerPlugin } from "@/sdk/server";
 import type { NodePluginPolicy } from "@/core/contracts/settings";
-import { readInstalledPlugins } from "./packages";
+import { readPluginManifests } from "./packages";
 import { runtimeLog } from "../runtime-log";
 import { allowPairedBody } from "../http";
 import { FileSettingsStore } from "../settings/store";
@@ -243,7 +243,7 @@ export async function loadPluginHttpRoutes(
     writes = pending.catch(() => {});
     return pending;
   };
-  const installed = await readInstalledPlugins(
+  const installed = await readPluginManifests(
     path.resolve(root, configuration.plugins.directory),
     path.join(root, "var/cache/plugin-packages"),
   );
@@ -260,7 +260,9 @@ export async function loadPluginHttpRoutes(
     return current;
   };
   for (const id of services) {
-    const item = installed.packages.find(({ manifest }) => manifest.id === id);
+    const item = await installed.packages
+      .find(({ manifest }) => manifest.id === id)
+      ?.verify();
     if (!item?.serverEntry) throw new Error(`未安装可用的服务端插件 ${id}`);
     const setup = (
       nativeRequire(item.serverEntry) as { default?: SetupServerPlugin }

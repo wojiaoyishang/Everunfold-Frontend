@@ -69,6 +69,7 @@ export function NodeSwitcher() {
         return (
           <span
             className={styles.item}
+            data-compact={compact || undefined}
             title={[
               option.label,
               state,
@@ -79,23 +80,21 @@ export function NodeSwitcher() {
               .join(" · ")}
           >
             <i aria-hidden="true" className={styles.dot} data-state={status} />
-            <span>
-              <strong>{option.label}</strong>
-              {compact ? (
-                <small className={styles.compact}>{state}</small>
-              ) : (
-                <small>
-                  {[
-                    state,
-                    option.value === entryNode ? t("本机") : "",
-                    n?.base_url,
-                    n && new Date(n.checked_at).toLocaleTimeString(),
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </small>
-              )}
-            </span>
+            <strong>{option.label}</strong>
+            {compact ? (
+              <small className={styles.compact}>{state}</small>
+            ) : (
+              <small>
+                {[
+                  state,
+                  option.value === entryNode ? t("本机") : "",
+                  n?.base_url,
+                  n && new Date(n.checked_at).toLocaleTimeString(),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </small>
+            )}
           </span>
         );
       }}

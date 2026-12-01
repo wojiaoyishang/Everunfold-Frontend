@@ -19,20 +19,25 @@ require.extensions[".ts"] = (module, filename) => {
   } else previous(module, filename);
 };
 
-// Test/CLI execution consumes the same independent packages as production.
-const root = fileURLToPath(new URL("../../", import.meta.url));
-const {
-  readInstalledPlugins,
-} = require("../../src/server/plugins/packages.ts");
-const {
-  installRuntimePlugins,
-} = require("../../src/core/plugins/runtime/store.ts");
-const installed = await readInstalledPlugins(
-  process.env.PLUGINS_DIRECTORY ?? path.join(root, "plugins"),
-  path.join(root, "var/cache/plugin-packages"),
-);
-installRuntimePlugins(
-  installed.packages.map((item) => item.plugin),
-  [],
-  "node-preload",
-);
+// The Node test runner exercises all fixture packages. Ordinary CLI imports only install the theme loader.
+if (process.env.NODE_TEST_CONTEXT) {
+  const root = fileURLToPath(new URL("../../", import.meta.url));
+  const {
+    activateInstalledPlugins,
+    readPluginManifests,
+  } = require("../../src/server/plugins/packages.ts");
+  const {
+    installRuntimePlugins,
+  } = require("../../src/core/plugins/runtime/store.ts");
+  const installed = await readPluginManifests(
+    process.env.PLUGINS_DIRECTORY ?? path.join(root, "plugins"),
+    path.join(root, "var/cache/plugin-packages"),
+  );
+  installRuntimePlugins(
+    (await activateInstalledPlugins(installed, () => true)).packages.map(
+      (item) => item.plugin,
+    ),
+    [],
+    "node-preload",
+  );
+}

@@ -99,3 +99,28 @@ export function packageFontsMatch(
       JSON.stringify(published)
   );
 }
+
+/** These public identities must be unique across installed packages, even before activation. */
+export function validatePackageSet(manifests: readonly PluginPackage[]) {
+  const identities = new Set<string>();
+  for (const manifest of manifests) {
+    const keys = [
+      "plugin:" + manifest.id,
+      ...manifest.components.map((id) => "component:" + id),
+      ...manifest.pages.map((p) => "page:" + p.registration.id),
+      ...manifest.shortcodes.flatMap(({ definition }) => [
+        "shortcode-id:" + definition.id,
+        "shortcode-name:" + definition.name,
+      ]),
+      ...(manifest.fonts ?? []).map((font) => "font:" + font.id),
+      ...(manifest.builderComponents ?? []).map(
+        (item) => "builder:" + item.type,
+      ),
+    ];
+    for (const key of keys) {
+      if (identities.has(key))
+        throw new Error("Duplicate plugin contribution: " + key);
+      identities.add(key);
+    }
+  }
+}

@@ -82,6 +82,9 @@
   width: 25px;
   height: 25px;
 }
+.account-session-image {
+  object-fit: contain;
+}
 .account-session-card h1 {
   margin: 9px 0 0;
   font-size: 24px;

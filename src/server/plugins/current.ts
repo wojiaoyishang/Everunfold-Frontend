@@ -10,8 +10,9 @@ import { activeNodePolicy } from "./worker-state";
 import { readAppliedSettings } from "@/server/settings/current";
 import { installRuntimePlugins } from "@/core/plugins/runtime/store";
 import {
+  activateInstalledPlugins,
   pluginAssetCache,
-  readInstalledPlugins,
+  readPluginManifests,
   publicPackage,
   sha256,
 } from "./packages";
@@ -28,7 +29,7 @@ export const readRuntimeCatalog = cache(
     const root = projectRoot(),
       config = readPageConfiguration();
     const [installed, applied] = await Promise.all([
-      readInstalledPlugins(
+      readPluginManifests(
         config.plugins.directory,
         path.join(root, "var/cache/plugin-packages"),
       ),
@@ -67,14 +68,24 @@ export const readRuntimeCatalog = cache(
     const theme = preferences?.theme || config.theme.active;
     themeRegistry.chain(theme);
     const {
-      packages,
+      packages: installedForSurface,
       disabled: disabledForSurface,
-      errors,
+      errors: scopeErrors,
     } = scopePluginCatalog(
       { ...installed, errors: buildErrors },
       disabled,
       surface,
     );
+    const { packages: active, errors } = await activateInstalledPlugins(
+      { packages: installedForSurface, errors: scopeErrors },
+      (manifest) => !disabledForSurface.includes(manifest.id),
+    );
+    const packages = [
+      ...installedForSurface.filter((p) =>
+        disabledForSurface.includes(p.manifest.id),
+      ),
+      ...active,
+    ];
     const plugins = packages.map((item) => publicPackage(item.manifest));
     const options = publicPluginOptions(
       packages,
@@ -92,7 +103,7 @@ export const readRuntimeCatalog = cache(
     );
     if (!surface)
       installRuntimePlugins(
-        packages.map((item) => item.plugin),
+        active.map((item) => item.plugin),
         disabledForSurface,
         revision,
       );
@@ -115,7 +126,7 @@ export async function readPluginAsset(
   surface?: "admin",
 ) {
   const config = readConfiguration();
-  const installed = await readInstalledPlugins(
+  const installed = await readPluginManifests(
     config.plugins.directory,
     path.join(projectRoot(), "var/cache/plugin-packages"),
   );
@@ -129,7 +140,7 @@ export async function readPluginAsset(
             `/__plugins/assets/${directory}/${filename}`)),
   );
   if (!accepted) return null;
-  const asset = accepted.files.get(filename);
+  const asset = await accepted.asset(filename).catch(() => undefined);
   if (asset) return asset;
   // Old content-addressed resources remain usable by already-open editor sessions.
   const { readFile, lstat } = await import("node:fs/promises");

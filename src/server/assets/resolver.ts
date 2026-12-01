@@ -7,7 +7,10 @@ import {
 import type { FrontendConfiguration } from "@/core/config/schema";
 import type { PublicSettings } from "@/core/contracts/settings";
 import { pluginEnabled } from "@/core/settings/plugin-activation";
-import { readInstalledPlugins } from "../plugins/packages";
+import {
+  activateInstalledPlugins,
+  readPluginManifests,
+} from "../plugins/packages";
 import { activeNodePolicy } from "../plugins/worker-state";
 
 export async function resourceResolverForNode(
@@ -21,19 +24,20 @@ export async function resourceResolverForNode(
     config.frontendNodeId,
     config.settings.sourceEpoch,
   );
-  if (!local && managed) return originResourceUrl;
-  const { packages } = await readInstalledPlugins(
+  if (!local && (managed || config.settings.sourceEpoch))
+    return originResourceUrl;
+  const installed = await readPluginManifests(
     path.resolve(root, config.plugins.directory),
     path.join(root, "var/cache/plugin-packages"),
   );
   return createResourceResolver(
     { cdn: settings.cdn },
-    packages
-      .filter(({ manifest }) =>
+    (
+      await activateInstalledPlugins(installed, (manifest) =>
         local
-          ? local.policy.enabled?.includes(manifest.id)
+          ? !!local.policy.enabled?.includes(manifest.id)
           : pluginEnabled(settings.extensions, manifest.id),
       )
-      .flatMap((item) => item.resourceUrlHooks),
+    ).packages.flatMap((item) => item.registry.resourceUrlHooks),
   );
 }

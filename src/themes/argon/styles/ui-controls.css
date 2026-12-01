@@ -315,7 +315,7 @@ html[data-motion="reduced"]
   transform: rotate(-90deg);
   transition: stroke-dashoffset 220ms ease;
 }
-.ui-anchored-panel {
+:where(.ui-anchored-panel) {
   position: fixed;
   inset: auto;
   margin: 0;

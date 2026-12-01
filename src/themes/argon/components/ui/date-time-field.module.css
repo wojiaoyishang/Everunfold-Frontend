@@ -71,7 +71,7 @@
 }
 .navigation {
   display: grid;
-  grid-template-columns: 28px 1fr 1fr 28px;
+  grid-template-columns: 28px minmax(0, 1.2fr) minmax(0, 1fr) 28px;
   gap: 4px;
   align-items: center;
 }
@@ -80,6 +80,7 @@
   min-width: 0;
 }
 .calendar :global(.ui-select-trigger) {
+  gap: 4px;
   width: 100%;
   min-width: 0;
 }
@@ -105,6 +106,8 @@
   text-align: center;
 }
 .days button {
+  min-width: 0;
+  width: 100%;
   aspect-ratio: 1;
   padding: 0;
   border-radius: 6px;

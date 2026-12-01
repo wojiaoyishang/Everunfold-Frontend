@@ -26,13 +26,12 @@ export function installRuntimePlugins(
 ) {
   const current = runtimeStore();
   if (current.key === key) return;
-  const all = createPluginRegistry(plugins);
   const active = createPluginRegistry(
     plugins.filter((plugin) => !disabled.includes(plugin.id)),
   );
   root.__everunfoldPluginStore = {
     key,
-    all,
+    all: active,
     active,
     disabled: new Set(disabled),
   };

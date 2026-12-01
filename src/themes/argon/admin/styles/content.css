@@ -13,8 +13,13 @@
   padding: 16px 22px;
   border-bottom: 1px solid var(--admin-border);
 }
+.admin-draft-list-toolbar,
+.admin-draft-tabs {
+  flex-wrap: wrap;
+}
 .admin-draft-tabs {
   display: flex;
+  max-inline-size: 100%;
   align-items: center;
   gap: 5px;
 }
@@ -376,7 +381,7 @@
     flex-direction: column;
     align-items: stretch;
     gap: 14px;
-    padding: 14px;
+    padding-block: 14px;
   }
   .admin-draft-search {
     width: 100%;
@@ -512,9 +517,6 @@
   }
   .admin-editor-actions .admin-button {
     padding: 9px 12px;
-  }
-  .admin-draft-list-toolbar {
-    flex-wrap: wrap;
   }
 }
 .admin-root[data-admin-motion="reduced"] .admin-content-editor-page {
