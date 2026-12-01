@@ -13,8 +13,7 @@ import {
 import { useNodeSwitchGuard } from "../node-switch-guard";
 import { UiText } from "@/core/i18n/provider";
 import { UnsavedAccountChanges } from "@/themes/argon/account/unsaved";
-import { Button } from "@/themes/argon/components/ui/primitives";
-import { Icon } from "@/themes/argon/components/icon";
+import { SettingsSaveButtons } from "@/themes/argon/admin/components/settings-save-buttons";
 
 import {
   saveSources,
@@ -144,27 +143,16 @@ export function GeneralSaveFrame({ children }: { children: ReactNode }) {
               }
             />
           </span>
-          <div className="admin-settings-actions">
-            <Button
-              className="admin-button"
-              disabled={!flags.dirty || busy}
-              onClick={() => {
-                for (const read of sources.current.values())
-                  if (read().dirty) read().reset();
-                setError(false);
-              }}
-            >
-              <UiText text="撤销修改" />
-            </Button>
-            <Button
-              className="admin-button admin-button-primary"
-              disabled={!flags.dirty || busy || flags.invalid}
-              onClick={() => void submit()}
-            >
-              <Icon name={busy ? "refresh" : "check"} />
-              <UiText text={busy ? "正在保存" : "保存更改"} />
-            </Button>
-          </div>
+          <SettingsSaveButtons
+            {...flags}
+            busy={busy}
+            onReset={() => {
+              for (const read of sources.current.values())
+                if (read().dirty) read().reset();
+              setError(false);
+            }}
+            onSave={() => void submit()}
+          />
         </div>
       </div>
     </SaveContext.Provider>

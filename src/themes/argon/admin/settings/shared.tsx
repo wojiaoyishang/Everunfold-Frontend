@@ -5,7 +5,8 @@ import {
   SettingControl,
   useGeneralComponent,
 } from "@/core/admin/general-settings/page";
-import { useGeneralSaveSource } from "@/core/admin/general-settings/save";
+import { SettingsSaveBar } from "./settings-save-bar";
+export { SettingsSaveBar };
 import { DeliveryDots } from "./node-status-dots";
 import { AdminLoadingState } from "@/themes/argon/admin/components/loading-state";
 import { UiText } from "@/core/i18n/provider";
@@ -216,73 +217,6 @@ export function DeliveryBadge({ value }: { value: DeliveryState }) {
     </span>
   );
 }
-export function SettingsSaveBar({
-  dirty,
-  busy,
-  checking = false,
-  status,
-  delivery,
-  form,
-  onReset,
-  onSave,
-  invalid = false,
-}: {
-  dirty: boolean;
-  busy: boolean;
-  checking?: boolean;
-  status: ReactNode;
-  delivery?: ReactNode;
-  form?: string;
-  onReset: () => void;
-  onSave: () => unknown;
-  invalid?: boolean;
-}) {
-  const hosted = useGeneralSaveSource({
-    dirty,
-    busy,
-    invalid,
-    save: onSave,
-    reset: onReset,
-  });
-  if (hosted)
-    return (
-      <div className="admin-settings-message">
-        <span>{status}</span>
-        {delivery && <div className="admin-settings-delivery">{delivery}</div>}
-      </div>
-    );
-  return (
-    <div className="admin-settings-savebar">
-      <div>
-        <span>{dirty ? <UiText text="有尚未保存的修改" /> : status}</span>
-        {delivery && <div className="admin-settings-delivery">{delivery}</div>}
-      </div>
-      <div className="admin-settings-actions">
-        <Button
-          className="admin-button"
-          disabled={busy || !dirty}
-          onClick={onReset}
-        >
-          <UiText text="撤销修改" />
-        </Button>
-        <Button
-          className="admin-button admin-button-primary"
-          type="submit"
-          form={form}
-          disabled={busy || !dirty || invalid}
-        >
-          <Icon name={busy ? "refresh" : "check"} />
-          <UiText
-            text={
-              checking ? "正在检查使用情况…" : busy ? "正在保存" : "保存更改"
-            }
-          />
-        </Button>
-      </div>
-    </div>
-  );
-}
-
 export function SettingsFrame({
   title,
   description,

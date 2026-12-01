@@ -60,7 +60,7 @@ export function CaptchaSettingsPanel() {
             data-general-submit
             onSubmit={(event) => {
               event.preventDefault();
-              void editor.save();
+              if (editable && editor.dirty && !editor.busy) void editor.save();
             }}
           >
             <fieldset

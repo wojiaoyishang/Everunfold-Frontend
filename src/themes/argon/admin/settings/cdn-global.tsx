@@ -3,10 +3,8 @@ import {
   GeneralLabel,
   GeneralNativeSection,
 } from "@/core/admin/general-settings/page";
-import {
-  useGeneralSaveSource,
-  useGeneralSaveConfirmation,
-} from "@/core/admin/general-settings/save";
+import { useGeneralSaveConfirmation } from "@/core/admin/general-settings/save";
+import { SettingsSaveBar } from "./settings-save-bar";
 import { useNodeSwitchGuard } from "@/core/admin/node-switch-guard";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import type { CdnSettings, CdnState } from "@/core/contracts/settings";
@@ -207,12 +205,6 @@ function Editor({ initial }: { initial: CdnState }) {
   }
 
   const confirmation = useGeneralSaveConfirmation(() => setConfirm(true));
-  const hosted = useGeneralSaveSource({
-    dirty,
-    busy: saving,
-    reset: () => setDraft(saved.settings ?? {}),
-    save: () => (addsJavascript ? confirmation.request() : save()),
-  });
   return (
     <Form
       data-general-submit
@@ -295,8 +287,15 @@ function Editor({ initial }: { initial: CdnState }) {
           {error}
         </p>
       ) : null}
-      <div
-        className={hosted ? "admin-settings-actions" : "admin-settings-savebar"}
+      <SettingsSaveBar
+        dirty={dirty}
+        busy={saving}
+        status={<UiText text="设置已读取" />}
+        onReset={() => {
+          setDraft(saved.settings ?? {});
+          setError("");
+        }}
+        onSave={() => (addsJavascript ? confirmation.request() : save())}
       >
         <TextLink
           className="admin-text-action"
@@ -307,19 +306,7 @@ function Editor({ initial }: { initial: CdnState }) {
           <Icon name="external" />
           <UiText text="用原站资源打开后台" />
         </TextLink>
-        {!hosted && (
-          <div className="admin-settings-actions">
-            <Button
-              className="admin-button admin-button-primary"
-              type="submit"
-              disabled={!dirty || saving}
-            >
-              <Icon name={saving ? "refresh" : "check"} />
-              <UiText text={saving ? "正在保存…" : "保存设置"} />
-            </Button>
-          </div>
-        )}
-      </div>
+      </SettingsSaveBar>
       <ConfirmDialog
         open={confirm}
         intent="warning"

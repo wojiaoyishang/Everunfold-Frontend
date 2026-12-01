@@ -1,18 +1,12 @@
 /** Browser smoke for the CDN panel using the generated settings client. */
 import assert from "node:assert/strict";
-import { once } from "node:events";
-import { createServer } from "node:http";
-import { createRequire } from "node:module";
-import { build } from "esbuild";
 
-const require = createRequire(import.meta.url);
-const { chromium } = require(process.env.PLAYWRIGHT_MODULE ?? "playwright");
-const bundle = await build({
-  stdin: {
-    resolveDir: process.cwd(),
-    loader: "tsx",
-    contents: `
+import { openBrowserFixture } from "./fixtures/browser.mjs";
+
+const { browser, origin, close } = await openBrowserFixture(`
       import {createRoot} from "react-dom/client";
+      import {GeneralSaveFrame} from "./src/core/admin/general-settings/save";
+      import {AppRouterContext} from "next/dist/shared/lib/app-router-context.shared-runtime";
       import {AdminRequestContext} from "./src/core/admin/account-context";
       import {CdnSettingsPage} from "./src/themes/argon/admin/settings/cdn-global";
       import {ToastProvider} from "./src/themes/argon/components/ui/toast/toast-provider";
@@ -21,54 +15,19 @@ const bundle = await build({
       import "./src/themes/argon/admin/admin.css";
       createRoot(document.querySelector("#root")).render(
         <AdminRequestContext.Provider value={{baseUrl:location.origin,csrfToken:"fixture"}}>
-          <ToastProvider>
+          <AppRouterContext.Provider value={{push(){}}}><ToastProvider>
             <div className="admin-root" data-surface="admin">
-              <main className="admin-main"><CdnSettingsPage/></main>
+              <main className="admin-main">{location.search === "?hosted" ? <GeneralSaveFrame><CdnSettingsPage/></GeneralSaveFrame> : <CdnSettingsPage/>}</main>
             </div>
-          </ToastProvider>
-        </AdminRequestContext.Provider>);`,
-  },
-  bundle: true,
-  platform: "browser",
-  outfile: "panel.js",
-  write: false,
-  jsx: "automatic",
-  define: { "process.env.NODE_ENV": '"production"' },
-  banner: { js: "var process = { env: {}, browser: true };" },
-  external: ["/content-features/*"],
-  loader: { ".woff2": "empty", ".woff": "empty", ".svg": "empty" },
-  logLevel: "error",
-});
-const assets = new Map(
-  bundle.outputFiles.map((file) => [
-    file.path.split(/[\\/]/).pop(),
-    file.contents,
-  ]),
-);
-const server = createServer((request, response) => {
-  const asset = assets.get(request.url.slice(1));
-  if (asset)
-    return response
-      .setHeader(
-        "Content-Type",
-        request.url.endsWith(".js") ? "text/javascript" : "text/css",
-      )
-      .end(asset);
-  if (request.url !== "/") return response.writeHead(404).end();
-  response
-    .setHeader("Content-Type", "text/html;charset=utf-8")
-    .end(
-      '<!doctype html><html lang="zh-CN"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/panel.css"><div id="root"></div><script src="/panel.js"></script>',
-    );
-}).listen(0, "127.0.0.1");
-await once(server, "listening");
-const origin = `http://127.0.0.1:${server.address().port}`;
-let browser;
+          </ToastProvider></AppRouterContext.Provider>
+        </AdminRequestContext.Provider>);`);
 try {
-  browser = await chromium.launch({
-    executablePath: process.env.CHROMIUM_EXECUTABLE,
-  });
-  for (const width of [1280, 390]) {
+  for (const [width, hosted] of [
+    [1280, false],
+    [390, false],
+    [1280, true],
+    [390, true],
+  ]) {
     const page = await browser.newPage({
       viewport: { width, height: 850 },
       reducedMotion: "reduce",
@@ -86,6 +45,8 @@ try {
     };
     let data = { revision: 8, settings: initial };
     const writes = [];
+    let failNext = true;
+    const releaseFailure = Promise.withResolvers();
     await page.route("**/*", (route) =>
       route.request().url().startsWith(`${origin}/`)
         ? route.continue()
@@ -94,6 +55,14 @@ try {
     await page.route(`${origin}/v1/admin/settings/cdn`, async (route) => {
       const request = route.request();
       if (request.method() === "PATCH") {
+        if (failNext) {
+          failNext = false;
+          await releaseFailure.promise;
+          return route.fulfill({
+            status: 503,
+            json: { success: false, code: 503, msg: "请重试", data: null },
+          });
+        }
         const body = request.postDataJSON();
         writes.push({ body, csrf: request.headers()["x-csrf-token"] });
         data = { revision: data.revision + 1, settings: body.settings };
@@ -102,7 +71,7 @@ try {
         json: { success: true, code: 200, msg: "ok", data },
       });
     });
-    await page.goto(origin);
+    await page.goto(origin + (hosted ? "/?hosted" : "/"));
     const theme = page.getByRole("region", { name: "主题 CDN" });
     const prefix = theme.getByRole("textbox", { name: "主题资源 HTTPS 前缀" });
     await prefix.waitFor();
@@ -125,11 +94,25 @@ try {
       ),
     );
 
-    const save = page.getByRole("button", { name: "保存设置" });
+    const save = page.getByRole("button", { name: "保存更改" });
+    assert.equal(await save.count(), 1);
+    assert.ok(await save.isDisabled());
+    const reset = page.getByRole("button", { name: "撤销修改" });
+    await prefix.fill("https://discard.example.test");
+    await reset.click();
+    assert.equal(await prefix.inputValue(), initial.frontend.theme);
     assert.ok(await save.isDisabled());
     const nextPrefix =
       width === 1280 ? "https://assets.example.test/themes" : "";
     await prefix.fill(nextPrefix);
+    if (hosted) await prefix.press("Control+s");
+    else await prefix.press("Enter");
+    await page.getByRole("button", { name: "正在保存" }).waitFor();
+    assert.ok(await reset.isDisabled());
+    releaseFailure.resolve();
+    await page.locator(".is-error[role=alert]").waitFor();
+    assert.equal(await prefix.inputValue(), nextPrefix);
+    assert.equal(writes.length, 0);
     await save.click();
     await page.getByText("CDN 设置已保存", { exact: true }).waitFor();
     const settings = {
@@ -156,11 +139,19 @@ try {
       .press("Escape");
     await dialog.waitFor({ state: "hidden" });
     assert.equal(writes.length, 1);
+    await save.click();
+    await dialog.getByRole("button", { name: "确认保存" }).click();
+    await dialog.waitFor({ state: "hidden" });
+    assert.equal(writes.length, 2);
+    assert.equal(writes[1].body.expected_revision, 9);
+    assert.equal(
+      writes[1].body.settings.frontend.javascript,
+      "https://scripts.example.test",
+    );
     assert.deepEqual(errors, []);
     await page.close();
   }
   console.log("CDN settings verified in Chromium at 1280px and 390px.");
 } finally {
-  await browser?.close();
-  await new Promise((resolve) => server.close(resolve));
+  await close();
 }
