@@ -8,33 +8,13 @@ import {
   parseCodeOptions,
 } from "@/core/rendering/features/code-options";
 
-const tags: Record<string, string> = {
-  p: "paragraph",
-  blockquote: "blockquote",
-  ul: "bulletList",
-  ol: "orderedList",
-  li: "listItem",
-  pre: "codeBlock",
-  hr: "horizontalRule",
-  br: "hardBreak",
-  img: "image",
-  table: "table",
-  tr: "tableRow",
-  td: "tableCell",
-  th: "tableHeader",
-};
-const marks: Record<string, string> = {
-  strong: "bold",
-  b: "bold",
-  em: "italic",
-  i: "italic",
-  s: "strike",
-  del: "strike",
-  u: "underline",
-  code: "code",
-  a: "link",
-  span: "textStyle",
-};
+import {
+  blockTypeByTag,
+  markTypeByTag,
+  blockTagByType,
+  markTagByType,
+} from "./html-tags";
+
 const attributes: Record<string, string[]> = {
   paragraph: ["textAlign"],
   heading: ["textAlign", "level"],
@@ -51,8 +31,22 @@ export function sourceDocument(
   source: string,
   visualFeatures = false,
 ): JSONContent {
+  return (
+    richDocumentFromHtmlNodes(
+      parseDocument(source).children,
+      visualFeatures,
+    ) ?? {
+      type: "doc",
+      content: [{ type: "rawHtml", attrs: { html: source } }],
+    }
+  );
+}
+
+export function richDocumentFromHtmlNodes(
+  nodes: HtmlNode[],
+  visualFeatures: boolean,
+): JSONContent | undefined {
   try {
-    const root = parseDocument(source);
     const convert = (
       nodes: HtmlNode[],
       inherited: NonNullable<JSONContent["marks"]> = [],
@@ -190,7 +184,8 @@ export function sourceDocument(
           if (css["text-align"]) image.attrs.alignment = css["text-align"];
           return [image];
         }
-        if (marks[tag]) {
+        const markType = markTypeByTag.get(tag);
+        if (markType) {
           const attrs: Record<string, unknown> = {};
           if (tag === "a") {
             if (
@@ -222,11 +217,11 @@ export function sourceDocument(
           } else if (Object.keys(props).length) throw new Error("自定义属性");
           return convert(node.children, [
             ...inherited,
-            { type: marks[tag], attrs },
+            { type: markType, attrs },
           ]);
         }
         const heading = /^h([1-6])$/.exec(tag),
-          type = heading ? "heading" : tags[tag];
+          type = heading ? "heading" : blockTypeByTag.get(tag);
         if (!type) throw new Error("自定义标签");
         const attrs: Record<string, unknown> = heading
           ? { level: Number(heading[1]) }
@@ -266,7 +261,7 @@ export function sourceDocument(
         return [{ type, attrs, ...(content.length ? { content } : {}) }];
       });
     let content = convert(
-      root.children.filter((n) => n.type !== "text" || n.data.trim()),
+      nodes.filter((n) => n.type !== "text" || n.data.trim()),
     );
     if (content.some((n) => n.type === "text")) {
       if (content.some((n) => n.type !== "text" && n.type !== "hardBreak"))
@@ -280,10 +275,7 @@ export function sourceDocument(
     renderRichNode(result);
     return result;
   } catch {
-    return {
-      type: "doc",
-      content: [{ type: "rawHtml", attrs: { html: source } }],
-    };
+    return undefined;
   }
 }
 
@@ -299,83 +291,75 @@ const attrsHtml = (attrs: Record<string, unknown>) =>
     .filter(([, v]) => v !== null && v !== undefined && v !== "")
     .map(([k, v]) => ` ${k}="${escapeAttr(v)}"`)
     .join("");
+function renderMarkedHtml(html: string, marks: JSONContent["marks"]) {
+  if (!marks?.length) return html;
+  let result = html;
+  for (const mark of [...marks]
+    .sort((a, b) =>
+      a.type === b.type
+        ? 0
+        : a.type === "preservedInline"
+          ? -1
+          : b.type === "preservedInline"
+            ? 1
+            : a.type.localeCompare(b.type, "en"),
+    )
+    .reverse()) {
+    const props = mark.attrs ?? {},
+      attributes: Record<string, unknown> = { ...props.sourceAttrs };
+    if (mark.type === "preservedInline") {
+      const shells = props.shells as {
+        tag: string;
+        sourceAttrs: Record<string, string>;
+      }[];
+      for (const shell of [...shells].reverse()) {
+        if (!/^[a-z][a-z0-9-]*$/.test(shell.tag)) throw new Error("HTML 标签");
+        result = `<${shell.tag}${attrsHtml(shell.sourceAttrs)}>${result}</${shell.tag}>`;
+      }
+      continue;
+    }
+    const tag = markTagByType.get(mark.type);
+    if (!tag) throw new Error("未知文字格式");
+    if (mark.type === "link")
+      for (const key of ["href", "title", "target", "rel"])
+        attributes[key] = props[key];
+    if (mark.type === "textStyle") {
+      const styles = [];
+      if (props.fontId) {
+        if (
+          !/^media:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(
+            props.fontId,
+          )
+        )
+          throw new Error("字体标识");
+        attributes["data-font"] = props.fontId.replace(
+          "media:",
+          "site://media/",
+        );
+        styles.push("font-family:ef-font-" + props.fontId.slice(6));
+      }
+      if (props.fontSize) {
+        if (!/^(?:[8-9]|[1-6][0-9]|7[0-2])px$/.test(props.fontSize))
+          throw new Error("字号");
+        styles.push("font-size:" + props.fontSize);
+      }
+      if (props.color) {
+        if (!/^#[0-9a-fA-F]{6}$/.test(props.color)) throw new Error("文字颜色");
+        styles.push("color:" + props.color);
+      }
+      attributes.style = styles.join(";");
+    }
+    result = `<${tag}${attrsHtml(attributes)}>${result}</${tag}>`;
+  }
+  return result;
+}
+
 /** Stable HTML projection shared with the backend, independent of a live DOM/editor. */
 export function renderRichNode(node: JSONContent): string {
   const type = node.type ?? "",
     attrs = node.attrs ?? {};
-  if (type === "text") {
-    let result = escapeText(node.text);
-    for (const mark of [...(node.marks ?? [])]
-      .sort((a, b) =>
-        a.type === b.type
-          ? 0
-          : a.type === "preservedInline"
-            ? -1
-            : b.type === "preservedInline"
-              ? 1
-              : a.type.localeCompare(b.type, "en"),
-      )
-      .reverse()) {
-      const props = mark.attrs ?? {},
-        attributes: Record<string, unknown> = { ...props.sourceAttrs };
-      if (mark.type === "preservedInline") {
-        const shells = props.shells as {
-          tag: string;
-          sourceAttrs: Record<string, string>;
-        }[];
-        for (const shell of [...shells].reverse()) {
-          if (!/^[a-z][a-z0-9-]*$/.test(shell.tag))
-            throw new Error("HTML 标签");
-          result = `<${shell.tag}${attrsHtml(shell.sourceAttrs)}>${result}</${shell.tag}>`;
-        }
-        continue;
-      }
-      const tag = (
-        {
-          bold: "strong",
-          italic: "em",
-          strike: "s",
-          underline: "u",
-          code: "code",
-          link: "a",
-          textStyle: "span",
-        } as Record<string, string>
-      )[mark.type];
-      if (!tag) throw new Error("未知文字格式");
-      if (mark.type === "link")
-        for (const key of ["href", "title", "target", "rel"])
-          attributes[key] = props[key];
-      if (mark.type === "textStyle") {
-        const styles = [];
-        if (props.fontId) {
-          if (
-            !/^media:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(
-              props.fontId,
-            )
-          )
-            throw new Error("字体标识");
-          attributes["data-font"] = props.fontId.replace(
-            "media:",
-            "site://media/",
-          );
-          styles.push("font-family:ef-font-" + props.fontId.slice(6));
-        }
-        if (props.fontSize) {
-          if (!/^(?:[8-9]|[1-6][0-9]|7[0-2])px$/.test(props.fontSize))
-            throw new Error("字号");
-          styles.push("font-size:" + props.fontSize);
-        }
-        if (props.color) {
-          if (!/^#[0-9a-fA-F]{6}$/.test(props.color))
-            throw new Error("文字颜色");
-          styles.push("color:" + props.color);
-        }
-        attributes.style = styles.join(";");
-      }
-      result = `<${tag}${attrsHtml(attributes)}>${result}</${tag}>`;
-    }
-    return result;
-  }
+  if (type === "text")
+    return renderMarkedHtml(escapeText(node.text), node.marks);
   if (type === "rawHtml" || type === "htmlOpaque")
     return String(attrs.html ?? "");
   if (type === "nativeShortcode") return String(attrs.source ?? "");
@@ -387,7 +371,8 @@ export function renderRichNode(node: JSONContent): string {
   if (["htmlContainer", "htmlTextblock", "htmlInline"].includes(type)) {
     const tag = String(attrs.tag ?? "div");
     if (!/^[a-z][a-z0-9-]*$/.test(tag)) throw new Error("HTML 标签");
-    return `<${tag}${attrsHtml(attrs.sourceAttrs ?? {})}>${content}</${tag}>`;
+    const html = `<${tag}${attrsHtml(attrs.sourceAttrs ?? {})}>${content}</${tag}>`;
+    return type === "htmlInline" ? renderMarkedHtml(html, node.marks) : html;
   }
   if (type === "codeBlock")
     return Object.keys(
@@ -400,9 +385,7 @@ export function renderRichNode(node: JSONContent): string {
         )
       : `<pre><code${attrs.language ? attrsHtml({ class: "language-" + attrs.language }) : ""}>${content}</code></pre>`;
   const tag =
-    type === "heading"
-      ? `h${attrs.level ?? 2}`
-      : Object.entries(tags).find(([, v]) => v === type)?.[0];
+    type === "heading" ? `h${attrs.level ?? 2}` : blockTagByType.get(type);
   if (!tag) throw new Error("未知正文结构");
   const values: Record<string, unknown> = { ...attrs.sourceAttrs };
   if (attrs.textAlign) {
