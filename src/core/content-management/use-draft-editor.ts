@@ -1,4 +1,5 @@
 "use client";
+import { useUnloadGuard } from "@/core/browser/use-unload-guard";
 import { randomUUID } from "@/core/browser/crypto";
 import { commandBody, type BlockCommand } from "@/core/editor/block-commands";
 import { useEffect, useRef, useState } from "react";
@@ -370,30 +371,19 @@ export function useDraftEditor(
         !sources[key].locallyRemoved &&
         !fields.body.some((block) => block.id === key),
     );
-  useEffect(() => {
-    if (isEmbeddedEditor()) return;
-    if (
-      !(detail ? hasPrivateDraftChanges(displayed, detail) : dirty) &&
-      !uncertain &&
-      !busy &&
-      !collaboration?.pending &&
-      !collaboration?.sourceStaged
-    )
-      return;
-    const warn = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-    };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [
-    dirty,
-    uncertain,
-    busy,
-    collaboration?.pending,
-    collaboration?.sourceStaged,
-    displayed,
-    detail,
-  ]);
+  const privateUnsaved = Boolean(
+    detail && hasPrivateDraftChanges(displayed, detail),
+  );
+  useUnloadGuard(
+    !isEmbeddedEditor() &&
+      Boolean(
+        (detail ? privateUnsaved : dirty) ||
+        uncertain ||
+        busy ||
+        collaboration?.pending ||
+        collaboration?.sourceStaged,
+      ),
+  );
   const save = async (
     action: DraftSaveAction = "save",
     note = "",
@@ -646,12 +636,10 @@ export function useDraftEditor(
       ? Boolean(
           collaboration?.pending ||
           collaboration?.mode !== "shared" ||
-          hasPrivateDraftChanges(displayed, detail),
+          privateUnsaved,
         )
       : dirty,
-    privateUnsaved: Boolean(
-      detail && hasPrivateDraftChanges(displayed, detail),
-    ),
+    privateUnsaved,
     error: error || storageError,
     notice,
     conflict,

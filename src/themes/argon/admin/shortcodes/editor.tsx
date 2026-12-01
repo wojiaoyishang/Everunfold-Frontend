@@ -1,4 +1,5 @@
 "use client";
+import { useUnloadGuard } from "@/core/browser/use-unload-guard";
 import { UiText, useLocale } from "@/core/i18n/provider";
 
 import { useEffect, useId, useRef, useState } from "react";
@@ -126,12 +127,7 @@ export function ShortcodeEditor({
     onDirtyChange(writable && dirty);
     return () => onDirtyChange(false);
   }, [dirty, writable, onDirtyChange]);
-  useEffect(() => {
-    if (!writable || !dirty) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [writable, dirty]);
+  useUnloadGuard(writable && dirty);
   const update = (patch: Partial<EditableShortcodeSource>) => {
     setSource((current) => ({ ...current, ...patch }));
     setMessage("");

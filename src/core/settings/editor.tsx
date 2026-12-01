@@ -1,4 +1,5 @@
 "use client";
+import { useUnloadGuard } from "@/core/browser/use-unload-guard";
 import { useNodeSwitchGuard } from "@/core/admin/node-switch-guard";
 import {
   createContext,
@@ -123,14 +124,7 @@ function useEditor() {
     saved && draft && JSON.stringify(saved.value) !== JSON.stringify(draft),
   );
   useNodeSwitchGuard(dirty, busy);
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-    };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  useUnloadGuard(dirty);
   const refreshDelivery = useCallback(async () => {
     try {
       const response = await readSettings(baseUrl);

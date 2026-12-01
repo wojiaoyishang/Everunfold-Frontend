@@ -8,6 +8,13 @@ const { browser, origin, close } = await openBrowserFixture(`
   import {AdminAccountContext,AdminRequestContext} from "./src/core/admin/account-context";
   import {CaptchaSettingsPanel} from "./src/themes/argon/admin/settings/captcha";
   import {useMailSettings} from "./src/core/settings/use-mail-settings";
+  import {UnsavedAccountChanges} from "./src/themes/argon/account/unsaved";
+  function LeaveFixture() {
+    const [dirty,setDirty]=useState(true);
+    return <><UnsavedAccountChanges dirty={dirty} busy={false}/>
+      <a href="?another">切换视图</a><a href={location.origin.replace("127.0.0.1","localhost")+"/leave"}>离开站点</a>
+      <button onClick={()=>setDirty(!dirty)}>切换草稿状态</button></>;
+  }
   function Mail() {
     const editor=useMailSettings(), sender=editor.draft?.profiles[0];
     return <>
@@ -20,10 +27,10 @@ const { browser, origin, close } = await openBrowserFixture(`
   }
   function Fixture(){
     const [url, setUrl]=useState(location.origin);
-    return <AppRouterContext.Provider value={{push(){}}}>
+    return <AppRouterContext.Provider value={{push(href){history.pushState({}, "", href);}}}>
       <AdminRequestContext.Provider value={{baseUrl:url,csrfToken:"fixture"}}>
         <AdminAccountContext.Provider value={{id:"test",role:location.search === "?readonly"?"reader":"admin"}}>
-          {location.search === "?mail" ? <><Mail/><button onClick={()=>setUrl(location.origin.replace("127.0.0.1","localhost"))}>切换节点</button></> : <CaptchaSettingsPanel/>}
+          {location.search === "?mail" ? <><Mail/><button onClick={()=>setUrl(location.origin.replace("127.0.0.1","localhost"))}>切换节点</button></> : location.search === "?leave" ? <LeaveFixture/> : <CaptchaSettingsPanel/>}
         </AdminAccountContext.Provider>
       </AdminRequestContext.Provider>
     </AppRouterContext.Provider>;
@@ -108,6 +115,45 @@ try {
     value: {},
     password_configured: true,
   };
+  // Query-only transitions can preserve the mounted form, even after the user confirms leaving.
+  const leave = await browser.newPage();
+  await leave.goto(origin + "/?leave");
+  const guarded = () =>
+    leave.evaluate(
+      () =>
+        !window.dispatchEvent(new Event("beforeunload", { cancelable: true })),
+    );
+  const localLink = leave.getByRole("link", { name: "切换视图" });
+  await localLink.click();
+  await leave.getByRole("button", { name: "取消" }).click();
+  assert.equal(await guarded(), true);
+  await localLink.click();
+  await leave.getByRole("button", { name: "放弃修改并离开" }).click();
+  await leave.waitForURL("**/?another");
+  assert.equal(
+    await guarded(),
+    true,
+    "A confirmed in-app transition must not disable later unload protection",
+  );
+  assert.equal(await leave.getByRole("dialog").count(), 0);
+  await leave.getByRole("button", { name: "切换草稿状态" }).click();
+  assert.equal(await guarded(), false);
+  await leave.getByRole("button", { name: "切换草稿状态" }).click();
+  await leave.route("**/leave", (route) => route.fulfill({ body: "Done" }));
+  let nativeDialogs = 0;
+  leave.on("dialog", async (dialog) => {
+    nativeDialogs++;
+    await dialog.accept();
+  });
+  await leave.getByRole("link", { name: "离开站点" }).click();
+  await leave.getByRole("button", { name: "放弃修改并离开" }).click();
+  await leave.waitForURL("**/leave");
+  assert.equal(
+    nativeDialogs,
+    0,
+    "An approved external navigation should only prompt once",
+  );
+  await leave.close();
   const state = { revision: 3, profiles: [profile] };
   const pending = Promise.withResolvers(),
     started = Promise.withResolvers(),
@@ -164,7 +210,7 @@ try {
   assert.deepEqual(errors, []);
   await page.close();
   console.log(
-    "Verified read-only and writable CAPTCHA settings, revision conflict retry, mail save/reload races, and node switching.",
+    "Verified read-only and writable CAPTCHA settings, revision conflict retry, mail save/reload races, node switching, and unload protection after an in-app transition.",
   );
 } finally {
   await close();

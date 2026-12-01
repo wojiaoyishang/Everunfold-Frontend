@@ -1,4 +1,5 @@
 "use client";
+import { useUnloadGuard } from "@/core/browser/use-unload-guard";
 import {
   createContext,
   useCallback,
@@ -24,9 +25,11 @@ const AccountNavigationContext = createContext<AccountNavigation | null>(null);
 function navigateAfterDiscard(
   router: ReturnType<typeof useRouter>,
   href: string,
+  allowExternal?: () => void,
 ) {
   const target = new URL(href, location.href);
   if (target.origin !== location.origin) {
+    allowExternal?.();
     location.assign(target.href);
     return;
   }
@@ -122,17 +125,11 @@ function ScopedAccountChanges({
 function StandaloneChanges({ dirty, busy }: Changes) {
   const router = useRouter();
   const [destination, setDestination] = useState("");
-  const confirmedLeave = useRef(false);
   const request = useCallback((href: string) => setDestination(href), []);
   useEditorNavigation(dirty, busy, request);
-  useEffect(() => {
-    if ((!dirty && !busy) || isEmbeddedEditor()) return;
-    const warn = (event: BeforeUnloadEvent) => {
-      if (!confirmedLeave.current) event.preventDefault();
-    };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty, busy]);
+  const allowNextUnload = useUnloadGuard(
+    (dirty || busy) && !isEmbeddedEditor(),
+  );
   return (
     <ConfirmDialog
       open={!!destination}
@@ -142,8 +139,8 @@ function StandaloneChanges({ dirty, busy }: Changes) {
       onCancel={() => setDestination("")}
       onConfirm={() => true}
       onConfirmed={() => {
-        confirmedLeave.current = true;
-        navigateAfterDiscard(router, destination);
+        setDestination("");
+        navigateAfterDiscard(router, destination, allowNextUnload);
       }}
     />
   );

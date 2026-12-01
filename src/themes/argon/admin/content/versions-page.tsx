@@ -1,4 +1,5 @@
 "use client";
+import { useUnloadGuard } from "@/core/browser/use-unload-guard";
 import { UiText } from "@/core/i18n/provider";
 
 import { useEffect, useRef, useState } from "react";
@@ -190,15 +191,7 @@ function VersionsWorkspace({
     else void navigate(href);
   };
   useEditorNavigation(Boolean(active && versioning.canResolve), working, leave);
-  useEffect(() => {
-    if (!active || !versioning.canResolve) return;
-    const warn = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = "";
-    };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [active, versioning.canResolve]);
+  useUnloadGuard(Boolean(active && versioning.canResolve));
   const startMerge = async (work: Promise<string | null | false>) => {
     const mergeId = await work;
     if (mergeId) select({ kind: "merge", id: mergeId });
