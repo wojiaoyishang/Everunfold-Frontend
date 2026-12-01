@@ -31,6 +31,10 @@ import {
   type GeneralValues,
 } from "../../contracts/settings";
 import { Button } from "@/themes/argon/components/ui/primitives";
+import {
+  SettingsLoadingContext,
+  SettingsSkeleton,
+} from "@/themes/argon/admin/components/loading-state";
 import { GeneralSaveFrame, useGeneralSaveSource } from "./save";
 import { builtinSettingsTemplates, pluginTemplates } from "./templates";
 import { nativeSections } from "./native";
@@ -46,6 +50,7 @@ type Value = string | boolean | number;
 interface Binding {
   values: Record<string, Value>;
   disabled: boolean;
+  loading: boolean;
   edit: (field: string, value: Value) => void;
 }
 function bindingStore() {
@@ -142,6 +147,7 @@ function Source({
     () => ({
       values: { ...base?.values, ...changes },
       disabled: !admin || !base || busy,
+      loading: admin && !base && !error,
       edit: (id, value) =>
         setChanges((old) => {
           const next = { ...old, [id]: value };
@@ -149,7 +155,7 @@ function Source({
           return next;
         }),
     }),
-    [base, changes, admin, busy],
+    [base, changes, admin, busy, error],
   );
   useLayoutEffect(() => {
     store?.register(source.fields, binding);
@@ -239,7 +245,7 @@ export function SettingControl({
     <OptionalPluginBoundary
       key={c.control}
       fallback={fallback}
-      pending={fallback}
+      pending={<SettingsSkeleton compact label={c.label + "…"} />}
     >
       {createElement(Custom, { component: c, value, disabled, onChange })}
     </OptionalPluginBoundary>
@@ -260,6 +266,8 @@ function ExtensionSetting({ component }: { component: GeneralComponent }) {
     read,
     () => undefined,
   );
+  if (component.kind === "field" && binding?.loading)
+    return <SettingsSkeleton compact label={component.label + "…"} />;
   return (
     <SettingControl
       component={component}
@@ -360,14 +368,11 @@ export function GeneralDirectoryProvider({
 export function GeneralTemplateTitle() {
   const page = useGeneralPage();
   const catalog = useGeneralSettingsCatalog();
+  const { failure } = useContext(DirectoryStatus);
+  if (!page && !catalog && !failure) return <SettingsSkeleton />;
   return (
     <h1>
-      <UiText
-        text={
-          page?.menu.label ??
-          (catalog ? "此设置页当前不可用" : "正在读取设置目录…")
-        }
-      />
+      <UiText text={page?.menu.label ?? "此设置页当前不可用"} />
     </h1>
   );
 }
@@ -469,21 +474,23 @@ export function GeneralPageHost({
     </>
   );
   return (
-    <PageContext.Provider value={page}>
-      <Bindings.Provider value={store}>
-        <GeneralSaveFrame>
-          {content}
-          {current?.sources[pageId]?.map((source) => (
-            <Source
-              key={`${node}:${pageId}:${source.side}:${source.owner}:${source.build}:${current.source_epoch}`}
-              source={source}
-              page={pageId}
-              node={node}
-              epoch={current.source_epoch}
-            />
-          ))}
-        </GeneralSaveFrame>
-      </Bindings.Provider>
-    </PageContext.Provider>
+    <SettingsLoadingContext value={true}>
+      <PageContext.Provider value={page}>
+        <Bindings.Provider value={store}>
+          <GeneralSaveFrame>
+            {content}
+            {current?.sources[pageId]?.map((source) => (
+              <Source
+                key={`${node}:${pageId}:${source.side}:${source.owner}:${source.build}:${current.source_epoch}`}
+                source={source}
+                page={pageId}
+                node={node}
+                epoch={current.source_epoch}
+              />
+            ))}
+          </GeneralSaveFrame>
+        </Bindings.Provider>
+      </PageContext.Provider>
+    </SettingsLoadingContext>
   );
 }

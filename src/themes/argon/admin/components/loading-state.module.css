@@ -1,3 +1,98 @@
+.skeleton {
+  max-inline-size: 1120px;
+  margin-block-end: var(--admin-panel-gap);
+}
+.card {
+  background: var(--admin-canvas);
+  border: 1px solid var(--admin-border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.heading {
+  padding: 16px var(--admin-panel-padding);
+  background: var(--admin-subtle);
+  border-block-end: 1px solid var(--admin-border);
+}
+.fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--admin-field-gap);
+  padding: var(--admin-panel-padding);
+}
+.field {
+  display: grid;
+  gap: var(--admin-label-gap);
+}
+.line,
+.input {
+  display: block;
+  background: var(--admin-border);
+  position: relative;
+  overflow: hidden;
+  border-radius: 4px;
+}
+.line::after,
+.input::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    105deg,
+    transparent 20%,
+    color-mix(in srgb, var(--admin-canvas) 80%, transparent) 50%,
+    transparent 80%
+  );
+  animation: settings-sweep 1.6s ease-in-out infinite;
+}
+.line {
+  inline-size: min(7rem, 45%);
+  block-size: 0.8rem;
+}
+.heading .line {
+  inline-size: min(10rem, 60%);
+  block-size: 1rem;
+}
+.input {
+  block-size: max(var(--admin-control-height), var(--admin-touch-target));
+  border-radius: 6px;
+}
+.skeleton[data-compact] .fields {
+  grid-template-columns: 1fr;
+  padding: var(--admin-label-gap);
+}
+.skeleton[data-compact] .card {
+  background: transparent;
+  border: 0;
+}
+.caption {
+  display: block;
+  margin-block-end: var(--admin-label-gap);
+  color: var(--admin-muted);
+}
+@keyframes settings-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+:global([data-admin-motion="reduced"]) .skeleton ::after {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton ::after {
+    display: none;
+  }
+  :global([data-admin-motion="full"]) .skeleton ::after {
+    display: block;
+  }
+}
+@media (max-width: 640px) {
+  .fields {
+    grid-template-columns: 1fr;
+  }
+}
 .loading {
   display: grid;
   place-items: center;

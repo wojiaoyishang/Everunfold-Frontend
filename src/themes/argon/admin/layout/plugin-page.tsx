@@ -90,6 +90,11 @@ export function AdminPluginPage({ pluginId, pageId }: PluginAdminPageProps) {
       <AdminPageHeading title={registration.label} />
       <OptionalPluginBoundary
         key={`${pluginId}:${pageId}:${build}`}
+        pending={
+          registration.type === "general-settings" ? (
+            <AdminLoadingState />
+          ) : undefined
+        }
         fallback={
           <p className="admin-panel" role="alert">
             <UiText text="此插件页面不可用" />

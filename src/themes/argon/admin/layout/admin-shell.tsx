@@ -22,6 +22,7 @@ import { Icon } from "../../components/icon";
 import { Button, TextLink } from "../../components/ui/primitives";
 import { RouteLink } from "../../components/ui/route-link";
 import { AdminRouteState } from "../components/route-state";
+import { SettingsSkeleton } from "../components/loading-state";
 import { AdminAppearance } from "../components/preferences";
 import { AdminBrandLink } from "./brand-link";
 import { AdminNavigation } from "./navigation";
@@ -139,7 +140,11 @@ function AdminShellContent({
       </TextLink>
     </section>
   ) : loading ? (
-    <AdminRouteState />
+    generalId ? (
+      <SettingsSkeleton />
+    ) : (
+      <AdminRouteState />
+    )
   ) : generalId ? (
     <GeneralPageHost
       key={`${user.id}:${selectedNode}:${generalId}`}
