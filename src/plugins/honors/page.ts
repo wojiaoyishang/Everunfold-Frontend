@@ -1,3 +1,4 @@
+import { honorsComponents } from "./component-ids";
 import type { CustomPageDefinition } from "@everunfold/plugin-sdk";
 import { honorsSettings } from "./schema";
 
@@ -13,7 +14,7 @@ export default {
     ),
     settings_schema: JSON.parse(JSON.stringify(honorsSettings)),
   },
-  component: "core.honors.page",
+  component: honorsComponents.page,
   settingsModel: honorsSettings,
   localized: true,
 } satisfies CustomPageDefinition;

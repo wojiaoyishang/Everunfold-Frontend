@@ -1,3 +1,4 @@
+import { peopleComponents } from "./component-ids";
 import type { CustomPageDefinition } from "@everunfold/plugin-sdk";
 import { peopleSettings } from "./schema";
 
@@ -13,7 +14,7 @@ export default {
     ),
     settings_schema: JSON.parse(JSON.stringify(peopleSettings)),
   },
-  component: "core.people.page",
+  component: peopleComponents.page,
   settingsModel: peopleSettings,
   localized: true,
 } satisfies CustomPageDefinition;

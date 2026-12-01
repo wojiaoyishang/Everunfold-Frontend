@@ -1,3 +1,4 @@
+import { peopleComponents } from "./component-ids";
 import type { SettingsModel } from "@everunfold/plugin-sdk";
 
 export const peopleSettings: SettingsModel = {
@@ -63,7 +64,7 @@ export const peopleSettings: SettingsModel = {
         {
           key: "message",
           label: "寄语",
-          component: "core.people.message",
+          component: peopleComponents.message,
           default: "",
           props: { maxLength: 5000 },
         },

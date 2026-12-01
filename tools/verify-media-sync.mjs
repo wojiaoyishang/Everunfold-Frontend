@@ -1,19 +1,12 @@
 /** Isolated browser smoke for the real settings panel and generated, validating client. */
 import assert from "node:assert/strict";
-import { once } from "node:events";
-import { createServer } from "node:http";
-import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { build } from "esbuild";
 
-const require = createRequire(import.meta.url);
-const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
-const result = await build({
-  stdin: {
-    resolveDir: process.cwd(),
-    loader: "tsx",
-    contents: `import {useEffect, useState} from "react";
+import { openBrowserFixture } from "./fixtures/browser.mjs";
+
+const { browser, origin, close } =
+  await openBrowserFixture(`import {useEffect, useState} from "react";
       import {createRoot} from "react-dom/client";
       import {AppRouterContext} from "next/dist/shared/lib/app-router-context.shared-runtime";
       import {AdminAccountContext, AdminRequestContext} from "./src/core/admin/account-context";
@@ -56,49 +49,8 @@ const result = await build({
           </AdminAccountContext.Provider>
         </AppRouterContext.Provider>;
       }
-      createRoot(document.querySelector("#root")).render(<Fixture/>);`,
-  },
-  bundle: true,
-  platform: "browser",
-  outfile: "panel.js",
-  write: false,
-  jsx: "automatic",
-  define: { "process.env.NODE_ENV": '"production"' },
-  banner: { js: "var process = { env: {}, browser: true };" },
-  alias: {
-    "@everunfold/plugin-sdk/client": join(
-      process.cwd(),
-      "src/sdk/site-settings.tsx",
-    ),
-  },
-  external: ["/content-features/*"],
-  loader: { ".woff2": "empty", ".woff": "empty", ".svg": "empty" },
-  logLevel: "silent",
-});
-const assets = new Map(
-  result.outputFiles.map((f) => [f.path.split(/[\\/]/).pop(), f.contents]),
-);
-const server = createServer((req, res) => {
-  const asset = assets.get(req.url.slice(1));
-  if (asset) {
-    res.setHeader(
-      "Content-Type",
-      req.url.endsWith(".js") ? "text/javascript" : "text/css",
-    );
-    return res.end(asset);
-  }
-  if (req.url !== "/") return res.writeHead(404).end();
-  res.setHeader("Content-Type", "text/html;charset=utf-8");
-  res.end(
-    '<!doctype html><html lang="zh-CN"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/panel.css"><div id="root"></div><script src="/panel.js"></script>',
-  );
-}).listen(0, "127.0.0.1");
-await once(server, "listening");
-let browser;
+      createRoot(document.querySelector("#root")).render(<Fixture/>);`);
 try {
-  browser = await chromium.launch({
-    executablePath: process.env.CHROMIUM_EXECUTABLE,
-  });
   for (const { width, legacy } of [
     { width: 1280 },
     { width: 390 },
@@ -290,7 +242,7 @@ try {
       });
       return reply({ node_id: id, status: "queued", requeued: 0 });
     });
-    await page.goto(`http://127.0.0.1:${server.address().port}/`);
+    await page.goto(origin);
     const backend = page.getByRole("region", { name: "后端发送", exact: true });
     const receiver = page.getByRole("region", { name: id, exact: true });
     const senderToggle = backend.getByRole("switch", {
@@ -649,7 +601,5 @@ try {
     );
   }
 } finally {
-  await browser?.close();
-  server.close();
-  server.closeAllConnections();
+  await close();
 }

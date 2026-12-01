@@ -1,6 +1,6 @@
 # 独立插件、页面与短代码开发
 
-版本：frontend-plugins-14，2026-11-17。运行机制见[规范](../architecture/frontend-plugin-runtime.md)，主题另见[子主题指南](child-themes.md)。第一方示例为src/plugins/people、src/plugins/gallery及[荣誉页](honors-page.md)的src/plugins/honors；后者演示包内多语言表单、媒体选择及证书弹窗。
+版本：frontend-plugins-15，2026-12-01。运行机制见[规范](../architecture/frontend-plugin-runtime.md)，主题另见[子主题指南](child-themes.md)。第一方示例为src/plugins/people、src/plugins/gallery及[荣誉页](honors-page.md)的src/plugins/honors；后者演示包内多语言表单、媒体选择及证书弹窗。
 
 ## 源码和命令
 
@@ -35,6 +35,57 @@ dev绑定0.0.0.0，可追加-- --port PORT。首次启动准备契约和主题�
 build:host只构建主体和已有主题，不读取插件源码；plugins:build默认单独构建全部插件，也可重复--plugin指定多个目录。默认输出根plugins，--output可指定另一个部署根；--dev仅用于开发包，生产拒绝它。build是两次独立构建的串联。check包含插件独立类型检查和测试前包构建；CI不依赖未提交的本地产物。
 
 宿主使用 `plugin-package-2` 和 SDK 2。升级时运行 `npm run plugins:build` 重新编译仓库插件及本地插件源码，再与新版宿主一起部署。沿用既有插件 ID 以保留页面和设置关联。
+
+## 最小页面和一个字段
+
+在 `src/plugins/reading-note/` 创建下面三个文件。组件名保存在共享常量中，声明、设置模型和浏览器实现都引用它。这个目录默认被宿主 Git 忽略，可用独立 Git 仓保存插件源码，再将构建产物交给节点的插件发布流程。
+
+`component-ids.ts`
+
+```ts
+export const names = { page: "example.note.page", note: "example.note.field" } as const;
+```
+
+`plugin.ts`
+
+```ts
+import { definePlugin } from "@everunfold/plugin-sdk";
+import { names } from "./component-ids";
+
+const model = { fields: [{ key: "note", label: "寄语", component: names.note, default: "" }] };
+export default definePlugin({
+  id: "example.note",
+  version: "1.0.0",
+  setup({ pages, components }) {
+    for (const name of Object.values(names)) components.register(name);
+    pages.register({
+      registration: {
+        id: "example.note", version: "1.0.0", title: "阅读寄语", path: "/reading-note",
+        defaults: { note: "" }, settings_schema: model,
+      },
+      component: names.page, settingsModel: model,
+    });
+  },
+});
+```
+
+`components.tsx`
+
+```tsx
+import type { CustomPageProps, FormFieldProps } from "@everunfold/plugin-sdk";
+import { TextArea } from "@everunfold/plugin-sdk/client";
+import { names } from "./component-ids";
+
+export default {
+  [names.page]: ({ page }: CustomPageProps) => <p>{String(page.options?.note ?? "")}</p>,
+  [names.note]: ({ value, disabled, onChange }: FormFieldProps) => (
+    <TextArea aria-label="寄语" value={String(value ?? "")} disabled={disabled}
+      onChange={event => onChange(event.target.value)} />
+  ),
+};
+```
+
+在宿主根运行 `npm run plugins:typecheck`，再运行 `npm run plugins:build -- --plugin reading-note`。生产构建先执行共享声明，用 TypeScript 读取浏览器导出表，对照清单检查静态缺项或多写的名称。错误包含插件 ID 和组件名。仅用短代码的包可省略浏览器入口。使用 `activate` 动态注册、或返回宽泛字符串字典的插件，还应验证实际启用后的注册结果。启动宿主后，在插件管理启用该包，并在页面管理启用、发布示例页面。
 
 ## 注册声明
 
@@ -173,7 +224,20 @@ export function activate({ onDispose }: PluginActivationContext) {
 | 同上 | ExtensionComponent、ParentThemeComponent、useThemeComponent、SettingsForm、主题Portal作用域 |
 | 同上 | useLocale、useLanguageCatalog、UiText、useT；插件可用当前locale管理自己的任意语言字典 |
 | 同上 | 按需MediaPickerDialog；复用已有媒体权限、选择/上传队列，不授予额外权限 |
+| @everunfold/plugin-sdk/site-settings | 第一方 CDN 和媒体发送设置集成，可按需载入整个设置页。已有 SDK 2 包可继续从旧 client 入口取这两个导出。 |
+| @everunfold/plugin-sdk/client | SettingsSaveBar 提供独立表单的保存、撤销及状态，并向通用设置宿主登记变更。 |
 | 同上 | pageConfigurationSource、createPluginDataSource、readPageMetadata/savePageMetadata、管理请求上下文 |
+
+有受权保存接口的自定义设置页，可以在自己的表单中使用共享保存栏。比如编辑 CDN 时，`load` 与 `save` 分别调用 SDK 的 `readCdnSettings(baseUrl)`、`saveCdnSettings(baseUrl, {expected_revision, settings}, csrfToken)`。业务层保留服务端确认的修订号与操作确认；只在收到成功回执后更新已保存状态。`SettingsSaveBar` 从当前表单提交，放在通用设置宿主内时由页面的统一入口调用 `onSave`。
+
+```tsx
+import { Form, SettingsSaveBar } from "@everunfold/plugin-sdk/client";
+// dirty、busy、save、reset 由持有该设置及修订号的编辑器提供。
+<Form data-general-submit onSubmit={event => { event.preventDefault(); void save(); }}>
+  {fields}
+  <SettingsSaveBar dirty={dirty} busy={busy} status="设置已读取" onSave={save} onReset={reset} />
+</Form>
+```
 
 activate可通过components.register补充清单中已声明的实现，通过onDispose释放资源。共享定义与组件模块顶层保持无持久副作用，避免每次热更新重复订阅。业务请求继续直达配置的FastAPI，SDK不提供内部Token、数据库连接或任意后端代码执行。
 

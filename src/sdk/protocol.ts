@@ -1,10 +1,14 @@
 /** Public SDK exports used by the independent compiler's runtime bridge. */
+export const SDK_SITE_SETTINGS_EXPORTS = [
+  "CdnSettingsPage",
+  "SenderSettings",
+] as const satisfies readonly (keyof typeof import("./site-settings"))[];
+
 export const SDK_CLIENT_EXPORTS = [
   "AdminLoadingState",
   "AdminSourceEditor",
   "usePluginSettings",
-  "CdnSettingsPage",
-  "SenderSettings",
+  ...SDK_SITE_SETTINGS_EXPORTS,
   "useGeneralSaveSource",
   "useGeneralSaveConfirmation",
   "useGeneralSettingsCatalog",
@@ -35,6 +39,7 @@ export const SDK_CLIENT_EXPORTS = [
   "Modal",
   "ConfirmDialog",
   "SettingsLayout",
+  "SettingsSaveBar",
   "useToast",
   "UiText",
   "useT",
@@ -77,7 +82,7 @@ export const SDK_CLIENT_EXPORTS = [
   "CaptchaField",
   "submitReaderComment",
   "readPageComments",
-] as const;
+] as const satisfies readonly (keyof typeof import("./client"))[];
 export const REACT_EXPORTS = [
   "Children",
   "Component",

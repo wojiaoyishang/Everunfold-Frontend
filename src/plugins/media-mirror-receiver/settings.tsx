@@ -1,4 +1,4 @@
-import { SenderSettings } from "@everunfold/plugin-sdk/client";
+import { SenderSettings } from "@everunfold/plugin-sdk/site-settings";
 
 export function MediaMirrorSettings() {
   return (

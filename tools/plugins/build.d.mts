@@ -7,5 +7,10 @@ export function buildPlugin(
 ): Promise<PluginPackage>;
 export function buildPlugins(
   root?: string,
-  options?: { output?: string; development?: boolean },
+  options?: {
+    output?: string;
+    development?: boolean;
+    directories?: string[];
+    validate?: boolean;
+  },
 ): Promise<PluginPackage[]>;

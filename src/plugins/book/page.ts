@@ -1,3 +1,4 @@
+import { bookComponents } from "./component-ids";
 import type {
   CustomPageDefinition,
   SettingsModel,
@@ -8,13 +9,13 @@ const model = {
     {
       key: "cover_url",
       label: "书籍封面",
-      component: "core.book.cover",
+      component: bookComponents.cover,
       default: "",
     },
     {
       key: "category_id",
       label: "文章分类",
-      component: "core.book.category",
+      component: bookComponents.category,
       default: "",
     },
     {
@@ -40,7 +41,7 @@ export default {
     ),
     settings_schema: model,
   },
-  component: "core.book.page",
+  component: bookComponents.page,
   settingsModel: model,
   localized: true,
   layout: "wide",

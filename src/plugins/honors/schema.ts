@@ -1,3 +1,4 @@
+import { honorsComponents } from "./component-ids";
 import type { SettingField, SettingsModel } from "@everunfold/plugin-sdk";
 
 /** The plugin translates labels, then delegates the actual controls to the theme. */
@@ -11,7 +12,7 @@ function field(
   return {
     key,
     label,
-    component: "core.honors.field",
+    component: honorsComponents.field,
     default: defaultValue,
     props: { control, ...props },
   };
@@ -63,7 +64,7 @@ export const honorsSettings: SettingsModel = {
         {
           key: "image_url",
           label: "证书图片",
-          component: "core.honors.image",
+          component: honorsComponents.image,
           default: "",
         },
         field("link_url", "相关链接", "form.text", "", { maxLength: 2048 }),

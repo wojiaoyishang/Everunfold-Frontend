@@ -1,9 +1,10 @@
 "use client";
 import * as React from "react";
+import { UiText } from "@/core/i18n/provider";
+import { Button } from "@/themes/argon/components/ui/primitives";
 import * as ReactDOM from "react-dom";
 import * as jsx from "react/jsx-runtime";
 import * as jsxDev from "react/jsx-dev-runtime";
-import * as client from "@/sdk/client";
 import { SDK_RUNTIME_KEY, SDK_CLIENT_EXPORTS } from "@/sdk/protocol";
 import { useActiveBackendPlugins } from "./backend-activation";
 import type { FrontendPlugin } from "../types";
@@ -22,6 +23,7 @@ import {
 import type { PublicPluginPackage, RuntimeCatalog } from "./types";
 import { RuntimeComponent } from "./view";
 import { isPluginEditingRoute, packageSetChanged } from "./update-policy";
+import { activateBrowserComponents } from "./browser-components";
 import { packageRegistryKey, stagePackageBatch } from "./package-batch";
 import styles from "./runtime.module.css";
 import { RegisteredFontsProvider } from "@/core/fonts/provider";
@@ -60,6 +62,7 @@ async function prepareSDK(development: boolean) {
       (await import("next/dist/compiled/react-refresh/runtime")) as unknown as RefreshRuntime;
     refresh.injectIntoGlobalHook(globalThis);
   }
+  const client = await import("@/sdk/client");
   for (const name of SDK_CLIENT_EXPORTS)
     if (!(name in client)) throw new Error(`Missing SDK export: ${name}`);
   Object.defineProperty(globalThis, Symbol.for(SDK_RUNTIME_KEY), {
@@ -171,14 +174,17 @@ function usePackageRuntime(initial: RuntimeCatalog | null, surface?: "admin") {
         setUpdatePending(true);
         return;
       }
-      await prepareSDK(catalog.development);
+      const enabled = catalog.plugins.filter(
+        (item) =>
+          item.surface === surface && !catalog.disabled.includes(item.id),
+      );
+      if (enabled.some((item) => item.entries.browser))
+        await prepareSDK(catalog.development);
       const next = new Map<string, Loaded>();
       let complete: boolean;
       try {
         complete = await stagePackageBatch(
-          catalog.plugins.filter(
-            (p) => p.surface === surface && !catalog.disabled.includes(p.id),
-          ),
+          enabled,
           loaded,
           next,
           load,
@@ -231,37 +237,10 @@ function usePackageRuntime(initial: RuntimeCatalog | null, surface?: "admin") {
           ? await importAsset(plugin, plugin.entries.browser)
           : { default: {} };
         controller.signal.throwIfAborted();
-        const components: Loaded["components"] = entryModule.default ?? {};
-        const callbacks: (() => void)[] = [];
-        const dispose = () =>
-          callbacks.forEach((callback) => {
-            try {
-              callback();
-            } catch {
-              /* A failed plugin cleanup cannot interrupt unloading other plugins. */
-            }
-          });
-        if (typeof entryModule.activate === "function")
-          try {
-            entryModule.activate({
-              components: {
-                register(
-                  name: string,
-                  component: Loaded["components"][string],
-                ) {
-                  if (!plugin.components.includes(name))
-                    throw new Error("插件组件未在清单中声明");
-                  components[name] = component;
-                },
-              },
-              onDispose(callback: () => void) {
-                callbacks.push(callback);
-              },
-            });
-          } catch (error) {
-            dispose();
-            throw error;
-          }
+        const { components, dispose } = activateBrowserComponents(
+          plugin,
+          entryModule,
+        );
         return {
           build: plugin.build,
           css: plugin.entries.css
@@ -420,7 +399,7 @@ export function PluginRuntimeProvider({
       </RegisteredFontsProvider>
       {updatePending && (
         <aside className={styles.error} role="status">
-          <client.UiText text="扩展已更新，重新打开编辑器后应用。当前编辑内容已保留。" />
+          <UiText text="扩展已更新，重新打开编辑器后应用。当前编辑内容已保留。" />
         </aside>
       )}
       <PluginRuntimeDiagnostics
@@ -446,7 +425,7 @@ export function AdminPluginRuntimeProvider({
       {children}
       {updatePending && (
         <aside className={styles.error} role="status">
-          <client.UiText text="后台插件已更新，重新打开编辑器后应用。当前编辑内容已保留。" />
+          <UiText text="后台插件已更新，重新打开编辑器后应用。当前编辑内容已保留。" />
         </aside>
       )}
       <PluginRuntimeDiagnostics
@@ -468,12 +447,10 @@ function PluginRuntimeDiagnostics({
     message && (
       <aside className={styles.error} role="alert">
         <strong>
-          <client.UiText text="插件开发状态" />
+          <UiText text="插件开发状态" />
         </strong>
         <pre>{message}</pre>
-        <client.Button onClick={() => onDismiss(message)}>
-          关闭提示
-        </client.Button>
+        <Button onClick={() => onDismiss(message)}>关闭提示</Button>
       </aside>
     )
   );

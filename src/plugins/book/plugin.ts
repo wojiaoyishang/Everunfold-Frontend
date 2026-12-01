@@ -1,3 +1,4 @@
+import { bookComponents } from "./component-ids";
 import { definePlugin } from "@everunfold/plugin-sdk";
 import book from "./page";
 
@@ -10,7 +11,6 @@ export default definePlugin({
   author: "Everunfold",
   setup({ pages, components }) {
     pages.register(book);
-    for (const name of ["page", "cover", "category"])
-      components.register(`core.book.${name}`);
+    for (const name of Object.values(bookComponents)) components.register(name);
   },
 });

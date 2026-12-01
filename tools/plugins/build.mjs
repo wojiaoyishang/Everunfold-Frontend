@@ -20,6 +20,7 @@ import { createPluginRegistry } from "../../src/core/plugins/create-registry.ts"
 import { scaleStylesheetFonts } from "../../src/core/themes/font-sizing.ts";
 import {
   SDK_CLIENT_EXPORTS,
+  SDK_SITE_SETTINGS_EXPORTS,
   REACT_EXPORTS,
   SDK_RUNTIME_KEY,
 } from "../../src/sdk/protocol.ts";
@@ -27,8 +28,21 @@ import {
 const require = createRequire(import.meta.url);
 const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
 export const projectRoot = fileURLToPath(new URL("../../", import.meta.url));
-const bridge = (name, exports, defaultExport = false) =>
-  `const sdk=globalThis[Symbol.for(${JSON.stringify(SDK_RUNTIME_KEY)})];if(!sdk)throw new Error("Plugin SDK is not ready");const source=sdk[${JSON.stringify(name)}];${exports.map((key) => `export const ${key}=source.${key};`).join("\n")}${defaultExport ? "export default source;" : ""}`;
+// SDK namespaces are immutable during one activation. Only retain requested bindings.
+function bridge(name, exports, defaultExport = false) {
+  const lines = [
+    `const sdk = globalThis[Symbol.for(${JSON.stringify(SDK_RUNTIME_KEY)})];`,
+    'if (!sdk) throw new Error("Plugin SDK is not ready");',
+    `const source = sdk[${JSON.stringify(name)}];`,
+    "const read = key => source[key];",
+    ...exports.map(
+      (key) =>
+        `export const ${key} = /* @__PURE__ */ read(${JSON.stringify(key)});`,
+    ),
+  ];
+  if (defaultExport) lines.push("export default source;");
+  return lines.join("\n");
+}
 
 async function bundlePreview(source, directory, preview, target, assets) {
   if (!preview.startsWith("asset:")) return preview;
@@ -87,7 +101,7 @@ function sourceBoundary(root, directory, shared = false) {
       }
       if (shared === "server")
         builder.onResolve(
-          { filter: /^@everunfold\/plugin-sdk\/client$/ },
+          { filter: /^@everunfold\/plugin-sdk\/(?:client|site-settings)$/ },
           () => ({
             errors: [
               { text: "Node plugin entries cannot use the browser SDK." },
@@ -98,7 +112,7 @@ function sourceBoundary(root, directory, shared = false) {
         builder.onResolve(
           {
             filter:
-              /^(?:react(?:-dom)?(?:\/.*)?|@everunfold\/plugin-sdk\/client)$/,
+              /^(?:react(?:-dom)?(?:\/.*)?|@everunfold\/plugin-sdk\/(?:client|site-settings))$/,
           },
           () => ({
             errors: [
@@ -131,7 +145,7 @@ function clientAdapter(root, directory, id, development) {
       builder.onResolve(
         {
           filter:
-            /^(?:react(?:\/jsx(?:-dev)?-runtime)?|react-dom|@everunfold\/plugin-sdk\/client)$/,
+            /^(?:react(?:\/jsx(?:-dev)?-runtime)?|react-dom|@everunfold\/plugin-sdk\/(?:client|site-settings))$/,
         },
         (args) => ({ path: args.path, namespace: "sdk" }),
       );
@@ -145,15 +159,13 @@ function clientAdapter(root, directory, id, development) {
                 ? bridge("jsx", ["jsx", "jsxs", "Fragment"])
                 : args.path === "react/jsx-dev-runtime"
                   ? bridge("jsxDev", ["jsxDEV", "Fragment"])
-                  : bridge("client", SDK_CLIENT_EXPORTS),
+                  : bridge(
+                      "client",
+                      args.path.endsWith("/site-settings")
+                        ? SDK_SITE_SETTINGS_EXPORTS
+                        : SDK_CLIENT_EXPORTS,
+                    ),
         loader: "js",
-      }));
-      builder.onResolve({ filter: /^@\// }, () => ({
-        errors: [
-          {
-            text: "Plugins must import the public @everunfold/plugin-sdk instead of host source files.",
-          },
-        ],
       }));
       builder.onResolve({ filter: /\.module\.css$/ }, (args) => {
         const original = path.resolve(args.resolveDir, args.path);
@@ -207,7 +219,11 @@ function clientAdapter(root, directory, id, development) {
 export async function buildPlugin(
   root,
   directory,
-  { output = path.join(root, "plugins"), development = false } = {},
+  {
+    output = path.join(root, "plugins"),
+    development = false,
+    checkComponents,
+  } = {},
 ) {
   if (!/^[a-z][a-z0-9-]*$/.test(directory))
     throw new Error("Invalid plugin directory");
@@ -246,6 +262,7 @@ export async function buildPlugin(
   const plugin = require(file).default;
   delete require.cache[file];
   const registry = createPluginRegistry([plugin]);
+  checkComponents?.(directory, plugin.id, registry.componentNames);
   const esm = await build({
     ...options,
     entryPoints: [path.join(source, "plugin.ts")],
@@ -396,13 +413,21 @@ export async function buildPlugin(
   return result;
 }
 export async function buildPlugins(root = projectRoot, options = {}) {
-  const source = path.join(root, "src/plugins");
-  const names = (await readdir(source, { withFileTypes: true }))
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name)
-    .sort();
+  const directories =
+    options.directories ??
+    (await readdir(path.join(root, "src/plugins"), { withFileTypes: true }))
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name)
+      .sort();
+  if (options.validate) {
+    const { createComponentCheck } = await import("./component-check.mjs");
+    options = {
+      ...options,
+      checkComponents: createComponentCheck(root, directories),
+    };
+  }
   const results = [];
-  for (const name of names)
+  for (const name of directories)
     results.push(await buildPlugin(root, name, options));
   return results;
 }
@@ -423,12 +448,10 @@ if (
       : undefined,
     development: values.dev,
   };
-  const results = values.plugin?.length
-    ? await Promise.all(
-        values.plugin.map((directory) =>
-          buildPlugin(projectRoot, directory, options),
-        ),
-      )
-    : await buildPlugins(projectRoot, options);
+  const results = await buildPlugins(projectRoot, {
+    ...options,
+    directories: values.plugin,
+    validate: !values.dev,
+  });
   console.log(`Built ${results.length} independent plugin packages.`);
 }

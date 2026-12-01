@@ -18,6 +18,7 @@ export { Select } from "@/themes/argon/components/ui/select";
 export { Switch } from "@/themes/argon/components/ui/switch";
 export { Modal } from "@/themes/argon/components/ui/modal";
 export { ConfirmDialog } from "@/themes/argon/components/ui/confirm-dialog";
+export { SettingsSaveBar } from "@/themes/argon/admin/settings/settings-save-bar";
 export { SettingsLayout } from "@/themes/argon/admin/settings/section-navigation";
 export { useToast } from "@/themes/argon/components/ui/toast/toast-provider";
 export {
@@ -89,4 +90,5 @@ export {
   GeneralLabel,
 } from "@/core/admin/general-settings/page";
 export { usePluginSettings } from "@/core/plugins/runtime/context";
+/** @deprecated First-party integrations should import @everunfold/plugin-sdk/site-settings. */
 export { CdnSettingsPage, SenderSettings } from "./site-settings";
