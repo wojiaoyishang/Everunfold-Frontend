@@ -18,20 +18,25 @@
 - [x] **媒体上传等待本文件的插件回执。** [ADR 0205](../decisions/0205-upload-workflow-receipts.md)记录基础流程、插件阶段、等待策略与继续/回滚分支。媒体库、图标、字体、头像、文章与术语编辑器使用同一队列；[浏览器夹具](../../tools/verify-upload-workflow.mjs)验证排版、部分确认时不可选择、完成回执、警告及失败。
 - [x] **FE-01 · P1 · 一个公开插件加载失败，不阻止同批正常插件生效。** [运行时](../../src/core/plugins/runtime/provider.tsx)为公开/后台包复用[逐包加载](../../src/core/plugins/runtime/package-batch.ts)，中断和整份目录不兼容仍拒绝整批。坏包保留旧实现并重试；重试绕开浏览器记住的失败模块 URL。真实 Chromium 双插件夹具验证了首次一个包返回 503、另一个立即渲染、目录版本不变时坏包恢复。
   **验收：** 两个独立公开插件中一个浏览器资源不可用时，另一个仍可渲染；坏包有旧版本则保留，无旧版本只影响自身，恢复后能重试。区分单包资源失败和整份目录协议不兼容；保留卸载清理、重复 ID 校验和正在编辑的草稿保护。
-- [ ] **FE-02 · P1 · 让插件作者只写一次组件名，并能在发布前查错。** 书籍插件在[声明](../../src/plugins/book/plugin.ts#L11)、[页面配置](../../src/plugins/book/page.ts#L11)、[组件表](../../src/plugins/book/components.tsx#L4)分别写同一组字符串。[编译器](../../tools/plugins/build.mjs#L282)打包可选浏览器入口，清单使用注册名称；拼错的实现名可能直到渲染或菜单过滤时才暴露。提供最小「页面 + 一个字段」模板和单插件检查，复用 `definePlugin`、`plugins:build -- --plugin …`、`tsconfig.plugins.json`，不另养注册表。
-  **验收：** 新作者按一页指南在空插件目录中完成声明、类型检查、独立构建和宿主加载，无需改宿主或手写清单。故意拼错组件名，发布前报告插件 ID 和缺失名称；覆盖合法的 `activate` 动态注册以及没有浏览器入口的纯短代码包。自定义源码的 Git 忽略规则和独立备份方式在同页说明。
-- [ ] **FE-04 · P2 · 分清公共 SDK 能力与第一方业务页面。** [公共客户端 SDK](../../src/sdk/client.ts)和[编译器导出表](../../src/sdk/protocol.ts#L2)同时列出通用控件与 `CdnSettingsPage`、`SenderSettings`；[SDK 内的动态映射](../../src/sdk/site-settings.tsx)实际指向 Argon 后台，[CDN 插件](../../src/plugins/cdn/settings.tsx)又从 SDK 转导。作者容易把「整个第一方功能页」当成新增业务的标准模式。
-  **验收：** 用 FE-03 的通用设置组件和现有受权数据接口写一个示例，不导入主题私有文件。为新插件清楚区分共享声明、浏览器、服务端入口；对旧 SDK 2 包保留兼容导出并测试已编译包，不为整理目录强迫所有作者同日升级。
+- [x] **FE-02 · 组件名和发布前检查。** 书籍、荣誉、人物三个插件的声明、字段和浏览器实现各自引用一张名称表。生产编译器核对静态实现，报告插件 ID、缺项和多余名称；动态注册与纯短代码包各有覆盖。作者指南的三个示例文件已在空目录完成独立类型检查、构建，并在 Chromium 宿主中编辑、回显寄语字段。[最小示例](../development/frontend-plugins.md#最小页面和一个字段) · [编译回归](../../tests/plugin-component-contract.test.ts)。
+- [x] **FE-04 · 公共 SDK 与第一方设置页。** 新的第一方集成从 `@everunfold/plugin-sdk/site-settings` 引入 CDN 和媒体发送设置。普通插件可用 `client` 中的共享控件、受权请求和 `SettingsSaveBar` 编写设置表单。旧 SDK 2 的两个设置页导出保留，使用此前编译的 CDN 包完成了宿主兼容验证。[开发指南](../development/frontend-plugins.md) · [运行时回归](../../tools/verify-plugin-sdk.mjs)。
 
 ## 组件与阅读性
 
 - [x] **让框架回退的 404 全页展示。** [ADR 0203](../decisions/0203-full-page-not-found.md)保留渲染前的独立文档；[浏览器回归](../../tools/verify-not-found.mjs)检查缺失上传文件的视口、键盘焦点和首页恢复。
-- [ ] **FE-03 · P1 · 收拢后台设置保存栏，先迁移两个真实页面。** [SettingsSaveBar](../../src/themes/argon/admin/settings/shared.tsx#L168)已统一保存、撤销和忙碌态；[验证码](../../src/themes/argon/admin/settings/captcha.tsx#L242)、[CDN](../../src/themes/argon/admin/settings/cdn-global.tsx#L231)、[翻译](../../src/themes/argon/admin/settings/translations.tsx#L1049)和[术语](../../src/themes/argon/admin/glossary/page.tsx#L950)仍各自拼装。先迁移验证码和 CDN：由共用组件提供状态、可访问名称和动作布局，业务保留提交权限、额外链接、危险操作确认；不要把请求逻辑塞进按钮。
-  **验收：** 两个页面不再复制保存栏 DOM/CSS；未修改、只读、修改中、正在保存、失败重试均有交互测试。保留验证码的只读限制、CDN 的原站入口与 JavaScript CDN 二次确认。实测键盘提交和焦点、390px 与桌面布局、减少动态；确认后再迁移翻译和术语，不用重写基础控件。
-- [ ] **FE-05 · P2 · 按编辑器操作拆属性面板。** [BuilderInspector](../../src/themes/argon/admin/builder/inspector.tsx#L54)文件有 1,149 行，含节点属性、[字段类型分派](../../src/themes/argon/admin/builder/inspector.tsx#L639)、源码编辑、数值和布局控件。先提取字段渲染及数值输入，继续复用既有 `RangeField`、源码编辑器和媒体选择器；只有第二个消费者出现时才提升为公共组件。
-  **验收：** 用同一篇组件页验证选择节点、文本/数值/媒体字段修改、切换源码和撤销；焦点、实时预览和单次撤销的边界不变。先交一个可独立回归的拆分，不以行数作为验收。
+- [x] **FE-03 · 设置保存栏。** CDN 和验证码使用相同保存栏，统一设置宿主共享同一对保存和撤销按钮。CDN 保留原站入口及脚本域名确认；覆盖独立和嵌入表单、键盘提交、撤销、冲突重试与只读验证码。[CDN 浏览器回归](../../tools/verify-cdn-settings.mjs) · [验证码与邮件草稿回归](../../tools/verify-settings-drafts.mjs)。
+- [x] **FE-05 · 按编辑器操作拆分属性面板。** 字段分派及数值编辑留在构建器目录，普通属性编辑省去整树参数扫描。真实编辑器验证了选中节点、文本、数值、媒体、源码切换、预览同步和单步撤销，并修复 iframe 重载时缺少根元素导致的异常。[属性面板](../../src/themes/argon/admin/builder/inspector.tsx) · [浏览器回归](../../tools/verify-builder-inspector.mjs)。
 
-## 验证与交接
+## 2026-12-01 自查与后续顺序
+
+- [x] **阅读页和预览。** 文章与说说共用正文组件；服务端正文与客户端预览共用表格、语法高亮和公式增强。七个固定公开路由和两个分类/标签详情路由共用快照和参数读取。[正文验证](../../tools/verify-content-markup.mjs)。
+- [x] **素材管理。** 字体、图标、媒体库共用分页和错误反馈。服务端返回每页数量，删除末页的最后一项会返回实际存在的页；上传队列的订阅与卸载统一管理。[素材库测试](../../tools/verify-asset-libraries.mjs) · [上传测试](../../tools/verify-upload-workflow.mjs)。
+- [x] **设置草稿与工具。** 验证码与邮件设置统一处理修订号、重新读取和取消，读写相互替换时能恢复可操作状态。浏览器夹具共用打包、主题发现与回收；前端 CI 加入单端 Python 助手的锁定环境和 unittest，英文词典重复键加入检查。
+- [ ] **下一步优先检查翻译的分批发布。** 翻译一次最多保存 500 项，需要验证中途冲突后，已成功项不会重复覆盖、未成功项仍可编辑，再考虑共用更多设置界面。[翻译保存](../../src/core/settings/use-translations.ts)。
+- [ ] **术语编辑的保存和离开提示。** 编辑页的上传、拖动和排序状态都会影响提交。迁移保存控件前，应在浏览器覆盖上传中、撤销排序和切换词条三个操作。[术语编辑页](../../src/themes/argon/admin/glossary/page.tsx)。
+- [ ] **源码与可视化编辑往返。** 保留 HTML 和普通富文本使用相似的标签映射，二者处理未知元素的语义不同。先用现有文章夹具核对往返结果，再评估共用解析步骤。[保留 HTML](../../src/core/editor/preserved-html.ts) · [富文本](../../src/core/editor/rich-text.ts)。
+
+## 2026-11-29 验证与交接
 
 - 本轮 `npm run lint`、`npm run format:check` 通过；对现有生成输入分别执行 `tsc --noEmit --incremental false -p tsconfig.json` 和 `-p tsconfig.plugins.json` 通过。
 - `node --import tsx --import ./tools/extensions/node.mjs --test` 运行 `tests/` 中的 `ui-controls`、`plugin-data`、`admin-plugin-pages`、`plugin-impact`、`node-plugin-management`、`runtime-plugins` 六个 `.test.ts` 文件，25 项通过，含独立包构建、热发布和旧包保留。这不等于 FE-01 的浏览器首次加载场景已覆盖。
