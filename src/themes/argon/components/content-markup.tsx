@@ -1,8 +1,9 @@
 "use client";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useRef } from "react";
 import type { ContentFeatures } from "@/core/rendering/features/model";
 import type { GlossaryRuntimeOptions } from "@/core/glossary/runtime";
 import type { RenderShortcodes } from "@/core/shortcodes/configuration";
+import { useDeferredGlossary } from "../hooks/use-deferred-glossary";
 import { ContentMarkupView } from "./content-markup-view";
 
 const GlossaryTooltips = lazy(() => import("./glossary-tooltips"));
@@ -25,36 +26,11 @@ export function ContentMarkup({
   shortcodes?: RenderShortcodes;
 }) {
   const root = useRef<HTMLDivElement>(null);
-  const [loadGlossary, setLoadGlossary] = useState(false);
-  useEffect(() => {
-    if (
-      !glossary?.auto_match ||
-      !glossary.show_tooltips ||
-      !contentId ||
-      !contentRevision
-    )
-      return;
-    let frame = 0;
-    let timer: number | null = null;
-    const start = () => setLoadGlossary(true);
-    const idleWindow = window as Window & {
-      requestIdleCallback?: Window["requestIdleCallback"];
-      cancelIdleCallback?: Window["cancelIdleCallback"];
-    };
-    if (typeof idleWindow.requestIdleCallback === "function") {
-      frame = idleWindow.requestIdleCallback(start, { timeout: 1200 });
-      return () => idleWindow.cancelIdleCallback?.(frame);
-    }
-    timer = window.setTimeout(start, 350);
-    return () => {
-      if (timer !== null) window.clearTimeout(timer);
-    };
-  }, [
+  const loadGlossary = useDeferredGlossary(
+    Boolean(glossary?.auto_match && glossary.show_tooltips),
     contentId,
     contentRevision,
-    glossary?.auto_match,
-    glossary?.show_tooltips,
-  ]);
+  );
   return (
     <>
       <ContentMarkupView

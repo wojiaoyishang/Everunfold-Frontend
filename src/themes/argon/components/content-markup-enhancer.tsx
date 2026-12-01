@@ -10,6 +10,7 @@ import {
 import type { ContentFeatures } from "@/core/rendering/features/model";
 import type { GlossaryRuntimeOptions } from "@/core/glossary/runtime";
 import { useMarkupEnhancements } from "../hooks/use-markup-enhancements";
+import { useDeferredGlossary } from "../hooks/use-deferred-glossary";
 import { useCodeTools } from "../hooks/use-code-tools";
 import {
   codeFontFace,
@@ -49,7 +50,16 @@ export function ContentMarkupEnhancer({
   const preferences = useCodePreferences();
   const tools = useCodeTools(root, revision ?? "", preferences);
   const font = features.code ? codeFontFace(preferences) : "";
-  const [loadGlossary, setLoadGlossary] = useState(false);
+  const loadGlossary = useDeferredGlossary(
+    Boolean(
+      target &&
+      target.id === targetId &&
+      glossary?.auto_match &&
+      (glossary.show_tooltips || glossary.show_footnotes),
+    ),
+    contentId,
+    revision,
+  );
 
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
@@ -75,39 +85,6 @@ export function ContentMarkupEnhancer({
   }, [preferences, targetId, target]);
 
   useMarkupEnhancements(root, revision, features);
-
-  useEffect(() => {
-    if (
-      !target ||
-      !glossary?.auto_match ||
-      (!glossary.show_tooltips && !glossary.show_footnotes) ||
-      !contentId ||
-      !revision
-    )
-      return;
-    let frame = 0;
-    let timer: number | null = null;
-    const start = () => setLoadGlossary(true);
-    const idleWindow = window as Window & {
-      requestIdleCallback?: Window["requestIdleCallback"];
-      cancelIdleCallback?: Window["cancelIdleCallback"];
-    };
-    if (typeof idleWindow.requestIdleCallback === "function") {
-      frame = idleWindow.requestIdleCallback(start, { timeout: 1200 });
-      return () => idleWindow.cancelIdleCallback?.(frame);
-    }
-    timer = window.setTimeout(start, 350);
-    return () => {
-      if (timer !== null) window.clearTimeout(timer);
-    };
-  }, [
-    contentId,
-    glossary?.auto_match,
-    glossary?.show_footnotes,
-    glossary?.show_tooltips,
-    revision,
-    target,
-  ]);
 
   useEffect(() => {
     const node = document.getElementById(targetId);
