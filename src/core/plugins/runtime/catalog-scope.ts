@@ -1,3 +1,4 @@
+import type { FrontendPlugin } from "../types";
 import { nodePluginFields } from "../node-management";
 import type { CdnFrontend, NodePluginPolicy } from "@/core/contracts/settings";
 import type { PluginPackage, RuntimeCatalog } from "./types";
@@ -27,19 +28,19 @@ export function scopePluginCatalog<T extends { manifest: PluginPackage }>(
 
 /** Keep raw overrides in storage so a temporarily unavailable field can reappear. */
 export function effectivePluginOptions(
-  packages: readonly { manifest: Pick<PluginPackage, "id" | "management"> }[],
+  packages: readonly { plugin: Pick<FrontendPlugin, "id" | "management"> }[],
   policy: NodePluginPolicy,
   defaults?: CdnFrontend | null,
 ) {
   const result: NonNullable<NodePluginPolicy["options"]> = {};
-  for (const { manifest } of packages) {
-    const raw = policy.options?.[manifest.id] ?? {};
-    for (const field of nodePluginFields(manifest.management, policy.enabled)) {
+  for (const { plugin } of packages) {
+    const raw = policy.options?.[plugin.id] ?? {};
+    for (const field of nodePluginFields(plugin.management, policy.enabled)) {
       const inherited = field.inherit_from
         ? defaults?.[field.inherit_from.slice(4) as keyof CdnFrontend]
         : undefined;
       const value = Object.hasOwn(raw, field.key) ? raw[field.key] : inherited;
-      if (value !== undefined) (result[manifest.id] ??= {})[field.key] = value;
+      if (value !== undefined) (result[plugin.id] ??= {})[field.key] = value;
     }
   }
   return result;
@@ -47,17 +48,17 @@ export function effectivePluginOptions(
 
 /** Only explicitly public values owned by enabled packages can leave the worker. */
 export function publicPluginOptions(
-  packages: readonly { manifest: Pick<PluginPackage, "id" | "management"> }[],
+  packages: readonly { plugin: Pick<FrontendPlugin, "id" | "management"> }[],
   disabled: readonly string[],
   options?: Record<string, Record<string, string | boolean>>,
 ) {
   const result: Record<string, Record<string, string | boolean>> = {};
-  for (const { manifest } of packages) {
-    if (disabled.includes(manifest.id) || !options?.[manifest.id]) continue;
-    const values = options[manifest.id];
-    for (const field of manifest.management?.fields ?? []) {
+  for (const { plugin } of packages) {
+    if (disabled.includes(plugin.id) || !options?.[plugin.id]) continue;
+    const values = options[plugin.id];
+    for (const field of plugin.management?.fields ?? []) {
       if (field.public && Object.hasOwn(values, field.key))
-        (result[manifest.id] ??= {})[field.key] = values[field.key];
+        (result[plugin.id] ??= {})[field.key] = values[field.key];
     }
   }
   return result;

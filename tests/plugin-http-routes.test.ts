@@ -92,7 +92,7 @@ test("SDK 2 packages register private and public HTTP routes on their own listen
     );
     await configure("/uploads/files");
     const manifest = await buildPlugin(root, "http");
-    assert.equal(manifest.protocol, "plugin-package-2");
+    assert.equal(manifest.protocol, "plugin-package-3");
     assert.ok(manifest.entries.server);
     assert.equal("server" in publicPackage(manifest).entries, false);
     assert.equal(

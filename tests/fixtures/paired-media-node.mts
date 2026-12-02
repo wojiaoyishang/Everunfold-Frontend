@@ -4,6 +4,7 @@ import { once } from "node:events";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { rename, writeFile } from "node:fs/promises";
+import receiverPlugin from "../../src/plugins/media-mirror-receiver/plugin";
 import { buildPlugin } from "../../tools/plugins/build.mjs";
 import { readConfigurationFiles } from "../../src/core/config/files";
 import { frontendHandler } from "../../src/server/http";
@@ -82,7 +83,7 @@ await writeFile(
       title: pkg.title,
       build: pkg.build,
       server_entry: Boolean(pkg.entries.server),
-      management: pkg.management,
+      management: receiverPlugin.management,
     },
   }),
 );

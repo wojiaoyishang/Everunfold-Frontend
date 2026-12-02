@@ -17,7 +17,7 @@ const pkg = {
   id: "demo.sdk",
   directory: "demo",
   title: "Probe",
-  protocol: "plugin-package-2",
+  protocol: "plugin-package-3",
   sdk: 2,
   entries: { shared: "shared.mjs", browser: "browser.mjs" },
   components: ["demo.sdk.control"],

@@ -387,7 +387,7 @@ test("application distinguishes unavailable server authorization from worker lag
 test("catalog exposes only active packages' explicitly public options", () => {
   const packages = [
     {
-      manifest: {
+      plugin: {
         id: receiver.id,
         management: receiver.management ?? undefined,
       },

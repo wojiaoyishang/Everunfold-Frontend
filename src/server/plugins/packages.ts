@@ -14,7 +14,6 @@ import path from "node:path";
 import {
   parsePluginPackage,
   validatePackageSet,
-  packageFontsMatch,
 } from "@/core/plugins/runtime/manifest";
 import { createPluginRegistry } from "@/core/plugins/create-registry";
 import type { FrontendPlugin } from "@/core/plugins/types";
@@ -73,13 +72,23 @@ async function localBytes(
     throw new Error("Invalid plugin file");
   return readFile(file);
 }
-export function publicPackage(manifest: PluginPackage): PublicPluginPackage {
-  const { node, server, ...entries } = manifest.entries;
-  const { management: _privateManagement, ...metadata } = manifest;
-  void _privateManagement;
-  void node;
-  void server;
-  return { ...metadata, entries };
+export function publicPackage(
+  manifest: PluginPackage,
+  registry?: ActivePlugin["registry"],
+): PublicPluginPackage {
+  const { shared, browser, css } = manifest.entries;
+  return {
+    ...manifest,
+    entries: { shared, browser, css },
+    components: registry?.componentNames ?? [],
+    pages:
+      registry?.pages.map(({ pluginId, ...page }) => {
+        void pluginId;
+        return page;
+      }) ?? [],
+    fonts: registry?.fonts ?? [],
+    builderComponents: registry?.builderComponents ?? [],
+  };
 }
 export function pluginAssetCache(
   cacheDirectory: string,
@@ -253,6 +262,25 @@ export async function readInstalledPlugins(
   return { packages, errors };
 }
 
+function claimContributions(
+  registry: ActivePlugin["registry"],
+  claimed: Set<string>,
+) {
+  const keys = [
+    ...registry.pages.map((page) => "page:" + page.registration.id),
+    ...registry.componentNames.map((name) => "component:" + name),
+    ...registry.fonts.map((font) => "font:" + font.id),
+    ...registry.builderComponents.map((item) => "builder:" + item.type),
+    ...registry.shortcodes.flatMap(({ definition }) => [
+      "shortcode-id:" + definition.id,
+      "shortcode-name:" + definition.name,
+    ]),
+  ];
+  if (keys.some((key) => claimed.has(key))) return false;
+  for (const key of keys) claimed.add(key);
+  return true;
+}
+
 /** Catalog discovery, asset serving and inventory can inspect verified packages without executing them. */
 export async function activateInstalledPlugins(
   installed: {
@@ -263,15 +291,12 @@ export async function activateInstalledPlugins(
 ) {
   const active: ActivePlugin[] = [];
   const errors = [...installed.errors];
+  const claimed = new Set<string>();
   for (const candidate of installed.packages) {
     const { manifest } = candidate;
     if (!enabled(manifest)) continue;
     const directory = candidate.source;
     const previous = lastActive.get(directory);
-    if (previous?.manifest.build === manifest.build) {
-      active.push(previous);
-      continue;
-    }
     try {
       const verified = await candidate.verify();
       const current = lastActive.get(directory);
@@ -279,12 +304,15 @@ export async function activateInstalledPlugins(
         current?.manifest.build === manifest.build
           ? current
           : activatePackage(verified);
+      if (!claimContributions(loaded.registry, claimed))
+        throw new Error("Conflicting active plugin contribution");
       active.push(loaded);
       lastActive.set(directory, loaded);
     } catch {
       const compatible =
         previous?.manifest.id === manifest.id &&
-        previous.manifest.surface === manifest.surface;
+        previous.manifest.surface === manifest.surface &&
+        claimContributions(previous.registry, claimed);
       if (compatible) active.push(previous);
       errors.push({
         directory: manifest.directory,
@@ -306,24 +334,7 @@ function activatePackage(candidate: AcceptedPlugin): ActivePlugin {
   ).default;
   delete nativeModuleCache[nodeFile];
   const registry = createPluginRegistry([plugin], []);
-  if (
-    plugin.id !== manifest.id ||
-    plugin.surface !== manifest.surface ||
-    JSON.stringify(plugin.management) !== JSON.stringify(manifest.management) ||
-    !packageFontsMatch(registry.fonts, manifest) ||
-    JSON.stringify(registry.componentNames) !==
-      JSON.stringify(manifest.components) ||
-    JSON.stringify(registry.builderComponents) !==
-      JSON.stringify(manifest.builderComponents ?? []) ||
-    JSON.stringify(
-      registry.pages.map(({ pluginId, ...page }) => {
-        void pluginId;
-        return page;
-      }),
-    ) !== JSON.stringify(manifest.pages) ||
-    JSON.stringify(registry.shortcodes.map((item) => item.definition)) !==
-      JSON.stringify(manifest.shortcodes.map((item) => item.definition))
-  )
+  if (plugin.id !== manifest.id || plugin.surface !== manifest.surface)
     throw new Error("Plugin declaration mismatch");
   return { ...candidate, plugin, registry };
 }

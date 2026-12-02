@@ -13,6 +13,7 @@ import type {
   GeneralPage,
   PluginManagementReport,
 } from "../../src/core/contracts/settings";
+import type { FrontendConfiguration } from "../../src/core/config/schema";
 import { configurationEnvironment } from "../../src/core/config/deployment";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
@@ -106,6 +107,20 @@ function workspaceDeclaration(
   };
 }
 
+export async function appliedPluginSelection(
+  root: string,
+  config: FrontendConfiguration,
+) {
+  if (!config.settings.sourceEpoch) return [];
+  const store = new FileSettingsStore(
+    path.resolve(root, config.settings.directory),
+    config.frontendNodeId,
+    config.settings.sourceEpoch,
+  );
+  const snapshot = await store.read("cache-policy");
+  return (snapshot?.value as CachePolicy | undefined)?.plugins?.enabled ?? [];
+}
+
 export async function readInventory(
   root: string,
   pluginDirectory?: string,
@@ -122,13 +137,14 @@ export async function readInventory(
     pluginDirectory ?? path.join(root, "plugins"),
     path.join(root, "var/cache/plugin-packages"),
   );
+  const active = await activateInstalledPlugins(installed, (p) =>
+    enabled.includes(p.id),
+  );
+  const byId = new Map(active.packages.map((p) => [p.manifest.id, p]));
   const admin = new Map(
-    (
-      await activateInstalledPlugins(
-        installed,
-        (p) => p.surface === "admin" && enabled.includes(p.id),
-      )
-    ).packages.map((p) => [p.manifest.id, p.registry] as const),
+    active.packages
+      .filter((p) => p.manifest.surface === "admin")
+      .map((p) => [p.manifest.id, p.registry] as const),
   );
   const templates = [
     ...builtinSettingsTemplates,
@@ -171,28 +187,37 @@ export async function readInventory(
     protocol: "extensions-1",
     general_settings: { pages: builtinSettingsTemplates },
     themes,
-    plugins: installed.packages.map(({ manifest: p }) => ({
-      ...(p.surface === "admin" ? { workspace: workspaces.get(p.id) } : {}),
-      id: p.id,
-      title: p.title,
-      description: p.description,
-      version: p.version ?? "1.0.0",
-      author: p.author ?? "",
-      homepage: p.homepage ?? "",
-      license: p.license ?? "",
-      preview: p.preview ?? "",
-      readme: p.readme ?? "",
-      build: p.build,
-      server_entry: Boolean(p.entries.server),
-      ...(p.management ? { management: p.management } : {}),
-      page_ids: p.pages.map((page) => page.registration.id),
-      components: p.components,
-      shortcodes: p.shortcodes.map((shortcode) => shortcode.definition.name),
-    })),
+    plugins: installed.packages.map(({ manifest }) => {
+      const current = byId.get(manifest.id);
+      const p = current?.manifest ?? manifest;
+      const registry = current?.registry;
+      return {
+        ...(p.surface === "admin" ? { workspace: workspaces.get(p.id) } : {}),
+        id: p.id,
+        title: p.title,
+        description: p.description,
+        version: p.version ?? "1.0.0",
+        author: p.author ?? "",
+        homepage: p.homepage ?? "",
+        license: p.license ?? "",
+        preview: p.preview ?? "",
+        readme: p.readme ?? "",
+        build: p.build,
+        server_entry: Boolean(p.entries.server),
+        ...(current?.plugin.management
+          ? { management: current.plugin.management }
+          : {}),
+        page_ids: registry?.pages.map((page) => page.registration.id) ?? [],
+        components: registry?.componentNames ?? [],
+        shortcodes:
+          registry?.shortcodes.map((shortcode) => shortcode.definition.name) ??
+          [],
+      };
+    }),
     pages: {
       protocol: "pages-1",
-      pages: installed.packages.flatMap((p) =>
-        p.manifest.pages.map((page) => page.registration),
+      pages: active.packages.flatMap((p) =>
+        p.registry.pages.map((page) => page.registration),
       ),
     },
   };
@@ -266,18 +291,11 @@ export function watchInventory(
       ]);
       if (paired && (paired.target !== target || paired.token !== token))
         paired = undefined;
-      const snapshot = config.settings.sourceEpoch
-        ? await new FileSettingsStore(
-            path.resolve(project, config.settings.directory),
-            config.frontendNodeId,
-            config.settings.sourceEpoch,
-          ).read("cache-policy")
-        : null;
       const inventory = await readInventory(
         root,
         pluginDirectory ?? path.resolve(root, config.plugins.directory),
         paired?.templates ?? [],
-        (snapshot?.value as CachePolicy | undefined)?.plugins?.enabled ?? [],
+        await appliedPluginSelection(project, config),
       );
       const state = config.settings.sourceEpoch
         ? runtime?.(config.frontendNodeId, config.settings.sourceEpoch)

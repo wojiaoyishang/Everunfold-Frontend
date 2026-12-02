@@ -161,7 +161,7 @@ function usePackageRuntime(initial: RuntimeCatalog | null, surface?: "admin") {
         new Set(catalog.plugins.map(({ id }) => id)).size !==
           catalog.plugins.length ||
         catalog.plugins.some(
-          (item) => item.protocol !== "plugin-package-2" || item.sdk !== 2,
+          (item) => item.protocol !== "plugin-package-3" || item.sdk !== 2,
         )
       )
         throw new Error("插件目录与当前运行时不兼容");

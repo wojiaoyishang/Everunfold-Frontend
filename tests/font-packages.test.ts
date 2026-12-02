@@ -18,7 +18,6 @@ import {
 } from "../src/server/plugins/packages";
 import {
   parsePluginPackage,
-  packageFontsMatch,
   resolvePackageFonts,
 } from "../src/core/plugins/runtime/manifest";
 import { createFontRegistry } from "../src/core/fonts/registry";
@@ -64,7 +63,16 @@ export default definePlugin({
     );
     await cp(original, path.join(source, "assets/fonts/body.woff2"));
     const first = await buildPlugin(root, "fonts", { output });
-    const faceRefs = first.fonts?.[0].faces?.map((face) => face.src);
+    const active = await activateInstalledPlugins(
+      await readPluginManifests(output, cache),
+      () => true,
+    );
+    assert.deepEqual(active.errors, []);
+    const declarations = {
+      id: first.id,
+      fonts: active.packages[0].registry.fonts,
+    };
+    const faceRefs = declarations.fonts[0].faces?.map((face) => face.src);
     assert.deepEqual(faceRefs, [
       "@assets/fonts/body.woff2",
       "@plugin-assets/backend/test.fonts/fonts/body.woff2",
@@ -76,8 +84,8 @@ export default definePlugin({
       manifest.preview,
       "@plugin-assets/backend/test.fonts/cover.png",
     );
-    assert.deepEqual(manifest.fonts, first.fonts);
-    const fonts = resolvePackageFonts(manifest, {
+    assert.equal("fonts" in manifest, false);
+    const fonts = resolvePackageFonts(declarations, {
       frontend: "https://web.example.test",
       backend: "https://api.example.test",
     });
@@ -92,7 +100,7 @@ export default definePlugin({
         "https://api.example.test/plugin-assets/test.fonts/fonts/body.woff2",
       ),
     );
-    assert.equal(resolvePackageFonts(manifest)[0].faces?.length, 1);
+    assert.equal(resolvePackageFonts(declarations)[0].faces?.length, 1);
     const bytes = await readFile(
       path.join(output, "fonts/assets/fonts/body.woff2"),
     );
@@ -100,7 +108,6 @@ export default definePlugin({
     let loaded = await readInstalledPlugins(output, cache);
     assert.deepEqual(loaded.errors, []);
     assert.equal(loaded.packages.length, 1);
-    assert.equal(packageFontsMatch([], first), false);
     await rm(path.join(source, "assets/fonts/body.woff2"));
     await symlink(original, path.join(source, "assets/fonts/body.woff2"));
     await assert.rejects(
@@ -117,11 +124,9 @@ export default definePlugin({
       () => true,
     );
     assert.deepEqual(cold.errors, []);
-    assert.deepEqual(cold.packages[0].manifest.fonts, first.fonts);
-    const legacy = JSON.parse(JSON.stringify({ ...first, fonts: undefined }));
-    assert.equal(
-      Object.hasOwn(parsePluginPackage(legacy, "fonts"), "fonts"),
-      false,
+    assert.deepEqual(cold.packages[0].registry.fonts, declarations.fonts);
+    assert.throws(() =>
+      parsePluginPackage({ ...first, fonts: declarations.fonts }, "fonts"),
     );
   } finally {
     await rm(root, { recursive: true, force: true });

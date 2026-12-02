@@ -3,7 +3,8 @@ import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import path from "node:path";
-import { readInventory } from "./plugins/inventory.mts";
+import { readConfigurationFiles } from "../src/core/config/files";
+import { appliedPluginSelection, readInventory } from "./plugins/inventory.mts";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const { values } = parseArgs({
@@ -29,7 +30,15 @@ const python =
     ".venv",
     process.platform === "win32" ? "Scripts/python.exe" : "bin/python",
   );
-const manifest = await readInventory(root, process.env.PLUGINS_DIRECTORY);
+const config = readConfigurationFiles(root).settings;
+if (config.frontendNodeId !== values["node-id"])
+  throw new Error("目标节点与当前前端配置的节点 ID 不一致");
+const manifest = await readInventory(
+  root,
+  process.env.PLUGINS_DIRECTORY ?? path.resolve(root, config.plugins.directory),
+  [],
+  await appliedPluginSelection(root, config),
+);
 await new Promise<void>((resolve, reject) => {
   const child = spawn(
     python,

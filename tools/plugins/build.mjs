@@ -8,7 +8,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { writeArtifact } from "../write-artifact.mjs";
-import { packageFonts } from "./fonts.mjs";
+import { validateFontAssets } from "./fonts.mjs";
 import {
   assetUrl,
   parsePluginAsset,
@@ -381,13 +381,12 @@ export async function buildPlugin(
       assets[name] = { sha256: hash, bytes: bytes.length };
     }
   }
+  await validateFontAssets(source, plugin.id, registry.fonts);
   const manifest = {
-    fonts: await packageFonts(source, plugin.id, registry.fonts),
-    protocol: "plugin-package-2",
+    protocol: "plugin-package-3",
     sdk: 2,
     directory,
     id: plugin.id,
-    ...(plugin.management ? { management: plugin.management } : {}),
     ...(plugin.surface ? { surface: plugin.surface } : {}),
     title: plugin.title ?? plugin.id,
     description: plugin.description ?? "",
@@ -400,29 +399,6 @@ export async function buildPlugin(
     development,
     entries,
     assets,
-    components: registry.componentNames,
-    ...(registry.builderComponents.length
-      ? { builderComponents: registry.builderComponents }
-      : {}),
-    pages: registry.pages.map(({ pluginId, ...page }) => {
-      void pluginId;
-      return page;
-    }),
-    shortcodes: registry.shortcodes.map(
-      ({
-        render: _render,
-        preview: _preview,
-        pluginId: _owner,
-        pluginVersion: _version,
-        ...shortcode
-      }) => {
-        void _render;
-        void _preview;
-        void _owner;
-        void _version;
-        return shortcode;
-      },
-    ),
   };
   await rm(path.join(target, "assets"), { recursive: true, force: true });
   await copyPluginPublicFiles(source, target);

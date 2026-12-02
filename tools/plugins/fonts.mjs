@@ -2,7 +2,7 @@ import path from "node:path";
 import { parsePluginAsset } from "../../src/core/plugins/asset-urls.ts";
 import { pluginAssetFile } from "../../src/server/plugins/public-files.ts";
 
-export async function packageFonts(source, id, fonts) {
+export async function validateFontAssets(source, id, fonts) {
   const owner = { id, side: "frontend" };
   const formats = {
     woff2: "woff2",
@@ -23,5 +23,4 @@ export async function packageFonts(source, id, fonts) {
         throw new Error(id + ": invalid plugin font asset " + face.src);
     }
   }
-  return fonts;
 }

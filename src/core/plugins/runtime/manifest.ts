@@ -3,10 +3,28 @@ import {
   parsePluginAsset,
   type PluginAssetOrigins,
 } from "../asset-urls";
-import type { PluginPackage } from "./types";
-import { createFontRegistry } from "@/core/fonts/registry";
+import type { PluginPackage, PublicPluginPackage } from "./types";
 import type { FontDefinition } from "@/core/fonts/types";
-import { defineBuilderComponent } from "@/core/builder/registry";
+
+const metadataFields = new Set([
+  "protocol",
+  "sdk",
+  "directory",
+  "id",
+  "surface",
+  "title",
+  "description",
+  "version",
+  "author",
+  "homepage",
+  "license",
+  "preview",
+  "readme",
+  "development",
+  "entries",
+  "assets",
+  "build",
+]);
 
 export const validAssetName = (name: string) =>
   /^[A-Za-z0-9][A-Za-z0-9._-]{0,150}$/.test(name) && !name.includes("..");
@@ -17,7 +35,7 @@ export function parsePluginPackage(
   const item = value as PluginPackage;
   if (
     !item ||
-    item.protocol !== "plugin-package-2" ||
+    item.protocol !== "plugin-package-3" ||
     item.sdk !== 2 ||
     (item.surface !== undefined && item.surface !== "admin") ||
     item.directory !== directory ||
@@ -26,9 +44,7 @@ export function parsePluginPackage(
     !/^[0-9a-f]{64}$/.test(item.build) ||
     !item.title ||
     typeof item.description !== "string" ||
-    !Array.isArray(item.pages) ||
-    !Array.isArray(item.shortcodes) ||
-    !Array.isArray(item.components) ||
+    Object.keys(item).some((field) => !metadataFields.has(field)) ||
     !item.assets ||
     !item.entries
   )
@@ -74,28 +90,11 @@ export function parsePluginPackage(
     (item.entries.css && !item.entries.css.endsWith(".css"))
   )
     throw new Error("Plugin entry type mismatch");
-  const fonts = createFontRegistry(item.fonts ?? []).all;
-  if (fonts.some((font) => !font.id.startsWith(item.id + ".")))
-    throw new Error("Invalid plugin font namespace");
-  for (const definition of item.builderComponents ?? []) {
-    if (!defineBuilderComponent(definition).type.startsWith(item.id + "."))
-      throw new Error("Invalid builder component namespace");
-  }
   return item;
 }
 
-export function packageFontsMatch(
-  declarations: readonly FontDefinition[],
-  manifest: PluginPackage,
-): boolean {
-  return (
-    JSON.stringify(declarations) ===
-    JSON.stringify(createFontRegistry(manifest.fonts ?? []).all)
-  );
-}
-
 export function resolvePackageFonts(
-  manifest: Pick<PluginPackage, "id" | "fonts">,
+  manifest: Pick<PublicPluginPackage, "id" | "fonts">,
   origins?: PluginAssetOrigins,
 ): FontDefinition[] {
   const owner = { id: manifest.id, side: "frontend" } as const;
@@ -109,27 +108,10 @@ export function resolvePackageFonts(
   }));
 }
 
-/** These public identities must be unique across installed packages, even before activation. */
 export function validatePackageSet(manifests: readonly PluginPackage[]) {
-  const identities = new Set<string>();
-  for (const manifest of manifests) {
-    const keys = [
-      "plugin:" + manifest.id,
-      ...manifest.components.map((id) => "component:" + id),
-      ...manifest.pages.map((p) => "page:" + p.registration.id),
-      ...manifest.shortcodes.flatMap(({ definition }) => [
-        "shortcode-id:" + definition.id,
-        "shortcode-name:" + definition.name,
-      ]),
-      ...(manifest.fonts ?? []).map((font) => "font:" + font.id),
-      ...(manifest.builderComponents ?? []).map(
-        (item) => "builder:" + item.type,
-      ),
-    ];
-    for (const key of keys) {
-      if (identities.has(key))
-        throw new Error("Duplicate plugin contribution: " + key);
-      identities.add(key);
-    }
+  const ids = new Set<string>();
+  for (const { id } of manifests) {
+    if (ids.has(id)) throw new Error("Duplicate plugin identity: " + id);
+    ids.add(id);
   }
 }

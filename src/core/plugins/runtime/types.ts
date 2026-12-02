@@ -1,10 +1,8 @@
 import type { CustomPageDefinition } from "@/core/pages/registration";
-import type { PluginShortcode } from "@/core/plugins/types";
 import type { FontDefinition } from "@/core/fonts/types";
 import type { BuilderComponentDefinition } from "@/core/builder/types";
 
 export interface PluginPackage {
-  management?: import("@/core/contracts/settings").NodePluginForm;
   surface?: "admin";
   author?: string;
   homepage?: string;
@@ -12,7 +10,7 @@ export interface PluginPackage {
   preview?: string;
   readme?: string;
   version?: string;
-  protocol: "plugin-package-2";
+  protocol: "plugin-package-3";
   sdk: 2;
   directory: string;
   id: string;
@@ -28,18 +26,15 @@ export interface PluginPackage {
     css?: string;
   };
   assets: Record<string, { sha256: string; bytes: number }>;
+}
+
+/** Browser catalog contributions come from the successfully activated Node declaration. */
+export type PublicPluginPackage = Omit<PluginPackage, "entries"> & {
+  entries: Omit<PluginPackage["entries"], "node" | "server">;
   components: readonly string[];
   pages: readonly CustomPageDefinition[];
-  shortcodes: readonly Omit<PluginShortcode, "render" | "preview">[];
   fonts?: readonly FontDefinition[];
   builderComponents?: readonly BuilderComponentDefinition[];
-}
-export type PublicPluginPackage = Omit<
-  PluginPackage,
-  "entries" | "assets" | "management"
-> & {
-  entries: Omit<PluginPackage["entries"], "node" | "server">;
-  assets: Record<string, { sha256: string; bytes: number }>;
 };
 export interface RuntimeCatalog {
   assetOrigins?: import("../asset-urls").PluginAssetOrigins;

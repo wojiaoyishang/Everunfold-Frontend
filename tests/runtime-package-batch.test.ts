@@ -7,7 +7,7 @@ import {
 import type { PublicPluginPackage } from "../src/core/plugins/runtime/types";
 
 const pkg = (id: string, build: string): PublicPluginPackage => ({
-  protocol: "plugin-package-2",
+  protocol: "plugin-package-3",
   sdk: 2,
   id,
   build,
@@ -19,7 +19,6 @@ const pkg = (id: string, build: string): PublicPluginPackage => ({
   assets: {},
   components: [],
   pages: [],
-  shortcodes: [],
 });
 
 test("public siblings survive cold failure; retry and failed upgrade preserve the correct builds", async () => {

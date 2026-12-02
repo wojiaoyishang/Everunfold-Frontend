@@ -27,7 +27,7 @@ test("inherited defaults and conditional node options preserve explicit false an
       { key: "private", label: "Private" },
     ],
   };
-  const packages = [{ manifest: { id: "sample.a", management } }];
+  const packages = [{ plugin: { id: "sample.a", management } }];
   const defaults = { images: "https://static.example" };
   const values = { show: false, private: "server-only", unused: "old" };
   const policy = {

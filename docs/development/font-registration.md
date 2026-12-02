@@ -71,7 +71,7 @@ export default definePlugin({
 });
 ```
 
-将字体放在插件的 `assets/fonts/title.woff2`。构建器保留文件路径和清单中的 `@assets/` 声明。页面生成字体样式时使用 `/plugin-assets/<插件 ID>/fonts/title.woff2`。支持 WOFF2、WOFF、TTF 和 OTF，插件自带字体单文件上限为 16 MiB。
+将字体放在插件的 `assets/fonts/title.woff2`。构建器保留文件路径和共享注册代码中的 `@assets/` 声明。页面生成字体样式时使用 `/plugin-assets/<插件 ID>/fonts/title.woff2`。支持 WOFF2、WOFF、TTF 和 OTF，插件自带字体单文件上限为 16 MiB。
 
 客户端在实际使用的位置声明资源：
 

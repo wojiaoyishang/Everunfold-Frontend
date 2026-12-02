@@ -1,6 +1,6 @@
 # 独立插件、页面与短代码开发
 
-版本：frontend-plugins-15，2026-12-01。运行机制见[规范](../architecture/frontend-plugin-runtime.md)，主题另见[子主题指南](child-themes.md)。第一方示例为src/plugins/people、src/plugins/gallery及[荣誉页](honors-page.md)的src/plugins/honors；后者演示包内多语言表单、媒体选择及证书弹窗。
+版本：frontend-plugins-16，2026-12-02。运行机制见[规范](../architecture/frontend-plugin-runtime.md)，主题另见[子主题指南](child-themes.md)。第一方示例为src/plugins/people、src/plugins/gallery及[荣誉页](honors-page.md)的src/plugins/honors；后者演示包内多语言表单、媒体选择及证书弹窗。
 
 ## 源码和命令
 
@@ -34,7 +34,7 @@ dev绑定0.0.0.0，可追加-- --port PORT。首次启动准备契约和主题�
 
 build:host只构建主体和已有主题，不读取插件源码；plugins:build默认单独构建全部插件，也可重复--plugin指定多个目录。默认输出根plugins，--output可指定另一个部署根；--dev仅用于开发包，生产拒绝它。build是两次独立构建的串联。check包含插件独立类型检查和测试前包构建；CI不依赖未提交的本地产物。
 
-宿主使用 `plugin-package-2` 和 SDK 2。升级时运行 `npm run plugins:build` 重新编译仓库插件及本地插件源码，再与新版宿主一起部署。沿用既有插件 ID 以保留页面和设置关联。
+宿主使用 `plugin-package-3` 和 SDK 2。升级时运行 `npm run plugins:build` 重新编译仓库插件及本地插件源码，再与新版宿主一起部署。沿用既有插件 ID 以保留页面和设置关联。发布清单只包含身份、展示资料、适用界面和构建入口、资源资料。节点读取清单列出已安装包，启用后执行共享模块注册函数并上报贡献。页面、组件、短代码、字体、菜单、管理表单均在插件代码中定义。
 
 ## 最小页面和一个字段
 
@@ -85,7 +85,7 @@ export default {
 };
 ```
 
-在宿主根运行 `npm run plugins:typecheck`，再运行 `npm run plugins:build -- --plugin reading-note`。生产构建先执行共享声明，用 TypeScript 读取浏览器导出表，对照清单检查静态缺项或多写的名称。错误包含插件 ID 和组件名。仅用短代码的包可省略浏览器入口。使用 `activate` 动态注册、或返回宽泛字符串字典的插件，还应验证实际启用后的注册结果。启动宿主后，在插件管理启用该包，并在页面管理启用、发布示例页面。
+在宿主根运行 `npm run plugins:typecheck`，再运行 `npm run plugins:build -- --plugin reading-note`。生产构建先执行共享声明，用 TypeScript 读取浏览器导出表，对照共享注册结果检查静态缺项或多写的名称。错误包含插件 ID 和组件名。仅用短代码的包可省略浏览器入口。使用 `activate` 动态注册、或返回宽泛字符串字典的插件，还应验证实际启用后的注册结果。启动宿主后，在插件管理启用该包，并在页面管理启用、发布示例页面。
 
 ## 注册声明
 
@@ -239,7 +239,7 @@ import { Form, SettingsSaveBar } from "@everunfold/plugin-sdk/client";
 </Form>
 ```
 
-activate可通过components.register补充清单中已声明的实现，通过onDispose释放资源。共享定义与组件模块顶层保持无持久副作用，避免每次热更新重复订阅。业务请求继续直达配置的FastAPI，SDK不提供内部Token、数据库连接或任意后端代码执行。
+activate可通过components.register补充共享模块中已注册的组件实现，通过onDispose释放资源。共享定义与组件模块顶层保持无持久副作用，避免每次热更新重复订阅。业务请求继续直达配置的FastAPI，SDK不提供内部Token、数据库连接或任意后端代码执行。
 
 ## 短代码
 
@@ -261,7 +261,7 @@ npm run themes:catalog
 npm run extensions:register -- --node-id web-main --backend ../Everunfold-Backend
 ```
 
-该命令只读已编译包，通过stdin调用相邻后端安装器；支持--config/--python。构建不写数据库；登记首次创建默认未启用页面，之后保留已有页面数据。pages:register保留为同一命令的旧名称，pages:manifest仍用于开发时查看页面声明。
+该命令读取当前前端配置与节点已应用的启用列表，加载对应编译包，再通过 stdin 调用相邻后端安装器；支持--config/--python。构建不写数据库；登记首次创建默认未启用页面，之后保留已有页面数据。pages:register保留为同一命令的旧名称，pages:manifest仍用于开发时查看页面声明。
 
 后台「插件管理」为每个已登记前端提供独立开关，按目标节点的版本校验并投递。页面插件可在部分节点启用。右上角节点选择器显示接收器连接状态，插件卡片显示 worker 的应用进度。「主题设置 → 已安装主题」仍按全站切换，所选主题须在启用节点上登记一致。
 

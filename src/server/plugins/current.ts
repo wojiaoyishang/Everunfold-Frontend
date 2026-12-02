@@ -80,15 +80,16 @@ export const readRuntimeCatalog = cache(
       { packages: installedForSurface, errors: scopeErrors },
       (manifest) => !disabledForSurface.includes(manifest.id),
     );
-    const packages = [
-      ...installedForSurface.filter((p) =>
-        disabledForSurface.includes(p.manifest.id),
-      ),
-      ...active,
-    ];
-    const plugins = packages.map((item) => publicPackage(item.manifest));
+    const activeById = new Map(active.map((item) => [item.manifest.id, item]));
+    const plugins = installedForSurface.flatMap(({ manifest }) => {
+      const item = activeById.get(manifest.id);
+      if (item) return [publicPackage(item.manifest, item.registry)];
+      return disabledForSurface.includes(manifest.id)
+        ? [publicPackage(manifest)]
+        : [];
+    });
     const options = publicPluginOptions(
-      packages,
+      active,
       disabledForSurface,
       local?.policy.options,
     );

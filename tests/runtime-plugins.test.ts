@@ -166,6 +166,15 @@ test("independent packages load without source, preserve last good build, and di
       development: true,
     });
     const target = path.join(output, "runtime");
+    for (const field of [
+      "pages",
+      "components",
+      "fonts",
+      "shortcodes",
+      "management",
+      "builderComponents",
+    ])
+      assert.equal(field in first, false);
     const originalTime = (await stat(path.join(target, "manifest.json")))
       .mtimeMs;
     const again = await buildPlugin(root, "runtime", {
@@ -219,10 +228,10 @@ test("independent packages load without source, preserve last good build, and di
     assert.equal(loaded.packages.length, 1);
     assert.deepEqual(loaded.errors, []);
     assert.equal(
-      loaded.packages[0].manifest.pages[0].comments?.placement,
+      active.packages[0].registry.pages[0].comments?.placement,
       "manual",
     );
-    assert.deepEqual(loaded.packages[0].manifest.pages[0].imageViewer, {
+    assert.deepEqual(active.packages[0].registry.pages[0].imageViewer, {
       enabled: false,
       selector: ".gallery",
     });
@@ -288,7 +297,7 @@ test("independent packages load without source, preserve last good build, and di
   }
 });
 
-test("inventory lists inactive admin packages without opening their entries", async () => {
+test("inventory opens only enabled packages and withdraws their runtime contributions on disable", async () => {
   const { buildPlugin } = await import("../tools/plugins/build.mjs");
   const { readInventory } = await import("../tools/plugins/inventory.mjs");
   const root = await mkdtemp(path.join(tmpdir(), "everunfold-inventory-"));
@@ -309,20 +318,61 @@ test("inventory lists inactive admin packages without opening their entries", as
     await writeFile(
       path.join(source, "plugin.ts"),
       `globalThis[Symbol.for("test.inventory-import")] = (globalThis[Symbol.for("test.inventory-import")] ?? 0) + 1;
-      export default { id:"test.inventory", title:"Inventory", surface:"admin", version:"1.0.0", setup(){} };`,
+      export default { id:"test.inventory", title:"Inventory", surface:"admin", version:"1.0.0", management:{fields:[{key:"sample",label:"Sample"}]}, setup(){} };`,
     );
     const output = path.join(root, "plugins");
     await buildPlugin(root, "inventory", { output });
+    // Both packages claim the same page. Discovery may list them before either runs.
+    for (const directory of ["runtime", "rival"]) {
+      const folder = path.join(root, "src/plugins", directory);
+      await mkdir(folder);
+      await writeFile(
+        path.join(folder, "plugin.ts"),
+        declaration().replace(
+          'id:"test.runtime"',
+          'id:"test.' + directory + '"',
+        ),
+      );
+      await buildPlugin(root, directory, { output });
+    }
     const before = globals[marker] ?? 0;
     const disabled = await readInventory(root, output);
     assert.equal(disabled.plugins[0].id, "test.inventory");
     assert.equal(disabled.plugins[0].workspace, undefined);
+    assert.equal(disabled.plugins[0].management, undefined);
+    assert.ok(
+      disabled.plugins.every(
+        (p) =>
+          !p.page_ids.length && !p.components.length && !p.shortcodes.length,
+      ),
+    );
+    assert.deepEqual(disabled.pages.pages, []);
     assert.equal(globals[marker] ?? 0, before);
     await assert.rejects(stat(path.join(root, "var/cache/plugin-packages")), {
       code: "ENOENT",
     });
     const enabled = await readInventory(root, output, [], ["test.inventory"]);
     assert.ok(enabled.plugins[0].workspace);
+    assert.equal(enabled.plugins[0].management?.fields?.[0].key, "sample");
+    const reader = await readInventory(root, output, [], ["test.runtime"]);
+    assert.deepEqual(
+      reader.pages.pages.map((p) => p.id),
+      ["test.runtime"],
+    );
+    assert.deepEqual(
+      reader.plugins.find((p) => p.id === "test.runtime")?.components,
+      ["test.runtime.control"],
+    );
+    assert.equal(reader.plugins[0].management, undefined);
+    const conflict = await activateInstalledPlugins(
+      await readPluginManifests(output, path.join(root, "cache")),
+      (p) => p.id !== "test.inventory",
+    );
+    assert.equal(conflict.packages.length, 1);
+    assert.equal(conflict.errors.length, 1);
+    const stopped = await readInventory(root, output);
+    assert.deepEqual(stopped.pages.pages, []);
+    assert.ok(stopped.plugins.every((p) => !p.components.length));
     assert.equal(globals[marker], before + 1);
   } finally {
     delete globals[marker];
