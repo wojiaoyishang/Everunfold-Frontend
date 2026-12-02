@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { withAssetRequest } from "./assets/request";
+import { markHTTPFailure } from "./http-access";
 import { withNodeRequestPeer } from "./nodes/request-peer";
 import { syncFailure } from "./sync-diagnostics";
 
@@ -66,6 +67,7 @@ export function frontendHandler(
         );
       }
     } catch (error) {
+      markHTTPFailure(response, "frontend_unavailable", error);
       if (request.url?.startsWith("/internal"))
         syncFailure(
           {

@@ -41,6 +41,7 @@ const pluginServer =
   });
 if (pluginServer && internalListener) {
   pluginServer.on("request", async (request, response) => {
+    access.observe(request, response, request.url ?? "/");
     if (!(await pluginRoutes?.internal(request, response))) {
       response.writeHead(404, { "Cache-Control": "no-store" }).end();
     }

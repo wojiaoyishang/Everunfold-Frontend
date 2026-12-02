@@ -10,6 +10,8 @@ Docker 模式可填写已连接的网络名来换算当前网段。首次使用�
 
 setup 的「日志 → 结构化日志」默认开启。Node.js 应用日志每行输出一个 JSON 对象，供外部日志采集器读取。关闭后为可读文本，保存为 `environment.EVERUNFOLD_LOG_FORMAT: text`。已有部署首次使用此选项时先构建新版，之后保存并重启即可切换。
 
+公开站点、工作区代理及单独监听的插件请求会产生 `http_access`。正常访问记为 `info`，HTTP 4xx 和连接中断记为 `warning`，HTTP 5xx 记为 `error`。页面处理、插件路由和代理本地拒绝会附带 `error_code`。例如代理连接失败可按 `workspace_upstream_unavailable` 查找，再用 `cause_code` 区分 DNS、连接和存储错误。日志保留路径并遮盖工作区资源凭据，查询参数、请求正文和异常原文不会写入这些诊断字段。
+
 前后端统一在**各自项目根目录**运行 `./setup.sh`，选择 Docker 或原生部署；也可使用下方显式参数。配置助手代码在 `deploy/`，`docker/` 只保存镜像及容器相关文件。
 
 **根目录 `config.yaml` 是唯一需要维护的部署配置**。首次保存自动生成，权限为 `0600`，已加入 Git 忽略。配置、密钥及部署参数均从这里读取；兼容 TOML、环境文件和 Compose 参数由助手自动生成。手动修改 YAML 后，下一次 `build`、`start` 或 `check` 会应用修改。不要再修改生成的 `config.runtime.toml`、`.env`、`runtime.env`。两端直接读取所选 YAML；`config.runtime.toml` 仅为兼容派生文件。
