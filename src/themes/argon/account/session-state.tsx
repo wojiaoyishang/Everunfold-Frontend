@@ -1,6 +1,7 @@
 import { useContext } from "react";
 import { UiText } from "@/core/i18n/provider";
 import { defaultSiteName, SiteBrandContext } from "@/core/site/brand";
+import { LoadingRing } from "../components/ui/loading-ring";
 import { Button } from "../components/ui/primitives";
 import { RouteLink } from "../components/ui/route-link";
 import { Icon } from "../components/icon";
@@ -42,11 +43,8 @@ export function AccountSessionState({
           role={error ? "alert" : "status"}
           aria-live={error ? "assertive" : "polite"}
         >
-          <span
-            className="account-session-indicator"
-            data-loading={!error || undefined}
-          >
-            <Icon name={error ? "warning" : "refresh"} />
+          <span className="account-session-indicator">
+            {error ? <Icon name="warning" /> : <LoadingRing size={17} />}
           </span>
           <p>
             <UiText

@@ -1,14 +1,19 @@
-/** Decorative perimeter feedback; the owning control supplies the accessible status. */
+/** The status label belongs to the surrounding control or live region. */
 export function LoadingRing({
-  active,
+  active = true,
+  size,
   progress,
 }: {
-  active: boolean;
+  active?: boolean;
+  /** Inline icon size. Without it, the ring follows the perimeter of the control. */
+  size?: number;
   progress?: number;
 }) {
   return (
     <svg
-      className="ui-loading-ring"
+      className={size === undefined ? "ui-loading-ring" : "ui-loading-spinner"}
+      width={size}
+      height={size}
       data-active={active}
       data-determinate={progress !== undefined}
       viewBox="0 0 40 40"

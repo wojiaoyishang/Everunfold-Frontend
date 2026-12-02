@@ -8,6 +8,7 @@ import type {
 } from "@/core/contracts/settings";
 import { UiText, useT } from "@/core/i18n/provider";
 import {
+  disabledBackendFor,
   hasDeliverySettings,
   nodePluginFields,
 } from "@/core/plugins/node-management";
@@ -95,7 +96,9 @@ export function RemotePluginAction({
                     : "");
   const unavailable =
     issue ||
-    change.error ||
+    (enabling && (change.dependency || disabledBackendFor(catalog, [pluginId]))
+      ? "请先启用同名后端插件。"
+      : "") ||
     (!change.busy && changed
       ? "配置或插件版本已更改。请核对最新状态后重试。"
       : !configuring && !change.busy && !loading && alreadySet
@@ -178,14 +181,12 @@ export function RemotePluginAction({
       })}
       description={scope}
       confirmDisabled={!pending || !!unavailable}
-      confirmLabel={enabling ? "启用" : "确认"}
+      confirmLabel={enabling ? "启用" : "停用"}
       error={unavailable ? t(unavailable) : undefined}
       onCancel={onClose}
       onConfirm={() => !unavailable && applyWithToast(change, targetNode)}
       onConfirmed={() => setExited(true)}
     >
-      {!enabling && plugin && <bdi>{plugin.id}</bdi>}
-      {!enabling && !pending && !unavailable && waiting}
       {enabling &&
         plugin?.server_entry &&
         !report?.server_allowed.includes(pluginId) && (
@@ -193,15 +194,6 @@ export function RemotePluginAction({
             <UiText text="需要部署授权" />
           </p>
         )}
-      {!enabling &&
-        pending?.usage.map((item) => (
-          <p key={item.plugin_id}>
-            {t("已应用页面")} {item.applied_pages ?? 0} · {t("已发布内容")}{" "}
-            {item.published_contents ?? 0} · 定时内容{" "}
-            {item.scheduled_contents ?? 0} · 验证码引用{" "}
-            {item.captcha_references ?? 0} · 运行任务 {item.active_tasks ?? 0}
-          </p>
-        ))}
     </ConfirmDialog>
   );
 }

@@ -5,16 +5,15 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { useAdminRequest } from "@/core/admin/account-context";
 import { useT } from "@/core/i18n/provider";
 import {
-  queryExtensionUsage,
   readExtensions,
   saveBackendPlugin,
   saveNodePlugin,
   type ExtensionCatalog,
   type FrontendPluginInfo,
   type NodeExtensionInventory,
-  type PluginUsage,
 } from "@/core/contracts/settings";
 import {
+  disabledBackendFor,
   nodePluginApplication,
   type PluginWorkerProgress,
 } from "./node-management";
@@ -45,15 +44,39 @@ export type ChangeTarget = {
   node: NodeExtensionInventory;
   packages: FrontendPluginInfo[];
 };
-export type Activation = {
+type ScopeDependency = {
+  id: string;
+  title: string;
+  nodes?: string[];
+};
+
+type Activation = {
   baseUrl: string;
   title: string;
   enabled: boolean;
   target?: ChangeTarget;
   backendIds: string[];
-  usage: PluginUsage[];
   siteRevision: number;
+  dependency?: ScopeDependency;
 };
+
+function scopeDependency(
+  catalog: ExtensionCatalog | null,
+  { enabled, target, backendIds, title }: Activation,
+): ScopeDependency | undefined {
+  if (enabled && target)
+    return disabledBackendFor(
+      catalog,
+      target.packages.map((pkg) => pkg.id),
+    );
+  if (!enabled && !target && backendIds.length) {
+    const id = backendIds[0];
+    const nodes = catalog?.nodes
+      .filter((node) => node.policy?.enabled?.includes(id))
+      .map((node) => node.node_id);
+    if (nodes?.length) return { id, title, nodes };
+  }
+}
 
 async function waitForApplication(
   baseUrl: string,
@@ -118,16 +141,16 @@ export function usePluginChange(
   const { baseUrl, csrfToken } = useAdminRequest();
   const t = useT();
   const [activation, setActivation] = useState<Activation>();
-  const [preparing, setPreparing] = useState(false);
   const [applying, setApplying] = useState(false);
-  const [error, setError] = useState("");
   const operation = useRef<AbortController | null>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
   const pending = activation?.baseUrl === baseUrl ? activation : undefined;
-  const busy = preparing || applying;
+  // A read-only dependency notice must stay read-only if the catalog refreshes.
+  const dependency =
+    pending && (pending.dependency ?? scopeDependency(catalog, pending));
   useLayoutEffect(() => () => operation.current?.abort(), [baseUrl]);
 
-  async function prepare(
+  function prepare(
     title: string,
     enabled: boolean,
     target?: ChangeTarget,
@@ -138,7 +161,6 @@ export function usePluginChange(
       document.activeElement instanceof HTMLElement
         ? document.activeElement
         : null;
-    setError("");
     const next: Activation = {
       baseUrl,
       title,
@@ -146,44 +168,15 @@ export function usePluginChange(
       target,
       backendIds: backendId ? [backendId] : [],
       siteRevision: catalog.site_revision ?? 0,
-      usage: [],
     };
-    if (enabled) {
-      setActivation(next);
-      return;
-    }
-
-    const controller = new AbortController();
-    const { signal } = controller;
-    operation.current = controller;
-    setPreparing(true);
-    try {
-      const ids = [
-        ...new Set([
-          ...next.backendIds,
-          ...(target?.packages.map((p) => p.id) ?? []),
-        ]),
-      ];
-      const { data } = await queryExtensionUsage(
-        baseUrl,
-        { plugin_ids: ids },
-        csrfToken,
-        { signal },
-      );
-      if (!signal.aborted) setActivation({ ...next, usage: data.plugins });
-    } catch {
-      if (!signal.aborted) setError(t("无法读取插件使用情况，请稍后重试。"));
-    } finally {
-      operation.current = null;
-      setPreparing(false);
-    }
+    setActivation({ ...next, dependency: scopeDependency(catalog, next) });
   }
 
   function apply(
     onProgress: ReportProgress,
     onComplete: (result: ChangeResult) => void,
   ) {
-    if (!pending || operation.current || error) return false;
+    if (!pending || dependency || operation.current) return false;
     const controller = new AbortController();
     const { signal } = controller;
     operation.current = controller;
@@ -295,12 +288,11 @@ export function usePluginChange(
   }
   function clear() {
     setActivation(undefined);
-    setError("");
   }
   return {
     pending,
-    busy,
-    error,
+    dependency,
+    busy: applying,
     returnFocus,
     prepare,
     apply,

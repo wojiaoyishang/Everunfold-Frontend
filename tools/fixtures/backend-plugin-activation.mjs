@@ -9,11 +9,16 @@ export async function verifyBackendPluginActivation(browser, origin) {
     build: "b".repeat(64),
   };
   const companion = {
-    id: "test.receiver",
+    id: backend.id,
     title: "Cloud receiver",
     version: "1.0.0",
     build: "a".repeat(64),
     management: { companion: backend.id },
+  };
+  const independent = {
+    ...companion,
+    id: "test.helper",
+    title: "Cloud helper",
   };
   const nodeIds = ["web-remote", "web-main"];
   const sampledAt = "2026-12-02T00:00:00Z";
@@ -27,13 +32,18 @@ export async function verifyBackendPluginActivation(browser, origin) {
     heartbeat: 2,
   });
 
-  for (const width of [1280, 390]) {
+  for (const width of [1280, 390, 320]) {
     const page = await browser.newPage({
       viewport: { width, height: 800 },
       reducedMotion: "reduce",
     });
+    page.setDefaultTimeout(10_000);
     try {
       let enabled = false,
+        frontendEnabled = false,
+        frontendRevision = 1,
+        helperEnabled = false,
+        otherNodeDisabled = false,
         revision = 1,
         usageReads = 0,
         readyNodes = 1,
@@ -41,7 +51,18 @@ export async function verifyBackendPluginActivation(browser, origin) {
         telemetry = false;
       const reports = [];
       const writes = [];
+      const frontendWrites = [];
+      const frontendNode = nodeIds[0];
       const save = Promise.withResolvers();
+      const activePackages = (id) =>
+        id === frontendNode
+          ? [
+              ...(frontendEnabled ? [companion.id] : []),
+              ...(helperEnabled ? [independent.id] : []),
+            ]
+          : otherNodeDisabled
+            ? [independent.id]
+            : [];
       const catalog = () => ({
         backend_in_sync: true,
         backend_enabled: enabled ? [backend.id] : [],
@@ -49,19 +70,33 @@ export async function verifyBackendPluginActivation(browser, origin) {
         site_revision: revision,
         nodes: nodeIds.map((node_id) => ({
           node_id,
-          enabled: true,
+          enabled: node_id === frontendNode || !otherNodeDisabled,
           source_epoch: epoch,
-          revision: 1,
+          revision: node_id === frontendNode ? frontendRevision : 1,
           reported_at: null,
-          policy: { enabled: [], services: [] },
+          policy: {
+            enabled: activePackages(node_id),
+            services: [],
+          },
           inventory: {
             pages: { pages: [] },
-            plugins: [companion],
+            plugins: [companion, independent],
             management: {
               source_epoch: epoch,
               server_allowed: [],
               expected_workers: 5,
-              workers: [],
+              workers: [
+                {
+                  count: 5,
+                  revision: node_id === frontendNode ? frontendRevision : 1,
+                  enabled: activePackages(node_id),
+                  services: [],
+                  builds: {
+                    [companion.id]: companion.build,
+                    [independent.id]: independent.build,
+                  },
+                },
+              ],
             },
           },
         })),
@@ -99,22 +134,43 @@ export async function verifyBackendPluginActivation(browser, origin) {
           revision++;
           return reply(catalog());
         }
+        if (
+          path ===
+          `/v1/admin/frontend-nodes/${frontendNode}/plugins/${companion.id}`
+        ) {
+          const body = request.postDataJSON();
+          assert.equal(request.method(), "PATCH");
+          assert.deepEqual(body, {
+            source_epoch: epoch,
+            expected_revision: frontendRevision,
+            expected_build: companion.build,
+            enabled: false,
+          });
+          frontendWrites.push(body.enabled);
+          frontendEnabled = false;
+          frontendRevision++;
+          const updated = catalog().nodes.find(
+            (n) => n.node_id === frontendNode,
+          );
+          return reply({
+            node_id: frontendNode,
+            source_epoch: epoch,
+            revision: frontendRevision,
+            value: { plugins: updated.policy },
+            delivery: {
+              node_id: frontendNode,
+              enabled: true,
+              desired_revision: frontendRevision,
+              applied_revision: frontendRevision,
+              status: "applied",
+              applied_at: sampledAt,
+              error: null,
+            },
+          });
+        }
         if (path === "/v1/admin/extensions/usage") {
           usageReads++;
-          assert.deepEqual(request.postDataJSON(), {
-            plugin_ids: [backend.id],
-          });
-          return reply({
-            scanned_at: sampledAt,
-            plugins: [
-              {
-                plugin_id: backend.id,
-                title: backend.title,
-                registered: true,
-                published_contents: 3,
-              },
-            ],
-          });
+          return route.fulfill({ status: 503 });
         }
         reports.push(path);
         if (path === "/v1/admin/extensions/active-contributions")
@@ -177,31 +233,71 @@ export async function verifyBackendPluginActivation(browser, origin) {
           });
         throw Error("Unexpected backend activation request: " + path);
       });
+      if (width === 1280) await page.clock.install();
       await page.goto(origin);
-      const button = page.getByRole("button", {
+      const button = page.getByRole("switch", {
         name: "后端全站 · " + backend.title,
       });
       const scope = page.getByRole("button", {
         name: "启用范围 · " + companion.title,
       });
-      await button.waitFor();
-      const box = await button.boundingBox(),
-        menu = await scope.boundingBox();
-      assert.ok(
-        box &&
-          menu &&
-          box.x + box.width <= menu.x + 1 &&
-          Math.abs(box.y - menu.y) < 2,
-        "the backend toggle precedes the frontend scope button on the same line",
+      const noCounts =
+        /注册内容|已应用页面|已发布内容|定时内容|验证码引用|运行任务|工作进程|Worker/u;
+      await scope.waitFor();
+      assert.match(await scope.innerText(), /后端/u);
+      assert.match(await scope.innerText(), /0\s*\/\s*2/u);
+      assert.equal(await scope.locator("button, [role=switch]").count(), 0);
+      assert.equal(await scope.locator("[data-tone]").count(), 2);
+      assert.match(
+        await scope.getAttribute("aria-description"),
+        /后端未启用.*前端/u,
       );
-      assert.equal(await button.getAttribute("aria-pressed"), "false");
-      await scope.click();
-      assert.equal(
-        await page.getByRole("switch").count(),
-        2,
-        "only the two frontend nodes appear inside the scope panel",
-      );
-      await scope.click();
+      assert.doesNotMatch(await scope.innerText(), /后端已启用|后端未启用/u);
+      assert.equal(await button.count(), 0);
+      await scope.press("Enter");
+      assert.equal(await scope.getAttribute("aria-expanded"), "true");
+      await button.and(page.locator('[aria-checked="false"]')).waitFor();
+      assert.equal(await page.getByRole("switch").count(), 5);
+      for (const control of [
+        scope,
+        button,
+        page.getByRole("switch", {
+          name: companion.title + " · " + frontendNode,
+        }),
+      ]) {
+        const box = await control.boundingBox();
+        assert.ok(
+          box && box.x >= 0 && box.x + box.width <= width + 1,
+          `scope controls fit ${width}px`,
+        );
+      }
+      await scope.press("Space");
+      assert.equal(await button.count(), 0);
+      await scope.press("Enter");
+      const frontend = page.getByRole("switch", {
+        name: companion.title + " · " + frontendNode,
+      });
+      const helper = page.getByRole("switch", {
+        name: independent.title + " · " + frontendNode,
+      });
+      await helper.press("Enter");
+      const enableHelper = page.getByRole("alertdialog", {
+        name: "启用 " + independent.title,
+      });
+      await enableHelper
+        .getByRole("button", { name: "启用", exact: true })
+        .and(page.locator(":enabled"))
+        .waitFor();
+      await enableHelper.getByRole("button", { name: "取消" }).click();
+      await enableHelper.waitFor({ state: "hidden" });
+      await frontend.press("Enter");
+      const requiresBackend = page.getByRole("alertdialog");
+      await requiresBackend
+        .getByRole("button", { name: "查看后端", exact: true })
+        .press("Enter");
+      await requiresBackend.waitFor({ state: "hidden" });
+      await button.and(page.locator(":focus")).waitFor();
+      assert.deepEqual(writes, []);
       await button.press("Enter");
       const activation = page.getByRole("alertdialog", {
         name: "启用 " + backend.title,
@@ -212,10 +308,14 @@ export async function verifyBackendPluginActivation(browser, origin) {
       });
       await confirmEnable.and(page.locator(":enabled")).waitFor();
       assert.match(await activation.innerText(), /后端全站/);
-      assert.doesNotMatch(
-        await activation.innerText(),
-        /注册内容|已应用页面|已发布内容|验证码引用|工作进程|Worker/,
+      const dialogBox = await activation.boundingBox();
+      assert.ok(
+        dialogBox &&
+          dialogBox.x >= 0 &&
+          dialogBox.x + dialogBox.width <= width + 1,
+        `confirmation fits ${width}px`,
       );
+      assert.doesNotMatch(await activation.innerText(), noCounts);
       assert.equal(usageReads, 0);
       assert.deepEqual(writes, []);
       await page.keyboard.press("Escape");
@@ -235,7 +335,7 @@ export async function verifyBackendPluginActivation(browser, origin) {
         "the confirmation and pending save do not fetch runtime metrics",
       );
       save.resolve();
-      await button.and(page.locator('[aria-pressed="true"]:enabled')).waitFor();
+      await button.and(page.locator('[aria-checked="true"]:enabled')).waitFor();
       await toast.getByText("后端全站 设置已保存").waitFor();
       await toast.getByText(/等待插件加载.*1\/2 节点已应用/u).waitFor();
       readyNodes = 2;
@@ -246,25 +346,103 @@ export async function verifyBackendPluginActivation(browser, origin) {
         .waitFor();
       assert.equal(await page.locator("dialog[open]").count(), 0);
       assert.deepEqual(writes, [true]);
+      frontendEnabled = true;
+      helperEnabled = true;
+      otherNodeDisabled = true;
+      frontendRevision++;
+      await page.getByRole("button", { name: "刷新", exact: true }).click();
+      await frontend.and(page.locator('[aria-checked="true"]')).waitFor();
+      assert.match(await scope.innerText(), /1\s*\/\s*2/u);
+      const disabledDot = scope.locator(`[title^="${nodeIds[1]}"][data-tone]`);
+      assert.equal(await disabledDot.getAttribute("data-tone"), "muted");
+      assert.match(await disabledDot.getAttribute("title"), /节点已停用/u);
+      await button.press("Enter");
+      const blocked = page.getByRole("alertdialog", {
+        name: "暂时无法停用 " + backend.title,
+      });
+      const review = blocked.getByRole("button", { name: "查看前端节点" });
+      await review.waitFor();
+      assert.match(await blocked.innerText(), new RegExp(frontendNode));
+      assert.doesNotMatch(await blocked.innerText(), noCounts);
+      assert.deepEqual(writes, [true]);
+      assert.deepEqual(frontendWrites, []);
+      if (width === 1280) {
+        // Another administrator resolves the dependency while this read-only dialog is open.
+        frontendEnabled = false;
+        helperEnabled = false;
+        frontendRevision++;
+        const refreshed = page.waitForResponse("**/v1/admin/extensions");
+        await page.clock.fastForward(10_100);
+        await refreshed;
+        await page
+          .locator(
+            `[data-scope-node="${frontendNode}"][data-scope-plugin="${companion.id}"] [aria-checked="false"]`,
+          )
+          .waitFor();
+        assert.equal(
+          await blocked
+            .getByRole("button", { name: "停用", exact: true })
+            .count(),
+          0,
+        );
+      }
+      await review.press("Enter");
+      await blocked.waitFor({ state: "hidden" });
+      assert.equal(await scope.getAttribute("aria-expanded"), "true");
+      await frontend.and(page.locator(":focus")).waitFor();
+      assert.deepEqual(writes, [true]);
+      if (width === 1280) {
+        frontendEnabled = true;
+        helperEnabled = true;
+        frontendRevision++;
+        await page.getByRole("button", { name: "刷新", exact: true }).click();
+        await frontend.and(page.locator('[aria-checked="true"]')).waitFor();
+      }
+      await frontend.press("Enter");
+      const disableFrontend = page.getByRole("alertdialog", {
+        name: "停用 " + companion.title,
+      });
+      const disable = disableFrontend.getByRole("button", {
+        name: "停用",
+        exact: true,
+      });
+      await disable.and(page.locator(":enabled")).waitFor();
+      assert.doesNotMatch(await disableFrontend.innerText(), noCounts);
+      await disableFrontend.getByRole("button", { name: "取消" }).click();
+      await disableFrontend.waitFor({ state: "hidden" });
+      await frontend.and(page.locator(":focus")).waitFor();
+      assert.deepEqual(frontendWrites, []);
+      await frontend.press("Enter");
+      await disable.click();
+      await disableFrontend.waitFor({ state: "hidden" });
+      await frontend
+        .and(page.locator('[aria-checked="false"]:enabled'))
+        .waitFor();
+      assert.deepEqual(frontendWrites, [false]);
       await button.press("Enter");
       const confirmation = page.getByRole("alertdialog", {
         name: "停用 " + backend.title,
       });
-      await confirmation.getByText(/已发布内容 3/).waitFor();
-      assert.equal(usageReads, 1);
-      assert.deepEqual(writes, [true]);
+      const disableBackend = confirmation.getByRole("button", {
+        name: "停用",
+        exact: true,
+      });
+      await disableBackend.and(page.locator(":enabled")).waitFor();
+      assert.doesNotMatch(await confirmation.innerText(), noCounts);
       await confirmation.getByRole("button", { name: "取消" }).click();
       await confirmation.waitFor({ state: "hidden" });
-      assert.deepEqual(
-        writes,
-        [true],
-        "cancelling the impact confirmation preserves the active backend service",
-      );
-      await button.click();
-      await confirmation.getByRole("button", { name: "确认" }).click();
+      await button.and(page.locator(":focus")).waitFor();
+      assert.deepEqual(writes, [true]);
+      await button.press("Enter");
+      await disableBackend.click();
       await confirmation.waitFor({ state: "hidden" });
+      await button.and(page.locator('[aria-checked="false"]')).waitFor();
       assert.deepEqual(writes, [true, false]);
-      await button.and(page.locator('[aria-pressed="false"]')).waitFor();
+      assert.equal(
+        usageReads,
+        0,
+        "neither confirmation depends on content usage",
+      );
     } finally {
       await page.close();
     }

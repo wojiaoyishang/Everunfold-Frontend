@@ -5,6 +5,7 @@ import { useEffect, useRef, type CSSProperties } from "react";
 import type { NavigationFailure } from "@/core/navigation/document";
 import { NAVIGATION_FAILURE_HOLD_MS } from "@/core/navigation/transaction";
 import { useRouteState } from "./route-state";
+import { LoadingRing } from "./ui/loading-ring";
 import { ExtensionProgress } from "./extension-placeholder";
 
 const failureText: Record<NavigationFailure, string> = {
@@ -77,9 +78,13 @@ export function NavigationProgress() {
           </div>
         ) : (
           <div className="navigation-message-copy">
-            <span className="navigation-face" aria-hidden="true">
-              {failed ? "(╥﹏╥)" : "(ง •̀_•́)ง"}
-            </span>
+            {failed ? (
+              <span className="navigation-face" aria-hidden="true">
+                (╥﹏╥)
+              </span>
+            ) : (
+              <LoadingRing size={18} />
+            )}
             <span>
               {failed ? (
                 failureText[feedback.failure ?? "network"]

@@ -29,7 +29,13 @@
   z-index: 1;
   background: linear-gradient(180deg, rgb(9 7 30 / 3%), rgb(9 7 30 / 8%));
 }
+html:has(.blog-shell) {
+  scroll-padding-top: calc(
+    var(--header-block-size, var(--header-height)) + 24px
+  );
+}
 .blog-shell {
+  --header-height: var(--desktop-header-height, 71px);
   min-height: 100vh;
   position: relative;
   isolation: isolate;
@@ -69,7 +75,7 @@
   position: relative;
   z-index: 1;
   max-width: 1200px;
-  padding: 15px 18px;
+  padding-inline: 18px;
   margin: auto;
   min-height: var(--header-height);
   display: flex;
@@ -87,6 +93,7 @@
 }
 .header-navigation {
   display: flex;
+  align-self: stretch;
   gap: 30px;
   align-items: center;
   font-size: calc(14px * var(--public-font-scale, 1));
@@ -197,7 +204,7 @@ html[data-theme="dark"] .theme-moon {
 }
 .hero-copy {
   position: absolute;
-  top: 25%;
+  top: max(25%, var(--header-block-size, var(--header-height)));
   left: 25px;
   right: 25px;
   padding-top: 10px;

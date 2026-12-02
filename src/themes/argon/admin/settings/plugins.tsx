@@ -30,7 +30,7 @@ import { AdminPageHeading } from "../components/page-heading";
 import { AdminLoadingState } from "../components/loading-state";
 import { SettingsLayout } from "./section-navigation";
 import { SettingsSection } from "./shared";
-import { PluginNodeCard, kinds } from "./plugin-node-card";
+import { focusPluginScope, PluginNodeCard, kinds } from "./plugin-node-card";
 import { PluginConfiguration } from "./plugin-configuration";
 import { NodePluginSettings, type PluginDraft } from "./node-plugin-settings";
 import { usePluginChangeToast } from "./use-plugin-change-toast";
@@ -64,6 +64,12 @@ export function PluginsSettingsPage() {
   useEditorNavigation(false, busy);
   const [notice, setNotice] = useState("");
   const restoreAfterChange = useRef(false);
+  const [expanded, setExpanded] = useState<string>();
+  const [remoteBlock, setRemoteBlock] = useState<{
+    id: string;
+    nodeId: string;
+  }>();
+  const remoteTrigger = useRef<HTMLElement | null>(null);
   const groups = catalog ? pluginGroups(catalog) : [];
   const nodes = catalog?.nodes ?? [];
   const node = nodes.find((n) => n.node_id === management?.selected);
@@ -98,15 +104,46 @@ export function PluginsSettingsPage() {
         .getElementById("plugins-installed")
         ?.focus({ preventScroll: true });
   }, [pending]);
-  const target = pending?.target?.node.node_id ?? t("后端全站");
-  const consumers =
-    pending && !pending.enabled && !pending.target
-      ? nodes
-          .filter((n) =>
-            pending.backendIds.some((id) => n.policy?.enabled?.includes(id)),
-          )
-          .map((n) => n.node_id)
-      : [];
+  const target =
+    remoteBlock?.nodeId ?? pending?.target?.node.node_id ?? t("后端全站");
+  const dependency = remoteBlock
+    ? {
+        id: remoteBlock.id,
+        title:
+          catalog?.backend_plugins?.find((p) => p.id === remoteBlock.id)
+            ?.title ?? remoteBlock.id,
+        nodes: undefined,
+      }
+    : change.dependency;
+  const consumers = dependency?.nodes;
+  function dismiss() {
+    setRemoteBlock(undefined);
+    change.clear();
+  }
+  function finishConfirmation() {
+    if (!dependency) {
+      restoreAfterChange.current = true;
+      dismiss();
+      return;
+    }
+    const backendId = dependency.id;
+    const nodeId = consumers?.[0];
+    // A recommendation can originate outside the current search or type filter.
+    const group = nodeId
+      ? groups.find((entry) => entry.frontend.has(backendId))
+      : groups.find((entry) => entry.backend?.id === backendId);
+    if (group) {
+      if (!visible.includes(group)) {
+        setFilter("all");
+        setSearch("");
+      }
+      setExpanded(group.id);
+      requestAnimationFrame(() =>
+        focusPluginScope(group.id, nodeId, backendId),
+      );
+    }
+    dismiss();
+  }
   const latestNode = settings
     ? nodes.find((n) => n.node_id === settings.node.node_id)
     : undefined;
@@ -191,9 +228,7 @@ export function PluginsSettingsPage() {
           </div>
         </div>
         {loading && <AdminLoadingState label="正在读取插件清单…" />}
-        {(error || (change.error && !pending)) && (
-          <p role="alert">{error || change.error}</p>
-        )}
+        {error && <p role="alert">{error}</p>}
         {notice && <p role="status">{notice}</p>}
         {catalog && !catalog.backend_in_sync && (
           <p role="status">
@@ -240,6 +275,17 @@ export function PluginsSettingsPage() {
               <PluginNodeCard
                 key={group.id}
                 group={group}
+                expanded={expanded === group.id}
+                onToggle={() =>
+                  setExpanded(expanded === group.id ? undefined : group.id)
+                }
+                onMissingBackend={(id, nodeId) => {
+                  remoteTrigger.current =
+                    document.activeElement instanceof HTMLElement
+                      ? document.activeElement
+                      : null;
+                  setRemoteBlock({ id, nodeId });
+                }}
                 catalog={catalog}
                 change={change}
                 busy={busy}
@@ -320,42 +366,44 @@ export function PluginsSettingsPage() {
         />
       )}
       <ConfirmDialog
-        open={!!pending}
-        title={t(pending?.enabled ? "启用 {name}" : "停用 {name}", {
-          name: pending?.title ?? "",
-        })}
-        confirmLabel={pending?.enabled ? "启用" : "确认"}
+        open={!!pending || !!remoteBlock}
+        title={
+          consumers
+            ? t("暂时无法停用 {name}", { name: pending?.title ?? "" })
+            : dependency
+              ? t("先启用后端服务")
+              : t(pending?.enabled ? "启用 {name}" : "停用 {name}", {
+                  name: pending?.title ?? "",
+                })
+        }
+        confirmLabel={
+          consumers
+            ? "查看前端节点"
+            : dependency
+              ? "查看后端"
+              : pending?.enabled
+                ? "启用"
+                : "停用"
+        }
         description={t("作用范围") + " · " + target}
         busy={change.busy}
-        error={change.error}
-        confirmDisabled={entryBusy || !!consumers.length || !!change.error}
-        returnFocus={returnFocus}
-        onCancel={change.clear}
-        onConfirm={applyChange}
-        onConfirmed={() => {
-          restoreAfterChange.current = true;
-          change.clear();
-        }}
+        confirmDisabled={entryBusy}
+        returnFocus={remoteBlock ? remoteTrigger : returnFocus}
+        onCancel={dismiss}
+        onConfirm={() => !!dependency || applyChange()}
+        onConfirmed={finishConfirmation}
       >
-        {!!consumers.length && (
+        {dependency && (
           <p>
-            <UiText text="请先停用这些前端上的插件。" />
-            {consumers.join("、")}
+            {consumers
+              ? t("请先停用 {nodes} 上的前端插件。", {
+                  nodes: consumers.join("、"),
+                })
+              : t("此节点需要「{name}」的后端服务。", {
+                  name: dependency.title,
+                })}
           </p>
         )}
-        {pending &&
-          !pending.enabled &&
-          pending.usage.map((p) => (
-            <div key={p.plugin_id}>
-              <strong>{p.title}</strong>
-              <p>
-                已应用页面 {p.applied_pages ?? 0} · 已发布内容{" "}
-                {p.published_contents ?? 0} · 定时内容{" "}
-                {p.scheduled_contents ?? 0} · 验证码引用{" "}
-                {p.captcha_references ?? 0} · 运行任务 {p.active_tasks ?? 0}
-              </p>
-            </div>
-          ))}
       </ConfirmDialog>
     </SettingsLayout>
   );

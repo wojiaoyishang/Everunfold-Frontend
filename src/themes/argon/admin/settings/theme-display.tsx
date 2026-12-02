@@ -9,10 +9,16 @@ import {
 } from "@/core/settings/reading-typography";
 import type { RuntimeThemePreferences } from "@/core/settings/theme-options";
 import { Button, TextField } from "../../components/ui/primitives";
+import { RangeField } from "../../components/ui/range-field";
 import { Icon } from "../../components/icon";
 import { defaultFooterHtml } from "../../footer-credits";
 import AdminSourceEditor from "../components/source-editor";
 import { SettingsSection, SettingsText } from "./shared";
+
+const headerHeightFields = [
+  ["header_height_mobile", "移动端导航栏高度"],
+  ["header_height_desktop", "桌面端导航栏高度"],
+] as const;
 
 const typographyFields = [
   ["desktop_font_size", "桌面正文字号（px）", readingFontSize],
@@ -35,6 +41,31 @@ export function ThemeDisplaySettings({
   const { typography } = theme;
   return (
     <>
+      <SettingsSection id="settings-theme-header-height" title="顶部导航栏">
+        <div className="admin-settings-two-col">
+          {headerHeightFields.map(([key, label]) => (
+            <div key={key} className="admin-settings-field">
+              <label htmlFor={key}>
+                <UiText text={label} /> ·{" "}
+                <output htmlFor={key}>{theme[key]} px</output>
+              </label>
+              <RangeField
+                id={key}
+                aria-label={t(label)}
+                aria-valuetext={theme[key] + " px"}
+                min={48}
+                max={120}
+                step={1}
+                value={theme[key]}
+                disabled={!writable}
+                onChange={(event) =>
+                  update({ [key]: event.currentTarget.valueAsNumber })
+                }
+              />
+            </div>
+          ))}
+        </div>
+      </SettingsSection>
       <SettingsSection id="settings-theme-typography" title="正文排版">
         <div className="admin-settings-two-col">
           {typographyFields.map(([key, label, limits]) => (

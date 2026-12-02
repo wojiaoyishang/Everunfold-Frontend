@@ -7,6 +7,7 @@ import type {
   NodeExtensionInventory,
 } from "@/core/contracts/settings";
 import {
+  disabledBackendFor,
   hasDeliverySettings,
   nodePluginFields,
   nodePluginState,
@@ -23,7 +24,7 @@ import { Icon } from "../../components/icon";
 import { MediaPreview } from "../media/media-preview";
 import styles from "./plugins.module.css";
 import { PluginDetails } from "./plugin-details";
-import { NodeStatusDots, type StatusDot } from "./node-status-dots";
+import { presenceLabels } from "./node-status-dots";
 
 export const kinds = {
   frontend: "前端插件",
@@ -35,6 +36,9 @@ type Props = {
   catalog: ExtensionCatalog;
   change: ReturnType<typeof usePluginChange>;
   busy: boolean;
+  expanded: boolean;
+  onToggle: () => void;
+  onMissingBackend: (id: string, nodeId: string) => void;
   requestRemoteAction?: (request: WorkspacePluginAction) => void;
   preview: string | null;
   plugin: InstalledPlugin;
@@ -44,11 +48,33 @@ type Props = {
   recommended: boolean;
   siteSettings: React.ReactNode;
 };
+export function focusPluginScope(
+  groupId: string,
+  nodeId?: string,
+  pluginId?: string,
+) {
+  const group = document.querySelector(
+    `[data-plugin-scope-group="${CSS.escape(groupId)}"]`,
+  );
+  const selector = nodeId
+    ? `[data-scope-node="${CSS.escape(nodeId)}"]` +
+      (pluginId ? `[data-scope-plugin="${CSS.escape(pluginId)}"]` : "")
+    : "[data-scope-backend]";
+  const row = group?.querySelector<HTMLElement>(selector);
+  const target =
+    row?.querySelector<HTMLButtonElement>('[role="switch"]:enabled') ?? row;
+  target?.focus();
+  return !!target;
+}
+
 export function PluginNodeCard({
   group,
   catalog,
   change,
   busy,
+  expanded,
+  onToggle,
+  onMissingBackend,
   requestRemoteAction,
   preview,
   plugin,
@@ -61,51 +87,64 @@ export function PluginNodeCard({
   const t = useT();
   const management = useManagedNode(),
     user = useAdminAccount();
-  const [expanded, setExpanded] = useState(false),
-    [details, setDetails] = useState(false),
+  const [details, setDetails] = useState(false),
     panel = useId();
-  const nodes = [...catalog.nodes].sort(
-    (a, b) =>
-      Number(b.node_id === management?.selected) -
-        Number(a.node_id === management?.selected) ||
-      a.node_id.localeCompare(b.node_id),
-  );
   const front = [...group.frontend.values()];
+  const nodes = front.length
+    ? [...catalog.nodes].sort(
+        (a, b) =>
+          Number(b.node_id === management?.selected) -
+            Number(a.node_id === management?.selected) ||
+          a.node_id.localeCompare(b.node_id),
+      )
+    : [];
   const backend = group.backend,
     global = !!backend && !!catalog.backend_enabled?.includes(backend.id);
   const mutable = user.role === "admin" && !busy;
-  const summary = front.length
-    ? nodes.map((n) => {
-        const states = front.map((p) => nodePluginState(n, p.id));
-        return {
-          node: n.node_id,
-          text: [...new Set(states.map((s) => t(s.status)))].join(" / "),
-          detail: states
-            .map((state, index) =>
-              [
-                state.pkg?.title ?? front[index].title,
-                t(state.status),
-                state.pkg && state.total
-                  ? state.done + "/" + state.total + " worker"
-                  : "",
-              ]
-                .filter(Boolean)
-                .join(" · "),
-            )
-            .join("\n"),
-          active: states.some((s) => s.confirmed),
-          tone: (states.some((s) => s.status === "已启用")
-            ? "good"
-            : states.some((s) => /失败|不可用/.test(s.status))
-              ? "failed"
-              : states.some((s) => /等待|加载中|部分/.test(s.status))
-                ? "waiting"
-                : "muted") as StatusDot["tone"],
-        };
-      })
-    : [];
+  const nodeScopes = nodes.map((node) => {
+    const packages = front.map((pkg) => ({
+      pkg,
+      state: nodePluginState(node, pkg.id),
+    }));
+    const presence = management?.nodes.find((v) => v.node_id === node.node_id);
+    const online = presence?.state === "online" && !management?.error;
+    const presenceLabel = management?.error
+      ? "状态未更新"
+      : presence
+        ? presenceLabels[presence.state]
+        : "尚未确认";
+    const statuses = packages.map(({ state }) => state.status);
+    const enabled = packages.some(({ state }) => state.confirmed);
+    let tone = "muted";
+    if (node.enabled) {
+      if (statuses.some((status) => /失败|不可用|需要部署授权/.test(status)))
+        tone = "failed";
+      else if (statuses.some((status) => /等待|加载中|部分/.test(status)))
+        tone = "waiting";
+      else if (enabled) tone = "good";
+    }
+    const statusLabels = node.enabled
+      ? [presenceLabel, ...new Set(statuses)]
+      : ["节点已停用"];
+    const label = [
+      node.node_id,
+      ...statusLabels.map((status) => t(status)),
+    ].join(" · ");
+    return { node, packages, online, presenceLabel, tone, enabled, label };
+  });
+  const enabledCount = nodeScopes.filter((scope) => scope.enabled).length;
+  const scopeDescription = [
+    backend && t(global ? "后端已启用" : "后端未启用"),
+    front.length > 0 &&
+      t("{enabled} 个已启用 / {total} 个前端", {
+        enabled: enabledCount,
+        total: nodeScopes.length,
+      }),
+  ]
+    .filter(Boolean)
+    .join(" · ");
   return (
-    <section className={styles.row}>
+    <section className={styles.row} data-plugin-scope-group={group.id}>
       <div className={styles.cardHeader}>
         <div className={styles.summary}>
           <div className={styles.preview}>
@@ -147,64 +186,88 @@ export function PluginNodeCard({
           >
             <UiText text="详情" />
           </Button>
-          {backend && (
-            <Button
-              className={styles.backendButton}
-              aria-label={t("后端全站") + " · " + backend.title}
-              aria-pressed={global}
-              disabled={!mutable || !catalog.backend_in_sync}
-              onClick={() =>
-                void change.prepare(
-                  backend.title,
-                  !global,
-                  undefined,
-                  backend.id,
-                )
-              }
-            >
-              <Icon name="server" />
-              <UiText text={global ? "后端已启用" : "后端未启用"} />
-            </Button>
-          )}
-          {front.length > 0 && (
-            <Button
-              className={styles.scopeButton}
-              aria-expanded={expanded}
-              aria-controls={expanded ? panel : undefined}
-              aria-label={t("启用范围") + " · " + plugin.title}
-              onClick={() => setExpanded((value) => !value)}
-            >
-              <UiText text="启用范围" />
-              <Icon name="chevron" />
-            </Button>
-          )}
+          <Button
+            className={styles.scopeButton}
+            aria-expanded={expanded}
+            aria-controls={expanded ? panel : undefined}
+            aria-label={t("启用范围") + " · " + plugin.title}
+            aria-description={scopeDescription}
+            onClick={onToggle}
+          >
+            {backend && (
+              <span className={styles.scopeChunk}>
+                <Icon name="server" />
+                <UiText text="后端" />
+                <span className={global ? styles.enabled : styles.disabled}>
+                  <UiText text={global ? "开" : "关"} />
+                </span>
+              </span>
+            )}
+            {front.length > 0 && (
+              <span className={styles.scopeChunk}>
+                <UiText text="前端" />
+                <span className={styles.scopeDots} aria-hidden="true">
+                  {nodeScopes
+                    .slice(0, 4)
+                    .map(({ node, tone, online, label }) => (
+                      <span
+                        key={node.node_id}
+                        className={styles.dot}
+                        data-tone={tone}
+                        data-stale={(node.enabled && !online) || undefined}
+                        title={label}
+                      />
+                    ))}
+                </span>
+                <span className={styles.ratio}>
+                  {enabledCount}/{nodeScopes.length}
+                </span>
+              </span>
+            )}
+            <Icon name="chevron" className={styles.chevron} />
+          </Button>
         </div>
       </div>
-      {front.length > 0 && (
-        <div className={styles.scopeSummary}>
-          <NodeStatusDots
-            summary={t("{enabled} 个已启用 / {total} 个前端", {
-              enabled: summary.filter((s) => s.active).length,
-              total: summary.length,
-            })}
-            items={summary.map((s) => ({
-              id: s.node,
-              label: s.text,
-              detail: s.detail,
-              tone: s.tone,
-            }))}
-          />
-        </div>
-      )}
       {expanded && (
-        <div className={styles.nodes} id={panel}>
-          {nodes.flatMap((n) =>
-            front.map((p) => {
-              const s = nodePluginState(n, p.id),
-                presence = management?.nodes.find(
-                  (v) => v.node_id === n.node_id,
-                );
-              const online = presence?.state === "online" && !management?.error;
+        <div
+          className={`admin-density-controls ${styles.nodes}`}
+          id={panel}
+          role="group"
+          aria-label={t("启用范围") + " · " + plugin.title}
+        >
+          <div className={styles.panelHeading}>
+            <UiText text="启用范围" />
+          </div>
+          {backend && (
+            <div className={styles.nodeRow} data-scope-backend tabIndex={-1}>
+              <div className={styles.nodeIdentity}>
+                <Icon name="server" />
+                <strong>
+                  <UiText text="后端全站" />
+                </strong>
+              </div>
+              <div className={styles.rowActions}>
+                <span className={styles.nodeStatus}>
+                  <UiText text={global ? "已启用" : "未启用"} />
+                </span>
+                <Switch
+                  aria-label={t("后端全站") + " · " + backend.title}
+                  checked={global}
+                  disabled={!mutable || !catalog.backend_in_sync}
+                  onCheckedChange={(enabled) =>
+                    void change.prepare(
+                      backend.title,
+                      enabled,
+                      undefined,
+                      backend.id,
+                    )
+                  }
+                />
+              </div>
+            </div>
+          )}
+          {nodeScopes.flatMap(({ node: n, packages, online, presenceLabel }) =>
+            packages.map(({ pkg: p, state: s }) => {
               const upgrade = !!n.policy && !!n.inventory?.management;
               const allowed =
                 !s.pkg?.server_entry ||
@@ -213,7 +276,13 @@ export function PluginNodeCard({
                 management?.pinned && management.selected !== n.node_id;
               const request = (action: WorkspacePluginAction["action"]) => {
                 if (!s.pkg) return;
-                if (remote) {
+                if (
+                  remote &&
+                  action === "enable" &&
+                  disabledBackendFor(catalog, [s.pkg.id])
+                ) {
+                  onMissingBackend(s.pkg.id, n.node_id);
+                } else if (remote) {
                   requestRemoteAction?.({
                     action,
                     targetNode: n.node_id,
@@ -229,35 +298,49 @@ export function PluginNodeCard({
                 }
               };
               return (
-                <div className={styles.nodeRow} key={n.node_id + p.id}>
-                  <div>
-                    <strong>
-                      {n.node_id}
-                      {front.length > 1 ? " · " + p.title : ""}
-                    </strong>
-                    <small>
-                      {t(s.status)}
-                      {s.pkg && s.total
-                        ? " · " + s.done + "/" + s.total + " worker"
-                        : ""}
-                      {s.pkg ? " · v" + s.pkg.version : ""}
-                      {s.status === "部分启用"
-                        ? s.service
-                          ? " · " + t("接收服务运行中")
-                          : " · " + t("界面运行中")
-                        : ""}
-                      {s.pkg && !allowed && s.status !== "需要部署授权"
-                        ? " · " + t("需要部署授权")
-                        : ""}
-                      {!online && n.reported_at
-                        ? " · " +
-                          t("最近上报") +
-                          " " +
-                          new Date(n.reported_at).toLocaleString()
-                        : ""}
-                    </small>
+                <div
+                  className={styles.nodeRow}
+                  key={n.node_id + "/" + p.id}
+                  data-scope-node={n.node_id}
+                  data-scope-plugin={p.id}
+                  tabIndex={-1}
+                >
+                  <div className={styles.nodeIdentity}>
+                    <Icon name="desktop" />
+                    <div>
+                      <strong>
+                        <bdi>{n.node_id}</bdi>
+                        {front.length > 1 ? " · " + p.title : ""}
+                      </strong>
+                      <small>
+                        {[
+                          n.node_id === management?.selected && t("当前节点"),
+                          t(presenceLabel),
+                          s.pkg &&
+                            s.total > 0 &&
+                            s.done + "/" + s.total + " worker",
+                          s.pkg && "v" + s.pkg.version,
+                          s.status === "部分启用" &&
+                            t(s.service ? "接收服务运行中" : "界面运行中"),
+                          s.pkg &&
+                            !allowed &&
+                            s.status !== "需要部署授权" &&
+                            t("需要部署授权"),
+                          !online &&
+                            n.reported_at &&
+                            t("最近上报") +
+                              " " +
+                              new Date(n.reported_at).toLocaleString(),
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </small>
+                    </div>
                   </div>
                   <div className={styles.rowActions}>
+                    <span className={styles.nodeStatus}>
+                      {t(n.enabled ? s.status : "节点已停用")}
+                    </span>
                     {remote && !requestRemoteAction ? (
                       <Button
                         className="admin-button"

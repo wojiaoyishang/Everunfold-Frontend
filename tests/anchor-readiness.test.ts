@@ -60,6 +60,10 @@ function environment(t: TestContext) {
   const globals: Record<string, unknown> = {
     window: view,
     document: doc,
+    getComputedStyle: () => ({
+      scrollPaddingTop: "80px",
+      scrollMarginTop: "20px",
+    }),
     localStorage: { getItem: () => "reduced" },
     matchMedia: () => ({ matches: true }),
     setTimeout(run: () => void, delay: number) {

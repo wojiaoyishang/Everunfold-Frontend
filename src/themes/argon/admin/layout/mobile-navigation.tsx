@@ -34,6 +34,7 @@ export function AdminMobileNavigation({
         className="admin-icon-button"
         aria-label="打开后台导航"
         aria-controls={id}
+        aria-haspopup="dialog"
         aria-expanded={expanded}
         onClick={() => {
           open();

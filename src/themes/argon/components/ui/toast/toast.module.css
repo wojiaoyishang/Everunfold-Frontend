@@ -78,14 +78,6 @@
   width: 17px;
   height: 17px;
 }
-.spinner {
-  width: 14px;
-  height: 14px;
-  border: 1.7px solid color-mix(in srgb, var(--toast-tint) 20%, transparent);
-  border-top-color: var(--toast-tint);
-  border-radius: 50%;
-  animation: toast-spin 900ms linear infinite;
-}
 .content {
   flex: 1;
   min-width: 0;
@@ -194,11 +186,6 @@
     transform: translateX(16px);
   }
 }
-@keyframes toast-spin {
-  to {
-    rotate: 360deg;
-  }
-}
 @keyframes toast-progress {
   from {
     transform: translateX(-100%);
@@ -217,8 +204,6 @@
 :global([data-admin-motion="reduced"]) .countdown > span {
   animation-timing-function: steps(5, end);
 }
-:global(html[data-motion="reduced"]:not(:has([data-surface="admin"]))) .spinner,
-:global([data-admin-motion="reduced"]) .spinner,
 :global(html[data-motion="reduced"]:not(:has([data-surface="admin"])))
   .progress
   > span,
@@ -231,7 +216,6 @@
   :global([data-admin-motion="system"])
     .viewport[data-placement="top-center"]
     .toast[data-state="closing"],
-  :global([data-admin-motion="system"]) .spinner,
   :global([data-admin-motion="system"]) .progress > span {
     animation: none;
     transition: none;

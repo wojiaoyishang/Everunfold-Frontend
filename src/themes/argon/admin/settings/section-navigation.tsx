@@ -3,12 +3,15 @@ import { UiText, useT } from "@/core/i18n/provider";
 
 import {
   useEffect,
+  useId,
   useRef,
   useState,
   type ComponentProps,
   type ReactNode,
 } from "react";
-import { TextLink } from "../../components/ui/primitives";
+import { flushSync } from "react-dom";
+import { Icon } from "../../components/icon";
+import { Button, TextLink } from "../../components/ui/primitives";
 import styles from "./section-navigation.module.css";
 import { adminScrollBehavior } from "@/core/admin/scroll";
 
@@ -29,9 +32,11 @@ function groupSections(sections: SectionLink[]): SectionGroup[] {
 
 export function SettingsSectionLink({
   href,
+  onNavigate,
   ...props
 }: Omit<ComponentProps<typeof TextLink>, "href" | "onClick"> & {
   href: string;
+  onNavigate?: () => void;
 }) {
   return (
     <TextLink
@@ -50,6 +55,7 @@ export function SettingsSectionLink({
         if (!target) return;
         event.preventDefault();
         history.replaceState(history.state, "", href);
+        onNavigate?.();
         target.focus({ preventScroll: true });
         target.scrollIntoView({
           block: "start",
@@ -72,6 +78,9 @@ export function SettingsLayout({
   const root = useRef<HTMLDivElement>(null);
   const [sections, setSections] = useState<SectionLink[]>([]);
   const [active, setActive] = useState("");
+  const [expanded, setExpanded] = useState(false);
+  const listId = useId();
+  const toggle = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const page = root.current;
     if (!page) return;
@@ -180,45 +189,75 @@ export function SettingsLayout({
       className={`admin-settings-page admin-density-controls ${styles.layout}`}
       data-full-width={fullWidth}
     >
-      <div className={styles.main}>{children}</div>
       {!fullWidth && sections.length > 1 && (
-        <nav className={styles.navigation} aria-label={t("设置分区导航")}>
+        <nav
+          className={styles.navigation}
+          aria-label={t("设置分区导航")}
+          data-expanded={expanded}
+          onKeyDown={(event) => {
+            if (
+              event.key === "Escape" &&
+              expanded &&
+              toggle.current?.getClientRects().length
+            ) {
+              setExpanded(false);
+              toggle.current.focus();
+            }
+          }}
+        >
+          <Button
+            ref={toggle}
+            className={styles.toggle}
+            aria-expanded={expanded}
+            aria-controls={listId}
+            onClick={() => setExpanded(!expanded)}
+          >
+            <UiText text="快速导航" />
+            <Icon name="chevron" />
+          </Button>
           <strong>
             <UiText text="快速导航" />
           </strong>
-          {groups.map((group) => (
-            <div
-              className={styles.group}
-              data-labelled={Boolean(group.title)}
-              data-active={
-                group.items.some((section) => section.id === active)
-                  ? "true"
-                  : undefined
-              }
-              key={`${group.title ?? ""}:${group.items[0].id}`}
-            >
-              {group.title && (
-                <span className={styles.groupTitle}>
-                  <UiText text={group.title} />
-                </span>
-              )}
-              <div className={styles.links}>
-                {group.items.map((section) => (
-                  <SettingsSectionLink
-                    key={section.id}
-                    href={`#${section.id}`}
-                    aria-current={
-                      active === section.id ? "location" : undefined
-                    }
-                  >
-                    <UiText text={section.title} />
-                  </SettingsSectionLink>
-                ))}
+          <div id={listId} className={styles.directory}>
+            {groups.map((group) => (
+              <div
+                className={styles.group}
+                data-labelled={Boolean(group.title)}
+                data-active={
+                  group.items.some((section) => section.id === active)
+                    ? "true"
+                    : undefined
+                }
+                key={`${group.title ?? ""}:${group.items[0].id}`}
+              >
+                {group.title && (
+                  <span className={styles.groupTitle}>
+                    <UiText text={group.title} />
+                  </span>
+                )}
+                <div className={styles.links}>
+                  {group.items.map((section) => (
+                    <SettingsSectionLink
+                      key={section.id}
+                      href={`#${section.id}`}
+                      onNavigate={() => {
+                        // Measure the section after the in-flow mobile directory has folded.
+                        if (expanded) flushSync(() => setExpanded(false));
+                      }}
+                      aria-current={
+                        active === section.id ? "location" : undefined
+                      }
+                    >
+                      <UiText text={section.title} />
+                    </SettingsSectionLink>
+                  ))}
+                </div>
               </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </nav>
       )}
+      <div className={styles.main}>{children}</div>
     </div>
   );
 }

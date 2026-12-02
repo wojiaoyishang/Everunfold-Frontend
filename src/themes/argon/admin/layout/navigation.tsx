@@ -152,7 +152,7 @@ export function AdminNavigation({
                     title={t(branch.label)}
                     data-current={items.some((item) => item.id === current?.id)}
                     onPointerEnter={(event) => {
-                      if (event.pointerType === "mouse" && !open)
+                      if (flyouts && event.pointerType === "mouse" && !open)
                         setExpansion({ pathname, branch: branch.id });
                     }}
                     onClick={() => {

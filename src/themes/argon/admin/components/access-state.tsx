@@ -1,4 +1,5 @@
 import { UiText } from "@/core/i18n/provider";
+import { LoadingRing } from "../../components/ui/loading-ring";
 import { Icon } from "../../components/icon";
 import { Button, TextLink } from "../../components/ui/primitives";
 import { AdminStatusBrand } from "./status-brand";
@@ -23,10 +24,7 @@ export function AdminAccessState({
           <UiText text="工作空间" />
         </h1>
         <div className="admin-access-status" role={error ? "alert" : "status"}>
-          <Icon
-            name={error ? "cloud-off" : "refresh"}
-            className={error ? "" : "admin-spinning"}
-          />
+          {error ? <Icon name="cloud-off" /> : <LoadingRing size={18} />}
           <p>{error || <UiText text={status} />}</p>
         </div>
         <div className="admin-access-actions">

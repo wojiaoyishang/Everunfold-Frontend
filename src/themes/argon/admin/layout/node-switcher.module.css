@@ -1,4 +1,4 @@
-.switcher {
+.switcher:global(.ui-select) {
   min-width: 0;
   max-width: 15rem;
 }
@@ -62,10 +62,11 @@
   .item .compact {
     display: none;
   }
-  .switcher {
+  .switcher:global(.ui-select) {
     max-width: 8rem;
   }
   .switcher :global(.ui-select-trigger) {
     padding-inline: 6px;
+    gap: 4px;
   }
 }

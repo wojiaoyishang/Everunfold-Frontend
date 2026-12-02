@@ -88,6 +88,8 @@ const defaults: RuntimeThemePreferences = {
   typography: readingTypography(),
   author_avatar_media_id: "",
   author_avatar_url: null,
+  header_height_desktop: 71,
+  header_height_mobile: 56,
   header_brand_mode: "both",
   header_brand_text: "",
   header_logo_media_id: "",

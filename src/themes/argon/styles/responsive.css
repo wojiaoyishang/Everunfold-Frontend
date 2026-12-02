@@ -26,7 +26,10 @@
 }
 @media (max-width: 900px) {
   html:not(:has([data-surface="admin"])) {
-    --header-height: 80px;
+    --header-height: 56px;
+  }
+  .blog-shell {
+    --header-height: var(--mobile-header-height, 56px);
   }
   html:has(.site-sidebar.is-open),
   body:has(.site-sidebar.is-open) {
@@ -40,7 +43,7 @@
     display: none;
   }
   .header-inner {
-    padding: 20px 16px 20px 64px;
+    padding-inline: 64px 16px;
     gap: 8px;
   }
   .header-navigation {
@@ -54,7 +57,7 @@
     min-height: 0;
   }
   .hero-copy {
-    top: 28%;
+    top: max(28%, var(--header-block-size, var(--header-height)));
     padding-top: 35px;
   }
   .hero-title {
@@ -133,12 +136,13 @@
     display: grid;
     place-items: center;
     position: absolute;
-    left: 15px;
-    top: 22px;
+    left: 11px;
+    inset-block: 0;
+    margin-block: auto;
     z-index: 40;
     color: #fff;
-    width: 36px;
-    height: 36px;
+    width: 44px;
+    height: 44px;
     background: transparent;
     border-radius: 50%;
   }
@@ -193,7 +197,7 @@
   .hero-copy {
     left: 18px;
     right: 18px;
-    top: 30%;
+    top: max(30%, var(--header-block-size, var(--header-height)));
     padding-top: 20px;
   }
   .hero-title {

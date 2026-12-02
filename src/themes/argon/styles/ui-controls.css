@@ -275,44 +275,80 @@
 .ui-select-trigger[aria-expanded="true"] > .icon {
   transform: rotate(-90deg);
 }
+.ui-loading-ring,
+.ui-loading-spinner {
+  pointer-events: none;
+  stroke: currentColor;
+}
 .ui-loading-ring {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  pointer-events: none;
-  stroke: currentColor;
   stroke-width: 1.6;
   opacity: 0;
   transition: opacity 180ms ease;
+}
+.ui-loading-spinner {
+  display: inline-block;
+  flex: none;
+  stroke-width: 3.3;
+  vertical-align: middle;
 }
 .ui-loading-ring[data-active="true"] {
   opacity: 1;
 }
 .ui-loading-ring-track {
-  opacity: 0.14;
+  opacity: 0.16;
 }
 .ui-loading-ring-line {
   stroke-linecap: round;
-  stroke-dasharray: 26.5 73.5;
+  stroke-dasharray: 36 64;
   transform-origin: center;
+  transform: rotate(-90deg);
 }
-.ui-loading-ring[data-active="true"] .ui-loading-ring-line {
-  animation: ui-loading-orbit 1.25s linear infinite;
+:is(
+    .ui-loading-ring,
+    .ui-loading-spinner
+  )[data-active="true"][data-determinate="false"]
+  .ui-loading-ring-line {
+  animation: var(
+    --ui-loading-motion,
+    ui-ring-turn 1.6s linear infinite,
+    ui-ring-sweep 1.6s ease-in-out infinite
+  );
 }
-@keyframes ui-loading-orbit {
+@keyframes ui-ring-turn {
+  from {
+    transform: rotate(-90deg);
+  }
   to {
-    transform: rotate(360deg);
+    transform: rotate(270deg);
   }
 }
-html[data-motion="reduced"]
-  .ui-loading-ring[data-active="true"]
-  .ui-loading-ring-line {
-  animation: none;
+@keyframes ui-ring-sweep {
+  0%,
+  100% {
+    stroke-dasharray: 30 70;
+  }
+  50% {
+    stroke-dasharray: 55 45;
+  }
+}
+:is(html[data-motion="reduced"], [data-admin-motion="reduced"]) {
+  --ui-loading-motion: none;
+}
+[data-admin-motion="full"],
+[data-admin-motion="system"] {
+  --ui-loading-motion: initial;
+}
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-motion="full"]),
+  [data-admin-motion="system"] {
+    --ui-loading-motion: none;
+  }
 }
 .ui-loading-ring[data-determinate="true"] .ui-loading-ring-line {
-  animation: none;
-  transform: rotate(-90deg);
   transition: stroke-dashoffset 220ms ease;
 }
 :where(.ui-anchored-panel) {
@@ -572,18 +608,11 @@ html[data-motion="reduced"]
   height: 12px;
   pointer-events: none;
 }
-.ui-route-pending-ring {
-  width: 12px;
-  height: 12px;
-  border: 1.5px solid currentColor;
-  border-right-color: transparent;
-  border-radius: 50%;
-  opacity: 0;
-}
-.ui-route-pending[data-pending="true"] .ui-route-pending-ring {
-  animation:
-    ui-route-pending-enter 120ms ease 120ms forwards,
-    ui-route-pending-spin 700ms linear 120ms infinite;
+.ui-route-pending[data-pending="true"] {
+  animation: var(
+    --ui-loading-motion,
+    ui-route-pending-enter 120ms ease 120ms backwards
+  );
 }
 .ui-route-pending-label {
   position: absolute;
@@ -594,19 +623,8 @@ html[data-motion="reduced"]
   white-space: nowrap;
 }
 @keyframes ui-route-pending-enter {
-  to {
-    opacity: 0.8;
-  }
-}
-@keyframes ui-route-pending-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .ui-route-pending[data-pending="true"] .ui-route-pending-ring {
-    animation: none;
-    opacity: 0.8;
+  from {
+    opacity: 0;
   }
 }
 .ui-avatar {

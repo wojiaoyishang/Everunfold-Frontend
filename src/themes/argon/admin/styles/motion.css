@@ -196,21 +196,8 @@
     transform: translateX(320%);
   }
 }
-.admin-root[data-admin-motion="full"]
-  .ui-route-pending[data-pending="true"]
-  .ui-route-pending-ring {
-  opacity: 0;
-  animation:
-    ui-route-pending-enter 120ms ease 120ms forwards,
-    ui-route-pending-spin 700ms linear 120ms infinite;
-}
 .admin-root[data-admin-motion="reduced"] .admin-mobile-drawer::backdrop {
   transition: none;
-}
-.admin-root[data-admin-motion="reduced"]
-  .ui-route-pending[data-pending="true"]
-  .ui-route-pending-ring {
-  opacity: 0.8;
 }
 .admin-shell[data-admin-motion="reduced"]:has(
     .ui-route-pending[data-pending="true"]

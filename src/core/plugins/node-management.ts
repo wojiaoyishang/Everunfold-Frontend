@@ -61,6 +61,18 @@ export function pluginGroups(catalog: ExtensionCatalog): ManagedPlugin[] {
     }
   return [...groups.values()].sort((a, b) => a.id.localeCompare(b.id));
 }
+/** A differently named management companion is grouped for display only. */
+export function disabledBackendFor(
+  catalog: ExtensionCatalog | null,
+  frontendIds: readonly string[],
+) {
+  return catalog?.backend_plugins?.find(
+    (plugin) =>
+      frontendIds.includes(plugin.id) &&
+      !catalog.backend_enabled?.includes(plugin.id),
+  );
+}
+
 export type ContributionTotals = {
   pages?: number;
   shortcodes: number;

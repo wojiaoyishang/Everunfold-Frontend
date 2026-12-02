@@ -116,9 +116,6 @@
   width: 16px;
   height: 16px;
 }
-.account-session-indicator[data-loading] > .icon {
-  animation: admin-spin 1.2s linear infinite;
-}
 .account-session-actions {
   display: flex;
   width: 100%;

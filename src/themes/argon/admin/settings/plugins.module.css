@@ -33,8 +33,8 @@
 
 .summary {
   display: grid;
-  grid-template-columns: 120px minmax(0, 1fr);
-  gap: 16px;
+  grid-template-columns: 68px minmax(0, 1fr);
+  gap: 12px;
   align-items: center;
   min-width: 0;
 }
@@ -46,8 +46,8 @@
 .preview {
   display: grid;
   place-items: center;
-  width: 120px;
-  aspect-ratio: 16 / 9;
+  width: 100%;
+  aspect-ratio: 4 / 3;
   overflow: hidden;
   color: var(--admin-muted);
   background: var(--admin-subtle);
@@ -70,12 +70,6 @@
   object-fit: cover;
 }
 
-.scopeSummary {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.4rem 0.85rem;
-}
 .row {
   width: 100%;
   min-width: 0;
@@ -261,12 +255,8 @@
   }
 
   .summary {
-    grid-template-columns: 76px minmax(0, 1fr);
+    grid-template-columns: 50px minmax(0, 1fr);
     gap: 12px;
-  }
-
-  .preview {
-    width: 76px;
   }
 }
 
@@ -335,22 +325,6 @@
     background-color 150ms,
     color 150ms;
 }
-.cardActions .backendButton {
-  background: var(--admin-surface);
-  color: var(--admin-muted);
-  box-shadow: inset 0 0 0 1px var(--admin-border);
-}
-.cardActions .backendButton[aria-pressed="true"] {
-  color: var(--admin-success, #238561);
-  background: color-mix(in srgb, currentColor 9%, var(--admin-surface));
-}
-.cardActions .backendButton:hover:enabled {
-  box-shadow: inset 0 0 0 1px currentColor;
-}
-.backendButton :global(.icon) {
-  width: 15px;
-  height: 15px;
-}
 .detailButton {
   background: transparent;
   color: var(--admin-muted);
@@ -360,60 +334,167 @@
   color: var(--admin-text);
 }
 .cardActions .scopeButton {
+  max-inline-size: 100%;
+  flex-wrap: wrap;
+  gap: 5px 8px;
+  padding: 6px 9px;
+  border: 1px solid var(--admin-border);
+  border-radius: 7px;
+  background: var(--admin-surface);
+  color: var(--admin-text);
+  font-weight: 500;
+  line-height: 1.35;
+}
+.cardActions .scopeButton:hover,
+.cardActions .scopeButton[aria-expanded="true"] {
   background: var(--admin-accent-soft);
-  color: var(--admin-accent);
-  font-weight: 550;
+  border-color: color-mix(
+    in srgb,
+    var(--admin-accent) 46%,
+    var(--admin-border)
+  );
 }
-.scopeButton:hover,
-.scopeButton[aria-expanded="true"] {
-  background: color-mix(in srgb, var(--admin-accent) 15%, var(--admin-canvas));
+.scopeChunk,
+.scopeDots {
+  display: inline-flex;
+  align-items: center;
 }
-.scopeButton :global(.icon) {
+.scopeChunk {
+  gap: 5px;
+  white-space: nowrap;
+}
+.scopeChunk + .scopeChunk {
+  padding-inline-start: 8px;
+  border-inline-start: 1px solid var(--admin-border);
+}
+.scopeChunk :global(.icon) {
+  inline-size: 15px;
+  block-size: 15px;
+}
+.disabled,
+.nodeStatus {
+  color: var(--admin-muted);
+}
+.enabled {
+  color: var(--admin-positive);
+}
+.ratio {
+  font-variant-numeric: tabular-nums;
+}
+.dot {
+  inline-size: 10px;
+  block-size: 10px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 1.5px solid var(--admin-muted);
+  background: var(--admin-surface);
+}
+.dot + .dot {
+  margin-inline-start: -2px;
+  box-shadow: -1px 0 var(--admin-surface);
+}
+.dot:not([data-tone="muted"]) {
+  background: var(--dot-color);
+  border-color: var(--dot-color);
+}
+.dot[data-stale] {
+  border-style: dashed;
+  background: var(--admin-surface);
+}
+.dot[data-tone="good"] {
+  --dot-color: var(--admin-positive);
+}
+.dot[data-tone="waiting"] {
+  --dot-color: var(--admin-warning);
+}
+.dot[data-tone="failed"] {
+  --dot-color: var(--admin-danger);
+}
+.scopeButton .chevron {
   width: 14px;
   height: 14px;
+  color: var(--admin-muted);
   transform: rotate(90deg);
-  transition: transform 160ms ease;
 }
-.scopeButton[aria-expanded="true"] :global(.icon) {
+.scopeButton[aria-expanded="true"] .chevron {
   transform: rotate(-90deg);
 }
 .nodes {
   border: 1px solid var(--admin-border);
   border-radius: 8px;
-  padding-inline: clamp(12px, 2vw, 20px);
+  min-inline-size: 0;
+}
+.panelHeading {
+  border-radius: 7px 7px 0 0;
+  padding: 8px 14px;
+  background: var(--admin-subtle);
+  border-bottom: 1px solid var(--admin-border);
+  color: var(--admin-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
 }
 .nodeRow {
-  padding-block: 12px;
+  padding-block: 8px;
+  min-height: 44px;
+  margin-inline: 14px;
+}
+.nodeRow:focus-visible {
+  outline: 2px solid var(--admin-accent);
+  outline-offset: 2px;
 }
 .nodeRow + .nodeRow {
   border-block-start: 1px solid var(--admin-border);
 }
-.nodeRow strong,
-.nodeRow small {
-  display: block;
+.nodeIdentity {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
 }
-.nodeRow small {
-  margin-top: 3px;
+.nodeIdentity > :global(.icon) {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--admin-muted);
+}
+.nodeIdentity strong {
+  font-weight: 550;
+}
+.nodeIdentity bdi {
+  font-family: ui-monospace, monospace;
+}
+.nodeIdentity small {
+  display: block;
+  margin-block-start: 2px;
+}
+.nodeRow :global(.ui-switch[aria-checked="true"]) {
+  background-color: var(--admin-positive);
+}
+.nodeStatus {
+  font-size: 0.88rem;
 }
 .row > button {
   justify-self: start;
 }
-@media (max-width: 580px) {
-  .nodeRow {
-    flex-wrap: wrap;
-  }
+@media (max-width: 700px) {
   .cardHeader {
     flex-wrap: wrap;
-    align-items: flex-start;
   }
   .cardActions {
-    max-width: 100%;
     flex-wrap: wrap;
     justify-content: flex-end;
     margin-inline-start: auto;
+    max-inline-size: 100%;
   }
+}
+@media (max-width: 580px) {
   .cardHeader .summary {
-    min-width: 0;
+    flex-basis: 100%;
+  }
+  .nodeRow {
+    flex-wrap: wrap;
+    gap: 6px 10px;
   }
   .tabs button {
     padding: 6px 9px;

@@ -2,9 +2,14 @@
 
 审计基线：2026-11-29，`0b9703e`。[三仓总索引](https://github.com/wojiaoyishang/Everunfold-Backend/blob/main/docs/handoff/optimization-todo.md)。本页是 FE 任务的唯一勾选位置。P1 先保证现有插件可用，再打通新插件和新设置页的编写流程；P2 随相关模块迭代。
 
+## 导航与加载反馈
+
+- [x] 桌面与移动端顶栏高度按主题保存，阅读定位使用实际顶栏高度。[主题设置](../development/theme-settings.md)
+- [x] 移动后台提供可展开的主菜单和设置分区目录，公用加载指示遵循减少动态效果偏好。[交接记录](STATUS.md)
+
 ## 插件运行与编写
 
-- [x] 插件列表提供全站后端按钮和按节点展开的前端操作。点击启用即可确认插件和作用范围，提交进度显示在弹窗外，注册详情按需读取。[管理指南](../development/node-plugin-management.md)
+- [x] 插件列表在同一个范围按钮展示全站后端与前端节点状态，展开后分别启停。确认框直接显示目标和动作。依赖阻拦可定位到对应节点，保存进度和注册调试分别在顶部通知和详情中查看。[管理指南](../development/node-plugin-management.md)
 
 - [x] 发布清单仅保留元数据，节点根据已启用的注册代码上报页面、组件、短代码和表单。[运行机制](../architecture/frontend-plugin-runtime.md)
 

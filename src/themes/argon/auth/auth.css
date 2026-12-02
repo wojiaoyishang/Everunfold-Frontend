@@ -97,15 +97,6 @@ html[data-motion="full"] .management-root .management-primary {
     box-shadow 160ms ease,
     opacity 160ms ease;
 }
-html[data-motion="full"] .management-session-icon[data-loading="true"] > .icon,
-html[data-motion="full"] .management-spinning {
-  animation: management-spin 1.2s linear infinite;
-}
-@keyframes management-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
 @media (forced-colors: active) {
   .management-root {
     --management-error: CanvasText;

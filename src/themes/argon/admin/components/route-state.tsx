@@ -1,6 +1,7 @@
 import { UiText } from "@/core/i18n/provider";
 import { Button } from "../../components/ui/primitives";
 import { RouteLink } from "../../components/ui/route-link";
+import { LoadingRing } from "../../components/ui/loading-ring";
 import { Icon } from "../../components/icon";
 import { AdminStatusBrand } from "./status-brand";
 
@@ -31,8 +32,8 @@ export function AdminRouteState({
         />
       </p>
       {!error && (
-        <span className="admin-route-state-progress" aria-hidden="true">
-          <span />
+        <span className="admin-route-state-progress">
+          <LoadingRing size={22} />
         </span>
       )}
       <div className="admin-route-state-actions">

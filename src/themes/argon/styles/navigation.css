@@ -1,5 +1,8 @@
 .header-menu-item {
   position: relative;
+  display: flex;
+  align-self: stretch;
+  align-items: center;
 }
 .header-menu-trigger {
   display: flex;
@@ -33,7 +36,7 @@
   left: -18px;
   width: 286px;
   max-width: calc(100vw - 40px);
-  padding-top: 16px;
+  padding-top: 6px;
   opacity: 0;
   visibility: hidden;
   transform: translateY(10px) scale(0.98);

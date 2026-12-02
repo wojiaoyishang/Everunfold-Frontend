@@ -36,8 +36,7 @@ const css = `
 .public-theme[data-theme-chain~="paper"] .site-header {
   color: var(--text);
   background: var(--surface);
-  border-bottom: 1px solid var(--line);
-  box-shadow: none;
+  box-shadow: inset 0 -1px var(--line);
 }
 .public-theme[data-theme-chain~="paper"] .mobile-sidebar-button {
   color: inherit;
@@ -78,7 +77,7 @@ const css = `
   max-height: none;
   max-width: 1180px;
   margin-inline: auto;
-  padding: calc(var(--header-height) + 48px) 25px 44px;
+  padding: calc(var(--header-block-size, var(--header-height)) + 48px) 25px 44px;
   text-align: start;
 }
 .public-theme[data-theme-chain~="paper"] .hero-copy {
@@ -369,7 +368,7 @@ const css = `
     padding-inline: 12px;
   }
   .public-theme[data-theme-chain~="paper"] .hero {
-    padding: calc(var(--header-height) + 24px) 18px 28px;
+    padding: calc(var(--header-block-size, var(--header-height)) + 24px) 18px 28px;
   }
   .public-theme[data-theme-chain~="paper"] .post-card-body {
     padding: 22px 20px;

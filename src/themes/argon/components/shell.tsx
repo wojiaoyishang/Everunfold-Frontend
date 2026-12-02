@@ -106,6 +106,10 @@ export function ShellFrame({ children }: { children: ReactNode }) {
         style={
           {
             "--site-background": `url(${JSON.stringify(background)})`,
+            "--desktop-header-height":
+              theme && `${theme.header_height_desktop}px`,
+            "--mobile-header-height":
+              theme && `${theme.header_height_mobile}px`,
             "--desktop-reading-size": `${typography.desktop_font_size}px`,
             "--mobile-reading-size": `${typography.mobile_font_size}px`,
             "--desktop-reading-leading": typography.desktop_line_height,

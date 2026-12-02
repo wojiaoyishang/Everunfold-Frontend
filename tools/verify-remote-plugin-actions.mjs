@@ -85,7 +85,8 @@ async function verifyWorkspace(browser, width) {
   let enabled = false;
   let label = "Target value";
   let workersApplied = false;
-  const entryCatalog = Promise.withResolvers();
+  let hostRequiresBackend = false;
+  let entryCatalog = Promise.withResolvers();
   const activationSave = Promise.withResolvers();
 
   const policy = (label, active) => ({
@@ -213,6 +214,18 @@ async function verifyWorkspace(browser, width) {
         if (!fromFrame) await entryCatalog.promise;
         return ok({
           backend_in_sync: true,
+          backend_enabled: [],
+          backend_plugins:
+            hostRequiresBackend && !fromFrame
+              ? [
+                  {
+                    id: pkg.id,
+                    title: pkg.title,
+                    version: pkg.version,
+                    build: pkg.build,
+                  },
+                ]
+              : [],
           site_revision: 2,
           nodes: [frameNode, targetNode].map((node) =>
             inventory(node, fromFrame),
@@ -227,7 +240,7 @@ async function verifyWorkspace(browser, width) {
       if (url.pathname === "/v1/admin/extensions/usage") {
         assert.equal(req.method, "POST");
         usage.push({ ...action, data: await body(req) });
-        return ok({ scanned_at: "2026-11-30T00:00:00Z", plugins: [] });
+        return res.writeHead(503).end();
       }
       if (req.method === "PATCH") {
         const data = await body(req);
@@ -460,6 +473,58 @@ async function verifyWorkspace(browser, width) {
       })),
     );
     assert.equal(await frame.evaluate(() => window.fixtureIdentity), identity);
+    entryCatalog = Promise.withResolvers();
+    await readyToggle.press("Enter");
+    await cancel.and(focus).waitFor();
+    const stop = dialog.getByRole("button", { name: "停用", exact: true });
+    assert.match(await dialog.innerText(), new RegExp(targetNode));
+    assert.doesNotMatch(
+      await dialog.innerText(),
+      /已应用页面|已发布内容|定时内容|验证码引用|运行任务|Worker/u,
+    );
+    assert.equal(
+      await stop.isDisabled(),
+      true,
+      "the entry still validates the current package before a write",
+    );
+    assert.deepEqual(usage, []);
+    assert.equal(writes.length, 2);
+    entryCatalog.resolve();
+    await stop.and(page.locator(":enabled")).waitFor();
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "hidden" });
+    await readyToggle.and(childFocus).waitFor();
+    assert.equal(writes.length, 2);
+    await readyToggle.press("Enter");
+    await stop.and(page.locator(":enabled")).waitFor();
+    await stop.press("Enter");
+    await dialog.waitFor({ state: "hidden" });
+    await child
+      .getByRole("switch", { name: `Gallery · ${targetNode}`, checked: false })
+      .waitFor();
+    assert.deepEqual(writes[2], {
+      ...expected,
+      data: {
+        source_epoch: epoch,
+        expected_revision: 9,
+        expected_build: pkg.build,
+        enabled: false,
+      },
+    });
+    assert.deepEqual(usage, []);
+    assert.equal(await frame.evaluate(() => window.fixtureIdentity), identity);
+    // The trusted entry can have a newer dependency list than the embedded node.
+    hostRequiresBackend = true;
+    await readyToggle.press("Enter");
+    await dialog
+      .getByRole("alert")
+      .filter({ hasText: "请先启用同名后端插件。" })
+      .waitFor();
+    assert.equal(await confirm.isDisabled(), true);
+    await cancel.click();
+    await dialog.waitFor({ state: "hidden" });
+    assert.equal(writes.length, 3);
+    assert.deepEqual(usage, []);
     assert.equal(await iframe.getAttribute("src"), src);
     assert.equal(page.url(), url);
     assert.equal(tickets, 1);
@@ -476,7 +541,7 @@ async function verifyWorkspace(browser, width) {
 
 const browser = await launchChromium();
 try {
-  for (const width of [1280, 390]) {
+  for (const width of [1280, 390, 320]) {
     await verifyWorkspace(browser, width);
     console.log(`Sandboxed cross-node plugin actions passed at ${width}px.`);
   }

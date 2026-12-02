@@ -14,6 +14,7 @@ import { createPortal } from "react-dom";
 import { isEmbeddedEditor } from "@/core/preview/bridge";
 import { ToastStore, type ToastEntry } from "./store";
 import { afterDialogMotion } from "../../../hooks/dialog-motion";
+import { LoadingRing } from "../loading-ring";
 import { Button } from "../primitives";
 import { Icon } from "../../icon";
 import styles from "./toast.module.css";
@@ -189,7 +190,7 @@ function Toast({ entry, store }: { entry: ToastEntry; store: ToastStore }) {
     >
       <span className={styles.mark} aria-hidden="true">
         {tone === "loading" ? (
-          <span className={styles.spinner} />
+          <LoadingRing size={17} />
         ) : (
           <Icon
             name={

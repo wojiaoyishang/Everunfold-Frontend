@@ -1,6 +1,7 @@
 "use client";
 import { UiText } from "@/core/i18n/provider";
 
+import { LoadingRing } from "./loading-ring";
 import Link, { useLinkStatus } from "next/link";
 import type { ComponentProps } from "react";
 import { isManagementLink } from "@/core/auth/routes";
@@ -9,7 +10,7 @@ function RoutePending() {
   const { pending } = useLinkStatus();
   return (
     <span className="ui-route-pending" data-pending={pending}>
-      <span aria-hidden="true" className="ui-route-pending-ring" />
+      {pending && <LoadingRing size={12} />}
       <span className="ui-route-pending-label" role="status">
         {pending ? <UiText text="正在打开页面" /> : ""}
       </span>

@@ -14,6 +14,7 @@ import { useDialogDismiss } from "../../hooks/use-dialog-dismiss";
 import { useDialogSurface } from "../../hooks/use-dialog-surface";
 import { Icon, type IconName } from "../icon";
 import { Button, Dialog } from "./primitives";
+import { LoadingRing } from "./loading-ring";
 
 export interface ConfirmDialogProps {
   open: boolean;
@@ -203,9 +204,7 @@ function ConfirmDialogSurface({
           disabled={locked || confirmDisabled}
           onClick={() => void confirm()}
         >
-          {working && (
-            <span className="ui-confirm-spinner" aria-hidden="true" />
-          )}
+          {working && <LoadingRing size={15} />}
           {!working && confirmIcon && <Icon name={confirmIcon} />}
           <span key={working ? "busy" : "idle"} className="ui-confirm-label">
             {working ? busyLabel : confirmLabel}

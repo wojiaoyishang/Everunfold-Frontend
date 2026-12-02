@@ -243,9 +243,6 @@ html[data-motion="reduced"] .navigation-countdown-trail {
   white-space: nowrap;
   transition: color 220ms;
 }
-.navigation-progress[data-state="slow"] .navigation-face {
-  animation: navigation-breathe 1800ms ease-in-out infinite;
-}
 @keyframes navigation-nudge {
   0%,
   100% {
@@ -262,15 +259,6 @@ html[data-motion="reduced"] .navigation-countdown-trail {
   }
   80% {
     translate: 2px;
-  }
-}
-@keyframes navigation-breathe {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-2px);
   }
 }
 @media (max-width: 600px) {

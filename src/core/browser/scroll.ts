@@ -63,6 +63,14 @@ export function scrollToPosition(
   });
 }
 
+export function viewportScrollPadding() {
+  return (
+    Number.parseFloat(
+      getComputedStyle(document.documentElement).scrollPaddingTop,
+    ) || 0
+  );
+}
+
 export function scrollToAnchor(
   hash: string,
   onArrive?: () => void,
@@ -85,7 +93,13 @@ export function scrollToAnchor(
   }
   const begin = () => {
     if (!target.isConnected || signal?.aborted) return;
-    const top = target.getBoundingClientRect().top + window.scrollY - 100;
+    const margin =
+      Number.parseFloat(getComputedStyle(target).scrollMarginTop) || 0;
+    const top =
+      target.getBoundingClientRect().top +
+      window.scrollY -
+      viewportScrollPadding() -
+      margin;
     const arrival = scrollToPosition(top, 650);
     const ownedAnimation = cancelAnimation;
     const cancel = () => {

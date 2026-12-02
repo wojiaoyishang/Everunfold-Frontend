@@ -55,6 +55,11 @@
     translate: 0 8px;
   }
 }
+@keyframes ui-loading-orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
 .ui-spinner {
   animation: ui-loading-orbit 900ms linear infinite;
 }

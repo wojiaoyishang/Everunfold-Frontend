@@ -298,6 +298,8 @@
   border-right: 1px solid var(--admin-border);
   background: var(--admin-sidebar);
   color: var(--admin-text);
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
 }
 .admin-mobile-drawer::backdrop {
   background: #10172255;
@@ -365,6 +367,7 @@
   }
   .admin-mobile-navigation {
     display: block;
+    flex: 0 0 44px;
   }
   .admin-header {
     padding-inline: 12px;
@@ -402,18 +405,21 @@
   }
 }
 @media (max-width: 420px) {
+  .admin-header {
+    padding-inline: 8px;
+    column-gap: 4px;
+  }
   .admin-header-location {
-    min-width: 0;
-    flex: 1;
-    overflow: hidden;
+    flex: 0 0 44px;
   }
   .admin-breadcrumb-current {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    display: none;
   }
   .admin-header-actions {
-    flex-shrink: 0;
+    min-width: 0;
+    flex: 1 1 auto;
+    justify-content: flex-end;
+    column-gap: 2px;
   }
   .admin-header-actions .admin-icon-button,
   .admin-header-actions .admin-site-link {

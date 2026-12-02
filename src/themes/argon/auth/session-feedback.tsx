@@ -1,4 +1,5 @@
 import { UiText } from "@/core/i18n/provider";
+import { LoadingRing } from "../components/ui/loading-ring";
 import { Icon } from "../components/icon";
 import { Button, TextLink } from "../components/ui/primitives";
 import { authFailureMessage } from "@/core/auth/session";
@@ -19,8 +20,8 @@ export function SessionFeedback({
   const failed = error !== undefined;
   return (
     <div className="management-session" role={failed ? "alert" : "status"}>
-      <span className="management-session-icon" data-loading={!failed}>
-        <Icon name={failed ? "cloud-off" : "refresh"} />
+      <span className="management-session-icon">
+        {failed ? <Icon name="cloud-off" /> : <LoadingRing size={20} />}
       </span>
       <h2>{failed ? <UiText text="暂时无法进入" /> : checkingText}</h2>
       <p>

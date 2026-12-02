@@ -25,6 +25,10 @@ test("arrival feedback waits for scrolling, cancels cleanly, and works without m
   };
   const globals: Record<string, unknown> = {
     window: windowMock,
+    getComputedStyle: () => ({
+      scrollPaddingTop: "56px",
+      scrollMarginTop: "8px",
+    }),
     document: {
       documentElement: { scrollHeight: 3000, dataset: {} },
       getElementById: (id: string) =>
@@ -80,7 +84,7 @@ test("arrival feedback waits for scrolling, cancels cleanly, and works without m
     step(700);
     await Promise.resolve();
     assert.equal(arrivals, 1);
-    assert.equal(windowMock.scrollY, 900);
+    assert.equal(windowMock.scrollY, 936);
     // Repeated location while already in place still produces feedback.
     scrollToAnchor("#section-example", () => arrivals++);
     await Promise.resolve();

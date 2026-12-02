@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { viewportScrollPadding } from "@/core/browser/scroll";
 import { useRouteState } from "./route-state";
 
 const empty = {
@@ -31,27 +32,31 @@ export function ReadingStateProvider({ children }: { children: ReactNode }) {
       let next = empty;
       if (article) {
         const bounds = article.getBoundingClientRect();
-        const length = Math.max(1, bounds.height - window.innerHeight + 100);
+        const readingTop = viewportScrollPadding();
+        const length = Math.max(
+          1,
+          bounds.height - window.innerHeight + readingTop,
+        );
         let activeId = toc[0]?.id ?? "";
         for (const heading of toc) {
           const element = document.getElementById(heading.id);
           if (
             element &&
             !element.closest("details:not([open])") &&
-            element.getBoundingClientRect().top <= 135
+            element.getBoundingClientRect().top <= readingTop + 35
           )
             activeId = heading.id;
         }
         next = {
           article: true,
           showProgress:
-            bounds.height > window.innerHeight - 100 &&
-            bounds.top <= 100 &&
-            bounds.bottom > 100,
+            bounds.height > window.innerHeight - readingTop &&
+            bounds.top <= readingTop &&
+            bounds.bottom > readingTop,
           comments: !!document.getElementById("comments"),
           activeId,
           progress: Math.round(
-            Math.max(0, Math.min(1, (100 - bounds.top) / length)) * 100,
+            Math.max(0, Math.min(1, (readingTop - bounds.top) / length)) * 100,
           ),
         };
       }

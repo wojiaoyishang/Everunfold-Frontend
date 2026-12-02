@@ -38,10 +38,10 @@ try {
     ["single", 1280],
     ["bulk", 390],
     ["partial failure", 1280],
-    ["pending confirmation", 1280],
+    ["pending confirmation", 320],
   ]) {
     const single = scenario === "single" || scenario === "pending confirmation";
-    const reducedMotion = width === 390 ? "reduce" : "no-preference";
+    const reducedMotion = width < 400 ? "reduce" : "no-preference";
     const height = 840;
     const page = await browser.newPage({
       viewport: { width, height },
@@ -219,6 +219,23 @@ try {
       await details.waitFor({ state: "hidden" });
     }
     if (scenario === "single" || scenario === "bulk") {
+      const backendScope = page.getByRole("button", {
+        name: "启用范围 · Cloud",
+      });
+      await backendScope.press("Enter");
+      const backendSwitch = page.getByRole("switch", {
+        name: "后端全站 · Cloud",
+        checked: true,
+      });
+      await backendSwitch.waitFor();
+      assert.equal(await page.getByRole("switch").count(), 1);
+      assert.doesNotMatch(await backendScope.innerText(), /前端|\d\s*\/\s*\d/u);
+      await backendScope.press("Enter");
+      const frontendScope = page.getByRole("button", {
+        name: "启用范围 · Gallery",
+      });
+      assert.match(await frontendScope.innerText(), /0\s*\/\s*1/u);
+      assert.doesNotMatch(await frontendScope.innerText(), /后端/u);
       await openDetails("Gallery");
       assert.equal(await details.locator("summary").count(), 0);
       assert.equal(contributionReads, 0);

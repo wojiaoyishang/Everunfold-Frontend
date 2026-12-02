@@ -365,9 +365,7 @@ html[data-motion="full"] :is(.login-panel-heading, .login-panel-content) {
 html[data-motion="full"] .login-panel-content {
   animation-delay: 90ms;
 }
-html[data-motion="full"]
-  .login-submit:not(:disabled):hover
-  .icon:not(.management-spinning) {
+html[data-motion="full"] .login-submit:not(:disabled):hover .icon {
   transform: translateX(3px);
 }
 .login-submit .icon {

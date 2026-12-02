@@ -178,14 +178,6 @@
 .ui-confirm-feedback {
   display: block;
 }
-.ui-confirm-spinner {
-  width: 13px;
-  height: 13px;
-  border: 1.5px solid currentColor;
-  border-right-color: transparent;
-  border-radius: 50%;
-  animation: ui-confirm-spin 700ms linear infinite;
-}
 @keyframes ui-confirm-enter {
   from {
     opacity: 0;
@@ -233,11 +225,6 @@
   }
   to {
     opacity: 1;
-  }
-}
-@keyframes ui-confirm-spin {
-  to {
-    transform: rotate(360deg);
   }
 }
 @media (max-width: 480px) {

@@ -1,4 +1,5 @@
 import { UiText } from "@/core/i18n/provider";
+import { LoadingRing } from "./ui/loading-ring";
 import styles from "./extension-placeholder.module.css";
 
 export function ExtensionProgress() {
@@ -19,16 +20,11 @@ export function LoadingProgress({
   showLabel?: boolean;
 }) {
   return (
-    <div
-      className={
-        showLabel ? `${styles.labelled} ${className ?? ""}` : className
-      }
-      role="status"
-    >
+    <div className={`${styles.labelled} ${className ?? ""}`} role="status">
+      <LoadingRing size={22} />
       <span className={showLabel ? undefined : "sr-only"}>
         <UiText text={label} />
       </span>
-      <ExtensionProgress />
     </div>
   );
 }

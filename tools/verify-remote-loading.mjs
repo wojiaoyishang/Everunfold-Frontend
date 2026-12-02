@@ -135,13 +135,25 @@ try {
     await page.waitForFunction(
       () => document.activeElement?.id === "admin-managed-node",
     );
-    const bar = page.getByRole("status").locator('[aria-hidden="true"] > span');
-    assert.equal(
-      await bar.evaluate(
-        (element) => getComputedStyle(element).animationName === "none",
-      ),
-      reducedMotion === "reduce",
+    const indicator = page
+      .getByRole("status")
+      .filter({ hasText: "等待远程服务器响应……" })
+      .locator(".ui-loading-spinner");
+    assert.equal(await indicator.getAttribute("aria-hidden"), "true");
+    const arc = indicator.locator(".ui-loading-ring-line");
+    const animation = await arc.evaluate(
+      (element) => getComputedStyle(element).animationName,
     );
+    if (reducedMotion === "reduce") {
+      assert.equal(animation, "none");
+      assert.ok(
+        await indicator.isVisible(),
+        "reduced motion retains a static loading icon",
+      );
+    } else {
+      assert.match(animation, /ui-ring-turn/);
+      assert.match(animation, /ui-ring-sweep/);
+    }
     assert.equal(
       await page.evaluate(
         () => document.documentElement.scrollWidth > innerWidth,

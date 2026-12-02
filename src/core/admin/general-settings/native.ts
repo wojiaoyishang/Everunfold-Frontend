@@ -13,6 +13,7 @@ export const nativeSections: Record<string, Record<string, string>> = {
     "settings-languages": "语言",
   },
   "core.settings.theme": {
+    "settings-theme-header-height": "顶部导航栏",
     "settings-theme-typography": "正文排版",
     "settings-theme-display": "格言与公告",
     "settings-footer": "页脚",
