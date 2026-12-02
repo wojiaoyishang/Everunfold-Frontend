@@ -59,7 +59,14 @@ export function FontLibraryPage({
           <span className="admin-upload-hint">
             WOFF2 / WOFF / TTF / OTF
             <small>
-              <UiText text="支持多选 · 单文件 20 MB 内" />
+              {library.limits ? (
+                <UiText
+                  text="支持多选 · 单文件 {max} MiB 内"
+                  values={{ max: library.limits.font_mb }}
+                />
+              ) : (
+                <UiText text="支持多选" />
+              )}
             </small>
           </span>
         </div>

@@ -1,6 +1,7 @@
 import http, { type IncomingMessage, type ServerResponse } from "node:http";
 import https from "node:https";
 import type { Duplex } from "node:stream";
+import { markHTTPFailure } from "./http-access";
 
 const prefix = "/__workspace/";
 const token = /^[\w-]{43}$/;
@@ -107,6 +108,7 @@ export function workspaceRelay(backend: string, bootstrap: Buffer) {
       const open = url.pathname === prefix + "open";
       const dest = req.headers["sec-fetch-dest"];
       const deny = () => {
+        markHTTPFailure(res, "workspace_forbidden");
         res.writeHead(403, privateHeaders).end();
         return true;
       };
@@ -191,16 +193,25 @@ export function workspaceRelay(backend: string, bootstrap: Buffer) {
                 "x-workspace-location",
               );
               res.writeHead(200, safe).end();
-            } else res.writeHead(502, safe).end();
+            } else {
+              markHTTPFailure(res, "workspace_redirect_rejected");
+              res.writeHead(502, safe).end();
+            }
             reply.resume();
             return;
           }
           res.writeHead(reply.statusCode ?? 502, safe);
-          reply.on("error", () => res.destroy()).pipe(res);
+          reply
+            .on("error", (error) => {
+              markHTTPFailure(res, "workspace_upstream_interrupted", error);
+              res.destroy();
+            })
+            .pipe(res);
         },
       );
       outgoing.setTimeout(30000, () => outgoing.destroy());
-      outgoing.on("error", () => {
+      outgoing.on("error", (error) => {
+        markHTTPFailure(res, "workspace_upstream_unavailable", error);
         if (!res.headersSent) res.writeHead(502, privateHeaders).end();
         else res.destroy();
       });

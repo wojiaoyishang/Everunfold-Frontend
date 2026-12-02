@@ -1,4 +1,5 @@
 "use client";
+import { checkUploadSize } from "@/core/media/upload-limits";
 import { randomUUID } from "@/core/browser/crypto";
 import { queryFonts } from "@/core/contracts/settings";
 import type { FontAsset } from "@/core/contracts/settings";
@@ -15,13 +16,10 @@ import {
 const adapter: LibraryAdapter<FontAsset, MediaUploadPayload> = {
   read: async (base, query, page, _kind, csrf, signal) =>
     (await queryFonts(base, { query, page }, csrf, { signal })).data,
-  prepare: async (file) => {
-    if (
-      !file.size ||
-      file.size > 20 * 1024 * 1024 ||
-      !/\.(woff2?|ttf|otf)$/i.test(file.name)
-    )
-      throw new InvalidUpload("请选择 20 MB 内的 WOFF2、WOFF、TTF 或 OTF 字体");
+  prepare: async (file, _context, baseUrl) => {
+    if (!file.size || !/\.(woff2?|ttf|otf)$/i.test(file.name))
+      throw new InvalidUpload("请选择 WOFF2、WOFF、TTF 或 OTF 字体");
+    await checkUploadSize(baseUrl, file, "font_mb");
     return {
       metadata: {
         filename: file.name,

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   readSettings,
+  readMediaUploadLimits,
   readGeneralSettings,
   readCdnSettings,
   readQueryCacheReport,
@@ -58,6 +59,47 @@ test("general settings can request the owners of registered pages", async () => 
     },
   );
   assert.deepEqual(response.data.backend_page_owners, {});
+});
+
+test("uploaders can read the same type-specific limits the site editor saves", async () => {
+  const limits = {
+    image_mb: 32,
+    svg_mb: 2,
+    video_mb: 111,
+    file_mb: 6,
+    font_mb: 72,
+    icon_mb: 3,
+  };
+  const settings = { ...value, site: { ...value.site, upload_limits: limits } };
+  assert.ok(validateSettingsSave({ expected_revision: 1, value: settings }));
+  for (const patch of [
+    { icon_mb: 5 },
+    { file_mb: 0 },
+    { video_mb: 129 },
+    { font_mb: 2.5 },
+  ]) {
+    assert.equal(
+      validateSettingsSave({
+        expected_revision: 1,
+        value: {
+          ...value,
+          site: { ...value.site, upload_limits: { ...limits, ...patch } },
+        },
+      }),
+      false,
+    );
+  }
+  const result = await readMediaUploadLimits("https://api.example.test", {
+    fetcher: async (url, options) => {
+      assert.equal(
+        new URL(String(url)).pathname,
+        "/v1/admin/media/upload-limits",
+      );
+      assert.equal(options?.credentials, "include");
+      return ok(limits);
+    },
+  });
+  assert.deepEqual(result.data, limits);
 });
 
 test("reading typography accepts decimal steps through both settings operations and rejects invalid drafts", async () => {

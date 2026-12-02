@@ -16,7 +16,7 @@ import { Select } from "../../components/ui/select";
 import { Icon } from "../../components/icon";
 import { MediaPreview } from "./media-preview";
 import { MediaDetailsDialog } from "./media-details";
-import { MediaUploadArea } from "./media-upload-area";
+import { MediaUploadArea, MediaUploadHint } from "./media-upload-area";
 import { useAdminAccount } from "@/core/admin/account-context";
 import { can } from "@/core/accounts/permissions";
 import { formatBytes } from "@/core/media/image-editor";
@@ -77,7 +77,11 @@ export function MediaBrowser({
     >
       {pickerTab === "upload" ? (
         canUpload ? (
-          <MediaUploadArea accept={accept} onFiles={library.upload} />
+          <MediaUploadArea
+            accept={accept}
+            limits={library.limits}
+            onFiles={library.upload}
+          />
         ) : (
           <p>
             <UiText text="当前账号没有上传媒体的权限。" />
@@ -117,12 +121,7 @@ export function MediaBrowser({
                 label="上传文件"
                 onFiles={(files) => library.upload(files)}
               />
-              <span className="admin-upload-hint">
-                <UiText text="支持多选 · 单文件 128 MB 内" />
-                <small>
-                  <UiText text="图片 20 MB · SVG 1 MB" />
-                </small>
-              </span>
+              <MediaUploadHint limits={library.limits} />
             </div>
           )}
         </div>

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { useAdminRequest } from "@/core/admin/account-context";
+import { useMediaUploadLimits } from "./upload-limits";
 import { useUploadEntries } from "./use-upload-entries";
 import { UploadQueue } from "./upload-queue";
 import type { WorkflowRequestOptions } from "./upload-workflow";
@@ -14,7 +15,7 @@ export interface LibraryAdapter<T, P> {
     csrf: string,
     signal: AbortSignal,
   ) => Promise<{ items: T[]; total: number; page_size?: number }>;
-  prepare: (file: File, kind: string) => Promise<P>;
+  prepare: (file: File, kind: string, baseUrl: string) => Promise<P>;
   write: (
     base: string,
     payload: P,
@@ -30,6 +31,7 @@ export function useAssetLibrary<T, P>(
   kind = "all",
 ) {
   const { baseUrl, csrfToken } = useAdminRequest();
+  const limits = useMediaUploadLimits();
   const [catalog, setCatalog] = useState({
     items: [] as T[],
     total: 0,
@@ -77,7 +79,7 @@ export function useAssetLibrary<T, P>(
   const queue = useMemo(
     () =>
       new UploadQueue<T, P>({
-        prepare: adapter.prepare,
+        prepare: (file, context) => adapter.prepare(file, context, baseUrl),
         workflow: true,
         send: (payload, signal, onUploadProgress, tracking) =>
           adapter.write(baseUrl, payload, csrfToken, {
@@ -95,6 +97,7 @@ export function useAssetLibrary<T, P>(
   const uploads = useUploadEntries(queue);
   return {
     ...catalog,
+    limits,
     query,
     setQuery: (q: string) => {
       setQuery(q);

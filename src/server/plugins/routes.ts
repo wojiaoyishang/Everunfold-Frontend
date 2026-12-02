@@ -13,6 +13,7 @@ import { assetUrl } from "@/core/plugins/asset-urls";
 import { readPluginManifests } from "./packages";
 import { runtimeLog } from "../runtime-log";
 import { allowPairedBody } from "../http";
+import { markHTTPFailure } from "../http-access";
 import { FileSettingsStore } from "../settings/store";
 
 type Dispatch = (
@@ -179,7 +180,13 @@ function authorizer({
   };
 }
 
-function error(response: ServerResponse, status: number, code: string) {
+function error(
+  response: ServerResponse,
+  status: number,
+  code: string,
+  cause?: unknown,
+) {
+  markHTTPFailure(response, code, cause);
   response.writeHead(status, {
     "Cache-Control": "no-store",
     "Content-Type": "application/json",
@@ -524,12 +531,14 @@ export async function loadPluginHttpRoutes(
           params: found.params,
           url: new URL(raw, "http://localhost"),
         });
-      } catch {
+      } catch (cause) {
         runtimeLog("error", "plugin_http", "服务端插件请求失败", {
           route: found.route.definition.path,
         });
-        if (response.headersSent) response.destroy();
-        else error(response, 500, "plugin_request_failed");
+        if (response.headersSent) {
+          markHTTPFailure(response, "plugin_request_failed", cause);
+          response.destroy();
+        } else error(response, 500, "plugin_request_failed", cause);
       }
       return true;
     };

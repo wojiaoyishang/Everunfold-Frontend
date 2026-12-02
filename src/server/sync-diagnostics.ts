@@ -123,7 +123,10 @@ export function syncErrorDetails(error: unknown): {
   error_code: string;
   error_reason: string;
 } {
-  if (error instanceof SyncValidationError)
+  if (
+    error instanceof SyncValidationError &&
+    Object.hasOwn(reasons, error.code)
+  )
     return { error_code: error.code, error_reason: reasons[error.code] };
   const pending: unknown[] = [error];
   for (let count = 0; pending.length && count < 12; count++) {

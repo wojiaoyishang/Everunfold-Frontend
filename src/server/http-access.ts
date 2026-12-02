@@ -3,6 +3,26 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { BlockList, isIP } from "node:net";
 import type { SettingsContract } from "@/core/contracts/settings";
 import { runtimeLogger } from "./runtime-log";
+import { syncErrorDetails } from "./sync-diagnostics";
+
+const failures = new WeakMap<
+  ServerResponse,
+  { error_code: string; cause_code?: string }
+>();
+
+/** Record a server-owned reason without inspecting response bytes or exception messages. */
+export function markHTTPFailure(
+  response: ServerResponse,
+  code: string,
+  cause?: unknown,
+) {
+  failures.set(response, {
+    error_code: code,
+    ...(cause === undefined
+      ? {}
+      : { cause_code: syncErrorDetails(cause).error_code }),
+  });
+}
 
 type Policy = Required<SettingsContract["request_ip_policy"]["data"]>;
 type Observation = SettingsContract["request_ip_diagnostic"]["data"]["fastapi"];
@@ -261,18 +281,33 @@ export function frontendHTTPAccess({
         const target = url ? `${method} ${url}` : method;
         const status = response.headersSent ? response.statusCode : null;
         const outcome = response.writableFinished ? "completed" : "aborted";
-        runtimeLogger.info("http_access", `${target} → ${status ?? outcome}`, {
-          request_id: requestId,
-          request_url: url,
-          http_version: request.httpVersion,
-          user_agent: userAgent,
-          node_id: nodeId,
-          method,
-          status,
-          outcome,
-          duration_ms: Math.round((performance.now() - started) * 1000) / 1000,
-          ...origin,
-        });
+        const failure = failures.get(response);
+        const level =
+          status !== null && status >= 500
+            ? "error"
+            : failure ||
+                outcome === "aborted" ||
+                (status !== null && status >= 400)
+              ? "warn"
+              : "info";
+        runtimeLogger[level](
+          "http_access",
+          `${target} → ${status ?? outcome}`,
+          {
+            request_id: requestId,
+            request_url: url,
+            http_version: request.httpVersion,
+            user_agent: userAgent,
+            node_id: nodeId,
+            method,
+            status,
+            outcome,
+            ...failure,
+            duration_ms:
+              Math.round((performance.now() - started) * 1000) / 1000,
+            ...origin,
+          },
+        );
       });
     },
     handleDiagnostics(

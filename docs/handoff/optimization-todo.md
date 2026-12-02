@@ -2,6 +2,11 @@
 
 审计基线：2026-11-29，`0b9703e`。[三仓总索引](https://github.com/wojiaoyishang/Everunfold-Backend/blob/main/docs/handoff/optimization-todo.md)。本页是 FE 任务的唯一勾选位置。P1 先保证现有插件可用，再打通新插件和新设置页的编写流程；P2 随相关模块迭代。
 
+## 媒体上传
+
+- [x] 在站点设置编辑六类上传上限，媒体选择器展示当前值，编辑器和媒体库共享上传检查。
+- [x] 慢速传输按字节进度续期，失败时展示可读原因，复用媒体文件时跟踪缺少的镜像回执。[上传流程](../development/media-library.md)
+
 ## 导航与加载反馈
 
 - [x] 桌面与移动端顶栏高度按主题保存，阅读定位使用实际顶栏高度。[主题设置](../development/theme-settings.md)
