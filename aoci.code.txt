@@ -11,7 +11,7 @@ AGENTS.md[SG8S]: F:定义前端宿主、后台与主题、插件 SDK、契约消
 README.md[SG6T]: F:介绍前端公开阅读、编辑工作台、主题插件、部署及开发入口 | R:code:deploy/README.md,code:docker/README.md,code:docs/README.md,code:docs/handoff/STATUS.md | A:- | S:后端暂离线时只可使用已同步且完整有效的公开快照，登录、评论等实时操作不走离线副本
 backend-node.example.toml[FC5T]: F:演示独立配置的活动后端档案、来源 UUID、浏览器 API 与服务端连接 | R:code:config.example.toml,code:deploy/README.md | A:active,profiles | S:发布地址与服务端目的地址各有独立用途；双向令牌字段仅保存对环境的引用
 config.example.toml[FC6T]: F:示例说明独立前端的节点身份、后端连接、快照、设置、主题和插件配置 | R:code:backend-node.example.toml,code:src/core/config/files.ts,code:src/core/config/schema.ts | A:- | S:样例不自动加载。发布地址不从请求推断；未绑定来源世代不启用接收。媒体接收复用配对，不需要插件专用监听
-contracts.lock.json[FV8S]: F:固定客户端生成所用后端契约的提交、版本、路径和摘要，纳入通用设置菜单及逐文件上传回执 | R:code:tools/pinned-contract.mjs,code:tools/prepare-contracts.mjs | A:version,contracts | S:设置契约 1.70.0 的来源须验证摘要；前端生成的模型不替代后端发布。
+contracts.lock.json[FV8S]: F:锁定前端生成客户端所用的后端契约版本、提交、发布路径和摘要 | R:code:tools/pinned-contract.mjs,code:tools/prepare-contracts.mjs | A:version,contracts | S:站点阅读排版由 settings 1.71.0 发布。生成器核对锁定提交对应文件的 SHA-256，不能仅靠改动前端类型更新契约。
 eslint.config.mjs[FQ6T]: F:配置 Next、TypeScript、Prettier ESLint 与共享控件使用约束 | R:code:AGENTS.md,code:package.json | A:- | S:页面、主题及插件 UI 拒绝绕过共享原生控件封装，运行/生成目录不检查
 next.config.ts[FV7T]: F:配置 Next.js 首屏元数据、构建 Worker 和开发资源来源 | R:code:package.json,code:src/proxy.ts | A:nextConfig | S:Worker 数须正整数；不强制重定向旧尾斜杠，开发来源显式允许
 package.json[FV8S]: F:声明锁定运行工具链、依赖和宿主、契约、插件构建检查流程 | R:code:package-lock.json,code:tools/plugins/run.mts,code:tools/prepare-contracts.mjs | A:scripts,engines | S:主体准备与独立插件构建有独立入口；CI 检查含宿主和插件类型，依赖脚本不能视为生产验收
@@ -320,11 +320,11 @@ draft-versions.md[SR8T]: F:说明协同持久化、离线分支、差异及合�
 editor-plugins.md[SE7T]: F:指导可信编辑适配器、源码视图和隔离协同验证 | R:code:docs/architecture/collaborative-editing.md,code:docs/decisions/0037-plugin-editors-and-collaborative-drafts.md | A:- | S:格式与 UI 实现分离；不得让旧本地数据自动覆盖线上；验收构建保持开发产物不变
 environment.md[SV6T]: F:记录可复现双仓本地工具链、依赖及配置边界 | R:code:docs/development/protocol.md,code:deploy/README.md | A:- | S:不使用示例作配置回退；导入材料只读且仓库外，运行时确定性由现行部署指南补充
 font-library.md[SP6T]: F:说明后台字体库、引用收集及读取场景的按需字形资源 | R:code:docs/development/font-registration.md | A:- | S:公开首屏只声明当前内容和活动主题的实际字体；失败回退系统字体，不阻塞正文
-font-registration.md[SE7T]: F:定义可信主题和独立插件的共用字体声明、打包与运行消费 | R:code:docs/development/child-themes.md,code:docs/development/frontend-plugins.md | A:- | S:插件字体放入公开资产目录，发布后使用插件 ID 和相对路径。
+font-registration.md[SE7T]: F:说明主题与插件注册字体、定义继承角色以及按字体 ID 生成样式的用法 | R:code:docs/development/child-themes.md,code:docs/development/frontend-plugins.md | A:- | S:字体文件随独立包的 assets 目录发布，清单保留 @assets 引用，生成页面样式时才解析为固定 URL。声明本身不会下载字体。
 formula-editor-and-toasts.md[SU6T]: F:指导延迟加载公式窗口与复用主题通知生命周期 | R:code:docs/development/content-features.md,code:docs/development/protocol.md | A:- | S:LaTeX 源与预览分开，吐司使用调用者自有 ID，不承担上传或保存
 frontend-motion.md[SU6T]: F:给出前台动效、软导航和滚轮实测步骤及资源边界 | R:code:docs/architecture/frontend-ui.md,code:docs/decisions/0179-configurable-wheel-momentum.md | A:- | S:要实际验证 wheel 及反向，不以回顶代替；内嵌滚动和缩放仍原生，生产构建隔离
-frontend-plugins.md[SE8M]: F:说明可信前端插件的独立开发、声明与浏览器组件、发布及宿主运行协议 | R:code:src/sdk/protocol.ts,code:tools/plugins/build.mjs,code:src/plugins/book/component-ids.ts | A:- | S:独立发布包保留 assets 目录；模板和 SDK 按插件归属解析固定地址，旧预览路径退役。
-general-settings.md[SE8T]: F:指导设置插件通过菜单元数据查页、读改增组件、登记具名控件并参与页面统一保存 | R:code:src/core/admin/general-settings/catalog.ts,code:src/core/admin/general-settings/save.tsx,code:src/core/admin/general-settings/templates.ts | A:- | S:设置源独立提交，失败保留草稿。节点配对回执只交换模板描述，公开页面与后台编辑器保持各自注册协议。
+frontend-plugins.md[SE8M]: F:指导作者开发、构建并发布可信的前端插件，说明 SDK 与浏览器运行时的边界 | R:code:src/sdk/protocol.ts,code:tools/plugins/build.mjs,code:src/core/plugins/runtime/manifest.ts | A:- | S:构建器复制公开文件，manifest.json 保留预览的资源别名。查看同 ID 的前后端对象时使用资源声明者的域名。
+general-settings.md[SE8T]: F:指导插件在通用设置目录定位页面、扩展字段和控件并接入共享保存栏 | R:code:src/core/admin/general-settings/catalog.ts,code:src/core/admin/general-settings/save.tsx,code:src/themes/argon/admin/settings/settings-save-bar.tsx | A:- | S:宿主绘制页面和分区标题，自定义面板仅提供字段及操作。保存版本和节点投递各来自实际接口，跨来源保存各自确认，失败的输入可重试。
 glossary.md[SE7T]: F:说明术语生命周期、按文章服务端匹配及按需阅读装饰 | R:code:docs/decisions/0099-article-scoped-glossary-tooltips.md,code:docs/development/shortcode-authoring.md | A:- | S:匹配可见字面值，不下发站点正则；公开主线程钩子须管理员授权，不等同沙箱
 honors-page.md[SE5T]: F:说明证书目录注册页的配置、筛选与共享图片查看 | R:code:docs/decisions/0082-honors-registered-page-plugin.md,code:docs/development/pages.md | A:- | S:登记缺省停用，不覆写已有配置；实例材料及来源指纹不入插件或公开配置
 mail.md[SM7T]: F:说明发件配置、默认项、测试邮件和通知解析 | R:code:docs/development/notifications.md,code:docs/development/task-progress.md | A:- | S:非空列表恰一个默认；停用不换其他配置，测试须明确选择已保存项；密码只写
@@ -362,7 +362,7 @@ render.py[XV5S]: F:将手册 JSON 中的步骤与分支生成可审阅 SVG | R:c
 
 ===/<repository>/docs/handoff/===
 AGENTS.md[SG7T]: F:保留跨仓协作规范、接手顺序与交付边界 | R:code:AGENTS.md,code:docs/handoff/STATUS.md,code:docs/development/protocol.md | A:- | S:根协作入口为本仓执行入口，后端规则不代表前端实现；不能用历史交接扩大当前授权
-STATUS.md[SG7L]: F:按交付日期记录前端实现、升级条件和验收结果，含组件复用、分批写入、正文与编辑器回归 | R:code:docs/handoff/optimization-todo.md,code:tools/verify-glossary-editor.mjs,code:tools/verify-translation-publish.mjs | A:- | S:记录最新插件公开路径、兼容边界、索引及验收入口。
+STATUS.md[SG7L]: F:按交付日期交接前端实现与升级验收，涵盖移动文章排版、插件通用设置页及独立资源发布 | R:code:docs/handoff/optimization-todo.md,code:tools/verify-cdn-settings.mjs,code:docs/source/frontend/extensions/plugin-lifecycle.rst | A:- | S:本次在 320、390、1684 像素记录插件设置面板和键盘保存检查；手机文章及评论全宽，个人字号恢复后才重新跟随设备默认值。
 accounts-verification.md[SQ6T]: F:记录账号、个人头像、API Key 及缓存授权的阶段验证 | R:code:docs/development/accounts.md,code:docs/development/api-key-applications.md | A:- | S:记录当期实测，不能外推未跑浏览器和容量组合
 admin-cloud-manual-verification.md[SQ5T]: F:记录标签词云、后台导航和手动调度的真实验证 | R:code:docs/development/runtime-tasks.md,code:docs/architecture/admin-navigation.md | A:- | S:词云只读跳转；并发任务入队证据来自隔离进程，未重复后端全套
 admin-glossary-menu-verification.md[SQ5T]: F:记录术语管理导航权限筛选修复及其定向检查 | R:code:docs/development/glossary.md,code:docs/architecture/admin-navigation.md | A:- | S:菜单可见性单独核验权限，不等同公开术语或后台写授权
@@ -509,7 +509,7 @@ snapshots.rst[SD8T]: F:解释从发布、推送、落盘意图到公开读取及
 
 ===/<repository>/docs/source/frontend/extensions/===
 admin-plugins.rst[SE8T]: F:指导受信后台插件、菜单、表单字段、编辑动作和节点切换 | R:code:docs/development/node-plugin-management.md,code:docs/architecture/admin-navigation.md | A:- | S:后台包在确认会话后加载；配置页面不替代启停控制，后端操作仍需正式接口
-plugin-lifecycle.rst[SE8T]: F:介绍插件注册、独立构建、设备部署与热发布边界 | R:code:docs/development/frontend-plugins.md,code:docs/decisions/0183-frontend-plugin-deployment-actions.md | A:- | S:声明同步且跨 Node 与浏览器；摘要资源先到、清单最后发布，兼容仍引用的旧资源
+plugin-lifecycle.rst[SE8S]: F:公开介绍插件注册、独立包、前后端资源归属、字体、下载以及节点部署 | R:code:docs/development/frontend-plugins.md,code:docs/decisions/0183-frontend-plugin-deployment-actions.md,code:src/core/plugins/asset-urls.ts | A:- | S:发布清单保留 @ 引用，省略端名时以声明所属端解析。同名资源缓存 300 秒且可由停用包提供；内部可写数据置于部署数据目录。
 public-components.rst[SE7T]: F:说明可信公开页、短代码和组件的注册与使用 | R:code:docs/architecture/frontend-plugin-runtime.md,code:docs/development/component-editor.md | A:- | S:公开选项可下发；字段身份保持兼容，禁用时保留原节点数据
 themes.rst[SE7T]: F:讲解主题发现、覆盖、作用域资产和活动配置 | R:code:docs/development/child-themes.md,code:docs/architecture/frontend-themes.md | A:- | S:各主题配置保留，资产构建派生；主题不接管访问或业务取数
 
@@ -537,7 +537,7 @@ index.rst[SU5T]: F:为作者和管理员按实际工作导航后台操作手册 
 notifications.rst[SM6T]: F:指导管理员编辑渠道、通知策略、模板和投递查询 | R:code:docs/development/notifications.md,code:docs/development/task-progress.md | A:- | S:认证模板保留验证码占位符；无邮箱等抑制原因区别于 Worker 失败
 pages.rst[SB6T]: F:指导管理页面、模板、可视化组件、源码模式及版本应用 | R:code:docs/development/pages.md,code:docs/development/component-editor.md | A:- | S:代码页语言按实现决定；模板共享结构，实例路径和参数可独立
 resources.rst[SD5T]: F:介绍媒体资源选择、用途、字体及上传操作 | R:code:docs/development/media-library.md,code:docs/development/font-library.md | A:- | S:多选由调用方决定，画廊和封面使用不同选择约束
-site.rst[SU5T]: F:为管理员说明品牌、语言、导航、站点通用设置操作与保存 | R:code:docs/development/general-settings.md,code:docs/development/settings.md | A:- | S:按来源重试失败草稿，保存回执与目标节点应用结果分别查看。
+site.rst[SU5T]: F:提供后台品牌、导航、语言、站点阅读排版以及保存与节点核对的操作说明 | R:code:docs/development/general-settings.md,code:docs/development/settings.md | A:- | S:桌面和移动各自设置字号与行距；读者自选字号优先，恢复默认后跟随站点。保存版本与节点实际应用结果分别可查。
 writing.rst[SB6T]: F:指导创建、编辑、预览、发布和恢复文章或说说 | R:code:docs/development/content-management.md,code:docs/source/frontend/content/editor.rst | A:- | S:私有预览不改变读者所见；回收恢复是草稿而非自动再发布
 
 ===/<repository>/docs/source/welcome/===
@@ -993,6 +993,7 @@ content-access.ts[LI7T]: F:提供访问验证和受限阅读的锁定契约入�
 content-admin-v1-schema.ts[LV6T]: F:导出内容管理私有 API 的锁定 JSON Schema | R:code:contracts.lock.json,code:src/core/contracts/content-admin.ts | A:- | S:-
 content-admin.ts[LB7T]: F:提供内容工作稿与管理动作的生成客户端和类型 | R:code:contracts.lock.json,code:src/core/content-management/use-draft-editor.ts | A:- | S:后端发布形状唯一，不手写替代类型
 content-types.ts[LB6T]: F:导出后端锁定发布的稳定内容类型数据 | R:code:contracts.lock.json,code:src/core/content-management/registry.ts | A:- | S:不是展示层注册表或实时启用状态
+contract-validator.ts[CN7T]: F:为前端契约消费者创建带标准格式和十进制倍数检查的严格 Ajv 验证器 | R:code:tools/settings-contract-client.mjs,code:src/server/settings/store.ts | A:contractValidator | S:加载前去除顶层 x- 扩展字段；multipleOfPrecision 为 10，避免合法的小数步长被二进制舍入误差误判。
 glossary.ts[LE6T]: F:提供术语查询和管理所用的生成类型及客户端 | R:code:contracts.lock.json,code:docs/development/glossary.md | A:- | S:-
 language-regions.ts[LL5T]: F:导出锁定契约发布的语言地区数据 | R:code:contracts.lock.json,code:docs/development/translations.md | A:- | S:数据并非 UI 词典或浏览器自动语言判断
 maintenance.ts[LO6T]: F:提供站点维护动作的生成客户端和类型 | R:code:contracts.lock.json,code:docs/source/operations/recovery.rst | A:- | S:仅桥接后端维护权威，不执行恢复
@@ -1084,7 +1085,7 @@ upload-transport.ts[IN7T]: F:为二进制上传提供带进度的浏览器传输
 admin-languages.tsx[AL6T]: F:为已授权后台加载并更新语言目录上下文 | R:code:src/core/i18n/provider.tsx,code:src/core/i18n/catalog.ts | A:AdminLanguageCatalog | S:切换或卸载取消旧请求，初始化目录不等于已确认运行配置
 catalog.ts[CL7T]: F:规范站点内容语言目录、缺省地区旗帜与活动语种 | R:code:src/core/contracts/language-regions.ts,code:src/core/i18n/locale.ts | A:normalizeCatalog,activeLanguage,normalizedFlag | S:内置目录仅为初始化或离线回退，运行选择来自站点设置
 choices.ts[CL6T]: F:将 Unicode 旗帜和地区数据映射为可搜索的旗帜与预设语言选项 | R:code:src/core/i18n/data/flags.json,code:src/core/i18n/catalog.ts | A:flagChoices,presetLanguages,customLanguage | S:能本地化时用 Intl 地区名，未知保留源名称；自定义语言先规范代码
-en.json[FL5L]: F:提供站点、后台、插件和编辑器操作反馈的英语程序翻译 | R:code:tests/multilingual.test.ts | A:- | S:同一来源键只定义一次，防止 JSON 加载时覆盖译文。
+en.json[FL5L]: F:为站点、阅读排版、后台、插件与内容编辑界面提供英语程序翻译 | R:code:tests/multilingual.test.ts | A:- | S:中文来源文案作为唯一键；分开表达桌面和手机字号的像素单位与行距的倍数，翻译不能合并同名来源键。
 locale.ts[CL8T]: F:区分内容语言与程序界面语言，并规范已知本地页面路径 | R:code:src/core/i18n/catalog.ts,code:src/core/http/request.ts | A:localeOf,messageLocale,localePath,localizeHref | S:仅重写允许的本地内置路径并保留查询锚点；浏览器内容语种和界面语种分别读取
 messages.ts[CL7T]: F:按作用域和真实语言读取稀疏覆盖并插值程序文案 | R:code:src/core/i18n/locale.ts,code:src/core/i18n/en.json | A:translate | S:覆写优先于内置字典，未提供变量保留占位；用户内容不作翻译键
 provider.tsx[AL8S]: F:向客户端子树提供语言目录与界面语言上下文并恢复私人语言偏好 | R:code:src/core/i18n/catalog.ts,code:src/core/i18n/locale.ts,code:src/core/i18n/messages.ts | A:LocaleProvider,useLocale,useT,RegisteredPageLocale,UiText | S:公共首屏语言随 URL，Cookie 偏好只在浏览器水合后恢复；程序文案与内容语言分开
@@ -1187,10 +1188,10 @@ backend-activation.ts[AI6T]: F:读取当前节点启用的后端插件 | R:code:
 browser-components.ts[AE8T]: F:为一次浏览器插件激活复制组件映射、接收动态注册并管理释放回调 | R:code:src/core/plugins/runtime/provider.tsx,code:tests/plugin-component-contract.test.ts | A:activateBrowserComponents | S:动态注册只能使用清单内的名字；激活抛错会清理，同一回调最多执行一次。
 catalog-scope.ts[AS7T]: F:按已装载包裁剪插件目录并把公开选项限制在启用的包 | R:code:src/core/plugins/runtime/types.ts,code:src/core/plugins/runtime/manifest.ts | A:scopePluginCatalog,effectivePluginOptions,publicPluginOptions | S:未验证包只保留后台错误；仅显式公开值可离开 worker
 context.tsx[AE6T]: F:向页面组件提供公开或后台插件的运行时组件、设置控件和已装载贡献 | R:code:src/core/plugins/runtime/provider.tsx,code:src/core/admin/general-settings/page.tsx | A:useAdminPluginRuntime,usePluginRuntime,usePluginSettings | S:提供按当前插件和节点公开源绑定的浏览器资源解析钩子。
-manifest.ts[AS8S]: F:解析独立插件清单，检查入口、资源、字体和构建器声明，静态检查整组清单的贡献冲突 | R:code:src/core/plugins/runtime/types.ts,code:src/core/fonts/registry.ts | A:parsePluginPackage,validAssetName,packageFontsMatch,validatePackageSet | S:字体稳定资源路径与声明核对；拒绝旧预览地址，保留编译入口的摘要校验。
+manifest.ts[AS8S]: F:验证独立插件清单与整组贡献标识，核对声明字体并为运行时生成可用字体地址 | R:code:src/core/plugins/runtime/types.ts,code:src/core/plugins/asset-urls.ts,code:src/server/plugins/packages.ts | A:parsePluginPackage,validAssetName,packageFontsMatch,resolvePackageFonts,validatePackageSet | S:原始字体别名参与声明核对。按实际端域名组装字体样式，缺失跨端来源时只略过对应字形。编译入口继续通过文件表检查。
 optional-component.tsx[AE5T]: F:可选插件面失败时保持宿主继续渲染 | R:code:src/core/plugins/runtime/view.tsx | A:OptionalPluginBoundary | S:只包裹可选面，业务回执或安全面不由此放宽
 package-batch.ts[AV6T]: F:分批暂存插件包构建并保留已有版本 | R:code:src/core/plugins/runtime/types.ts,code:src/core/plugins/runtime/store.ts | A:stagePackageBatch,packageRegistryKey | S:重试可恢复单包而不改目录修订；失败保留前一构建
-provider.tsx[AE9L]: F:按前台或后台作用域装配启用插件的声明、样式和浏览器组件并发布上下文 | R:code:src/core/plugins/runtime/browser-components.ts,code:src/core/plugins/runtime/package-batch.ts,code:src/core/plugins/runtime/context.tsx | A:PluginRuntimeProvider,AdminPluginRuntimeProvider | S:浏览器在加载启用插件后连同所属节点资源域名发布运行时快照。
+provider.tsx[AE9L]: F:按公开与后台作用域加载启用的插件组件、样式及声明，向消费者提供有效的运行时上下文 | R:code:src/core/plugins/runtime/browser-components.ts,code:src/core/plugins/runtime/package-batch.ts,code:src/core/plugins/runtime/manifest.ts | A:PluginRuntimeProvider,AdminPluginRuntimeProvider | S:为已启用插件的字体解析前端或后端域名，停用包的字体不进入共享目录。失败包可保留先前版本，编辑期间延后切换包。
 runtime.module.css[FU4T]: F:为插件运行时边界与占位提供局部样式 | R:code:src/core/plugins/runtime/provider.tsx | A:- | S:作用域模块样式，不注入全局主题
 store.ts[AE6T]: F:按版本将启用的声明组成插件注册表，供宿主按当前状态读取贡献 | R:code:src/core/plugins/create-registry.ts,code:src/core/plugins/registry.ts | A:runtimeStore,installRuntimePlugins | S:注册表快照保留当前发布节点的公开资源源地址，供模板按插件归属展开。
 types.ts[LE6T]: F:声明插件包、运行时目录与公开裁剪类型 | R:code:src/core/plugins/runtime/manifest.ts | A:PluginPackage,PublicPluginPackage,RuntimeCatalog | S:插件资源解析使用所属端；静态声明与可执行入口类型分开。
@@ -1247,10 +1248,11 @@ sitemap.ts[DB5T]: F:把站点地图条目序列化为 XML | R:code:src/core/seo/
 structured-data.tsx[DU6T]: F:生成文章结构化数据并转义尖括号 | R:code:src/core/seo/metadata.ts | A:articleSchema,serializeStructuredData,StructuredData | S:序列化拒绝小于号注入，只输出 JSON-LD
 
 ===/<repository>/src/core/settings/===
-editor.tsx[AC8M]: F:协调站点配置草稿、主题与插件启停的影响确认，以及修订写入 | R:code:src/core/contracts/settings.ts,code:src/core/settings/plugin-impact.ts,code:src/core/browser/use-unload-guard.ts | A:SettingsEditorProvider,useSettingsEditor,settingsFailure | S:取消或卸载会解除影响确认的等待。收到保存回执后才确认修订。
+editor.tsx[AC8M]: F:管理站点设置草稿、插件影响确认、校验、保存修订及投递状态 | R:code:src/core/contracts/settings.ts,code:src/core/settings/plugin-impact.ts,code:src/core/browser/use-unload-guard.ts | A:SettingsEditorProvider,useSettingsEditor,settingsFailure | S:写入前通过契约校验整个草稿，并以已读修订作并发保护。已有提交或未完成的插件确认会阻止重复保存。
 menu-tree.ts[DC6S]: F:展平、更新、移除与重排站点导航树 | R:code:src/core/contracts/settings.ts | A:flattenMenu,updateMenu,removeMenu,reparentMenu,moveMenu | S:迭代投影避免深树过度缩进；不可移到自身后代
 plugin-activation.ts[DC5T]: F:读写插件启用与禁用选择 | R:code:src/core/contracts/settings.ts | A:pluginEnabled,pluginChoices,withPluginChoices | S:只改选择，不校验后端可用或授权
 plugin-impact.ts[DC6T]: F:比较已保存与草稿的插件差异并恢复单批 | R:code:src/core/settings/plugin-activation.ts | A:changedPluginIds,restorePluginChoices,pluginNeedsConfirmation | S:撤销只还原本批插件，保留其他草稿编辑；确认前不改节点
+reading-typography.ts[FC6T]: F:为站点阅读表单和公开页面提供分端排版缺省值及数值控件边界 | R:code:src/core/contracts/settings.ts | A:readingTypography,readingFontSize,readingLineHeight | S:逐字段补齐缺省，兼容缺少整组或部分字段的站点设置。
 route-boundary.tsx[AC5T]: F:为自带数据与保存流的设置页保留草稿 | R:code:src/core/settings/editor.tsx | A:SettingsRouteBoundary | S:共享边界只包注册页，不替代各自保存
 theme-activation.ts[DC5T]: F:构造主题激活输入并合并到草稿 | R:code:src/core/settings/theme-options.ts | A:themeActivationInput,mergeActivatedTheme | S:只改已保存主题，其他未保存设置仍保留
 theme-options.ts[DC6S]: F:解析活动主题、字号限制与主题配置投影 | R:code:src/core/contracts/settings.ts | A:activeThemeId,themeProfile,updateThemeProfile,fontScaleLimits | S:缺主题回退 argon；无效字号只接纳范围内整数
@@ -1445,7 +1447,7 @@ receiver.ts[RN8M]: F:接收已配对后端的设置与内容投递、节点维�
 recovery.ts[AR7S]: F:在间隔内探测并恢复缺失副本 | R:code:src/server/settings/receiver.ts | A:replicaRecovery | S:认证目标与令牌，退避不频繁探测；已认证清除重置观察
 runtime.ts[RN7S]: F:根据配对配置装配节点接收器、设置和内容副本恢复、运维入口及已应用的静态资源分发 | R:code:src/server/settings/receiver.ts,code:src/server/assets/resolver.ts,code:src/server/cdn.ts | A:configuredSettingsRuntime,configuredReplicaRecovery | S:缺源世代拒绝建立接收器，配对改变使旧身份失效；解析 CDN 只读落地的公开设置与节点策略。
 seo.ts[DC5T]: F:为后台读取 SEO 配置投影 | R:code:src/server/settings/current.ts | A:readAdminSeo | S:只读投影，不代表编辑授权
-store.ts[PC7S]: F:校验并读取本地设置修订 | R:code:src/server/storage/verified-json.ts | A:FileSettingsStore | S:节点、来源世代与资源一致才返回，损坏不降级旧值
+store.ts[PC7S]: F:按节点、来源世代和资源校验并发布本地不可变设置修订，支持读取、清理和统计 | R:code:src/core/contracts/contract-validator.ts,code:src/server/storage/immutable-json.ts,code:src/server/storage/revisions.ts | A:FileSettingsStore,settingsDigest | S:读取时校验契约、资源与文件内修订。清空屏障挡住旧投递，只有清理并发移除了已选文件且有更新修订时才重试读取。
 workspace-render.ts[IS7S]: F:校验并渲染已确认工作区 | R:code:src/server/workspace-relay.ts | A:verifiedWorkspace,renderWorkspace | S:标记带 HMAC 与时限，文档不携带节点内容或凭据
 
 ===/<repository>/src/server/storage/===
@@ -1756,12 +1758,13 @@ runtime.module.css[FU4S]: F:运行设置样式 | R:code:src/themes/argon/admin/s
 runtime.tsx[AO8L]: F:展示运行状态与任务 | R:code:src/core/tasks/use-task-progress.ts | A:RuntimePage | S:运行记录与邮件测试共用面板
 section-navigation.module.css[FU4T]: F:设置分区导航样式 | R:code:src/themes/argon/admin/settings/section-navigation.tsx | A:- | S:模块样式
 section-navigation.tsx[AC7M]: F:从已挂载分区构建本地目录与锚点导航 | R:code:src/themes/argon/admin/settings/shared.tsx | A:SettingsLayout,SettingsSectionLink | S:异步分区改变布局时保持锚点对齐直到用户交互
-settings-save-bar.tsx[AU7T]: F:根据设置页是否由通用保存宿主管理来显示分区状态或独立操作栏 | R:code:src/core/admin/general-settings/save.tsx,code:src/themes/argon/admin/components/settings-save-buttons.tsx | A:SettingsSaveBar | S:嵌入设置页的同步提示进入共享保存栏，独立设置页使用自己的保存栏。
-shared.tsx[AU8M]: F:为设置表单提供统一布局、分区、字段、服务端状态及保存栏 | R:code:src/core/admin/general-settings/page.tsx,code:src/themes/argon/admin/settings/settings-save-bar.tsx,code:src/core/settings/editor.tsx | A:SettingsFrame,SettingsSection,SettingsSaveBar | S:在设置保存栏传递版本和各节点投递状态。
+settings-save-bar.tsx[AU7T]: F:将设置分区的保存和撤销接入宿主，并呈现操作结果和投递状态 | R:code:src/core/admin/general-settings/save.tsx,code:src/themes/argon/admin/components/settings-save-buttons.tsx | A:SettingsSaveBar | S:托管表单把状态与投递控件一起投进共享保存栏，业务反馈留在分区。独立表单自行显示按钮。
+settings-section-card.tsx[AU5T]: F:为后台配置分区统一标题、说明、分区操作和字段容器的视觉结构 | R:code:src/core/i18n/provider.tsx | A:SettingsSectionCard,SettingsSectionProps | S:分区容器保留导航定位所用的 ID、标题与组别数据，并可用程序聚焦。
+shared.tsx[AU8M]: F:组织后台设置框架、原生分区、字段组件、同步反馈和保存操作 | R:code:src/core/admin/general-settings/page.tsx,code:src/themes/argon/admin/settings/settings-section-card.tsx,code:src/themes/argon/admin/settings/settings-save-bar.tsx,code:src/core/settings/editor.tsx | A:SettingsFrame,SettingsSection,SettingsSaveBar | S:宿主模板可以覆写分区标题和帮助文字。权限不足或草稿无效都会禁止提交，保存状态含版本与目标节点回执。
 sidebar-navigation-preview.tsx[AU6S]: F:预览侧栏导航 | R:code:src/themes/argon/admin/settings/sidebar-navigation-settings.tsx | A:SidebarNavigationPreview | S:预览只演示
 sidebar-navigation-settings.tsx[AC6S]: F:将侧栏标识、搜索和菜单继承接入带稳定 ID 的主题设置并呈现导航预览 | R:code:src/core/admin/general-settings/native.ts,code:src/themes/argon/admin/settings/shared.tsx | A:SidebarNavigationSettings | S:继承和本主题显式菜单分别处理，预览操作不提交设置。
 sidebar-profile.tsx[AC6S]: F:配置侧栏作者简介、可见栏目、统计与友链，按通用字段身份编辑主题草稿 | R:code:src/core/admin/general-settings/native.ts,code:src/themes/argon/admin/settings/shared.tsx | A:SidebarProfileSettings | S:空链接组与已有内容分开展示，设置按当前主题保存。
-site-publishing.tsx[AC7M]: F:编辑站点阅读时区、首页及文章页、发布路径、评论与摘要默认值，并登记原生通用字段 | R:code:src/themes/argon/admin/settings/shared.tsx,code:src/core/admin/general-settings/native.ts | A:SitePublishingSettings | S:按 API 取得可选页面与术语，取消过期加载；这些默认设置经站点保存，不直接改写文章正文或历史地址。
+site-publishing.tsx[AC7M]: F:编辑站点阅读、分端字号和行距、首页及文章页与发布默认值 | R:code:src/themes/argon/admin/settings/shared.tsx,code:src/core/settings/reading-typography.ts,code:src/core/admin/general-settings/native.ts | A:SitePublishingSettings | S:字号和行高独立写入站点阅读字段，后续更新保留其他端的设置。页面与分类候选从后台读取，离开分区会取消未完成请求。
 site.tsx[AC8M]: F:组合站点资料、页脚、SEO 和术语等设置，稳定字段可由通用设置目录扩展 | R:code:src/core/settings/editor.tsx,code:src/core/admin/general-settings/native.ts,code:src/themes/argon/admin/settings/shared.tsx | A:SiteSettingsPage | S:保留原生作者字段与源码编辑器的绑定，设置写入仍由站点编辑器提交带修订的草稿。
 system.tsx[AC6T]: F:组装系统设置与分组 | R:code:src/themes/argon/admin/settings/captcha.tsx | A:SystemSettingsPage | S:分组只改展示
 task-parameters.module.css[FU4T]: F:任务参数样式 | R:code:src/themes/argon/admin/settings/task-parameters.tsx | A:- | S:模块样式
@@ -1797,7 +1800,7 @@ media-details.css[FU4M]: F:后台媒体详情样式 | R:code:src/themes/argon/ad
 media.css[FU4M]: F:后台媒体样式 | R:code:src/themes/argon/admin/media/media-browser.tsx | A:- | S:主题样式
 motion.css[FU4M]: F:后台动效样式 | R:code:src/themes/argon/admin/layout/scroll-header-actions.tsx | A:- | S:主题样式
 pages.css[FU4M]: F:后台页面样式 | R:code:src/themes/argon/admin/pages/page.tsx | A:- | S:主题样式
-settings.css[FU4L]: F:后台设置样式 | R:code:src/themes/argon/admin/settings/site.tsx | A:- | S:主题样式
+settings.css[FU4L]: F:定义后台设置导航、分区卡片、字段、响应式保存栏与操作反馈的布局和样式 | R:code:src/themes/argon/admin/settings/settings-section-card.tsx,code:src/themes/argon/admin/settings/shared.tsx | A:- | S:插件分区独立挂载时也继承设置输入控件尺寸。空状态插槽不占保存栏空间，窄屏按钮可平分行宽。
 tokens.css[FU4S]: F:后台设计令牌 | R:code:src/themes/argon/admin/styles/components.css | A:- | S:主题样式
 uploads.css[FU4M]: F:安排后台上传队列的分步状态、计数、文件名与操作按钮并适配窄屏 | R:code:src/themes/argon/components/ui/upload-queue.tsx | A:- | S:-
 
@@ -1940,7 +1943,7 @@ reading-body.tsx[AU7T]: F:为文章与说说选用组件文档或静态标记正
 reading-lock.module.css[FU4T]: F:阅读锁样式 | R:code:src/themes/argon/components/reading-lock.tsx | A:- | S:模块样式
 reading-lock.tsx[AU4T]: F:渲染阅读锁状态 | R:code:src/themes/argon/components/reading-access-form.tsx | A:ReadingLock | S:只做状态
 reading-opening-time.tsx[AU5T]: F:展示定时开放时间 | R:code:src/core/browser/relative-time.ts | A:ReadingOpeningTime | S:定时开放不等于定时发布
-reading-settings.tsx[AU7M]: F:编辑阅读显示与滚轮偏好 | R:code:src/core/browser/wheel-scroll-preference.ts | A:ReadingSettings | S:浏览器覆盖主题字号
+reading-settings.tsx[AU7M]: F:提供读者字号、主题外观、滚动和动态等本机阅读偏好的调整及恢复入口 | R:code:src/core/settings/reading-typography.ts,code:src/core/browser/wheel-scroll-preference.ts,code:src/core/themes/font-scale.ts | A:ReadingSettings | S:未指定个人字号时随视口切换站点默认，旧存储的默认字号 16.5 视为未覆盖。恢复默认移除根节点字号覆盖。
 reading-state.tsx[AU7T]: F:维护阅读进度与目录状态 | R:code:src/core/browser/scroll-restoration.ts | A:ReadingStateProvider,useReadingState | S:状态不写回快照
 related-articles.tsx[AU5T]: F:渲染相关文章 | R:code:src/core/content/related.ts | A:RelatedArticles | S:无相关不渲染
 relative-time.tsx[AU4T]: F:渲染相对时间 | R:code:src/core/browser/relative-time.ts | A:RelativeTime | S:未来时刻不算负
@@ -1951,7 +1954,7 @@ search-dialog.tsx[AU6S]: F:打开搜索对话框 | R:code:src/themes/argon/compo
 search-languages.tsx[AU5T]: F:选择搜索语言 | R:code:src/themes/argon/components/search-dialog.tsx | A:SearchLanguages | S:只做语言
 search-results.tsx[AU7S]: F:渲染搜索结果 | R:code:src/core/content/query.ts | A:SearchResults | S:只搜明确查询
 shell-parts.tsx[AU6S]: F:渲染站点英雄区与页脚 | R:code:src/core/settings/theme-options.ts | A:SiteHero,SiteFooter | S:页脚 HTML 经清洗
-shell.tsx[AU7S]: F:为公开页面组装持久阅读外壳、导航、插件和主题背景，传递服务端解析的资源地址 | R:code:src/app/(blog)/layout.tsx,code:src/themes/argon/styles/shell.css | A:BlogShell,ShellFrame | S:公开素材从当前请求的资源映射取得，后台私有壳有独立生命周期。
+shell.tsx[AU7S]: F:组装公开站点的持久阅读外壳与导航，传递当前路由主题素材和桌面、手机排版变量 | R:code:src/app/(blog)/layout.tsx,code:src/core/settings/reading-typography.ts,code:src/themes/argon/styles/shell.css | A:BlogShell,ShellFrame | S:两端的默认字号和行高同时随外壳输出，由 CSS 根据视口选择，登录和后台有各自的外壳。
 shortcode-regions.module.css[FU4S]: F:短代码区域样式 | R:code:src/themes/argon/components/shortcode-regions.tsx | A:- | S:模块样式
 shortcode-regions.tsx[AU7M]: F:渲染受保护短代码区域 | R:code:src/core/shortcodes/parser.ts | A:ShortcodeRegionBoundary,ShortcodeRegion,ShortcodeRegions | S:卸载中止请求，无后端地址不渲染
 shuoshuo-card.tsx[AU6S]: F:布局说说的作者、共享正文、折叠及互动区域 | R:code:src/themes/argon/components/reading-body.tsx,code:src/themes/argon/components/collapsible-content.tsx | A:ShuoshuoCardView | S:预览沿用正文展示而抑制互动，列表可折叠长内容。
@@ -2131,7 +2134,7 @@ page-preview.tsx[AU7M]: F:渲染托管页私有预览 | R:code:src/core/pages/pr
 
 ===/<repository>/src/themes/argon/styles/===
 appearance.css[FU4T]: F:外观样式 | R:code:src/themes/argon/components/appearance-settings.tsx | A:- | S:主题样式
-article.css[FU4L]: F:文章样式 | R:code:src/themes/argon/components/article.tsx | A:- | S:主题样式
+article.css[FU4L]: F:定义文章阅读卡片、正文排版、分级标题和媒体内容的样式 | R:code:src/themes/argon/components/article-card.tsx | A:- | S:正文先尝试读者字号再取桌面站点值，最终字号仍叠加全站缩放。
 base.css[FU4S]: F:基础样式 | R:code:src/themes/argon/components.tsx | A:- | S:主题样式
 comment-composer.css[FU4M]: F:评论编辑器样式 | R:code:src/themes/argon/components/comments/comment-composer.tsx | A:- | S:主题样式
 comments.css[FU4M]: F:评论样式 | R:code:src/themes/argon/components/comments/comment-section.tsx | A:- | S:主题样式
@@ -2150,7 +2153,7 @@ navigation-feedback.css[FU4M]: F:导航反馈样式 | R:code:src/themes/argon/co
 navigation.css[FU4S]: F:公开导航样式 | R:code:src/themes/argon/components/header-navigation.tsx | A:- | S:主题样式
 reader-tools.css[FU4M]: F:阅读工具样式 | R:code:src/themes/argon/components/reader/code-tools.tsx | A:- | S:主题样式
 reader.css[FU4T]: F:阅读页样式 | R:code:src/themes/argon/components/article.tsx | A:- | S:主题样式
-responsive.css[FU5L]: F:按视口调整公开站点导航、侧栏、文章卡片和内容容器 | R:code:src/themes/argon/components/shell.tsx | A:- | S:手机断点继承上层内容容器的水平留白；侧栏打开时锁定页面滚动，仍允许侧栏自身滚动。
+responsive.css[FU5L]: F:按视口调整前台阅读、导航及侧栏，组织窄屏文章与评论的通栏布局 | R:code:src/themes/argon/components/shell.tsx,code:src/themes/argon/components/article-card.tsx | A:- | S:不超过 767px 时，含文章卡片的路由移除外层侧边距，正文和评论保留 16 至 24 像素内边距，正文字号与行距改用移动端站点值。
 scrollbars.css[FU4T]: F:滚动条样式 | R:code:src/themes/argon/components/shell.tsx | A:- | S:主题样式
 shell.css[FU4M]: F:设置公开站点壳、背景图和影片布局及主题变量，使当前资源 URL 能驱动背景显示 | R:code:src/themes/argon/components/shell.tsx | A:- | S:-
 shuoshuo.css[FU4S]: F:说说样式 | R:code:src/themes/argon/components/shuoshuo.tsx | A:- | S:主题样式
@@ -2181,9 +2184,9 @@ prepare-contracts.mjs[LV6T]: F:从锁定契约生成前端客户端 | R:code:too
 preview-navigation-network.mjs[FV5S]: F:本机导航网络演练 | R:code:src/core/navigation/transaction.ts | A:- | S:两个不同本地端口
 register-pages.mts[FV5T]: F:登记已部署页面 | R:code:src/core/pages/registry.ts | A:- | S:需 node-id
 server.mts[OV7S]: F:启动生产前端并装配 Next、公开 CDN、插件和认证配对分流 | R:code:src/server/http.ts,code:src/server/settings/runtime.ts,code:src/server/plugins/routes.ts,code:tools/frontend-cluster.ts | A:- | S:内部分流不落入 Next，工作区 Upgrade 单独转发；请求体通用截止只允许已验证匹配的配对插件接管
-settings-contract-client.mjs[LV6S]: F:从设置契约生成客户端 | R:code:src/core/contracts/settings.ts | A:generateSettingsClient | S:端点来自操作元数据
+settings-contract-client.mjs[LV6S]: F:根据后端契约的操作声明生成具备请求构造、数据验证与表单写入类型的前端客户端 | R:code:src/core/contracts/contract-validator.ts,code:src/core/contracts/settings.ts | A:generateSettingsClient | S:端点和写入权限头从操作元数据生成。客户端使用统一的 JSON Schema 校验器，保证小数步长校验与设置投递一致。
 settings-receiver.mts[FV5T]: F:兼容接收入口共享端口 | R:code:src/server/settings/runtime.ts | A:- | S:共享 HOST 与 PORT
-sync-contract.mjs[MV8L]: F:从后端契约生成并同步前端客户端 | R:code:contracts.lock.json | A:- | S:先提交权威契约再同步，端点来自操作元数据
+sync-contract.mjs[MV8L]: F:检出并校验指定后端契约，生成前端类型和运行客户端并维护提交锁定 | R:code:contracts.lock.json,code:tools/pinned-contract.mjs,code:tools/settings-contract-client.mjs | A:- | S:普通同步要求文件内容与后端 HEAD 一致。锁定模式核对提交和散列；开放设置客户端复用公共校验器，使小数步长处理与本地快照一致。
 theme-assets.mjs[FV4T]: F:从主题源码派生公开资源 | R:code:src/themes/argon/assets.ts | A:- | S:拒绝越界或链接路径，生成副本不提交
 trigger-sync.mjs[ON7M]: F:触发前端节点同步并诊断 | R:code:src/server/content/store.ts | A:- | S:日志留在实例数据挂载，探针只读不带凭据
 update-unicode-flags.mjs[FL5T]: F:从 Unicode 数据更新旗帜清单 | R:code:src/core/i18n/data/flags.json | A:- | S:数据不完整即失败，运行时不下载
@@ -2192,7 +2195,7 @@ verify-admin-runtime.mjs[TQ8L]: F:在生产宿主验证私有入口、离线缓�
 verify-asset-libraries.mjs[TU6S]: F:在窄屏 Chromium 验证字体、图标和媒体目录失败重试、翻页与越界恢复 | R:code:tools/fixtures/browser.mjs,code:src/core/media/asset-library.ts,code:src/themes/argon/admin/components/asset-library-controls.tsx | A:- | S:模拟每页只返回两项的服务端与缩小的总数，并断言界面实际回到有效页。
 verify-builder-inspector.mjs[TU7S]: F:在真实编辑器和预览 iframe 验证字段、数值、媒体和源码编辑、键盘导航与撤销 | R:code:tools/fixtures/browser.mjs,code:src/themes/argon/admin/builder/inspector.tsx,code:src/themes/argon/admin/builder/live-canvas.tsx | A:- | S:从实际 iframe 阅读面检查变更可见，并以一步撤销恢复各字段的原值。
 verify-cdn-runtime.mjs[TN7M]: F:以隔离的生产前端和回环副本验证公开媒体、主题资源的 CDN 分发及回源 | R:code:src/server/cdn.ts,code:src/server/assets/resolver.ts,code:tools/verify-production.mjs | A:verifyCdnRuntime | S:同时验证启停、浏览器本机恢复入口和旧资源路径；CDN 开启时旧路径仍可直接回源，浏览器读取合成图片而不访问外部服务。
-verify-cdn-settings.mjs[TC6S]: F:在桌面和窄屏浏览器验证独立与通用宿主中的 CDN 保存、撤销、确认和失败重试 | R:code:tools/fixtures/browser.mjs,code:src/themes/argon/admin/settings/cdn-global.tsx | A:- | S:回归覆盖插件公开资源或设置保存栏。使用隔离测试资源。
+verify-cdn-settings.mjs[TC6S]: F:在桌面与窄屏 Chromium 验证 CDN 设置的撤销、提交、失败重试、脚本确认和保存栏回执 | R:code:tools/fixtures/browser.mjs,code:src/themes/argon/admin/settings/cdn-global.tsx,code:src/core/admin/general-settings/save.tsx | A:- | S:统一保存栏只展示传入的版本与节点状态；独立表单按 Enter，宿主页按 Ctrl+S。首次写入模拟 503 后必须保留原草稿，重试携带原版本。
 verify-content-markup.mjs[TU6M]: F:用 Chromium 检查两种正文入口的高亮、公式、可聚焦表格及术语请求 | R:code:tools/fixtures/browser.mjs,code:src/themes/argon/hooks/use-deferred-glossary.ts | A:- | S:控制空闲回调以分开观察停用、同一修订重新启用、仅脚注与卸载后的请求数。
 verify-frontend-workers.mts[TQ7M]: F:验证多 Worker 生产前端 | R:code:tools/frontend-cluster.ts | A:- | S:隔离构建，失败打印日志
 verify-glossary-editor.mjs[TB7M]: F:用桌面和窄屏 Chromium 验证术语草稿离开、键盘排序、上传、只读权限及触发保存 | R:code:src/themes/argon/admin/glossary/page.tsx,code:src/core/glossary/term-draft.ts,code:src/themes/argon/admin/content/inline-upload-toasts.tsx | A:- | S:模拟服务端已经提交但浏览器丢失回执，并另行返回 422。断言未知结果复用完全相同载荷、已成功项不重发、校验失败项允许改后再交。
@@ -2223,7 +2226,7 @@ node.mjs[RV6T]: F:为 Node 工具提供主题发现加载器，在测试进程�
 build.d.mts[LV4T]: F:公开插件编译入口、构建选项和包结果的 TypeScript 类型 | R:code:tools/plugins/build.mjs,code:src/core/plugins/runtime/types.ts | A:buildPlugin,buildPlugins | S:批量入口可选择目录与是否校验浏览器组件。
 build.mjs[EV8L]: F:编译独立插件声明、服务端及浏览器入口，生成桥接模块、清单和寻址资源 | R:code:tools/plugins/component-check.mjs,code:src/sdk/protocol.ts | A:buildPlugin,buildPlugins | S:前端编译入口保留摘要，作者的 assets 原样发布。预览和同端 CSS 资源可使用逻辑引用。
 component-check.mjs[XE7T]: F:以 TypeScript 类型系统核对插件声明与浏览器组件导出并报告多余或缺失的名称 | R:code:tools/plugins/build.mjs,code:tests/plugin-component-contract.test.ts | A:createComponentCheck | S:不执行浏览器入口；动态映射保留运行时验证，能调用的 activate 允许缺少静态实现。
-fonts.mjs[EV5T]: F:打包插件字体为内容寻址资源 | R:code:tools/plugins/build.mjs | A:bundleFonts | S:验证包内字体为公开目录的普通文件并产生基于插件 ID 的稳定地址。
+fonts.mjs[EV5T]: F:验证独立前端插件的字体资源引用和本包字体文件，保留字体声明供发布 | R:code:tools/plugins/build.mjs,code:src/core/plugins/asset-urls.ts,code:src/server/plugins/public-files.ts | A:packageFonts | S:本包字体须存在、非空且不超过 16 MiB；同端其他包及跨端文件只核对别名和格式，实际 URL 由消费端生成。
 generate-ai-writing-contract.mjs[EV5T]: F:从 OpenAPI 生成 AI 写作契约 | R:code:src/plugins/ai-writing/contract.ts | A:- | S:插件 ID 必须匹配
 inventory.mts[IE8M]: F:整理节点已安装插件与主题清单，汇报通用设置模板、节点能力和已启用插件的工作区贡献 | R:code:src/server/plugins/packages.ts,code:src/server/settings/store.ts,code:src/core/admin/general-settings/templates.ts | A:readInventory,watchInventory | S:所有已安装包可用清单上报，只有当前节点策略启用的后台包才执行注册。配对回执绑定来源世代、节点、目标和凭据。
 publish.mjs[EV6S]: F:校验待发布包与已有包的声明和资源，将完整候选安装至数据目录 | R:code:src/server/plugins/packages.ts,code:src/core/plugins/runtime/manifest.ts | A:- | S:热发布在入口摘要相同时也替换普通资产目录，保留仍被使用的旧编译资源。
@@ -2238,9 +2241,9 @@ page.tsx[EU6T]: F:把符合后台设置页身份的动态深链交给通用模�
 ===/<repository>/src/core/admin/general-settings/===
 catalog.ts[LE8T]: F:给单个前端贡献者提供通用设置菜单枚举、页句柄、分区与组件的读改增及操作清单 | R:code:src/core/admin/general-settings/templates.ts,code:src/core/contracts/settings.ts | A:generalSettings,GeneralSettingsContribution | S:工作副本独立且读取返回拷贝；新增 ID 属于当前插件，更新仅允许 label、order、help 和 control，不能更换原绑定。
 native.ts[FC7L]: F:为核心设置页面登记可定位的原生分区、字段、值类型、标签与帮助 | R:code:src/core/admin/general-settings/templates.ts,code:src/core/admin/general-settings/page.tsx | A:nativeSections,nativeFields | S:分区和字段用稳定身份与实际表单相接，控件显示变化不迁移原有领域数据。
-page.tsx[AU8L]: F:按目标节点组合通用设置目录、原生插槽和插件控件，为各来源建立数据绑定并接入统一保存 | R:code:src/core/admin/general-settings/save.tsx,code:src/core/admin/general-settings/templates.ts,code:src/themes/argon/admin/components/loading-state.tsx | A:GeneralDirectoryProvider,GeneralPageHost,GeneralSectionContents,SettingControl,useGeneralSettingsCatalog,GeneralTemplateTitle | S:来源绑定节点、构建和版本；首次取值和自定义控件挂起显示骨架，失败保留错误或系统控件。原生面板等待替换期间继续显示子内容。
+page.tsx[AU8L]: F:按所选节点装配设置模板、原生面板和插件分区，并为各字段来源绑定数据和保存操作 | R:code:src/core/admin/general-settings/save.tsx,code:src/core/admin/general-settings/templates.ts,code:src/themes/argon/admin/settings/settings-section-card.tsx | A:GeneralDirectoryProvider,GeneralPageHost,GeneralSectionContents,SettingControl,useGeneralSettingsCatalog,GeneralTemplateTitle | S:原生面板与模板生成的分区共用宿主标题及内容内距；各来源按节点、插件构建、世代与修订保存。读取失败允许重读，同页来源独立处理。
 save-sources.ts[AC7T]: F:依次提交当前页面上仍挂载且有改动的独立设置来源并汇总结果 | R:code:src/core/admin/general-settings/save.tsx | A:saveSources,GeneralSaveSource | S:开始时检查忙碌和无效草稿；中途已替换或变干净的来源不重复提交，某个保存失败仍继续其余来源。
-save.tsx[AU8S]: F:登记各设置分区的保存能力，汇总页面状态，执行统一保存、撤销与可等待的确认 | R:code:src/core/admin/general-settings/save-sources.ts,code:src/themes/argon/admin/components/settings-save-buttons.tsx | A:GeneralSaveFrame,useGeneralSaveSource,useGeneralSaveConfirmation | S:统一保存栏承载可交互的同步状态插槽，避免在设置页单独显示版本回执。
+save.tsx[AU8S]: F:登记设置来源并协调表单、快捷键提交、撤销与等待确认，汇总保存栏状态 | R:code:src/core/admin/general-settings/save-sources.ts,code:src/themes/argon/admin/components/settings-save-buttons.tsx | A:GeneralSaveFrame,GeneralSaveDelivery,useGeneralSaveSource,useGeneralSaveConfirmation | S:来源可通过 Portal 交付实际版本和节点回执。空闲状态不显示占位提示；无效字段或部分保存失败仍提示，存在无效脏来源时不能提交。
 templates.ts[FE7T]: F:从内置菜单和标为通用设置的插件菜单生成带分区与组件的模板目录 | R:code:src/core/admin/builtin-module.ts,code:src/core/admin/general-settings/native.ts,code:src/core/plugins/admin-page-types.ts | A:builtinSettingsTemplates,pluginTemplates | S:插件菜单身份含插件及页面 ID；不在菜单中展示的插件页不进入通用模板清单。
 
 ===/<repository>/src/core/assets/===
