@@ -80,7 +80,7 @@ collaborative-editing.md[SB8T]: F:描述可信编辑器、整篇共享源文、�
 constraints.md[SG9S]: F:汇总两仓范围、进程职责、通信、缓存和已采纳的架构约束 | R:code:docs/baseline/01_Design_Baseline_v2.11.md,code:docs/baseline/02_Engineering_Plan_v0.14.md,code:docs/development/protocol.md | A:- | S:后端独立调度与执行；应用不自动升级现有库，快照只作公开派生且撤回优先；浏览器、主题与插件不能绕过正式契约和权限
 content-types.md[SB7T]: F:说明文章、说说和独立代码页面的注册、编辑、发布与展示模型 | R:code:docs/decisions/0031-content-publication-and-editor-pages.md,code:docs/development/content-management.md,code:docs/architecture/registered-pages.md | A:- | S:顶层业务类型与正文块格式不同；展示预览契约不代表正式接口，历史说说导入未因支持该类型而完成
 frontend-extensions.md[SE6S]: F:记录可信界面扩展、编辑器及快照存储可替换边界的提案和首批编辑器实施 | R:code:docs/architecture/frontend-plugin-runtime.md,code:docs/architecture/settings-design.md,code:docs/architecture/collaborative-editing.md | A:- | S:允许替换实现不等于允许移交已发布快照的正确性；核心保留撤回、持久性和原子激活，可信扩展不是安全沙箱
-frontend-plugin-runtime.md[SE9T]: F:规定独立前端插件包、服务端路由、热发布、节点清单和主题贡献运行协议 | R:code:docs/architecture/frontend-themes.md,code:docs/development/frontend-plugins.md,code:docs/development/plugin-data-protocol.md | A:- | S:发布清单最后写，Node 入口不对浏览器分发，编辑中的插件版本固定；停用或卸载不删除数据，后端负责授权及持久设置
+frontend-plugin-runtime.md[SE9T]: F:规定独立插件包、运行时注册、节点目录上报和热发布的职责 | R:code:docs/development/frontend-plugins.md,code:src/server/plugins/packages.ts,code:tools/plugins/inventory.mts | A:- | S:v3 安装清单最后写入。运行时只从启用包收集贡献并检查冲突，编辑会话固定已加载的版本。
 frontend-themes.md[SE8T]: F:描述可信父子主题发现、静态与水合组件、模板钩子及主题启用 | R:code:docs/architecture/frontend-plugin-runtime.md,code:docs/development/child-themes.md,code:docs/decisions/0080-minimal-paper-starter-theme.md | A:- | S:模板以稳定内容或页面身份绑定；只按当前继承链注入作用域样式；切换已编译主题不放宽阅读守卫或改变后台主题
 frontend-ui.md[SU7S]: F:规定前台常驻外壳、导航与历史位置、首屏 HTML 和后续阅读增强 | R:code:docs/architecture/frontend-themes.md,code:docs/architecture/shortcodes.md,code:docs/decisions/0102-static-seo-content-and-dynamic-enhancements.md | A:- | S:公开正文在第一次 HTML 直出，客户端只接收增强所需标识和选项；常驻壳不重复包裹，导航反馈不冒充真实完成度
 media-storage.md[SD7S]: F:说明媒体身份、存储位置、分发和可替换上传提供器的生命周期边界 | R:code:docs/decisions/0017-media-storage-and-upload-lifecycle.md,code:docs/development/media-library.md,code:docs/architecture/constraints.md | A:- | S:公开 URL 不是身份；直传票据只能写暂存位置，校验后封存到不可由旧票据覆写的最终对象；文件就绪不等于主库提交
@@ -296,6 +296,7 @@ README.md[SG6L]: F:记录两个基线原件的出处、校验与双仓公共文�
 0205-upload-workflow-receipts.md[SW8T]: F:确立上传队列依据当前文件的后端步骤及终态决定可选资源、继续或重试 | R:code:src/core/media/upload-queue.ts,code:src/core/media/upload-workflow.ts,code:tests/upload-flow.test.ts | A:- | S:结果未知先查原上传 ID；仅 ready 且有资源才替换编辑占位。停止等待不会撤回已受理工作，回滚后再发要新 ID。
 0206-general-settings.md[SE8T]: F:定义后台通用设置的统一菜单类型、稳定模板和页面保存条及跨端面板归属 | R:code:docs/development/general-settings.md,code:src/core/admin/general-settings/templates.ts,code:src/core/admin/general-settings/save.tsx | A:- | S:宿主控制路由、图标和权限；媒体发送与接收各自贡献，同页保留不同修订及危险操作确认。
 0207-plugin-public-assets.md[SE7T]: F:定义前后端独立发布插件公开文件及固定地址的行为 | R:- | A:- | S:仅资源归属选择公开域名；资源 URL 不携带内容摘要。
+0208-plugin-package-metadata.md[SE8T]: F:记录前端发布清单仅保留元数据以及由启用代码建立运行目录的决定 | R:code:docs/development/frontend-plugins.md,code:src/core/plugins/runtime/types.ts | A:- | S:包协议升级到 3 后 SDK 仍为 2。内置包和自有包需要一起重编，保留原插件 ID。
 
 ===/<repository>/docs/design/===
 admin-reference-research.md[SU4T]: F:整理后台界面参考及各模块设计取舍 | R:code:docs/architecture/admin-ui.md | A:- | S:参考间距与排布是设计材料，不声称已经实现；后台主题独立，不为占位补造业务指标
@@ -320,10 +321,10 @@ draft-versions.md[SR8T]: F:说明协同持久化、离线分支、差异及合�
 editor-plugins.md[SE7T]: F:指导可信编辑适配器、源码视图和隔离协同验证 | R:code:docs/architecture/collaborative-editing.md,code:docs/decisions/0037-plugin-editors-and-collaborative-drafts.md | A:- | S:格式与 UI 实现分离；不得让旧本地数据自动覆盖线上；验收构建保持开发产物不变
 environment.md[SV6T]: F:记录可复现双仓本地工具链、依赖及配置边界 | R:code:docs/development/protocol.md,code:deploy/README.md | A:- | S:不使用示例作配置回退；导入材料只读且仓库外，运行时确定性由现行部署指南补充
 font-library.md[SP6T]: F:说明后台字体库、引用收集及读取场景的按需字形资源 | R:code:docs/development/font-registration.md | A:- | S:公开首屏只声明当前内容和活动主题的实际字体；失败回退系统字体，不阻塞正文
-font-registration.md[SE7T]: F:说明主题与插件注册字体、定义继承角色以及按字体 ID 生成样式的用法 | R:code:docs/development/child-themes.md,code:docs/development/frontend-plugins.md | A:- | S:字体文件随独立包的 assets 目录发布，清单保留 @assets 引用，生成页面样式时才解析为固定 URL。声明本身不会下载字体。
+font-registration.md[SE7T]: F:指导主题和插件注册字体、设置继承角色并按所用字体生成页面样式 | R:code:docs/development/child-themes.md,code:docs/development/frontend-plugins.md,code:tools/plugins/fonts.mjs | A:- | S:插件字体文件随 assets 目录发布。注册代码保留资源别名，使用时按归属端解析，安装清单无需保存字体定义。
 formula-editor-and-toasts.md[SU6T]: F:指导延迟加载公式窗口与复用主题通知生命周期 | R:code:docs/development/content-features.md,code:docs/development/protocol.md | A:- | S:LaTeX 源与预览分开，吐司使用调用者自有 ID，不承担上传或保存
 frontend-motion.md[SU6T]: F:给出前台动效、软导航和滚轮实测步骤及资源边界 | R:code:docs/architecture/frontend-ui.md,code:docs/decisions/0179-configurable-wheel-momentum.md | A:- | S:要实际验证 wheel 及反向，不以回顶代替；内嵌滚动和缩放仍原生，生产构建隔离
-frontend-plugins.md[SE8M]: F:指导作者开发、构建并发布可信的前端插件，说明 SDK 与浏览器运行时的边界 | R:code:src/sdk/protocol.ts,code:tools/plugins/build.mjs,code:src/core/plugins/runtime/manifest.ts | A:- | S:构建器复制公开文件，manifest.json 保留预览的资源别名。查看同 ID 的前后端对象时使用资源声明者的域名。
+frontend-plugins.md[SE8M]: F:指导作者使用 SDK 注册前端插件、构建独立包、按节点启停与部署 | R:code:src/sdk/protocol.ts,code:tools/plugins/build.mjs,code:tools/register-pages.mts | A:- | S:构建器检查共享注册结果与组件实现。安装清单存预览别名和构建资料，节点应用启用选择后再生成注册报告。
 general-settings.md[SE8T]: F:指导插件在通用设置目录定位页面、扩展字段和控件并接入共享保存栏 | R:code:src/core/admin/general-settings/catalog.ts,code:src/core/admin/general-settings/save.tsx,code:src/themes/argon/admin/settings/settings-save-bar.tsx | A:- | S:宿主绘制页面和分区标题，自定义面板仅提供字段及操作。保存版本和节点投递各来自实际接口，跨来源保存各自确认，失败的输入可重试。
 glossary.md[SE7T]: F:说明术语生命周期、按文章服务端匹配及按需阅读装饰 | R:code:docs/decisions/0099-article-scoped-glossary-tooltips.md,code:docs/development/shortcode-authoring.md | A:- | S:匹配可见字面值，不下发站点正则；公开主线程钩子须管理员授权，不等同沙箱
 honors-page.md[SE5T]: F:说明证书目录注册页的配置、筛选与共享图片查看 | R:code:docs/decisions/0082-honors-registered-page-plugin.md,code:docs/development/pages.md | A:- | S:登记缺省停用，不覆写已有配置；实例材料及来源指纹不入插件或公开配置
@@ -362,7 +363,7 @@ render.py[XV5S]: F:将手册 JSON 中的步骤与分支生成可审阅 SVG | R:c
 
 ===/<repository>/docs/handoff/===
 AGENTS.md[SG7T]: F:保留跨仓协作规范、接手顺序与交付边界 | R:code:AGENTS.md,code:docs/handoff/STATUS.md,code:docs/development/protocol.md | A:- | S:根协作入口为本仓执行入口，后端规则不代表前端实现；不能用历史交接扩大当前授权
-STATUS.md[SG7L]: F:按日期交接前端交付、可见变更、验证入口与限制，本次记录分发入口、主题配置归属和离线短代码 | R:code:docs/development/theme-settings.md,code:docs/architecture/shortcodes.md,code:docs/development/cdn-delivery.md | A:- | S:主题应用和节点回执分开确认，旧设置和节点覆盖仍有读取路径。公开短代码无模板时原位占位，编辑器保留诊断。
+STATUS.md[SG7L]: F:记录前端阶段交付、验证结果和运行约束，交接本次插件清单升级 | R:code:docs/development/frontend-plugins.md,code:docs/development/theme-settings.md,code:docs/architecture/shortcodes.md | A:- | S:升级宿主时要重编节点自有包。插件领域的本地验证涵盖按需上报和麦动 KTV 控件注册。
 accounts-verification.md[SQ6T]: F:记录账号、个人头像、API Key 及缓存授权的阶段验证 | R:code:docs/development/accounts.md,code:docs/development/api-key-applications.md | A:- | S:记录当期实测，不能外推未跑浏览器和容量组合
 admin-cloud-manual-verification.md[SQ5T]: F:记录标签词云、后台导航和手动调度的真实验证 | R:code:docs/development/runtime-tasks.md,code:docs/architecture/admin-navigation.md | A:- | S:词云只读跳转；并发任务入队证据来自隔离进程，未重复后端全套
 admin-glossary-menu-verification.md[SQ5T]: F:记录术语管理导航权限筛选修复及其定向检查 | R:code:docs/development/glossary.md,code:docs/architecture/admin-navigation.md | A:- | S:菜单可见性单独核验权限，不等同公开术语或后台写授权
@@ -435,7 +436,7 @@ notification-html-template-verification.md[SQ6T]: F:记录通知 HTML 模板、�
 notification-policy-user-picker-verification.md[SQ5T]: F:记录用户选择器、事件快速导航及防重复刷新验证 | R:code:docs/development/notifications.md,code:docs/decisions/0118-account-user-picker-and-policy-navigation.md | A:- | S:无目录权限用稳定 ID 手填；渲染不能清空搜索或重发相同请求
 notifications-verification.md[SQ6T]: F:记录通知路由、模板、平台、投递和 Inbox 的阶段验收 | R:code:docs/development/notifications.md,code:docs/decisions/0113-notification-events-platforms-and-templates.md | A:- | S:隔离库核对幂等、邮件抑制和过期租约；未实际外发邮件
 operations-search-verification.md[SQ7T]: F:记录评论运营、索引投影、公开离线和管理隔离的真实验收 | R:code:docs/development/operations-and-search.md | A:- | S:评论提交不等于公开；暖缓存与无缓存停机行为各自独立验收
-optimization-todo.md[SQ6T]: F:跟踪前端重构、组件复用和数据一致性问题的验收状态及证据 | R:code:docs/handoff/STATUS.md,code:tools/verify-translation-publish.mjs,code:tests/preserved-html.test.ts | A:- | S:三仓总索引指向此页维护前端完成状态。
+optimization-todo.md[SQ6T]: F:集中跟踪前端复用、插件运行和数据一致性优化的验收记录 | R:code:docs/handoff/STATUS.md,code:docs/architecture/frontend-plugin-runtime.md,code:tests/runtime-plugins.test.ts | A:- | S:本页维护三仓索引中前端部分的勾选状态，清单精简的验收包括运行时上报。
 original-site-ui-audit.md[SQ5T]: F:记录原站交互的只读观察、差距和后续验证建议 | R:code:docs/handoff/frontend-fidelity-verification.md,code:docs/decisions/0004-reference-fidelity.md | A:- | S:不复述实例内容；观察 DOM、读源码不证明所有线上分支或实际手感
 page-comments-verification.md[SQ7T]: F:记录页面评论 SDK、受限读者回执、宿主插槽和发布行为验收 | R:code:docs/development/page-comments.md,code:docs/decisions/0096-managed-page-comments-and-plugin-sdk.md | A:- | S:凭据目标和代次绑定；预览不发互动，关闭提交仍保留历史评论
 page-languages-preview-verification.md[SQ7T]: F:记录自定义页语言组、资源菜单关联与实时预览的多进程检查 | R:code:docs/development/pages.md,code:docs/decisions/0074-page-languages-linked-navigation-and-live-preview.md | A:- | S:草稿改址不会影响应用菜单，重复写用原回执；后续应用才更新公开地址
@@ -509,7 +510,7 @@ snapshots.rst[SD8T]: F:解释从发布、推送、落盘意图到公开读取及
 
 ===/<repository>/docs/source/frontend/extensions/===
 admin-plugins.rst[SE8T]: F:指导登记插件后台页、可选分组、宿主分发页签和编辑器字段钩子 | R:code:src/core/admin/builtin-module.ts,code:src/core/admin/navigation.ts,code:src/core/plugins/admin-routes.ts | A:- | S:未指定分组的普通插件进入设置上方的插件分组；挂到 core.delivery 后随当前节点注册及账号权限出现在同一分发入口，隐藏菜单不授予权限。
-plugin-lifecycle.rst[SE8S]: F:公开介绍插件注册、独立包、前后端资源归属、字体、下载以及节点部署 | R:code:docs/development/frontend-plugins.md,code:docs/decisions/0183-frontend-plugin-deployment-actions.md,code:src/core/plugins/asset-urls.ts | A:- | S:发布清单保留 @ 引用，省略端名时以声明所属端解析。同名资源缓存 300 秒且可由停用包提供；内部可写数据置于部署数据目录。
+plugin-lifecycle.rst[SE8S]: F:向外部作者说明插件源码、构建部署、按需登记与跨端资源的使用 | R:code:docs/development/frontend-plugins.md,code:src/core/plugins/asset-urls.ts,code:tools/plugins/inventory.mts | A:- | S:停用插件可继续提供公开文件，但节点撤下其运行贡献。浏览器根据启用状态和当前界面装载入口。
 public-components.rst[SE7T]: F:说明可信公开页、短代码和组件的注册与使用 | R:code:docs/architecture/frontend-plugin-runtime.md,code:docs/development/component-editor.md | A:- | S:公开选项可下发；字段身份保持兼容，禁用时保留原节点数据
 themes.rst[SE7T]: F:讲解主题发现、覆盖、作用域资产和活动配置 | R:code:docs/development/child-themes.md,code:docs/architecture/frontend-themes.md | A:- | S:各主题配置保留，资产构建派生；主题不接管访问或业务取数
 
@@ -1187,15 +1188,15 @@ use-plugin-change.ts[AE8M]: F:准备并提交插件启停，等待节点实际�
 admin-view.tsx[AE7T]: F:允许活动后台包包装或替换原生壳与编辑器 | R:code:src/core/plugins/runtime/context.tsx | A:AdminView | S:只作用于当前文档的后台面，不改变公开渲染
 backend-activation.ts[AI6T]: F:读取当前节点启用的后端插件 | R:code:src/core/contracts/settings.ts,code:src/core/admin/account-context.tsx | A:useActiveBackendPlugins | S:只反映已启用清单，不自行启停或授权
 browser-components.ts[AE8T]: F:为一次浏览器插件激活复制组件映射、接收动态注册并管理释放回调 | R:code:src/core/plugins/runtime/provider.tsx,code:tests/plugin-component-contract.test.ts | A:activateBrowserComponents | S:动态注册只能使用清单内的名字；激活抛错会清理，同一回调最多执行一次。
-catalog-scope.ts[AS7T]: F:按已装载包裁剪插件目录并把公开选项限制在启用的包 | R:code:src/core/plugins/runtime/types.ts,code:src/core/plugins/runtime/manifest.ts | A:scopePluginCatalog,effectivePluginOptions,publicPluginOptions | S:未验证包只保留后台错误；仅显式公开值可离开 worker
+catalog-scope.ts[AS7T]: F:按界面筛选包与错误，依据启用插件的管理表单计算和筛选节点选项 | R:code:src/core/plugins/node-management.ts,code:src/core/plugins/runtime/types.ts | A:scopePluginCatalog,effectivePluginOptions,publicPluginOptions | S:原始覆盖值留在存储中。只有启用插件明确声明为公开的字段可发给浏览器。
 context.tsx[AE6T]: F:向页面组件提供公开或后台插件的运行时组件、设置控件和已装载贡献 | R:code:src/core/plugins/runtime/provider.tsx,code:src/core/admin/general-settings/page.tsx | A:useAdminPluginRuntime,usePluginRuntime,usePluginSettings | S:提供按当前插件和节点公开源绑定的浏览器资源解析钩子。
-manifest.ts[AS8S]: F:验证独立插件清单与整组贡献标识，核对声明字体并为运行时生成可用字体地址 | R:code:src/core/plugins/runtime/types.ts,code:src/core/plugins/asset-urls.ts,code:src/server/plugins/packages.ts | A:parsePluginPackage,validAssetName,packageFontsMatch,resolvePackageFonts,validatePackageSet | S:原始字体别名参与声明核对。按实际端域名组装字体样式，缺失跨端来源时只略过对应字形。编译入口继续通过文件表检查。
+manifest.ts[AS8S]: F:校验 v3 安装清单和已安装插件身份，并按所属端解析运行时注册的字体资源 | R:code:src/core/plugins/runtime/types.ts,code:src/core/plugins/asset-urls.ts,code:src/server/plugins/packages.ts | A:parsePluginPackage,validAssetName,resolvePackageFonts,validatePackageSet | S:发布格式只接受元数据白名单。扫描时检查插件 ID 重复，页面等贡献冲突留给激活阶段。缺失跨端来源时忽略对应字体文件。
 optional-component.tsx[AE5T]: F:可选插件面失败时保持宿主继续渲染 | R:code:src/core/plugins/runtime/view.tsx | A:OptionalPluginBoundary | S:只包裹可选面，业务回执或安全面不由此放宽
 package-batch.ts[AV6T]: F:分批暂存插件包构建并保留已有版本 | R:code:src/core/plugins/runtime/types.ts,code:src/core/plugins/runtime/store.ts | A:stagePackageBatch,packageRegistryKey | S:重试可恢复单包而不改目录修订；失败保留前一构建
-provider.tsx[AE9L]: F:按公开与后台作用域加载启用的插件组件、样式及声明，向消费者提供有效的运行时上下文 | R:code:src/core/plugins/runtime/browser-components.ts,code:src/core/plugins/runtime/package-batch.ts,code:src/core/plugins/runtime/manifest.ts | A:PluginRuntimeProvider,AdminPluginRuntimeProvider | S:为已启用插件的字体解析前端或后端域名，停用包的字体不进入共享目录。失败包可保留先前版本，编辑期间延后切换包。
+provider.tsx[AE9L]: F:按页面作用域加载已启用的插件模块和样式，为宿主组件提供运行时注册结果 | R:code:src/core/plugins/runtime/browser-components.ts,code:src/core/plugins/runtime/package-batch.ts,code:src/core/plugins/runtime/manifest.ts | A:PluginRuntimeProvider,AdminPluginRuntimeProvider | S:只接受 v3 插件包。停用包不发起模块或样式加载。生产编辑会话可延后切换，失败的单包允许保留上次实现。
 runtime.module.css[FU4T]: F:为插件运行时边界与占位提供局部样式 | R:code:src/core/plugins/runtime/provider.tsx | A:- | S:作用域模块样式，不注入全局主题
 store.ts[AE6T]: F:按版本将启用的声明组成插件注册表，供宿主按当前状态读取贡献 | R:code:src/core/plugins/create-registry.ts,code:src/core/plugins/registry.ts | A:runtimeStore,installRuntimePlugins | S:注册表快照保留当前发布节点的公开资源源地址，供模板按插件归属展开。
-types.ts[LE6T]: F:声明插件包、运行时目录与公开裁剪类型 | R:code:src/core/plugins/runtime/manifest.ts | A:PluginPackage,PublicPluginPackage,RuntimeCatalog | S:插件资源解析使用所属端；静态声明与可执行入口类型分开。
+types.ts[LE6T]: F:区分插件安装元数据、浏览器可见的运行包和节点运行目录 | R:code:src/core/plugins/runtime/manifest.ts,code:src/server/plugins/packages.ts | A:PluginPackage,PublicPluginPackage,RuntimeCatalog | S:安装清单不含注册项；公开运行包从启用实例取得页面、组件和字体，隐藏 Node 与服务入口。
 update-policy.ts[AV5T]: F:判定哪些编辑路由允许实时更新包 | R:code:src/core/plugins/runtime/provider.tsx | A:isPluginEditingRoute,packageSetChanged | S:完整与嵌入编辑器共用规则，预览和设置页可即时更新
 view.tsx[AE7T]: F:在运行时组件外层提供错误边界与就绪反馈 | R:code:src/core/plugins/runtime/context.tsx | A:RuntimeBoundary,RuntimeComponent | S:只在新的完整构建重试，普通更新保持组件身份
 
@@ -1432,9 +1433,9 @@ request-peer.ts[IN6T]: F:校验节点控制台请求的真实对端 | R:code:src
 
 ===/<repository>/src/server/plugins/===
 assets.ts[EN6T]: F:服务公开插件资产下载 | R:code:src/core/plugins/runtime/manifest.ts | A:servePluginAsset | S:目录与文件名交给共享服务验证，不引入后台资产面
-current.ts[AE7S]: F:按公开区或管理区组装插件目录、当前节点的公开选项和渲染注册表，并按需读取资产 | R:code:src/server/plugins/packages.ts,code:src/core/plugins/runtime/catalog-scope.ts,code:src/server/plugins/worker-state.ts | A:readRuntimeCatalog,readPluginAsset | S:目录报告前后端的公开资源源，并保持模块资源与普通插件文件的路径分工。
+current.ts[AE7S]: F:按节点已应用设置选择插件，生成运行目录、公开选项及服务端注册表并读取资产 | R:code:src/server/plugins/packages.ts,code:src/core/plugins/runtime/catalog-scope.ts,code:src/server/plugins/worker-state.ts | A:readRuntimeCatalog,readPluginAsset | S:停用包在目录中仅带静态资料与空贡献。旧编辑会话可按摘要读取缓存资源；配置未应用时不激活包。
 node-runtime.ts[RE7S]: F:从节点持久策略激活允许的包，应用服务路由，并向主进程报告修订、构建与实际路由数 | R:code:src/server/plugins/packages.ts,code:src/server/plugins/routes.ts,code:src/server/plugins/worker-state.ts | A:nodePluginRuntime | S:激活与路由装载共用本次扫描的包清单，服务另受部署允许名单约束。重载失败时省略路由计数，策略清除后卸下现有路由。
-packages.ts[AV8M]: F:发现清单并检查静态贡献冲突，按请求读取资产或校验整包，按启用条件加载插件声明 | R:code:src/core/plugins/runtime/manifest.ts,code:src/core/plugins/create-registry.ts | A:readPluginManifests,readInstalledPlugins,activateInstalledPlugins,publicPackage,pluginAssetCache | S:扫描目录不读可执行入口；先校验字节并写入不可变副本，才导入选中的声明并比对贡献。替换失败只可沿用同目录、同 ID、同展示区域的旧激活包。
+packages.ts[AV8M]: F:发现已安装插件、校验内容并仅对选中的包加载共享代码，生成运行时贡献与公开目录项 | R:code:src/core/plugins/runtime/manifest.ts,code:src/core/plugins/create-registry.ts | A:readPluginManifests,readInstalledPlugins,activateInstalledPlugins,publicPackage,pluginAssetCache | S:扫描只读安装清单。运行贡献在成功激活后检查冲突；替换失败可复用相同 ID 和界面的旧包，其贡献仍须与本次选择相容。
 page-injection.ts[EE5T]: F:判断页面注入插件是否可用 | R:code:src/server/plugins/current.ts | A:pageInjectionPluginAvailable | S:目录读取失败视为不可用
 public-assets.ts[IE7S]: F:从本机前端插件发布包流式返回公开文件 | R:code:src/server/plugins/public-files.ts,code:src/server/plugins/packages.ts | A:servePublicPluginAsset | S:依据清单 ID 选择目录，不导入插件。响应支持短缓存、文件范围及下载。
 public-files.ts[LE7T]: F:枚举、复制及定位前端插件的公开文件 | R:code:src/core/plugins/asset-urls.ts | A:copyPluginPublicFiles,pluginAssetFile | S:逐层拒绝符号链接与包目录之外的路径，且不复制隐藏文件。
@@ -2182,7 +2183,7 @@ nodes-password.mjs[SV5T]: F:生成节点控制台密码 | R:code:src/server/node
 pinned-contract.mjs[LV7S]: F:按锁定版本读取并验签后端契约 | R:code:contracts.lock.json | A:readPinnedContract | S:缓存与下载同样校验摘要
 prepare-contracts.mjs[LV6T]: F:从锁定契约生成前端客户端 | R:code:tools/pinned-contract.mjs | A:- | S:生成后比对摘要
 preview-navigation-network.mjs[FV5S]: F:本机导航网络演练 | R:code:src/core/navigation/transaction.ts | A:- | S:两个不同本地端口
-register-pages.mts[FV5T]: F:登记已部署页面 | R:code:src/core/pages/registry.ts | A:- | S:需 node-id
+register-pages.mts[FV5T]: F:按当前前端节点已应用的启用选择构建清单，并通过标准输入调用后端安装器 | R:code:tools/plugins/inventory.mts,code:src/core/config/files.ts | A:- | S:指定的 node-id 须与前端配置相符。读取已编译包，启动后端安装器时传递其自己的配置文件。
 server.mts[OV7S]: F:启动生产前端并装配 Next、公开 CDN、插件和认证配对分流 | R:code:src/server/http.ts,code:src/server/settings/runtime.ts,code:src/server/plugins/routes.ts,code:tools/frontend-cluster.ts | A:- | S:内部分流不落入 Next，工作区 Upgrade 单独转发；请求体通用截止只允许已验证匹配的配对插件接管
 settings-contract-client.mjs[LV6S]: F:根据后端契约的操作声明生成具备请求构造、数据验证与表单写入类型的前端客户端 | R:code:src/core/contracts/contract-validator.ts,code:src/core/contracts/settings.ts | A:generateSettingsClient | S:端点和写入权限头从操作元数据生成。客户端使用统一的 JSON Schema 校验器，保证小数步长校验与设置投递一致。
 settings-receiver.mts[FV5T]: F:兼容接收入口共享端口 | R:code:src/server/settings/runtime.ts | A:- | S:共享 HOST 与 PORT
@@ -2203,7 +2204,7 @@ verify-media-sync.mjs[TQ8L]: F:使用桌面及窄屏夹具验证媒体镜像接�
 verify-not-found.mjs[TU7T]: F:在生产构建的两种视口验证缺失上传文件的全页 404、键盘焦点和返回首页 | R:code:src/app/not-found.tsx,code:src/app/not-found.css,code:tools/verify-admin-runtime.mjs | A:verifyNotFoundBrowser | S:既检查实际 HTTP 404，也核对错误页从视口原点铺满、无周边站点栏和横向溢出。Tab 后回车返回正常页面。
 verify-plugin-activation.mjs[TE8L]: F:在隔离 Chromium 工作台验证单项和批量启停、失败恢复、键盘焦点和插件详情注册统计 | R:code:src/core/plugins/use-plugin-change.ts,code:src/themes/argon/admin/settings/plugin-details.tsx,code:src/themes/argon/admin/settings/plugins.tsx,code:tools/fixtures/browser.mjs | A:- | S:启用前检查前端详情不展示未确认贡献，进程确认后核对节点短代码及零路由。后端全站数量取运行回执。部分失败或超时时检查写入次数和焦点恢复。
 verify-plugin-runtime.mjs[TQ6S]: F:验证已构建宿主中的浏览器包后装、更新、卸载和单包错误隔离 | R:code:src/core/plugins/runtime/provider.tsx,code:tools/verify-admin-runtime.mjs | A:verifyRuntimePlugins | S:先等受管节点报告启用，再用浏览器时钟触发正常轮询；不导入停用包，编辑器有草稿时保留旧实现。
-verify-plugin-sdk.mjs[TE7S]: F:在浏览器核对禁用、纯声明及含浏览器入口的插件请求和 SDK 2 组件兼容 | R:code:tools/fixtures/browser.mjs,code:src/core/plugins/runtime/provider.tsx,code:src/sdk/protocol.ts | A:- | S:禁用样例零包请求，纯声明不建立客户端桥，可提供旧编译产物额外断言组件身份。
+verify-plugin-sdk.mjs[TE7S]: F:以浏览器夹具验证 v3 插件包的按需请求、SDK 加载与组件身份 | R:code:tools/fixtures/browser.mjs,code:src/core/plugins/runtime/provider.tsx,code:src/sdk/protocol.ts | A:- | S:停用用例须零请求，纯声明包不加载组件运行桥；有浏览器入口时校验 SDK 2 的组件映射。
 verify-production.mjs[TQ7S]: F:在临时工作区验证前端生产构建、独立插件、错误页和选定的真实运行入口及 CDN | R:code:tools/verify-admin-runtime.mjs,code:tools/verify-reader-runtime.mjs,code:tools/verify-cdn-runtime.mjs | A:- | S:清理仅限校验过的本工具临时目录，项目源码和常规构建产物不作为测试输出覆盖。
 verify-public-http.mjs[TQ6M]: F:验证公开 HTTP 页面与内容 | R:code:src/proxy.ts | A:- | S:演示行不虚增计数
 verify-reader-runtime.mjs[TQ8L]: F:验证读者运行时与预览就绪 | R:code:src/themes/argon/components/shell.tsx | A:verifyReaderRuntime | S:预览须变为就绪
@@ -2225,11 +2226,11 @@ node.mjs[RV6T]: F:为 Node 工具提供主题发现加载器，在测试进程�
 
 ===/<repository>/tools/plugins/===
 build.d.mts[LV4T]: F:公开插件编译入口、构建选项和包结果的 TypeScript 类型 | R:code:tools/plugins/build.mjs,code:src/core/plugins/runtime/types.ts | A:buildPlugin,buildPlugins | S:批量入口可选择目录与是否校验浏览器组件。
-build.mjs[EV8L]: F:编译独立插件声明、服务端及浏览器入口，生成桥接模块、清单和寻址资源 | R:code:tools/plugins/component-check.mjs,code:src/sdk/protocol.ts | A:buildPlugin,buildPlugins | S:前端编译入口保留摘要，作者的 assets 原样发布。预览和同端 CSS 资源可使用逻辑引用。
+build.mjs[EV8L]: F:编译插件共享、浏览器和可选 Node 服务入口，在资源完成后发布 v3 安装清单 | R:code:tools/plugins/component-check.mjs,code:tools/plugins/fonts.mjs,code:src/sdk/protocol.ts | A:buildPlugin,buildPlugins | S:构建时执行 setup 检查注册项与字体文件。清单只带身份、展示资料、入口和资源摘要，作者的公开 assets 保留路径。
 component-check.mjs[XE7T]: F:以 TypeScript 类型系统核对插件声明与浏览器组件导出并报告多余或缺失的名称 | R:code:tools/plugins/build.mjs,code:tests/plugin-component-contract.test.ts | A:createComponentCheck | S:不执行浏览器入口；动态映射保留运行时验证，能调用的 activate 允许缺少静态实现。
-fonts.mjs[EV5T]: F:验证独立前端插件的字体资源引用和本包字体文件，保留字体声明供发布 | R:code:tools/plugins/build.mjs,code:src/core/plugins/asset-urls.ts,code:src/server/plugins/public-files.ts | A:packageFonts | S:本包字体须存在、非空且不超过 16 MiB；同端其他包及跨端文件只核对别名和格式，实际 URL 由消费端生成。
+fonts.mjs[EV5T]: F:在构建时校验注册字体的资源别名、格式和本包文件 | R:code:tools/plugins/build.mjs,code:src/core/plugins/asset-urls.ts,code:src/server/plugins/public-files.ts | A:validateFontAssets | S:本包字体文件须非空且不超过 16 MiB。其他端或插件负责自己的文件，构建只验证其引用和格式。
 generate-ai-writing-contract.mjs[EV5T]: F:从 OpenAPI 生成 AI 写作契约 | R:code:src/plugins/ai-writing/contract.ts | A:- | S:插件 ID 必须匹配
-inventory.mts[IE8M]: F:整理节点安装清单、设置模板与启用插件的工作区贡献，向配对后端协商上报进程路由计数 | R:code:src/server/plugins/packages.ts,code:src/server/settings/store.ts,code:src/core/admin/general-settings/templates.ts | A:readInventory,watchInventory | S:仅执行本节点启用的后台包。仅在同一配对目标和凭据上次成功响应声明支持时发送路由计数，发送失败或切换目标后重新协商。
+inventory.mts[IE8M]: F:读取本节点已应用的插件选择，从启用包收集可登记的贡献并向配对后端报告节点目录 | R:code:src/server/plugins/packages.ts,code:src/server/settings/store.ts,code:src/core/admin/general-settings/templates.ts | A:appliedPluginSelection,readInventory,watchInventory | S:停用包可登记身份，页面、短代码、组件和表单从激活实例取得。路由计数仍需配对后端上次成功确认支持。
 publish.mjs[EV6S]: F:校验待发布包与已有包的声明和资源，将完整候选安装至数据目录 | R:code:src/server/plugins/packages.ts,code:src/core/plugins/runtime/manifest.ts | A:- | S:热发布在入口摘要相同时也替换普通资产目录，保留仍被使用的旧编译资源。
 run.mts[EV5T]: F:运行插件构建与清单监听 | R:code:tools/plugins/build.mjs | A:- | S:周期恢复循环唯一位于清单监听旁
 theme-catalog.mts[FE5T]: F:导出主题元数据目录 | R:code:tools/extensions/discovery.ts | A:exportThemes | S:只导出可信元数据
