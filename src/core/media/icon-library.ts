@@ -1,4 +1,5 @@
 "use client";
+import { checkUploadSize } from "@/core/media/upload-limits";
 import { randomUUID } from "@/core/browser/crypto";
 import { queryIcons } from "@/core/contracts/settings";
 import type { IconAsset } from "@/core/contracts/settings";
@@ -11,13 +12,10 @@ import { uploadMediaResource, type MediaUploadPayload } from "./media-library";
 const adapter: LibraryAdapter<IconAsset, MediaUploadPayload> = {
   read: async (base, query, page, _kind, csrf, signal) =>
     (await queryIcons(base, { query, page }, csrf, { signal })).data,
-  prepare: async (file) => {
-    if (
-      !file.size ||
-      file.size > 1048576 ||
-      !/\.(svg|png|webp)$/i.test(file.name)
-    )
-      throw new InvalidUpload("请选择 1 MB 内的 SVG、PNG 或 WebP");
+  prepare: async (file, _context, baseUrl) => {
+    if (!file.size || !/\.(svg|png|webp)$/i.test(file.name))
+      throw new InvalidUpload("请选择 SVG、PNG 或 WebP 图标");
+    await checkUploadSize(baseUrl, file, "icon_mb");
     return {
       metadata: {
         filename: file.name,

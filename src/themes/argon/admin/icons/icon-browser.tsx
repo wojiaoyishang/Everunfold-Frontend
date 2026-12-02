@@ -137,7 +137,14 @@ export function IconBrowser({
           <span className="admin-upload-hint">
             SVG / PNG / WebP
             <small>
-              <UiText text="支持多选 · 单文件 1 MB 内" />
+              {library.limits ? (
+                <UiText
+                  text="支持多选 · 单文件 {max} MiB 内"
+                  values={{ max: library.limits.icon_mb }}
+                />
+              ) : (
+                <UiText text="支持多选" />
+              )}
             </small>
           </span>
         </div>

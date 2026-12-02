@@ -17,13 +17,24 @@ import { useAdminAccount } from "@/core/admin/account-context";
 import { can } from "@/core/accounts/permissions";
 import { AuthoringField } from "../components/authoring-field";
 import { normalizeCatalog } from "@/core/i18n/catalog";
+import { defaultUploadLimits } from "@/core/media/upload-limits";
 import { TextField } from "../../components/ui/primitives";
 import { Select } from "../../components/ui/select";
+const uploadFields = [
+  ["image_mb", "图片", 128],
+  ["svg_mb", "SVG 图片", 4],
+  ["font_mb", "字体文件", 128],
+  ["video_mb", "视频", 128],
+  ["icon_mb", "图标库文件", 4],
+  ["file_mb", "其他文件", 128],
+] as const;
+
 export function SiteSettingsPage() {
   const { draft, setDraft } = useSettingsEditor();
   const writable = can(useAdminAccount(), "settings:write");
   const t = useT();
   const site = draft?.site;
+  const limits = { ...defaultUploadLimits, ...site?.upload_limits };
   const siteAuthoring = {
     scene: siteScene,
     resourceKey: site?.language_catalog?.default_code ?? "zh-CN",
@@ -92,6 +103,38 @@ export function SiteSettingsPage() {
                 update({ icon_url, icon_media_id })
               }
             />
+          </SettingsSection>
+          <SettingsSection
+            id="settings-upload-limits"
+            title="上传大小限制"
+            description="按文件类型设置单个上传文件的大小上限，单位为 MiB。"
+          >
+            <div className="admin-settings-two-col">
+              {uploadFields.map(([key, label, max]) => (
+                <div className="admin-settings-field" key={key}>
+                  <label htmlFor={`media-limit-${key}`}>
+                    <UiText text={label} />
+                  </label>
+                  <TextField
+                    id={`media-limit-${key}`}
+                    type="number"
+                    min={1}
+                    max={max}
+                    step={1}
+                    required
+                    value={Number.isFinite(limits[key]) ? limits[key] : ""}
+                    onChange={({ currentTarget }) =>
+                      update({
+                        upload_limits: {
+                          ...limits,
+                          [key]: currentTarget.valueAsNumber,
+                        },
+                      })
+                    }
+                  />
+                </div>
+              ))}
+            </div>
           </SettingsSection>
           <SettingsLanguages
             value={normalizeCatalog(site.language_catalog)}

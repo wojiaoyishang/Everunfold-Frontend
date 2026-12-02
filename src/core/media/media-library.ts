@@ -1,4 +1,5 @@
 "use client";
+import { checkUploadSize } from "./upload-limits";
 import { useMemo } from "react";
 import { randomUUID } from "@/core/browser/crypto";
 import {
@@ -80,7 +81,7 @@ export const mediaLibraryAdapter: LibraryAdapter<
   MediaUploadPayload
 > = {
   read: readMediaCatalog,
-  prepare: async (file, context) => {
+  prepare: async (file, context, baseUrl) => {
     const kind = context.split(":")[0];
     const video = /\.(mp4|webm)$/i.test(file.name);
     const image = /\.(svg|png|jpe?g|webp)$/i.test(file.name);
@@ -90,15 +91,16 @@ export const mediaLibraryAdapter: LibraryAdapter<
           ? "请选择 MP4 或 WebM 视频"
           : "请选择 SVG、PNG、JPEG 或 WebP 图片",
       );
-    const limit = image
-      ? /\.svg$/i.test(file.name)
-        ? 1048576
-        : 20 * 1024 * 1024
-      : 128 * 1024 * 1024;
-    if (file.size > limit)
-      throw new InvalidUpload(
-        image ? "图片不超过 20 MB，SVG 不超过 1 MB" : "文件不超过 128 MB",
-      );
+    const limit = /\.svg$/i.test(file.name)
+      ? "svg_mb"
+      : image
+        ? "image_mb"
+        : video
+          ? "video_mb"
+          : /\.(woff2?|otf|ttf)$/i.test(file.name)
+            ? "font_mb"
+            : "file_mb";
+    await checkUploadSize(baseUrl, file, limit);
     return {
       metadata: { filename: file.name, upload_id: randomUUID() },
       file,

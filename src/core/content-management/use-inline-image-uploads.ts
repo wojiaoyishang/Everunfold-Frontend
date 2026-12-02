@@ -26,7 +26,7 @@ export function useInlineImageUploads({
   const queue = useMemo(
     () =>
       new UploadQueue<MediaItem, MediaUploadPayload>({
-        prepare: (file) => mediaLibraryAdapter.prepare(file, "image"),
+        prepare: (file) => mediaLibraryAdapter.prepare(file, "image", baseUrl),
         workflow: true,
         send: (payload, signal, onUploadProgress, tracking) =>
           mediaLibraryAdapter.write(baseUrl, payload, csrfToken, {
