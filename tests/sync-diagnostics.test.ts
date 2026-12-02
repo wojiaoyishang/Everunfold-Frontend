@@ -249,3 +249,86 @@ test("inventory reporting logs HTTP rejection, refuses false acknowledgments and
   assert.ok(!errors.join("\n").includes(token));
   assert.ok(!errors.join("\n").includes("DO_NOT_LOG"));
 });
+
+test("worker route counts follow the last inventory acknowledgment for the same backend", async (t) => {
+  const root = await mkdtemp(
+    path.join(tmpdir(), "everunfold-inventory-capability-"),
+  );
+  const config = path.join(root, "config.yaml");
+  const writeConfig = (port: number) =>
+    writeFile(
+      config,
+      [
+        "version: 1",
+        "component: frontend",
+        "environment:",
+        "  TEST_NODE_AUTH: '" + token + "'",
+        "application:",
+        "  FRONTEND_NODE_ID: test",
+        "  BACKEND_BASE_URL: https://public.invalid",
+        "  backend:",
+        "    base_url: http://127.0.0.1:" + port,
+        "    nextjs_to_fastapi_token_env: TEST_NODE_AUTH",
+        "  settings:",
+        "    source_epoch: '" + epoch + "'",
+      ].join("\n"),
+    );
+  await mkdir(path.join(root, "var/cache/build"), { recursive: true });
+  await writeFile(path.join(root, "var/cache/build/theme-catalog.json"), "[]");
+  await writeConfig(8081);
+  const previousConfig = process.env.CONFIG_FILE;
+  process.env.CONFIG_FILE = config;
+  t.after(() => {
+    if (previousConfig === undefined) delete process.env.CONFIG_FILE;
+    else process.env.CONFIG_FILE = previousConfig;
+  });
+  const posts: Array<{ port: string; counts?: Record<string, number> }> = [];
+  const counts = { "example.http": 5, "example.empty": 0 };
+  let revision = 0;
+  t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    const index = posts.length;
+    const body = JSON.parse(String(init.body));
+    posts.push({
+      port: new URL(url).port,
+      counts: body.management.workers[0].route_counts,
+    });
+    if (index === 1) return new Response(null, { status: 422 });
+    if (index === 3) await writeConfig(8082);
+    return Response.json(
+      { success: true, code: 200, data: { node_id: "test", registered: true } },
+      {
+        headers: [0, 3, 5].includes(index)
+          ? { "X-Everunfold-Plugin-Route-Counts": "1" }
+          : {},
+      },
+    );
+  });
+  t.mock.method(console, "error", () => {});
+  t.mock.method(console, "info", () => {});
+  const stop = watchInventory(root, undefined, () => ({
+    expected_workers: 1,
+    workers: [
+      {
+        count: 1,
+        revision: ++revision,
+        enabled: Object.keys(counts),
+        services: Object.keys(counts),
+        route_counts: counts,
+      },
+    ],
+  }));
+  t.after(async () => {
+    stop();
+    await rm(root, { recursive: true, force: true });
+  });
+  const deadline = Date.now() + 30000;
+  while (posts.length < 7 && Date.now() < deadline) await delay(50);
+  assert.deepEqual(
+    posts.map(({ port }) => port),
+    ["8081", "8081", "8081", "8081", "8082", "8082", "8082"],
+  );
+  assert.deepEqual(
+    posts.map(({ counts }) => counts),
+    [undefined, counts, undefined, undefined, undefined, undefined, counts],
+  );
+});

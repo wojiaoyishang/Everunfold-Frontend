@@ -346,7 +346,10 @@ export function GeneralDirectoryProvider({
   useEffect(() => {
     if (!node) return;
     const controller = new AbortController();
-    readGeneralSettings(baseUrl, node, { signal: controller.signal })
+    readGeneralSettings(baseUrl, node, {
+      signal: controller.signal,
+      headers: { Accept: "application/json; page-owners=1" },
+    })
       .then((r) => {
         if (!controller.signal.aborted && r.data.node_id === node) {
           setCatalog(r.data);

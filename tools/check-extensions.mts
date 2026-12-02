@@ -5,5 +5,5 @@ const catalog = await readExtensionCatalog(
   fileURLToPath(new URL("../", import.meta.url)),
 );
 console.log(
-  `Discovered ${catalog.plugins.length} plugins, ${catalog.themes.length} themes, ${catalog.pages.length} pages and ${catalog.registry.shortcodes.length} shortcodes.`,
+  `Validated declarations for ${catalog.plugins.length} installed plugins and ${catalog.themes.length} themes.`,
 );

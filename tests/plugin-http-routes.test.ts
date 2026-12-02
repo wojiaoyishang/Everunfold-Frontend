@@ -18,7 +18,8 @@ const token = "fixture-abcdefghijklmnopqrstuvwxyz1234";
 const namespace = "/internal/plugins/example.http/v1";
 const declaration = `
 import { defineServerPlugin } from '@everunfold/plugin-sdk/server';
-export default defineServerPlugin(({ routes, readEnvironment, requestBackend }) => {
+export default defineServerPlugin(({ routes, readEnvironment, requestBackend, readPluginSettings }) => {
+  if (readPluginSettings().empty) return;
   routes.register({ methods: ['GET'], path: '${namespace}/identify', listener: 'internal',
     internalAuth: { allowedPeerIps: ['127.0.0.0/8'], token: '${token}' },
     async handler({ response }) {
@@ -103,6 +104,21 @@ test("SDK 2 packages register private and public HTTP routes on their own listen
       "example.http",
     ]);
     assert.ok(routes);
+    assert.deepEqual(routes.routeCounts, { "example.http": 5 });
+    const empty = await loadPluginHttpRoutes(
+      root,
+      configuration,
+      undefined,
+      ["example.http"],
+      {
+        "example.http": { empty: true },
+      },
+    );
+    assert.deepEqual(empty?.routeCounts, { "example.http": 0 });
+    assert.equal(
+      await loadPluginHttpRoutes(root, configuration, undefined, []),
+      undefined,
+    );
     const web = await start(
       createServer(
         frontendHandler(

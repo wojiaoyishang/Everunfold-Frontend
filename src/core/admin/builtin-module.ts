@@ -10,6 +10,7 @@ export const builtinAdminModule = {
     { id: "core.appearance", label: "外观", order: 50 },
     { id: "core.people", label: "成员与互动", order: 60 },
     { id: "core.notifications", label: "通知与消息", order: 65 },
+    { id: "core.plugins", label: "插件", order: 68 },
     { id: "core.settings", label: "设置", order: 70 },
   ],
   branches: [

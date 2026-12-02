@@ -238,6 +238,7 @@ export function createAdminRegistry(
   return Object.freeze({
     pages,
     navigation,
+    hasGroup: (id: string) => groupMap.has(id),
     page: (id: string): AdminPageRegistration | undefined => pageMap.get(id),
     resolve: (pathname: string): AdminPageRegistration | undefined =>
       routeMap.get(pathname.replace(/\/$/, "")) ??

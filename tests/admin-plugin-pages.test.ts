@@ -11,6 +11,8 @@ import { pluginAdminRoute } from "../src/core/plugins/admin-routes";
 import { createPluginRegistry } from "../src/core/plugins/create-registry";
 import type { FrontendPlugin } from "../src/core/plugins/types";
 import type { AuthUser } from "../src/core/contracts/auth";
+import aiWriting from "../src/plugins/ai-writing/plugin";
+import injections from "../src/plugins/page-injections/plugin";
 import cdn from "../src/plugins/cdn/plugin";
 import receiver from "../src/plugins/media-mirror-receiver/plugin";
 
@@ -112,6 +114,73 @@ test("registered plugin pages extend built-in groups or create their own section
       .navigation.flatMap((group) => group.items)
       .filter((page) => page.href.startsWith(route)),
     [],
+  );
+});
+
+test("optional pages share the Plugins section immediately above Settings", () => {
+  const thirdParty = fixture(({ adminPages, components }) => {
+    components.register(definition.component);
+    adminPages.register(definition);
+    adminPages.registerGroup({
+      id: "advanced",
+      label: "Advanced",
+      parent: "core.plugins",
+    });
+    adminPages.register({
+      ...definition,
+      id: "advanced-page",
+      menu: { group: "advanced" },
+    });
+    adminPages.register({
+      ...definition,
+      id: "reports",
+      menu: { group: "core.plugins" },
+    });
+  });
+  const { adminPages, adminMenuGroups } = createPluginRegistry([
+    aiWriting,
+    injections,
+    thirdParty,
+  ]);
+  const registry = createAdminPluginRegistry(adminPages, adminMenuGroups);
+  const groups = registry.navigation;
+  const settingsIndex = groups.findIndex(
+    (group) => group.id === "core.settings",
+  );
+  const plugins = groups[settingsIndex - 1];
+  assert.equal(plugins?.id, "core.plugins");
+  assert.deepEqual(plugins.items.map((item) => item.href).sort(), [
+    "/admin/plugins/core.ai-writing/settings",
+    "/admin/plugins/core.page-injections/settings",
+    "/admin/plugins/fixture.admin/advanced-page",
+    "/admin/plugins/fixture.admin/reports",
+    "/admin/plugins/fixture.admin/settings",
+  ]);
+  assert.equal(
+    registry.resolve("/admin/settings/plugins")?.menu?.group,
+    "core.settings",
+  );
+  const reader: AuthUser = {
+    id: "member",
+    username: "member",
+    display_name: "Member",
+    role: "user",
+    permissions: { "settings:read": "all" },
+  };
+  assert.deepEqual(
+    adminMenuEntries(plugins, ({ href }) => {
+      const route = pluginAdminRoute(href);
+      const page = adminPages.find(
+        (item) => item.pluginId === route?.pluginId && item.id === route.pageId,
+      );
+      return !!page && can(reader, page.permission, null);
+    }),
+    [],
+  );
+  assert.ok(
+    !createAdminPluginRegistry([], []).navigation.some(
+      (group) => group.id === "core.plugins",
+    ),
   );
 });
 

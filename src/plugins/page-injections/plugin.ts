@@ -16,7 +16,7 @@ export default definePlugin({
       label: "页面代码注入",
       component: "core.page-injections.settings",
       permission: "settings:page-code",
-      menu: { group: "core.appearance", order: 40 },
+      menu: { order: 40 },
     });
   },
 });

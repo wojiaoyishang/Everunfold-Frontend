@@ -6,7 +6,7 @@ import type { FontDefinition } from "@/core/fonts/types";
 import { createFontRegistry, defineFont } from "@/core/fonts/registry";
 import { defineBuilderComponent } from "@/core/builder/registry";
 import type { BuilderComponentDefinition } from "@/core/builder/types";
-import { adminNavigationGroups, hostMenuBranch } from "@/core/admin/navigation";
+import { adminRegistry, hostMenuBranch } from "@/core/admin/navigation";
 import { validPluginAdminEntryId } from "./admin-routes";
 import type {
   PluginAdminMenuGroup,
@@ -36,7 +36,6 @@ import type {
 const identity = /^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+$/;
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const version = /^\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?$/;
-const hostMenuGroups = new Set(adminNavigationGroups.map((group) => group.id));
 
 /** Build a fresh registry atomically; setup may only contribute synchronously. */
 export function createPluginRegistry(
@@ -233,7 +232,7 @@ export function createPluginRegistry(
                 (group.order !== undefined &&
                   !Number.isSafeInteger(group.order)) ||
                 (group.parent !== undefined &&
-                  !hostMenuGroups.has(group.parent))
+                  !adminRegistry.hasGroup(group.parent))
               )
                 throw new Error(
                   `Invalid admin menu group: ${plugin.id}.${group.id}`,
@@ -375,7 +374,7 @@ export function createPluginRegistry(
       if (
         group !== undefined &&
         !ownAdminGroups.has(group) &&
-        !hostMenuGroups.has(group) &&
+        !adminRegistry.hasGroup(group) &&
         !hostMenuBranch(group)
       )
         throw new Error(`Unknown admin page group: ${plugin.id}.${page.id}`);

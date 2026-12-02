@@ -89,7 +89,7 @@ test("backend menus are confined to a typed settings route and a host icon", () 
   assert.equal(registry.resolve(route)?.icon, "extension");
   assert.ok(
     registry.navigation
-      .find((g) => g.id === "core.settings")
+      .find((g) => g.id === "core.plugins")
       ?.items.some((p) => p.href === route),
   );
   assert.equal(loginReturnPath(route), route);

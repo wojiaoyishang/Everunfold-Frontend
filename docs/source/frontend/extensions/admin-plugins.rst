@@ -4,7 +4,7 @@
 后台页面示例
 ------------
 
-这个最小插件在「设置」分组新增一项。分别创建
+这个最小插件在「插件」分组新增一项。分别创建
 ``src/plugins/note-settings/plugin.ts`` 和 ``src/plugins/note-settings/components.tsx``。
 确保插件 ID、页面 ID 和组件名称稳定。
 
@@ -27,7 +27,6 @@
          label: "便笺设置",
          component: "example.note-settings.page",
          permission: "settings:write",
-         menu: { group: "core.settings", order: 80 },
        });
      },
    });
@@ -44,7 +43,7 @@
 
    export default { "example.note-settings.page": SettingsPage };
 
-插件启用后，通过左侧设置菜单或
+插件启用后，通过左侧「插件 → 便笺设置」或
 ``/admin/plugins/example.note-settings/settings`` 打开页面。
 ``permission`` 控制当前用户能否访问页面，业务接口仍检查自己的会话和权限。
 后台专用包使用 ``surface: "admin"``，仅由确认会话后的工作台加载。
@@ -54,7 +53,9 @@
 
 ``adminPages.registerGroup({ id, label, order })`` 注册插件自己的侧栏分组。
 如需作为宿主分组下的可折叠分支，提供 ``parent``（如 ``core.settings``）。
-页面声明通过 ``menu.group`` 指向插件自己的分组、宿主分组或宿主提供的分支。
+未指定 ``menu.group`` 的页面默认进入「插件」（``core.plugins``），位于「设置」上方。
+后端插件新建的独立设置页也显示在这里。分组内有当前账号可访问的页面时才显示。
+页面声明可通过 ``menu.group`` 指向插件自己的分组、其他宿主分组或宿主提供的分支。
 把 ``id: "settings"`` 的设置页注册到 ``core.delivery``，即可在「设置 → 内容分发」显示。
 该页负责插件的配置表单，插件管理卡片保留启停操作。切换前端时，侧栏按目标节点已确认的插件重建。
 ``menu: false`` 可隐藏侧栏入口，页面仍按声明的权限控制直接访问。

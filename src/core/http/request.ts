@@ -137,6 +137,18 @@ async function sendJSON<T>(
           binary && onUploadProgress
             ? uploadTransport(onUploadProgress, fetcher)
             : fetcher;
+        const requestHeaders = new Headers({
+          "X-Site-Locale": browserContentLocale(),
+          "X-Site-UI-Locale": browserLocale(),
+          Accept: "application/json",
+        });
+        for (const [name, value] of Object.entries(headers))
+          requestHeaders.set(name, value);
+        if (binary || body !== undefined)
+          requestHeaders.set(
+            "Content-Type",
+            binary ? "application/octet-stream" : "application/json",
+          );
         const response = await transport(url, {
           method,
           credentials:
@@ -147,17 +159,7 @@ async function sendJSON<T>(
               ? "same-origin"
               : credentials,
           cache: "no-store",
-          headers: {
-            "X-Site-Locale": browserContentLocale(),
-            "X-Site-UI-Locale": browserLocale(),
-            ...headers,
-            Accept: "application/json",
-            ...(binary
-              ? { "Content-Type": "application/octet-stream" }
-              : body === undefined
-                ? {}
-                : { "Content-Type": "application/json" }),
-          },
+          headers: requestHeaders,
           body:
             binary ?? (body === undefined ? undefined : JSON.stringify(body)),
           signal: controller.signal,

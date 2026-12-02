@@ -215,7 +215,13 @@ export function watchInventory(
     lastFailure = "",
     lastErrorLog = 0;
   let paired:
-    { target: string; token: string; templates: GeneralPage[] } | undefined;
+    | {
+        target: string;
+        token: string;
+        templates: GeneralPage[];
+        routeCounts: boolean;
+      }
+    | undefined;
   const cycle = async () => {
     const context: Parameters<typeof syncFailure>[0] = {
       direction: "frontend_to_backend",
@@ -258,6 +264,8 @@ export function watchInventory(
         config.settings.sourceEpoch,
         config.frontendNodeId,
       ]);
+      if (paired && (paired.target !== target || paired.token !== token))
+        paired = undefined;
       const snapshot = config.settings.sourceEpoch
         ? await new FileSettingsStore(
             path.resolve(project, config.settings.directory),
@@ -268,19 +276,27 @@ export function watchInventory(
       const inventory = await readInventory(
         root,
         pluginDirectory ?? path.resolve(root, config.plugins.directory),
-        paired?.target === target && paired.token === token
-          ? paired.templates
-          : [],
+        paired?.templates ?? [],
         (snapshot?.value as CachePolicy | undefined)?.plugins?.enabled ?? [],
       );
+      const state = config.settings.sourceEpoch
+        ? runtime?.(config.frontendNodeId, config.settings.sourceEpoch)
+        : undefined;
       const body = JSON.stringify({
         ...inventory,
-        ...(runtime && config.settings.sourceEpoch
+        ...(state
           ? {
               management: {
+                ...state,
                 source_epoch: config.settings.sourceEpoch,
                 server_allowed: config.plugins.serverEnabled,
-                ...runtime(config.frontendNodeId, config.settings.sourceEpoch),
+                workers: paired?.routeCounts
+                  ? state.workers
+                  : state.workers?.map((worker) => {
+                      const legacy = { ...worker };
+                      if ("route_counts" in legacy) delete legacy.route_counts;
+                      return legacy;
+                    }),
               },
             }
           : {}),
@@ -301,6 +317,8 @@ export function watchInventory(
         failure = "backend_network";
         started = performance.now();
         trace.sync_request_id = randomUUID();
+        // Each successful receipt negotiates the optional fields on the next POST.
+        if (paired) paired.routeCounts = false;
         const response = await fetch(url, {
           method: "POST",
           redirect: "manual",
@@ -326,7 +344,13 @@ export function watchInventory(
         failure = "inventory_invalid_response";
         const receipt = await registration(response, config.frontendNodeId);
         if (!receipt) throw new SyncValidationError(failure);
-        paired = { target, token, templates: receipt.templates ?? [] };
+        paired = {
+          target,
+          token,
+          templates: receipt.templates ?? [],
+          routeCounts:
+            response.headers.get("X-Everunfold-Plugin-Route-Counts") === "1",
+        };
         if (lastFailure || report !== accepted)
           runtimeLog(
             "info",

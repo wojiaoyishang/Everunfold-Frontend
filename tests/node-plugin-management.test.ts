@@ -5,6 +5,8 @@ import type {
   NodeExtensionInventory,
 } from "../src/core/contracts/settings";
 import {
+  backendContributionTotals,
+  frontendContributionTotals,
   hasDeliverySettings,
   nodePluginApplication,
   nodePluginState,
@@ -112,6 +114,107 @@ test("matrix groups complementary packages once even when only the remote node i
   assert.equal(unpaired?.frontend.get(receiver.id)?.id, receiver.id);
   assert.equal(nodePluginState(a, receiver.id).status, "未安装");
   assert.equal(nodePluginState(b, receiver.id).status, "等待应用");
+});
+
+test("detail counts use this node's confirmed build and its reported routes", () => {
+  const remote = node("remote", [{ ...receiver, page_ids: ["remote.page"] }]);
+  const local = node("local", [
+    {
+      ...receiver,
+      page_ids: ["local.one", "local.two"],
+      shortcodes: ["note"],
+      workspace: {
+        pages: [
+          {
+            id: "settings",
+            label: "Settings",
+            group: "core.settings",
+            permission: "settings:read",
+          },
+        ],
+      },
+    },
+  ]);
+  const group = pluginGroups({ nodes: [local, remote] })[0]!;
+  const totals = () =>
+    frontendContributionTotals(group, local, {
+      frontend_routes: {
+        local: { [receiver.id]: 2 },
+        remote: { [receiver.id]: 7 },
+      },
+      backend: {},
+    });
+  const worker = {
+    count: 2,
+    revision: 3,
+    enabled: [receiver.id],
+    services: [],
+    builds: { [receiver.id]: receiver.build },
+  };
+  const management = local.inventory!.management!;
+  assert.equal(totals(), undefined);
+  management.workers = [worker];
+  assert.deepEqual(totals(), {
+    pages: 3,
+    shortcodes: 1,
+    components: 0,
+    routes: 2,
+  });
+  assert.equal(frontendContributionTotals(group, local)?.routes, undefined);
+  assert.equal(frontendContributionTotals(group, remote), undefined);
+  management.workers = [
+    { ...worker, count: 1 },
+    { ...worker, count: 1, builds: { [receiver.id]: "stale" } },
+  ];
+  assert.equal(totals(), undefined);
+  management.workers = [worker];
+  local.policy!.enabled = [];
+  assert.equal(totals(), undefined);
+});
+
+test("backend details count owned visible pages once and distinguish unknown totals", () => {
+  const plugin = {
+    ...standalone,
+    version: "1.0.0",
+    page_ids: ["backend.test.gallery.settings"],
+  };
+  const active = {
+    backend: { [plugin.id]: { routes: 3, shortcodes: 2 } },
+    frontend_routes: {},
+  };
+  const directory = {
+    source_epoch: epoch,
+    node_id: "local",
+    pages: [],
+    sources: {},
+    backend_page_owners: {
+      "backend.test.gallery.settings": plugin.id,
+      "backend.test.gallery.history": plugin.id,
+      "backend.test.gallery.other.settings": "test.gallery.other",
+    },
+  };
+  assert.deepEqual(backendContributionTotals(plugin, active, directory), {
+    pages: 2,
+    shortcodes: 2,
+    components: 0,
+    routes: 3,
+  });
+  assert.equal(
+    backendContributionTotals(plugin, active, undefined)?.pages,
+    undefined,
+  );
+  assert.equal(
+    backendContributionTotals(plugin, undefined, directory),
+    undefined,
+  );
+  assert.equal(
+    backendContributionTotals(
+      plugin,
+      { backend: {}, frontend_routes: {} },
+      directory,
+    ),
+    undefined,
+  );
 });
 
 test("only listening workers with the current node, epoch, revision, build and routes acknowledge a change", () => {

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   readSettings,
+  readGeneralSettings,
   readCdnSettings,
   readQueryCacheReport,
   uploadMedia,
@@ -33,6 +34,31 @@ const state = {
 };
 const ok = (data: object) =>
   Response.json({ success: true, code: 200, msg: "ok", data });
+
+test("general settings can request the owners of registered pages", async () => {
+  const data = {
+    node_id: "web",
+    source_epoch: "00000000-0000-4000-8000-000000000001",
+    pages: [],
+    sources: {},
+    backend_page_owners: {},
+  };
+  const response = await readGeneralSettings(
+    "https://api.example.test",
+    "web",
+    {
+      headers: { accept: "application/json; page-owners=1" },
+      fetcher: async (_, options) => {
+        assert.equal(
+          new Headers(options?.headers).get("accept"),
+          "application/json; page-owners=1",
+        );
+        return ok(data);
+      },
+    },
+  );
+  assert.deepEqual(response.data.backend_page_owners, {});
+});
 
 test("reading typography accepts decimal steps through both settings operations and rejects invalid drafts", async () => {
   const reading = {

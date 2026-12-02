@@ -28,7 +28,7 @@ export default definePlugin({
       icon: "writing",
       permission: "settings:write",
       component: "core.ai-writing.settings",
-      menu: { group: "core.settings", order: 25 },
+      menu: { order: 25 },
     });
     for (const { scene, fields } of writingScenes) {
       for (const field of Object.keys(fields)) {

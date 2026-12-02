@@ -7,7 +7,6 @@ import { useWorkspacePluginActions } from "@/core/admin/workspace-plugin-actions
 import { useEditorNavigation } from "@/core/content-management/use-editor-navigation";
 import {
   rebuildNodeCache,
-  type InstalledPlugin,
   type FrontendPluginInfo,
   type NodeExtensionInventory,
 } from "@/core/contracts/settings";
@@ -33,7 +32,6 @@ import { SettingsLayout } from "./section-navigation";
 import { SettingsSection } from "./shared";
 import { PluginNodeCard, kinds } from "./plugin-node-card";
 import { PluginConfiguration } from "./plugin-configuration";
-import { PluginDetails } from "./plugin-details";
 import { NodePluginSettings, type PluginDraft } from "./node-plugin-settings";
 import { usePluginChangeToast } from "./use-plugin-change-toast";
 import styles from "./plugins.module.css";
@@ -57,10 +55,6 @@ export function PluginsSettingsPage() {
   const busy = change.busy || entryBusy;
   const [filter, setFilter] = useState<PluginKind | "all">("all"),
     [search, setSearch] = useState("");
-  const [details, setDetails] = useState<{
-    plugin: InstalledPlugin;
-    preview: string | null;
-  } | null>(null);
   const [settings, setSettings] = useState<{
     node: NodeExtensionInventory;
     plugin: FrontendPluginInfo;
@@ -208,14 +202,18 @@ export function PluginsSettingsPage() {
         )}
         {catalog &&
           visible.map((group) => {
-            const pkg = [...group.frontend.values()][0];
+            const localPackage = node?.inventory?.plugins?.find((p) =>
+              group.frontend.has(p.id),
+            );
+            const pkg = localPackage ?? [...group.frontend.values()][0];
             const owner = nodes.find((n) =>
               n.inventory?.plugins?.some(
                 (p) => p.id === pkg?.id && p.build === pkg?.build,
               ),
             );
             const frontend =
-              owner?.base_url || runtimeCatalog?.assetOrigins?.frontend;
+              (localPackage ? node?.base_url : owner?.base_url) ||
+              runtimeCatalog?.assetOrigins?.frontend;
             const backend =
               runtimeCatalog?.assetOrigins?.backend ||
               URL.parse(baseUrl)?.origin;
@@ -226,7 +224,7 @@ export function PluginsSettingsPage() {
               if (value?.startsWith("@"))
                 return assetUrl(
                   value,
-                  { id: group.id, side },
+                  { id: side === "frontend" && pkg ? pkg.id : group.id, side },
                   { frontend, backend },
                 );
               const url = resourceUrl(value);
@@ -247,7 +245,8 @@ export function PluginsSettingsPage() {
                 busy={busy}
                 requestRemoteAction={requestRemoteAction}
                 preview={preview}
-                detail={(plugin) => setDetails({ plugin, preview })}
+                plugin={pkg ?? group.backend!}
+                node={node}
                 configure={(node, plugin) => setSettings({ node, plugin })}
                 retry={(id) => void retry(id)}
                 recommended={[...group.frontend.keys()].some((id) =>
@@ -293,9 +292,6 @@ export function PluginsSettingsPage() {
           </p>
         )}
       </SettingsSection>
-      {details && (
-        <PluginDetails {...details} onClose={() => setDetails(null)} />
-      )}
       {settings && (
         <NodePluginSettings
           key={draftKey}

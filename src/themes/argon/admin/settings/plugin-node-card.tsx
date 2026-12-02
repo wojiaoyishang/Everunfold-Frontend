@@ -22,6 +22,7 @@ import { UiText, useT } from "@/core/i18n/provider";
 import { Icon } from "../../components/icon";
 import { MediaPreview } from "../media/media-preview";
 import styles from "./plugins.module.css";
+import { PluginDetails } from "./plugin-details";
 import { NodeStatusDots, type StatusDot } from "./node-status-dots";
 
 export const kinds = {
@@ -36,7 +37,8 @@ type Props = {
   busy: boolean;
   requestRemoteAction?: (request: WorkspacePluginAction) => void;
   preview: string | null;
-  detail: (plugin: InstalledPlugin) => void;
+  plugin: InstalledPlugin;
+  node?: NodeExtensionInventory;
   configure: (node: NodeExtensionInventory, plugin: FrontendPluginInfo) => void;
   retry: (node: string) => void;
   recommended: boolean;
@@ -49,7 +51,8 @@ export function PluginNodeCard({
   busy,
   requestRemoteAction,
   preview,
-  detail,
+  plugin,
+  node,
   configure,
   retry,
   recommended,
@@ -59,6 +62,7 @@ export function PluginNodeCard({
   const management = useManagedNode(),
     user = useAdminAccount();
   const [expanded, setExpanded] = useState(false),
+    [details, setDetails] = useState(false),
     panel = useId();
   const nodes = [...catalog.nodes].sort(
     (a, b) =>
@@ -67,7 +71,6 @@ export function PluginNodeCard({
       a.node_id.localeCompare(b.node_id),
   );
   const front = [...group.frontend.values()];
-  const plugin = front[0] ?? group.backend!;
   const backend = group.backend,
     global = !!backend && !!catalog.backend_enabled?.includes(backend.id);
   const mutable = user.role === "admin" && !busy;
@@ -90,7 +93,7 @@ export function PluginNodeCard({
                 .join(" · "),
             )
             .join("\n"),
-          active: states.some((s) => s.desired),
+          active: states.some((s) => s.confirmed),
           tone: (states.some((s) => s.status === "已启用")
             ? "good"
             : states.some((s) => /失败|不可用/.test(s.status))
@@ -140,7 +143,7 @@ export function PluginNodeCard({
           <Button
             className={styles.detailButton}
             aria-label={t("查看详情") + " · " + plugin.title}
-            onClick={() => detail(plugin)}
+            onClick={() => setDetails(true)}
           >
             <UiText text="详情" />
           </Button>
@@ -345,6 +348,16 @@ export function PluginNodeCard({
         </small>
       )}
       {siteSettings}
+      {details && (
+        <PluginDetails
+          plugin={plugin}
+          group={group}
+          catalog={catalog}
+          node={node}
+          preview={preview}
+          onClose={() => setDetails(false)}
+        />
+      )}
     </section>
   );
 }

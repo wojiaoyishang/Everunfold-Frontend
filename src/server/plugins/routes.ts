@@ -195,6 +195,7 @@ export async function loadPluginHttpRoutes(
   services: readonly string[],
   options?: NodePluginPolicy["options"],
   active: readonly string[] = services,
+  packages?: Awaited<ReturnType<typeof readPluginManifests>>,
 ) {
   const routes: CompiledRoute[] = [];
   services = services.filter((id) =>
@@ -246,10 +247,12 @@ export async function loadPluginHttpRoutes(
     writes = pending.catch(() => {});
     return pending;
   };
-  const installed = await readPluginManifests(
-    path.resolve(root, configuration.plugins.directory),
-    path.join(root, "var/cache/plugin-packages"),
-  );
+  const installed =
+    packages ??
+    (await readPluginManifests(
+      path.resolve(root, configuration.plugins.directory),
+      path.join(root, "var/cache/plugin-packages"),
+    ));
   const currentPluginConfiguration = (id: string) => {
     const current = readConfigurationFiles(root).settings;
     if (
@@ -262,6 +265,7 @@ export async function loadPluginHttpRoutes(
       throw new Error("服务端插件配置已更改，需要重启");
     return current;
   };
+  const routeCounts: Record<string, number> = {};
   for (const id of services) {
     const packageInfo = installed.packages.find(
       ({ manifest }) => manifest.id === id,
@@ -286,6 +290,7 @@ export async function loadPluginHttpRoutes(
         throw new Error("Server plugin node policy has not been restored");
       return policy && !("site" in policy.value) ? policy.value : null;
     }
+    const start = routes.length;
     let registering = true;
     await setup({
       root,
@@ -451,6 +456,7 @@ export async function loadPluginHttpRoutes(
       },
     });
     registering = false;
+    routeCounts[id] = routes.length - start;
   }
 
   const handler =
@@ -528,6 +534,7 @@ export async function loadPluginHttpRoutes(
       return true;
     };
   return {
+    routeCounts,
     web: handler("web"),
     internal: handler("internal"),
     paired: handler("paired"),

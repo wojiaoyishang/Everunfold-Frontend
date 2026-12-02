@@ -1,7 +1,9 @@
 import type {
+  ActivePluginContributions,
   BackendPluginInfo,
   ExtensionCatalog,
   FrontendPluginInfo,
+  GeneralCatalog,
   NodeExtensionInventory,
   NodePluginForm,
 } from "@/core/contracts/settings";
@@ -59,6 +61,71 @@ export function pluginGroups(catalog: ExtensionCatalog): ManagedPlugin[] {
     }
   return [...groups.values()].sort((a, b) => a.id.localeCompare(b.id));
 }
+export type ContributionTotals = {
+  pages?: number;
+  shortcodes: number;
+  components: number;
+  routes?: number;
+};
+
+/** Only the selected node's acknowledged build contributes frontend registrations. */
+export function frontendContributionTotals(
+  group: ManagedPlugin,
+  node: NodeExtensionInventory | undefined,
+  active?: ActivePluginContributions,
+): ContributionTotals | undefined {
+  if (!node?.enabled) return;
+  const pages = new Set<string>();
+  const shortcodes = new Set<string>();
+  const components = new Set<string>();
+  let routes: number | undefined = 0;
+  let present = false;
+  for (const id of group.frontend.keys()) {
+    const state = nodePluginState(node, id);
+    if (!state.confirmed || !state.pkg) continue;
+    present = true;
+    for (const page of state.pkg.page_ids ?? []) pages.add(page);
+    for (const page of state.pkg.workspace?.pages ?? [])
+      pages.add(`plugins.${id}.page.${page.id}`);
+    for (const code of state.pkg.shortcodes ?? []) shortcodes.add(code);
+    for (const component of state.pkg.components ?? [])
+      components.add(component);
+    if (state.pkg.server_entry) {
+      const count = active?.frontend_routes?.[node.node_id]?.[id];
+      routes =
+        count === undefined || routes === undefined
+          ? undefined
+          : routes + count;
+    }
+  }
+  if (present)
+    return {
+      pages: pages.size,
+      shortcodes: shortcodes.size,
+      components: components.size,
+      routes,
+    };
+}
+
+export function backendContributionTotals(
+  plugin: BackendPluginInfo,
+  active: ActivePluginContributions | undefined,
+  directory: GeneralCatalog | undefined,
+): ContributionTotals | undefined {
+  const counts = active?.backend?.[plugin.id];
+  if (!counts) return;
+  const owners = directory?.backend_page_owners;
+  const pages = new Set(plugin.page_ids);
+  for (const [pageId, owner] of Object.entries(owners ?? {}))
+    if (owner === plugin.id) pages.add(pageId);
+  return {
+    pages: owners ? pages.size : undefined,
+    components: plugin.components?.length ?? 0,
+    shortcodes: counts.shortcodes,
+    routes: counts.routes,
+  };
+}
+
 export function nodePluginState(node: NodeExtensionInventory, id: string) {
   const pkg = node.inventory?.plugins?.find((p) => p.id === id);
   const report = node.inventory?.management;
@@ -67,19 +134,31 @@ export function nodePluginState(node: NodeExtensionInventory, id: string) {
   const total = report?.expected_workers ?? 0;
   const workers =
     report?.source_epoch === node.source_epoch ? (report?.workers ?? []) : [];
-  const done = workers
-    .filter(
-      (w) =>
-        !w.error &&
-        w.revision === node.revision &&
-        w.enabled.includes(id) === desired &&
-        w.services.includes(id) ===
-          (service &&
-            desired &&
-            (report?.server_allowed.includes(id) ?? false)) &&
-        (!(desired || service) || w.builds?.[id] === pkg?.build),
-    )
-    .reduce((sum, w) => sum + w.count, 0);
+  const matching = workers.filter(
+    (w) =>
+      !w.error &&
+      w.revision === node.revision &&
+      w.enabled.includes(id) === desired &&
+      (!(desired || service) || w.builds?.[id] === pkg?.build),
+  );
+  const expectsService =
+    service && desired && (report?.server_allowed.includes(id) ?? false);
+  const done = matching.reduce(
+    (sum, w) =>
+      w.services.includes(id) === expectsService ? sum + w.count : sum,
+    0,
+  );
+  // Pages and shortcodes can run even when the separate HTTP service is off.
+  const confirmed = Boolean(
+    node.enabled &&
+    desired &&
+    pkg &&
+    node.source_epoch &&
+    node.revision !== undefined &&
+    total > 0 &&
+    matching.length === workers.length &&
+    matching.reduce((sum, w) => sum + w.count, 0) === total,
+  );
   const error = workers.find((w) => w.error)?.error;
   const errors = {
     deployment_required: "需要部署授权",
@@ -99,7 +178,7 @@ export function nodePluginState(node: NodeExtensionInventory, id: string) {
   else if (done < total) status = "逐个加载中";
   else if (pkg.server_entry && desired !== service) status = "部分启用";
   else status = desired ? "已启用" : "未启用";
-  return { pkg, desired, service, total, done, status };
+  return { pkg, desired, service, total, done, status, confirmed };
 }
 
 export type PluginWorkerProgress = Readonly<{ ready: number; total: number }>;

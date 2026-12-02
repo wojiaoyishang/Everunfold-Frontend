@@ -29,9 +29,7 @@ function ownedGroupId(pluginId: string, group: string) {
 }
 
 function coreMenuGroup(id?: string) {
-  return id && adminNavigationGroups.some((group) => group.id === id)
-    ? id
-    : "core.settings";
+  return id && adminRegistry.hasGroup(id) ? id : "core.plugins";
 }
 
 export function createAdminPluginRegistry(
@@ -56,7 +54,7 @@ export function createAdminPluginRegistry(
           meta: { ...menu.meta, schema_version: menu.meta.schema_version ?? 1 },
           icon: adminPageIcon(menu.icon),
           description: "",
-          menu: { group: "core.settings", order: 85 },
+          menu: { group: "core.plugins", order: 85 },
         })),
     },
     {

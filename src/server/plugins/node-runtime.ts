@@ -33,6 +33,7 @@ export async function nodePluginRuntime(
   let timer: ReturnType<typeof setTimeout>;
   function announce(error?: PluginWorkerReport["error"]) {
     const state = { ...report, error: error ?? null };
+    if (error) delete state.route_counts;
     const message = JSON.stringify(state);
     if (message === sent) return;
     sent = message;
@@ -104,6 +105,7 @@ export async function nodePluginRuntime(
             services,
             options,
             enabled,
+            installed,
           );
     routes = candidate;
     signature = next;
@@ -111,6 +113,7 @@ export async function nodePluginRuntime(
       revision,
       enabled: [...enabled].sort(),
       services: [...services].sort(),
+      route_counts: candidate?.routeCounts ?? {},
       builds: Object.fromEntries(
         packages
           .filter((p) => wanted.has(p.manifest.id))

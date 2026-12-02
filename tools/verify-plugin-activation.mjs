@@ -57,6 +57,8 @@ try {
       {
         id: "test.gallery",
         title: "Gallery",
+        shortcodes: ["test:gallery"],
+        components: ["gallery.viewer"],
         version: "1.0.0",
         build: "a".repeat(64),
       },
@@ -95,6 +97,11 @@ try {
             reported_at: null,
           },
         ]);
+      if (path === "/v1/admin/extensions/active-contributions")
+        return reply({
+          backend: { "test.cloud": { routes: 4, shortcodes: 2 } },
+          frontend_routes: {},
+        });
       if (path === "/v1/admin/extensions") {
         if (
           (scenario === "partial failure" && writes.length === 2) ||
@@ -126,6 +133,16 @@ try {
           });
         return reply({
           backend_in_sync: true,
+          backend_enabled: ["test.cloud"],
+          backend_plugins: [
+            {
+              id: "test.cloud",
+              title: "Cloud",
+              version: "1.0.0",
+              build: "c".repeat(64),
+              shortcodes: ["old"],
+            },
+          ],
           site_revision: 2,
           nodes: [
             {
@@ -203,6 +220,24 @@ try {
     );
     const url = origin + "/";
     await page.goto(url);
+    const details = page.getByRole("dialog");
+    async function openDetails(title) {
+      await page.getByRole("button", { name: "查看详情 · " + title }).click();
+      await details.waitFor();
+    }
+    async function closeDetails() {
+      await details.getByRole("button", { name: "关闭插件详情" }).click();
+      await details.waitFor({ state: "hidden" });
+    }
+    if (scenario === "single" || scenario === "bulk") {
+      await openDetails("Gallery");
+      assert.equal(await details.getByText(/注册内容/).count(), 0);
+      await closeDetails();
+      await openDetails("Cloud");
+      await details.getByText("4 个路由", { exact: true }).waitFor();
+      await details.getByText("2 个短代码", { exact: true }).waitFor();
+      await closeDetails();
+    }
     let trigger = page.getByRole("button", { name: /启用推荐插件/ });
     if (single) {
       await page.getByRole("button", { name: "启用范围 · Gallery" }).click();
@@ -364,6 +399,15 @@ try {
     await (scenario === "single" ? search : focus)
       .and(page.locator(":focus"))
       .waitFor();
+    if (scenario === "single" || scenario === "bulk") {
+      await openDetails("Gallery");
+      await details
+        .getByText("注册内容 · " + nodeId, { exact: true })
+        .waitFor();
+      await details.getByText("1 个短代码", { exact: true }).waitFor();
+      await details.getByText("0 个路由", { exact: true }).waitFor();
+      await closeDetails();
+    }
     if (scenario === "single")
       await Promise.all([
         page.waitForURL("**/fixture-other"),
