@@ -23,7 +23,7 @@ const { browser, origin, close } = await openBrowserFixture(`
         <AppRouterContext.Provider value={{replace(){}}}>
           <AdminAccountContext.Provider value={account}>
             <AdminRequestContext.Provider value={request}>
-              <ManagedNodeProvider local="entry" storageKey="fixture" preferences={preferences}>
+              <ManagedNodeProvider local="web-remote" storageKey="fixture" preferences={preferences}>
                 <WorkspaceSurface preferences={preferences} onSignOut={async()=>{}}>
                   <div className="admin-root" data-surface="admin" data-node-transition-content>
                     <NodeSwitcher />
@@ -49,6 +49,13 @@ try {
       route.fulfill({ json: { success: true, code: 200, msg: "ok", data } });
     await page.route("**/v1/admin/frontend-nodes/presence", (route) =>
       reply(route, [
+        {
+          node_id: "web-remote",
+          base_url: "",
+          state: "online",
+          checked_at: "2026-11-30T00:00:00Z",
+          reported_at: null,
+        },
         {
           node_id: "remote",
           base_url: "",
@@ -81,20 +88,33 @@ try {
     });
     await page.goto(origin);
     const chooser = page.getByRole("combobox", { name: /管理节点/ });
-    const presence = page.getByRole("option", { name: /remote/ });
+    const presence = page.getByRole("option", { name: /^remote/ });
+    await chooser.locator('i[data-state="online"]').waitFor();
     await chooser.press("Enter");
     await presence.waitFor();
     for (const control of [chooser, presence]) {
-      const centers = await control.evaluate((el) =>
-        ["i", "strong"].map((selector) => {
-          const box = el.querySelector(selector).getBoundingClientRect();
-          return box.y + box.height / 2;
-        }),
-      );
-      assert.ok(
-        Math.abs(centers[0] - centers[1]) <= 1,
-        "node name and status dot align",
-      );
+      // Measure the lowercase glyph band on the first baseline, including
+      // system fonts whose visible text sits off-center inside the line box.
+      for (const font of ["inherit", "serif"]) {
+        const offset = await control.evaluate((el, font) => {
+          const name = el.querySelector("strong");
+          const item = name.parentElement;
+          item.style.fontFamily = font;
+          const probe = document.createElement("span");
+          probe.style.cssText =
+            "display:inline-block;width:0;height:1ex;vertical-align:baseline";
+          name.prepend(probe);
+          const text = probe.getBoundingClientRect();
+          const dot = item.querySelector("i").getBoundingClientRect();
+          probe.remove();
+          item.style.removeProperty("font-family");
+          return dot.y + dot.height / 2 - (text.y + text.height / 2);
+        }, font);
+        assert.ok(
+          Math.abs(offset) <= 0.75,
+          `node dot at text midline (${font}): ${offset}px`,
+        );
+      }
     }
     await chooser.press("ArrowDown");
     await chooser.press("Enter");

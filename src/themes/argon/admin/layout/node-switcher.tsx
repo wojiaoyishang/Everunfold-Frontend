@@ -79,7 +79,9 @@ export function NodeSwitcher() {
               .filter(Boolean)
               .join(" · ")}
           >
-            <i aria-hidden="true" className={styles.dot} data-state={status} />
+            <span aria-hidden="true" className={styles.marker}>
+              <i className={styles.dot} data-state={status} />
+            </span>
             <strong>{option.label}</strong>
             {compact ? (
               <small className={styles.compact}>{state}</small>
