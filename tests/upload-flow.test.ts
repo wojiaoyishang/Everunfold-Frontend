@@ -87,6 +87,64 @@ test("missing upload progress support uses one fetch request and indeterminate f
   assert.equal(calls, 1);
   assert.deepEqual(events, [{ loaded: 0, total: null }]);
 });
+test("byte progress refreshes the upload deadline but waiting for its receipt remains bounded", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  let xhr = new FakeXHR();
+  const original = Object.getOwnPropertyDescriptor(
+    globalThis,
+    "XMLHttpRequest",
+  );
+  Object.defineProperty(globalThis, "XMLHttpRequest", {
+    configurable: true,
+    value: class {
+      constructor() {
+        return xhr;
+      }
+    },
+  });
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, "XMLHttpRequest", original);
+    else Reflect.deleteProperty(globalThis, "XMLHttpRequest");
+  });
+  function upload() {
+    return postBinary(
+      "https://example.test",
+      "/upload",
+      {},
+      new Blob(["abc"]),
+      (value): value is object => !!value,
+      {
+        onUploadProgress: () => {},
+        timeoutMs: 1000,
+      },
+    );
+  }
+  const pending = upload();
+  for (const loaded of [1, 2, 3]) {
+    t.mock.timers.tick(800);
+    xhr.upload.onprogress?.({
+      loaded,
+      total: 3,
+      lengthComputable: true,
+    } as ProgressEvent);
+  }
+  xhr.upload.onload?.();
+  t.mock.timers.tick(800);
+  assert.equal(xhr.aborted, 0);
+  xhr.onload?.();
+  await pending;
+  xhr = new FakeXHR();
+  const stalled = assert.rejects(
+    upload(),
+    (failure: unknown) =>
+      failure instanceof RequestError && failure.kind === "timeout",
+  );
+  t.mock.timers.tick(500);
+  xhr.upload.onload?.();
+  t.mock.timers.tick(1001);
+  await stalled;
+  assert.equal(xhr.aborted, 1);
+});
 test("XHR network failure never retries via fetch", async () => {
   let fallbackCalls = 0;
   const xhr = new FakeXHR();
@@ -210,6 +268,44 @@ test("failed uploads retry with the same prepared payload", async () => {
   assert.equal(preparations, 1);
   assert.equal(payloads[0], payloads[1]);
   assert.equal(queue.snapshot()[0].state, "done");
+});
+test("the queue reports the API's public upload failure and distinguishes a proxy size limit", async () => {
+  const responses = [
+    Response.json(
+      { success: false, code: 42232, msg: "字体文件损坏或无法读取" },
+      { status: 422 },
+    ),
+    new Response("<html>request entity too large</html>", { status: 413 }),
+  ];
+  const queue = new UploadQueue(
+    {
+      prepare: async (file: File) => file,
+      send: (file: File) =>
+        postBinary(
+          "https://example.test",
+          "/upload",
+          {},
+          file,
+          (value): value is object => !!value,
+          { fetcher: async () => responses.shift()! },
+        ),
+      rejected: "检查格式和大小",
+      completed: () => assert.fail("a rejected upload cannot create a link"),
+    },
+    1,
+  );
+  queue.add(
+    [new File(["a"], "bad.woff2"), new File(["b"], "large.jpg")],
+    "media",
+  );
+  await tick();
+  assert.deepEqual(
+    queue.snapshot().map((entry) => [entry.error, entry.retryable]),
+    [
+      ["字体文件损坏或无法读取", false],
+      ["文件超过上传服务允许的大小。", false],
+    ],
+  );
 });
 test("queue does not call 100% transfer a saved file; cancellation ignores late responses", async () => {
   let resolve!: (value: string) => void;

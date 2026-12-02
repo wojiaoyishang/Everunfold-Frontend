@@ -294,21 +294,32 @@ export class UploadQueue<T, P> {
             [400, 401, 403, 409, 410, 413, 415, 422].includes(
               error.status ?? 0,
             ));
+        let message = rejected ? this.handler.rejected : "上传未完成，请重试";
+        if (
+          error instanceof InvalidUpload ||
+          error instanceof UploadWorkflowFailed ||
+          error instanceof UploadStatusUnavailable
+        )
+          message = error.message;
+        if (error instanceof RequestError) {
+          if (error.publicMessage) message = error.publicMessage;
+          else if (error.status === 401) message = "登录状态已失效，请重新登录";
+          else if (error.status === 403)
+            message = "没有上传权限，请检查登录状态和账号权限。";
+          else if (error.status === 413)
+            message = "文件超过上传服务允许的大小。";
+          else if (error.kind === "timeout")
+            message = "上传长时间没有进展或未收到回执，请重试。";
+          else if (error.kind === "network")
+            message = "上传连接中断，请检查网络后重试。";
+          else if (error.status && error.status >= 500)
+            message = "上传服务暂时不可用，请稍后重试。";
+        }
         this.patch(id, {
           state: "failed",
           percent: null,
           retryable: !rejected,
-          error:
-            error instanceof InvalidUpload ||
-            error instanceof UploadWorkflowFailed ||
-            error instanceof UploadStatusUnavailable
-              ? error.message
-              : error instanceof RequestError &&
-                  [401, 403].includes(error.status ?? 0)
-                ? "登录状态已失效，请重新登录"
-                : rejected
-                  ? this.handler.rejected
-                  : "上传未完成，请重试",
+          error: message,
         });
       }
     } finally {

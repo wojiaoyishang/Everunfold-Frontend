@@ -9,6 +9,7 @@ export class RequestError extends Error {
     public readonly status?: number,
     public readonly code?: number,
     public readonly retryAfterSeconds?: number,
+    public readonly publicMessage?: string,
   ) {
     super(`API request ${kind}`);
     this.name = "RequestError";
@@ -17,6 +18,7 @@ export class RequestError extends Error {
 export interface RequestOptions {
   onUploadProgress?: (progress: UploadProgress) => void;
   signal?: AbortSignal;
+  /** For progress-reporting uploads this is an inactivity timeout, including the wait for a receipt. */
   timeoutMs?: number;
   fetcher?: typeof fetch;
   headers?: Readonly<Record<string, string>>;
@@ -115,10 +117,21 @@ async function sendJSON<T>(
   const abort = () => controller.abort();
   signal?.addEventListener("abort", abort, { once: true });
   if (signal?.aborted) abort();
-  const timer = setTimeout(() => {
+  const expire = () => {
     timedOut = true;
     abort();
-  }, timeoutMs);
+  };
+  let timer = setTimeout(expire, timeoutMs);
+  let uploaded = 0;
+  function progress(value: UploadProgress) {
+    // Keep an active transfer alive, then allow a full response interval after the last byte.
+    if (value.complete || value.loaded > uploaded) {
+      uploaded = Math.max(uploaded, value.loaded);
+      clearTimeout(timer);
+      timer = setTimeout(expire, timeoutMs);
+    }
+    onUploadProgress?.(value);
+  }
   let removeAbort = () => {};
   const cancelled = new Promise<never>((_, reject) => {
     const rejectAbort = () =>
@@ -135,7 +148,7 @@ async function sendJSON<T>(
         if (controller.signal.aborted) throw new RequestError("cancelled");
         const transport =
           binary && onUploadProgress
-            ? uploadTransport(onUploadProgress, fetcher)
+            ? uploadTransport(progress, fetcher)
             : fetcher;
         const requestHeaders = new Headers({
           "X-Site-Locale": browserContentLocale(),
@@ -166,6 +179,7 @@ async function sendJSON<T>(
         });
         if (!response.ok) {
           let code: number | undefined;
+          let publicMessage: string | undefined;
           try {
             const failure: unknown = await response.json();
             if (
@@ -173,8 +187,16 @@ async function sendJSON<T>(
               typeof failure === "object" &&
               "code" in failure &&
               typeof failure.code === "number"
-            )
+            ) {
               code = failure.code;
+              if (
+                "success" in failure &&
+                failure.success === false &&
+                "msg" in failure &&
+                typeof failure.msg === "string"
+              )
+                publicMessage = failure.msg.trim().slice(0, 500) || undefined;
+            }
           } catch {
             /* HTTP status remains authoritative without a JSON error body. */
           }
@@ -185,6 +207,7 @@ async function sendJSON<T>(
             response.status,
             code,
             Number.isSafeInteger(seconds) ? seconds : undefined,
+            publicMessage,
           );
         }
         let result: unknown;
