@@ -1,4 +1,5 @@
 "use client";
+import { contentGlossaryOptions } from "@/core/glossary/activation";
 import { siteShortcodes } from "@/core/shortcodes/configuration";
 import { ArticleAgeNotice } from "./article-age-notice";
 import { usePluginRuntime } from "@/core/plugins/runtime/context";
@@ -44,7 +45,6 @@ export function ProtectedArticle({
 }) {
   const runtime = usePluginRuntime();
   const glossaryRoot = useRef<HTMLDivElement>(null);
-  const glossary = site.settings?.site.glossary;
   const passwordRequired =
     content.password_required ?? content.access !== "captcha";
   const access = useProtectedContent(baseUrl, content.id, {
@@ -59,6 +59,7 @@ export function ProtectedArticle({
     access.needsCaptcha && !access.content && !access.restoring,
   );
   const readable = access.content ?? content;
+  const glossary = contentGlossaryOptions(site, readable);
   const authored = authoredStyle(
     `article-${content.id}`,
     access.content?.extra_css,
@@ -133,22 +134,14 @@ export function ProtectedArticle({
               </div>
             </ArticleMedia>
             {access.content.read_receipt &&
-              glossary?.auto_match !== false &&
-              (readable.show_glossary_tooltips !== false ||
-                readable.show_glossary_footnotes !== false) && (
+              glossary?.auto_match &&
+              (glossary.show_tooltips || glossary.show_footnotes) && (
                 <Suspense fallback={null}>
                   <ProtectedArticleGlossary
                     key={access.content.read_receipt}
                     baseUrl={baseUrl}
                     contentId={content.id}
-                    options={{
-                      auto_match: true,
-                      max_matches_per_page:
-                        glossary?.max_matches_per_page ?? 20,
-                      popup_source: glossary?.popup_source ?? "content",
-                      show_tooltips: readable.show_glossary_tooltips ?? true,
-                      show_footnotes: readable.show_glossary_footnotes ?? true,
-                    }}
+                    options={glossary}
                     readReceipt={access.content.read_receipt}
                     root={glossaryRoot}
                   />

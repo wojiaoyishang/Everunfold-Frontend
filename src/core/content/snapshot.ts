@@ -11,7 +11,7 @@ import {
   readLegacySnapshot,
 } from "@/server/content/store";
 import { syncFailure } from "@/server/sync-diagnostics";
-import { pluginEnabled } from "@/core/settings/plugin-activation";
+import { glossaryEnabled } from "@/core/glossary/activation";
 import { originResourceUrl } from "@/core/assets/urls";
 import { readPublicResourceResolver } from "@/server/assets/current";
 import { projectPublicResources } from "./public-resources";
@@ -94,10 +94,7 @@ export const readPublicSnapshot = cache(async (): Promise<PublicSnapshot> => {
             ? localPageIds.has(page.implementation_id)
             : !disabledPages.has(page.implementation_id)),
       ),
-      glossary:
-        value && pluginEnabled(value.extensions, "everunfold.glossary")
-          ? snapshot.glossary
-          : [],
+      glossary: glossaryEnabled(value ?? undefined) ? snapshot.glossary : [],
       site: {
         ...snapshot.site,
         ...(value

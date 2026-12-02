@@ -302,6 +302,7 @@ directory = "./var/absent-admin-verification-cache"
     assert.equal(article.status, 200);
     const html = await article.text();
     assert.doesNotMatch(html, /data-shortcodes/);
+    assert.match(html, /data-glossary-enabled="false"/);
     assert.match(html, /<title>一篇文章 — 本地设置<\/title>/);
     assert.match(html, /name="robots" content="noindex, follow"/);
     const resources = (markup) => {

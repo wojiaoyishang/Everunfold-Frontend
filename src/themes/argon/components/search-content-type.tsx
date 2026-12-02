@@ -1,4 +1,6 @@
 "use client";
+import { glossaryEnabled } from "@/core/glossary/activation";
+import { useRouteState } from "./route-state";
 import { Select } from "./ui/select";
 import { useT } from "@/core/i18n/provider";
 
@@ -15,12 +17,16 @@ export function SearchContentType({
   defaultValue?: string;
 }) {
   const t = useT();
+  const { site } = useRouteState();
+  const options = glossaryEnabled(site.settings)
+    ? searchTypes
+    : searchTypes.filter((item) => item.value !== "glossary");
   return (
     <Select
       programOptions
       name="type"
       label="搜索内容类型"
-      options={searchTypes.map((item) => ({
+      options={options.map((item) => ({
         ...item,
         label: t(item.label),
       }))}

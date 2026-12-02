@@ -1,3 +1,4 @@
+import { contentGlossaryOptions } from "@/core/glossary/activation";
 import { siteShortcodes } from "@/core/shortcodes/configuration";
 import { builderEntries } from "@/core/builder/document";
 import { UiText } from "@/core/i18n/provider";
@@ -53,7 +54,6 @@ export function ShuoshuoDetail({
   entry: FeedEntry;
   snapshot: PublicSnapshot;
 }) {
-  const glossary = snapshot.site.settings?.site.glossary;
   const content = entry.content;
   const inlineComments =
     content.edit_mode === "components" &&
@@ -95,13 +95,7 @@ export function ShuoshuoDetail({
             shortcodes: siteShortcodes(snapshot.site.settings),
             comments: inlineComments ? comments : undefined,
           }}
-          glossary={{
-            auto_match: glossary?.auto_match ?? true,
-            max_matches_per_page: glossary?.max_matches_per_page ?? 20,
-            popup_source: glossary?.popup_source ?? "content",
-            show_tooltips: entry.content.show_glossary_tooltips ?? true,
-            show_footnotes: entry.content.show_glossary_footnotes ?? true,
-          }}
+          glossary={contentGlossaryOptions(snapshot.site, content)}
         />
         {!inlineComments && comments}
       </ServerThemeTemplate>

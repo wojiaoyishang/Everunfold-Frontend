@@ -5,6 +5,8 @@ import { TextLink } from "@/themes/argon/components/ui/primitives";
 
 import {
   createContext,
+  lazy,
+  Suspense,
   useContext,
   useEffect,
   type CSSProperties,
@@ -28,8 +30,11 @@ import { ExtensionComponent } from "@/core/extensions/components";
 import { ThemeSlot } from "@/core/themes/presentation";
 import { themeProfile } from "@/core/settings/theme-options";
 import { readingTypography } from "@/core/settings/reading-typography";
-import { GlossaryHooks } from "./glossary-hooks";
+import { glossaryEnabled } from "@/core/glossary/activation";
+
 import { argonAssets, argonAssetUrl } from "../assets";
+
+const GlossaryHooks = lazy(() => import("./glossary-hooks"));
 
 type ShellAssets = Readonly<Record<string, string>>;
 const ShellAssetsContext = createContext<ShellAssets | undefined>(undefined);
@@ -153,7 +158,11 @@ export function ShellFrame({ children }: { children: ReactNode }) {
             </main>
           </div>
           <ExtensionComponent name="public.tools" />
-          <GlossaryHooks />
+          {glossaryEnabled(site.settings) && (
+            <Suspense fallback={null}>
+              <GlossaryHooks />
+            </Suspense>
+          )}
         </BackgroundVideoProvider>
       </div>
     </CodePreferencesProvider>

@@ -1,3 +1,4 @@
+import { contentGlossaryOptions } from "@/core/glossary/activation";
 import { siteShortcodes } from "@/core/shortcodes/configuration";
 import type { Content, PublicSnapshot } from "@/core/content/types";
 import { contentMetadata } from "@/core/content/client-data";
@@ -28,7 +29,6 @@ export async function Article({
   const rendered = await renderContentForReader(content);
   const profile = themeProfile(snapshot.site.settings);
   const display = articleDisplay(content, profile?.article);
-  const glossary = snapshot.site.settings?.site.glossary;
   const presentation = contentMetadata(content);
   return (
     <>
@@ -48,13 +48,7 @@ export async function Article({
           name="public.article.card"
           content={presentation}
           rendered={rendered}
-          glossary={{
-            auto_match: glossary?.auto_match ?? true,
-            max_matches_per_page: glossary?.max_matches_per_page ?? 20,
-            popup_source: glossary?.popup_source ?? "content",
-            show_tooltips: content.show_glossary_tooltips ?? true,
-            show_footnotes: content.show_glossary_footnotes ?? true,
-          }}
+          glossary={contentGlossaryOptions(snapshot.site, content)}
           articleDisplay={display}
           code={profile?.code}
           builderContext={{

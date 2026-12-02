@@ -61,7 +61,7 @@ function orderedHooks(hooks: readonly PublicHook[]) {
  * Page selectors are independent from article keyword matching. Targets are
  * marked only inside the public theme and never cross iframe/shadow boundaries.
  */
-export function GlossaryHooks() {
+export default function GlossaryHooks() {
   const { route, presentationId, presentationReady, site } = useRouteState();
   const { locale: uiLocale } = useLocale();
   const baseUrl = useReaderBaseUrl();

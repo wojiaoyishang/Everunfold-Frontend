@@ -1,3 +1,4 @@
+import { glossaryEnabled } from "@/core/glossary/activation";
 import { UiText } from "@/core/i18n/provider";
 import { messageLocale } from "@/core/i18n/locale";
 import { translate } from "@/core/i18n/messages";
@@ -18,7 +19,7 @@ export function SearchResults({
   theme,
   snapshot,
   query,
-  type,
+  type: requestedType,
   page,
   allLanguages = false,
   language,
@@ -32,6 +33,9 @@ export function SearchResults({
   language?: string;
 }) {
   const uiLocale = messageLocale(snapshot.site.locale ?? "zh-CN");
+  const showGlossary = glossaryEnabled(snapshot.site.settings);
+  const type =
+    requestedType === "glossary" && !showGlossary ? "all" : requestedType;
   const glossaryOnly = type === "glossary";
   const result = glossaryOnly
     ? { items: [], total: 0, page: 1, pages: 0 }
@@ -87,12 +91,14 @@ export function SearchResults({
           )}
         </p>
       </section>
-      <GlossarySearchResults
-        query={query}
-        type={type}
-        allLanguages={allLanguages}
-        language={language}
-      />
+      {showGlossary && (
+        <GlossarySearchResults
+          query={query}
+          type={type}
+          allLanguages={allLanguages}
+          language={language}
+        />
+      )}
       {query && !glossaryOnly && (
         <>
           <div className="article-list">

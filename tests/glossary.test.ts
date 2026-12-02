@@ -1,3 +1,5 @@
+import { snapshot } from "./fixtures";
+import { contentGlossaryOptions } from "@/core/glossary/activation";
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
@@ -20,6 +22,50 @@ import {
 } from "@/core/glossary/runtime";
 import { readProtectedGlossaryMatches } from "@/core/contracts/glossary";
 import { filterGlossaryTerms } from "@/core/glossary/search";
+
+test("reader glossary enhancements follow the applied backend plugin selection", () => {
+  const site = snapshot().site;
+  const fields = {
+    show_glossary_tooltips: false,
+    show_glossary_footnotes: true,
+  };
+  assert.equal(contentGlossaryOptions(site, fields), undefined);
+  const settings = {
+    site: {
+      name: site.name,
+      author: site.author,
+      description: site.description,
+    },
+    theme: {},
+  };
+  const id = "everunfold.glossary";
+  for (const extensions of [
+    { enabled_plugins: [] },
+    { disabled_plugins: [id] },
+  ]) {
+    assert.equal(
+      contentGlossaryOptions(
+        { ...site, settings: { ...settings, extensions } },
+        fields,
+      ),
+      undefined,
+    );
+  }
+  for (const extensions of [
+    { enabled_plugins: [id] },
+    { disabled_plugins: [] },
+    undefined,
+  ]) {
+    const applied = { ...site, settings: { ...settings, extensions } };
+    assert.deepEqual(contentGlossaryOptions(applied, fields), {
+      auto_match: true,
+      max_matches_per_page: 20,
+      popup_source: "content",
+      show_tooltips: false,
+      show_footnotes: true,
+    });
+  }
+});
 
 function term(
   id: string,
