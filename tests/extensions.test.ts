@@ -47,6 +47,7 @@ test("only plugin setup contributes shortcodes, with owner identity and atomic c
       parameters: {},
       media: {},
       escape: String,
+      assetUrl: () => null,
     }),
     "<section><p>ok</p></section>",
   );

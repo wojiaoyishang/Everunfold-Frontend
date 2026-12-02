@@ -32,6 +32,10 @@ type Environment = Readonly<Record<string, string | undefined>>;
 
 export interface ServerPluginContext {
   root: string;
+  /** Read-only root of the independently published package. */
+  pluginDir: string;
+  assetUrl(ref: string): string | null;
+  activePluginDirectories(): Promise<Readonly<Record<string, string>>>;
   configuration: FrontendConfiguration;
   environment: Environment;
   readEnvironment(): Environment;

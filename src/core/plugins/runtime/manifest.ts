@@ -1,3 +1,4 @@
+import { assetUrl, parsePluginAsset } from "../asset-urls";
 import type { PluginPackage } from "./types";
 import { createFontRegistry } from "@/core/fonts/registry";
 import type { FontDefinition } from "@/core/fonts/types";
@@ -28,6 +29,14 @@ export function parsePluginPackage(
     !item.entries
   )
     throw new Error("Invalid or incompatible plugin package");
+  if (
+    item.preview &&
+    (item.preview.startsWith("asset:") ||
+      item.preview.startsWith("/__plugins/assets/") ||
+      (item.preview.startsWith("@") &&
+        !parsePluginAsset(item.preview, { id: item.id, side: "frontend" })))
+  )
+    throw new Error("Invalid plugin preview reference");
   if (
     !/^shared\.[a-f0-9]{64}\.cjs$/.test(item.entries.node) ||
     (item.entries.server !== undefined &&
@@ -77,26 +86,17 @@ export function packageFontsMatch(
 ): boolean {
   const published = createFontRegistry(manifest.fonts ?? [], false).all;
   if (declarations.length !== published.length) return false;
-  let linked = true;
-  const expected = declarations.map((font, index) => ({
+  const expected = declarations.map((font) => ({
     ...font,
-    faces: (font.faces ?? []).map((face, faceIndex) => {
-      if (!face.src.startsWith("asset:")) return face;
-      const src = published[index]?.faces?.[faceIndex]?.src ?? "";
-      const prefix = `/__plugins/assets/${encodeURIComponent(manifest.directory)}/`,
-        file = src.slice(prefix.length);
-      const valid =
-        src.startsWith(prefix) &&
-        validAssetName(file) &&
-        Object.hasOwn(manifest.assets, file);
-      if (!valid) linked = false;
-      return valid ? { ...face, src } : face;
+    faces: (font.faces ?? []).map((face) => {
+      if (!face.src.startsWith("@assets/")) return face;
+      const src = assetUrl(face.src, { id: manifest.id, side: "frontend" });
+      return src ? { ...face, src } : face;
     }),
   }));
   return (
-    linked &&
     JSON.stringify(createFontRegistry(expected, false).all) ===
-      JSON.stringify(published)
+    JSON.stringify(published)
   );
 }
 

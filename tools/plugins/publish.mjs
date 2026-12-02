@@ -24,6 +24,9 @@ async function publish(dataDirectory) {
   )
     throw new Error("插件目录不能是符号链接。");
   const require = createRequire(path.resolve("package.json"));
+  const {
+    copyPluginPublicFiles,
+  } = require("./src/server/plugins/public-files.ts");
   const { readInstalledPlugins } = require("./src/server/plugins/packages.ts");
   const {
     validatePackageSet,
@@ -67,7 +70,7 @@ async function publish(dataDirectory) {
     );
     const updates = [];
     for (const { manifest, files, serverEntry } of pending.packages) {
-      if (builds.get(manifest.directory) === manifest.build) continue;
+      const sameBuild = builds.get(manifest.directory) === manifest.build;
       const target = path.join(installed, manifest.directory);
       const existing = await lstat(target).catch((error) => {
         if (error.code === "ENOENT") return null;
@@ -77,6 +80,22 @@ async function publish(dataDirectory) {
         throw new Error(`已安装插件的目录无效：${manifest.directory}`);
       const staging = path.join(work, "packages", manifest.directory);
       await mkdir(staging, { recursive: true });
+      const publicFiles = await copyPluginPublicFiles(
+        path.join(inbox, manifest.directory),
+        staging,
+      );
+      if (sameBuild && existing) {
+        if (
+          !publicFiles &&
+          !(await lstat(path.join(target, "assets")).catch((error) => {
+            if (error.code === "ENOENT") return null;
+            throw error;
+          }))
+        )
+          continue;
+        updates.push({ staging, target, existing, assets: [], sameBuild });
+        continue;
+      }
       const node = manifest.entries.node;
       await copyFile(
         path.join(cache, manifest.directory, node),
@@ -110,13 +129,36 @@ async function publish(dataDirectory) {
       if (existing)
         for (const asset of assets)
           await rename(path.join(staging, asset), path.join(target, asset));
-    for (const { staging, target, existing } of updates) {
-      if (existing)
+    for (const { staging, target, existing, sameBuild } of updates) {
+      if (!existing) {
+        await rename(staging, target);
+        continue;
+      }
+      const assets = path.join(target, "assets");
+      const previous = path.join(staging, ".previous-assets");
+      const hadAssets = await rename(assets, previous).then(
+        () => true,
+        (error) => {
+          if (error.code === "ENOENT") return false;
+          throw error;
+        },
+      );
+      try {
+        const next = path.join(staging, "assets");
+        const nextAssets = await lstat(next).catch((error) => {
+          if (error.code === "ENOENT") return null;
+          throw error;
+        });
+        if (nextAssets) await rename(next, assets);
+      } catch (error) {
+        if (hadAssets) await rename(previous, assets);
+        throw error;
+      }
+      if (!sameBuild)
         await rename(
           path.join(staging, "manifest.json"),
           path.join(target, "manifest.json"),
         );
-      else await rename(staging, target);
     }
     console.log(
       updates.length

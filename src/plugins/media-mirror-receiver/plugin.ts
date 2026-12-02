@@ -6,7 +6,7 @@ export default definePlugin({
   version: "1.6.0",
   description: "接收后端单向推送的媒体，并可直接提供节点文件。",
   author: "Everunfold",
-  preview: "asset:assets/preview.webp",
+  preview: "@assets/preview.webp",
   readme:
     "在插件管理启用接收后，可在「设置 → 内容分发 → 媒体同步」查看目录、立即同步或全量同步。",
   surface: "admin",

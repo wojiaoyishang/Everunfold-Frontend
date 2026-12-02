@@ -6,7 +6,7 @@ export default definePlugin({
   title: "页面代码注入",
   description: "按页面类型和 URL 配置 HTML、CSS 与 JavaScript。",
   surface: "admin",
-  preview: "asset:assets/preview.webp",
+  preview: "@assets/preview.webp",
   setup({ components, adminPages }) {
     components.register("core.page-injections.settings");
     adminPages.register({

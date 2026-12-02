@@ -93,11 +93,18 @@ export async function nodePluginRuntime(
     const builds = packages
       .filter((p) => services.includes(p.manifest.id))
       .map((p) => [p.manifest.id, p.manifest.build, options?.[p.manifest.id]]);
-    const next = JSON.stringify(builds);
+    const next = JSON.stringify([builds, enabled]);
     const candidate =
       signature === next
         ? routes
-        : await loadPluginHttpRoutes(root, config, write, services, options);
+        : await loadPluginHttpRoutes(
+            root,
+            config,
+            write,
+            services,
+            options,
+            enabled,
+          );
     routes = candidate;
     signature = next;
     report = {

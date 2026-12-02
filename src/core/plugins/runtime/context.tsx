@@ -1,6 +1,7 @@
 "use client";
 import { createContext, useContext, type ComponentType } from "react";
 import type { RegisteredWorkspaceCard } from "@/core/workspace/types";
+import { assetUrl } from "../asset-urls";
 import type { RuntimeCatalog } from "./types";
 import type { RegisteredAdminFormFieldHook } from "@/core/forms/admin-field-types";
 import type {
@@ -49,4 +50,12 @@ export function usePluginSettings(id: string) {
   const publicRuntime = usePluginRuntime();
   const admin = useAdminPluginRuntime();
   return (admin.catalog ?? publicRuntime.catalog)?.options?.[id] ?? {};
+}
+
+/** Resolve a browser plugin's public files using the selected node's public origins. */
+export function usePluginAssetUrl(id: string) {
+  const local = usePluginRuntime();
+  const admin = useAdminPluginRuntime();
+  const origins = (admin.catalog ?? local.catalog)?.assetOrigins;
+  return (ref: string) => assetUrl(ref, { id, side: "frontend" }, origins);
 }

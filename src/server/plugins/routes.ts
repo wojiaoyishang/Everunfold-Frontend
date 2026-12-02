@@ -9,6 +9,7 @@ import { readConfigurationFiles, receiverPairing } from "@/core/config/files";
 import type { FrontendConfiguration } from "@/core/config/schema";
 import type { PluginHttpRoute, SetupServerPlugin } from "@/sdk/server";
 import type { NodePluginPolicy } from "@/core/contracts/settings";
+import { assetUrl } from "@/core/plugins/asset-urls";
 import { readPluginManifests } from "./packages";
 import { runtimeLog } from "../runtime-log";
 import { allowPairedBody } from "../http";
@@ -47,6 +48,7 @@ const reserved = [
   "login",
   "logs",
   "metrics",
+  "plugin-assets",
   "robots.txt",
   "search",
   "sitemap.xml",
@@ -192,6 +194,7 @@ export async function loadPluginHttpRoutes(
   sharedWrite: (<T>(action: () => Promise<T>) => Promise<T>) | undefined,
   services: readonly string[],
   options?: NodePluginPolicy["options"],
+  active: readonly string[] = services,
 ) {
   const routes: CompiledRoute[] = [];
   services = services.filter((id) =>
@@ -260,10 +263,12 @@ export async function loadPluginHttpRoutes(
     return current;
   };
   for (const id of services) {
-    const item = await installed.packages
-      .find(({ manifest }) => manifest.id === id)
-      ?.verify();
-    if (!item?.serverEntry) throw new Error(`未安装可用的服务端插件 ${id}`);
+    const packageInfo = installed.packages.find(
+      ({ manifest }) => manifest.id === id,
+    );
+    const item = await packageInfo?.verify();
+    if (!item?.serverEntry || !packageInfo)
+      throw new Error(`未安装可用的服务端插件 ${id}`);
     const setup = (
       nativeRequire(item.serverEntry) as { default?: SetupServerPlugin }
     ).default;
@@ -284,6 +289,34 @@ export async function loadPluginHttpRoutes(
     let registering = true;
     await setup({
       root,
+      pluginDir: packageInfo.source,
+      assetUrl: (ref) => {
+        const current = currentPluginConfiguration(id);
+        return assetUrl(
+          ref,
+          { id, side: "frontend" },
+          {
+            frontend: current.publicSiteUrl,
+            backend: new URL(current.backendBaseUrl).origin,
+          },
+        );
+      },
+      async activePluginDirectories() {
+        const policy = (await readCachePolicy())?.plugins;
+        const current = await readPluginManifests(
+          path.resolve(root, configuration.plugins.directory),
+          path.join(root, "var/cache/plugin-packages"),
+        );
+        return Object.fromEntries(
+          current.packages
+            .filter(
+              ({ manifest }) =>
+                active.includes(manifest.id) &&
+                (!policy || policy.enabled?.includes(manifest.id)),
+            )
+            .map(({ manifest, source }) => [manifest.id, source]),
+        );
+      },
       configuration,
       environment: configurationEnvironment(configuration),
       readEnvironment: () =>

@@ -204,6 +204,7 @@ function usePackageRuntime(initial: RuntimeCatalog | null, surface?: "admin") {
             [...next.values()].map((item) => item.plugin),
             catalog.disabled,
             packageRegistryKey(catalog.revision, next, complete),
+            catalog.assetOrigins,
           );
       } catch (error) {
         for (const [id, item] of next)

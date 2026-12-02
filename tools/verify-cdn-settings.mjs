@@ -8,6 +8,7 @@ const { browser, origin, close } = await openBrowserFixture(`
       import {GeneralSaveFrame} from "./src/core/admin/general-settings/save";
       import {AppRouterContext} from "next/dist/shared/lib/app-router-context.shared-runtime";
       import {AdminRequestContext} from "./src/core/admin/account-context";
+      import {SettingsSaveBar} from "./src/themes/argon/admin/settings/settings-save-bar";
       import {CdnSettingsPage} from "./src/themes/argon/admin/settings/cdn-global";
       import {ToastProvider} from "./src/themes/argon/components/ui/toast/toast-provider";
       import "./src/app/globals.css";
@@ -17,11 +18,31 @@ const { browser, origin, close } = await openBrowserFixture(`
         <AdminRequestContext.Provider value={{baseUrl:location.origin,csrfToken:"fixture"}}>
           <AppRouterContext.Provider value={{push(){}}}><ToastProvider>
             <div className="admin-root" data-surface="admin">
-              <main className="admin-main">{location.search === "?hosted" ? <GeneralSaveFrame><CdnSettingsPage/></GeneralSaveFrame> : <CdnSettingsPage/>}</main>
+              <main className="admin-main">{location.search === "?delivery" ? <GeneralSaveFrame>
+                <SettingsSaveBar dirty={false} busy={false} status="已读取版本 39"
+                  delivery={<span>2/2 节点已应用</span>} onSave={()=>true} onReset={()=>{}}/>
+              </GeneralSaveFrame> : location.search === "?hosted" ? <GeneralSaveFrame><CdnSettingsPage/></GeneralSaveFrame> : <CdnSettingsPage/>}</main>
             </div>
           </ToastProvider></AppRouterContext.Provider>
         </AdminRequestContext.Provider>);`);
 try {
+  for (const width of [1280, 390]) {
+    const page = await browser.newPage({ viewport: { width, height: 840 } });
+    await page.goto(origin + "/?delivery");
+    const bar = page.locator("[data-general-save-bar]");
+    await bar.getByText("已读取版本 39").waitFor();
+    await bar.getByText("2/2 节点已应用").waitFor();
+    assert.equal(await page.locator(".admin-settings-message").count(), 0);
+    assert.equal(
+      await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth <=
+          document.documentElement.clientWidth,
+      ),
+      true,
+    );
+    await page.close();
+  }
   for (const [width, hosted] of [
     [1280, false],
     [390, false],

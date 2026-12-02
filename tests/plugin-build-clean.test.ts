@@ -13,6 +13,7 @@ test("standalone plugin builds prepare generated contracts before loading the re
     for (const name of [
       "src/core",
       "src/sdk",
+      "src/server/plugins/public-files.ts",
       "src/plugins/book",
       "tools",
       "package.json",

@@ -3,19 +3,21 @@ import { transformAsync } from "@babel/core";
 import refreshPlugin from "react-refresh/babel";
 import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
-import {
-  readdir,
-  readFile,
-  mkdir,
-  lstat,
-  realpath,
-  stat,
-} from "node:fs/promises";
+import { readdir, readFile, mkdir, lstat, rm } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { writeArtifact } from "../write-artifact.mjs";
-import { bundleFonts } from "./fonts.mjs";
+import { packageFonts } from "./fonts.mjs";
+import {
+  assetUrl,
+  parsePluginAsset,
+} from "../../src/core/plugins/asset-urls.ts";
+import { resourceUrl } from "../../src/core/content/urls.ts";
+import {
+  copyPluginPublicFiles,
+  pluginAssetFile,
+} from "../../src/server/plugins/public-files.ts";
 import { createPluginRegistry } from "../../src/core/plugins/create-registry.ts";
 import { scaleStylesheetFonts } from "../../src/core/themes/font-sizing.ts";
 import {
@@ -44,32 +46,55 @@ function bridge(name, exports, defaultExport = false) {
   return lines.join("\n");
 }
 
-async function bundlePreview(source, directory, preview, target, assets) {
-  if (!preview.startsWith("asset:")) return preview;
-  const match =
-    /^asset:(assets\/[a-zA-Z0-9_-]+\.(gif|jpeg|jpg|png|webp))$/.exec(preview);
-  if (!match || match[0] !== preview)
-    throw new Error("Invalid plugin preview asset");
-  const [, relative, extension] = match;
-  const root = await realpath(source);
-  const original = await realpath(path.join(root, relative));
-  if (!original.startsWith(root + path.sep))
-    throw new Error("Plugin preview asset is outside its source directory");
-  const info = await stat(original);
-  if (!info.isFile() || !info.size || info.size > 4 * 1024 * 1024)
-    throw new Error("Plugin preview asset exceeds package limits");
-  const bytes = await readFile(original);
-  const sha256 = digest(bytes);
-  const file = `asset.${sha256}.${extension}`;
-  await writeArtifact(path.join(target, file), bytes);
-  assets[file] = { sha256, bytes: bytes.length };
-  return `/__plugins/assets/${directory}/${file}`;
+async function packagePreview(source, plugin) {
+  const preview = plugin.preview ?? "";
+  if (preview.startsWith("@")) {
+    const target = parsePluginAsset(preview, {
+      id: plugin.id,
+      side: "frontend",
+    });
+    if (!target)
+      throw new Error(plugin.id + ": invalid plugin preview reference");
+    if (
+      preview.startsWith("@assets/") &&
+      !(await pluginAssetFile(source, target.parts))
+    )
+      throw new Error(plugin.id + ": missing plugin preview " + preview);
+  } else if (preview && !resourceUrl(preview)) {
+    throw new Error(plugin.id + ": invalid plugin preview URL");
+  }
+  return preview;
 }
 
-function sourceBoundary(root, directory, shared = false) {
+function sourceBoundary(root, directory, shared = false, pluginId) {
   return {
     name: "plugin-source-boundary",
     setup(builder) {
+      if (pluginId)
+        builder.onResolve(
+          { filter: /^@(?:plugin-)?assets\// },
+          async (args) => {
+            if (args.kind !== "url-token") return;
+            const owner = { id: pluginId, side: "frontend" };
+            const ref = parsePluginAsset(args.path, owner);
+            const url = assetUrl(args.path, owner);
+            if (
+              !ref ||
+              !url ||
+              (ref.id === pluginId &&
+                !(await pluginAssetFile(
+                  path.join(root, "src/plugins", directory),
+                  ref.parts,
+                )))
+            )
+              return {
+                errors: [
+                  { text: "Invalid frontend CSS plugin asset: " + args.path },
+                ],
+              };
+            return { path: url, external: true };
+          },
+        );
       builder.onResolve({ filter: /^@\// }, () => ({
         errors: [
           {
@@ -307,7 +332,7 @@ export async function buildPlugin(
       jsx: "automatic",
       jsxDev: development,
       plugins: [
-        sourceBoundary(root, directory),
+        sourceBoundary(root, directory, false, plugin.id),
         clientAdapter(root, directory, plugin.id, development),
       ],
       loader: {
@@ -357,7 +382,7 @@ export async function buildPlugin(
     }
   }
   const manifest = {
-    fonts: await bundleFonts(source, directory, registry.fonts, target, assets),
+    fonts: await packageFonts(source, plugin.id, registry.fonts),
     protocol: "plugin-package-2",
     sdk: 2,
     directory,
@@ -370,13 +395,7 @@ export async function buildPlugin(
     author: plugin.author ?? "",
     homepage: plugin.homepage ?? "",
     license: plugin.license ?? "",
-    preview: await bundlePreview(
-      source,
-      directory,
-      plugin.preview ?? "",
-      target,
-      assets,
-    ),
+    preview: await packagePreview(source, plugin),
     readme: plugin.readme ?? "",
     development,
     entries,
@@ -405,6 +424,8 @@ export async function buildPlugin(
       },
     ),
   };
+  await rm(path.join(target, "assets"), { recursive: true, force: true });
+  await copyPluginPublicFiles(source, target);
   const result = { ...manifest, build: digest(JSON.stringify(manifest)) };
   await writeArtifact(
     path.join(target, "manifest.json"),

@@ -1,5 +1,5 @@
 export interface RegisteredFontFace {
-  /** Public URL, or asset:relative/path.woff2 inside a plugin package. */
+  /** Public URL, or @assets/relative/path.woff2 inside a plugin package. */
   src: string;
   format: "woff2" | "woff" | "truetype" | "opentype";
   weight?: number | readonly [number, number];

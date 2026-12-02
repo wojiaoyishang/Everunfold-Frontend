@@ -42,6 +42,7 @@ export type PublicPluginPackage = Omit<
   assets: Record<string, { sha256: string; bytes: number }>;
 };
 export interface RuntimeCatalog {
+  assetOrigins?: import("../asset-urls").PluginAssetOrigins;
   options?: Readonly<
     Record<string, Readonly<Record<string, string | boolean>>>
   >;

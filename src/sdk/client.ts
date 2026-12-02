@@ -89,6 +89,10 @@ export {
   GeneralNativeSection,
   GeneralLabel,
 } from "@/core/admin/general-settings/page";
-export { usePluginSettings } from "@/core/plugins/runtime/context";
+export { assetUrl } from "@/core/plugins/asset-urls";
+export {
+  usePluginAssetUrl,
+  usePluginSettings,
+} from "@/core/plugins/runtime/context";
 /** @deprecated First-party integrations should import @everunfold/plugin-sdk/site-settings. */
 export { CdnSettingsPage, SenderSettings } from "./site-settings";

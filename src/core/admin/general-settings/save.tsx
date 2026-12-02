@@ -10,6 +10,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { createPortal } from "react-dom";
 import { useNodeSwitchGuard } from "../node-switch-guard";
 import { UiText } from "@/core/i18n/provider";
 import { UnsavedAccountChanges } from "@/themes/argon/account/unsaved";
@@ -24,6 +25,13 @@ export type { GeneralSaveSource } from "./save-sources";
 const SaveContext = createContext<
   ((id: string, source?: ReadSource) => void) | null
 >(null);
+
+const DeliverySlot = createContext<HTMLElement | null>(null);
+
+export function GeneralSaveDelivery({ children }: { children: ReactNode }) {
+  const target = useContext(DeliverySlot);
+  return target ? createPortal(children, target) : null;
+}
 
 /** A standalone plugin dialog keeps its existing actions; the page has one host-owned bar. */
 export function useGeneralSaveSource(
@@ -47,6 +55,7 @@ export function useGeneralSaveSource(
 
 export function GeneralSaveFrame({ children }: { children: ReactNode }) {
   const frame = useRef<HTMLDivElement>(null);
+  const [deliverySlot, setDeliverySlot] = useState<HTMLDivElement | null>(null);
   const sources = useRef(new Map<string, ReadSource>());
   const [flags, setFlags] = useState({
     dirty: false,
@@ -128,21 +137,26 @@ export function GeneralSaveFrame({ children }: { children: ReactNode }) {
           }
         }}
       >
-        {children}
+        <DeliverySlot.Provider value={deliverySlot}>
+          {children}
+        </DeliverySlot.Provider>
         <div className="admin-settings-savebar" data-general-save-bar>
-          <span role="status">
-            <UiText
-              text={
-                flags.invalid
-                  ? "请检查设置项"
-                  : error && flags.dirty
-                    ? "部分修改尚未保存"
-                    : flags.dirty
-                      ? "有尚未保存的修改"
-                      : "没有待保存的修改"
-              }
-            />
-          </span>
+          <div>
+            <span role="status">
+              <UiText
+                text={
+                  flags.invalid
+                    ? "请检查设置项"
+                    : error && flags.dirty
+                      ? "部分修改尚未保存"
+                      : flags.dirty
+                        ? "有尚未保存的修改"
+                        : "没有待保存的修改"
+                }
+              />
+            </span>
+            <div className="admin-settings-delivery" ref={setDeliverySlot} />
+          </div>
           <SettingsSaveButtons
             {...flags}
             busy={busy}

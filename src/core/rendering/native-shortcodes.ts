@@ -1,4 +1,7 @@
 import type { PublicShortcode } from "@/core/contracts/settings";
+import { DomUtils, parseDocument } from "htmlparser2";
+import { assetUrl } from "@/core/plugins/asset-urls";
+import { runtimeStore } from "@/core/plugins/runtime/store";
 import type { Content } from "@/core/content/types";
 import {
   parseShortcodes,
@@ -29,6 +32,29 @@ const escape = (value: string) =>
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&#39;");
+function projectPluginMarkup(
+  html: string,
+  resolve: (reference: string) => string | null,
+) {
+  if (!html.includes("@assets/") && !html.includes("@plugin-assets/"))
+    return html;
+  const document = parseDocument(html);
+  for (const tag of DomUtils.findAll(() => true, document.children)) {
+    for (const name of ["src", "href", "poster"]) {
+      const value = tag.attribs[name];
+      if (
+        value?.startsWith("@assets/") ||
+        value?.startsWith("@plugin-assets/")
+      ) {
+        const url = resolve(value);
+        if (url) tag.attribs[name] = url;
+        else delete tag.attribs[name];
+      }
+    }
+  }
+  return DomUtils.getInnerHTML(document);
+}
+
 function safeURL(value: string) {
   if (/[\u0000-\u001f\\]/.test(value) || value.startsWith("//")) return false;
   if (/^site:\/\/media\/[0-9a-f-]{36}$/.test(value)) return true;
@@ -272,12 +298,21 @@ export function renderNativeShortcodes(
         const plugin = custom.some((item) => item.id === definition.id)
           ? undefined
           : pluginRegistry.shortcode(definition);
+        const resolveAsset = (ref: string) =>
+          plugin
+            ? assetUrl(
+                ref,
+                { id: plugin.pluginId, side: "frontend" },
+                runtimeStore().assetOrigins,
+              )
+            : null;
         const sample = preview
           ? plugin?.preview?.({
               parameters: node.attributes,
               body,
               media,
               escape,
+              assetUrl: resolveAsset,
             })
           : null;
         const params =
@@ -287,7 +322,13 @@ export function renderNativeShortcodes(
         const html =
           sample ??
           (plugin
-            ? plugin.render({ parameters: params, body, media, escape })
+            ? plugin.render({
+                parameters: params,
+                body,
+                media,
+                escape,
+                assetUrl: resolveAsset,
+              })
             : definition.html.replace(
                 /{{([a-z][a-z0-9_]*)}}/g,
                 (_, name: string) =>
@@ -307,7 +348,7 @@ export function renderNativeShortcodes(
             css: definition.css,
           });
         holes.set(key, {
-          html: `<div class="ef-shortcode"${javascript ? ` data-shortcode-instance="${instance}"` : ""}><div class="${definition.scope}">${html}</div></div>`,
+          html: `<div class="ef-shortcode"${javascript ? ` data-shortcode-instance="${instance}"` : ""}><div class="${definition.scope}">${plugin ? projectPluginMarkup(html, resolveAsset) : html}</div></div>`,
         });
         text += key;
       } catch (error) {

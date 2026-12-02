@@ -1,5 +1,9 @@
 # 前端交接状态
 
+## 2026-12-02 插件资源与同步提示
+
+前端独立包部署 `assets/`，以本节点公开域名和插件 ID 提供固定地址。包预览、字体、自身和跨插件引用改用新语法。后台设置的读取版本、节点应用状态随共享保存栏展示。[资源协议](../decisions/0207-plugin-public-assets.md) · [资源回归](../../tests/plugin-assets.test.ts) · [保存栏验收](../../tools/verify-cdn-settings.mjs)
+
 ## 2026-12-01 组件复用、插件编译与编辑器自查
 
 - 字体、图标和媒体库使用接口返回的分页大小，末页删除后自动退至有效页；三个页面共享分页和失败重试。头像、编辑器和维护导入的上传订阅也复用队列生命周期。[素材库回归](../../tools/verify-asset-libraries.mjs) · [上传回归](../../tools/verify-upload-workflow.mjs)。

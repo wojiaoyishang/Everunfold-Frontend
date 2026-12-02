@@ -31,7 +31,7 @@ export function fontSource(value: string, allowAsset = true): string | null {
     return null;
   if (
     allowAsset &&
-    /^asset:(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-][a-zA-Z0-9._-]*\.(?:woff2?|ttf|otf)$/.test(
+    /^@assets\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-][a-zA-Z0-9._-]*\.(?:woff2?|ttf|otf)$/.test(
       value,
     ) &&
     !value.includes("..")
@@ -132,7 +132,7 @@ export function registeredFontCss(font: FontDefinition): string {
   const family = registeredFontFamily(font.id);
   if (!family) return "";
   return (font.faces ?? [])
-    .filter((face) => !face.src.startsWith("asset:"))
+    .filter((face) => !face.src.startsWith("@assets/"))
     .map(
       (face) =>
         `@font-face{font-family:"${family}";src:url("${face.src}") format("${face.format}");font-style:${face.style ?? "normal"};font-weight:${typeof face.weight === "number" ? face.weight : (face.weight ?? [400, 400]).join(" ")};font-display:swap;${face.unicodeRange ? `unicode-range:${face.unicodeRange};` : ""}}`,

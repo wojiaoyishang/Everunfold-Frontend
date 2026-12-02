@@ -11,6 +11,11 @@ export type {
   ShortcodeRenderContext,
   ShortcodeEditorProps,
 } from "@/core/plugins/types";
+export { assetUrl } from "../core/plugins/asset-urls";
+export type {
+  PluginAssetOwner,
+  PluginAssetOrigins,
+} from "../core/plugins/asset-urls";
 export type { ResourceUrlHook } from "@/core/assets/urls";
 export type { SettingsModel, SettingField } from "@/core/forms/schema";
 export type {

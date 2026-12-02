@@ -7,7 +7,7 @@ export default definePlugin({
   title: "AI 写作助手",
   description: "为摘要、搜索与分享文案提供生成建议。",
   surface: "admin",
-  preview: "asset:assets/preview.webp",
+  preview: "@assets/preview.webp",
   setup({ adminPages, components, formFields, workspaceCards }) {
     components.register("core.ai-writing.settings");
     components.register("core.ai-writing.workspace");

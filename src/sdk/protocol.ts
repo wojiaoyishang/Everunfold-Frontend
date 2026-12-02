@@ -66,6 +66,8 @@ export const SDK_CLIENT_EXPORTS = [
   "readPageCategories",
   "savePageMetadata",
   "resourceUrl",
+  "assetUrl",
+  "usePluginAssetUrl",
   "parseSiteMediaReference",
   "taxonomyHref",
   "useNodeSwitchGuard",

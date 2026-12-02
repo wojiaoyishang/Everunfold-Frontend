@@ -78,6 +78,19 @@ test("hot publication validates the whole inbox before replacing any live manife
     await stat(path.join(installed, "runtime", first.entries.shared));
     await stat(path.join(installed, "runtime", next.entries.server));
     assert.match((await publish()).stdout, /均已安装/);
+    const incomingAssets = path.join(inbox, "runtime/assets/files");
+    const livePdf = path.join(installed, "runtime/assets/files/guide.pdf");
+    await mkdir(incomingAssets, { recursive: true });
+    await writeFile(path.join(incomingAssets, "guide.pdf"), "version one");
+    await publish();
+    assert.equal(await readFile(livePdf, "utf8"), "version one");
+    await writeFile(path.join(incomingAssets, "guide.pdf"), "version two");
+    await publish();
+    assert.equal(await readFile(livePdf, "utf8"), "version two");
+    assert.equal(JSON.parse(await readFile(current, "utf8")).build, next.build);
+    await rm(path.join(inbox, "runtime/assets"), { recursive: true });
+    await publish();
+    await assert.rejects(stat(livePdf), { code: "ENOENT" });
   } finally {
     await rm(data, { force: true, recursive: true });
   }

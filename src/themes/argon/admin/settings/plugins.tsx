@@ -21,6 +21,7 @@ import { usePluginChange } from "@/core/plugins/use-plugin-change";
 import { themePluginRecommendations } from "@/core/plugins/recommendations";
 import { usePluginRuntime } from "@/core/plugins/runtime/context";
 import { pluginMatchesSearch } from "@/core/plugins/search";
+import { assetUrl } from "@/core/plugins/asset-urls";
 import { resourceUrl } from "@/core/content/urls";
 import { UiText, useT } from "@/core/i18n/provider";
 import { Button, TextField } from "../../components/ui/primitives";
@@ -43,7 +44,8 @@ export function PluginsSettingsPage() {
   const management = useManagedNode(),
     { baseUrl, csrfToken } = useAdminRequest(),
     user = useAdminAccount();
-  const active = usePluginRuntime().catalog?.theme ?? "argon";
+  const runtimeCatalog = usePluginRuntime().catalog;
+  const active = runtimeCatalog?.theme ?? "argon";
   const change = usePluginChange(catalog, reload);
   const applyWithToast = usePluginChangeToast();
   const { request: requestRemoteAction, busy: entryBusy } =
@@ -212,13 +214,30 @@ export function PluginsSettingsPage() {
                 (p) => p.id === pkg?.id && p.build === pkg?.build,
               ),
             );
-            const path =
-              resourceUrl(pkg?.preview) || resourceUrl(group.backend?.preview);
-            const origin = pkg?.preview ? owner?.base_url : baseUrl;
+            const frontend =
+              owner?.base_url || runtimeCatalog?.assetOrigins?.frontend;
+            const backend =
+              runtimeCatalog?.assetOrigins?.backend ||
+              URL.parse(baseUrl)?.origin;
+            const resolvePreview = (
+              value: string | undefined,
+              side: "frontend" | "backend",
+            ) => {
+              if (value?.startsWith("@"))
+                return assetUrl(
+                  value,
+                  { id: group.id, side },
+                  { frontend, backend },
+                );
+              const url = resourceUrl(value);
+              const origin = side === "frontend" ? frontend : backend;
+              return url?.startsWith("/") && origin
+                ? new URL(url, origin).href
+                : url;
+            };
             const preview =
-              path && origin && URL.canParse(path, origin)
-                ? new URL(path, origin).href
-                : null;
+              resolvePreview(pkg?.preview, "frontend") ??
+              resolvePreview(group.backend?.preview, "backend");
             return (
               <PluginNodeCard
                 key={group.id}

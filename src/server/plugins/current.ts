@@ -92,9 +92,14 @@ export const readRuntimeCatalog = cache(
       disabledForSurface,
       local?.policy.options,
     );
+    const assetOrigins = {
+      frontend: config.publicSiteUrl,
+      backend: new URL(config.backendBaseUrl).origin,
+    };
     const revision = sha256(
       JSON.stringify({
         options,
+        assetOrigins,
         builds: plugins.map((item) => item.build),
         disabled: disabledForSurface,
         theme,
@@ -106,9 +111,11 @@ export const readRuntimeCatalog = cache(
         active.map((item) => item.plugin),
         disabledForSurface,
         revision,
+        assetOrigins,
       );
     return {
       protocol: "plugin-catalog-2",
+      assetOrigins,
       options,
       revision,
       theme,
@@ -133,11 +140,7 @@ export async function readPluginAsset(
   const accepted = installed.packages.find(
     (item) =>
       item.manifest.directory === directory &&
-      (item.manifest.surface === surface ||
-        (!surface &&
-          item.manifest.surface === "admin" &&
-          item.manifest.preview ===
-            `/__plugins/assets/${directory}/${filename}`)),
+      item.manifest.surface === surface,
   );
   if (!accepted) return null;
   const asset = await accepted.asset(filename).catch(() => undefined);

@@ -13,6 +13,7 @@ export interface ShortcodeRenderContext {
   body: string;
   media: Content["media_urls"];
   escape: (value: string) => string;
+  assetUrl: (reference: string) => string | null;
 }
 
 /** A custom authoring component reports one complete shortcode invocation. */
@@ -49,7 +50,7 @@ export interface FrontendPlugin {
   author?: string;
   homepage?: string;
   license?: string;
-  /** Use asset:assets/<image> for a raster preview shipped in this package. */
+  /** Use @assets/<image> for a raster preview shipped in this package. */
   preview?: string;
   readme?: string;
   title?: string;

@@ -287,7 +287,12 @@ export function SettingsFrame({
             dirty={editor.dirty}
             busy={editor.busy}
             checking={editor.checkingPlugins}
-            status={`已读取版本 ${editor.saved?.revision ?? ""}`}
+            status={
+              <UiText
+                text="已读取版本 {revision}"
+                values={{ revision: editor.saved?.revision ?? "" }}
+              />
+            }
             delivery={<DeliveryDots rows={editor.saved?.delivery ?? []} />}
             onReset={editor.reset}
           />

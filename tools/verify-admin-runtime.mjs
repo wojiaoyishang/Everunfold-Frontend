@@ -275,6 +275,29 @@ directory = "./var/absent-admin-verification-cache"
     } catch (error) {
       throw new Error("Extension runtime failed: " + logs, { cause: error });
     }
+    const coverUrl = base + "/plugin-assets/core.people/preview.webp";
+    const cover = await fetch(coverUrl);
+    assert.equal(cover.status, 200);
+    assert.equal(cover.headers.get("content-type"), "image/webp");
+    assert.equal(cover.headers.get("cache-control"), "public, max-age=300");
+    const coverBytes = new Uint8Array(await cover.arrayBuffer());
+    assert.deepEqual(
+      new Uint8Array(
+        await (
+          await fetch(coverUrl, { headers: { Range: "bytes=0-3" } })
+        ).arrayBuffer(),
+      ),
+      coverBytes.slice(0, 4),
+    );
+    const coverHead = await fetch(coverUrl, { method: "HEAD" });
+    assert.equal(coverHead.status, 200);
+    assert.equal(coverHead.headers.get("content-type"), "image/webp");
+    assert.equal((await coverHead.arrayBuffer()).byteLength, 0);
+    assert.equal(
+      (await fetch(base + "/plugin-assets/core.people/plugin.ts")).status,
+      404,
+    );
+    console.log("Public plugin asset URLs, range and HEAD passed.");
     const article = await fetch(base + "/hello.html");
     assert.equal(article.status, 200);
     const html = await article.text();

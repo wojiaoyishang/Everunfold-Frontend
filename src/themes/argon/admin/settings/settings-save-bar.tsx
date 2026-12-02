@@ -1,7 +1,10 @@
 "use client";
 import type { ReactNode } from "react";
 import { UiText } from "@/core/i18n/provider";
-import { useGeneralSaveSource } from "@/core/admin/general-settings/save";
+import {
+  GeneralSaveDelivery,
+  useGeneralSaveSource,
+} from "@/core/admin/general-settings/save";
 import { SettingsSaveButtons } from "../components/settings-save-buttons";
 
 export function SettingsSaveBar({
@@ -36,11 +39,20 @@ export function SettingsSaveBar({
   });
   if (hosted)
     return (
-      <div className="admin-settings-message">
-        <span>{status}</span>
-        {children}
-        {delivery && <div className="admin-settings-delivery">{delivery}</div>}
-      </div>
+      <>
+        {delivery && (
+          <GeneralSaveDelivery>
+            <span>{status}</span>
+            {delivery}
+          </GeneralSaveDelivery>
+        )}
+        {(!delivery || children) && (
+          <div className="admin-settings-message">
+            {!delivery && <span>{status}</span>}
+            {children}
+          </div>
+        )}
+      </>
     );
   return (
     <div className="admin-settings-savebar">

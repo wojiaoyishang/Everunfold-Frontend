@@ -1,15 +1,18 @@
 import { createPluginRegistry } from "../create-registry";
+import type { PluginAssetOrigins } from "../asset-urls";
 import type { FrontendPlugin } from "../types";
 
 export type PluginRegistry = ReturnType<typeof createPluginRegistry>;
 interface RuntimeStore {
   key: string;
+  assetOrigins: PluginAssetOrigins;
   all: PluginRegistry;
   active: PluginRegistry;
   disabled: ReadonlySet<string>;
 }
 const initial = (): RuntimeStore => ({
   key: "",
+  assetOrigins: {},
   all: createPluginRegistry([]),
   active: createPluginRegistry([]),
   disabled: new Set(),
@@ -23,6 +26,7 @@ export function installRuntimePlugins(
   plugins: readonly FrontendPlugin[],
   disabled: readonly string[],
   key: string,
+  assetOrigins: PluginAssetOrigins = {},
 ) {
   const current = runtimeStore();
   if (current.key === key) return;
@@ -31,6 +35,7 @@ export function installRuntimePlugins(
   );
   root.__everunfoldPluginStore = {
     key,
+    assetOrigins,
     all: active,
     active,
     disabled: new Set(disabled),
