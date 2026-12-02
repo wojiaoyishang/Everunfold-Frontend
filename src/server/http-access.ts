@@ -215,6 +215,13 @@ export function frontendHTTPAccess({
   }
 
   let timer: ReturnType<typeof setInterval> | undefined;
+  function observation(request: IncomingMessage) {
+    return requestIPObservation(
+      request,
+      request.socket.remoteAddress,
+      performance.now() < expires ? active : undefined,
+    );
+  }
   return {
     start() {
       void refresh();
@@ -237,17 +244,21 @@ export function frontendHTTPAccess({
           .replace(/[\x00-\x1f\x7f-\x9f]/g, " ")
           .trim() || null;
       // Absolute-form HTTP request targets can contain authority or user info.
-      const url =
+      const target =
         pathname.startsWith("/") && !pathname.startsWith("//")
-          ? pathname.split(/[?#]/, 1)[0].slice(0, 2048)
+          ? URL.parse(pathname, "http://localhost")
           : null;
-      const observation = requestIPObservation(
-        request,
-        request.socket.remoteAddress,
-        performance.now() < expires ? active : undefined,
-      );
+      // The workspace asset URL carries a lease in its first path segment.
+      const url =
+        target?.origin === "http://localhost"
+          ? target.pathname
+              .replace(/^(\/__workspace\/assets\/)[^/]+/, "$1[redacted]")
+              .slice(0, 2048)
+          : null;
+      const origin = observation(request);
+      const method = request.method;
       response.once("close", () => {
-        const target = url ? `${request.method} ${url}` : request.method;
+        const target = url ? `${method} ${url}` : method;
         const status = response.headersSent ? response.statusCode : null;
         const outcome = response.writableFinished ? "completed" : "aborted";
         runtimeLogger.info("http_access", `${target} → ${status ?? outcome}`, {
@@ -256,13 +267,19 @@ export function frontendHTTPAccess({
           http_version: request.httpVersion,
           user_agent: userAgent,
           node_id: nodeId,
-          method: request.method,
+          method,
           status,
           outcome,
           duration_ms: Math.round((performance.now() - started) * 1000) / 1000,
-          ...observation,
+          ...origin,
         });
       });
+    },
+    handleDiagnostics(
+      request: IncomingMessage,
+      response: ServerResponse,
+      pathname: string,
+    ) {
       if (pathname !== probePath) return false;
       const approved =
         request.method === "POST" &&
@@ -273,7 +290,9 @@ export function frontendHTTPAccess({
         "Cache-Control": "private, no-store",
       });
       response.end(
-        JSON.stringify(approved ? observation : { error: "not_found" }),
+        JSON.stringify(
+          approved ? observation(request) : { error: "not_found" },
+        ),
       );
       return true;
     },

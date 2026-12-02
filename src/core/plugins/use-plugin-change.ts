@@ -43,6 +43,19 @@ export type ChangeTarget = {
   node: NodeExtensionInventory;
   packages: FrontendPluginInfo[];
 };
+export type PluginActivation = {
+  baseUrl: string;
+  title: string;
+  target?: ChangeTarget;
+  targetNode?: string;
+  backendEpoch?: string;
+  returnFocus?: HTMLElement | null;
+  pluginIds: string[];
+  backendIds: string[];
+  phase: "applying" | "submitted" | "failed";
+  revision?: number;
+  error?: string;
+};
 export type Activation = {
   baseUrl: string;
   title: string;
@@ -116,6 +129,7 @@ export function usePluginChange(
   const { baseUrl, csrfToken } = useAdminRequest();
   const t = useT();
   const [activation, setActivation] = useState<Activation>();
+  const [status, setStatus] = useState<PluginActivation>();
   const [preparing, setPreparing] = useState(false);
   const [applying, setApplying] = useState(false);
   const [error, setError] = useState("");
@@ -131,7 +145,8 @@ export function usePluginChange(
     target?: ChangeTarget,
     backendId?: string,
   ) {
-    if (!catalog || pending || operation.current) return;
+    if (!catalog || pending || status?.baseUrl === baseUrl || operation.current)
+      return;
     const controller = new AbortController();
     const { signal } = controller;
     operation.current = controller;
@@ -149,24 +164,70 @@ export function usePluginChange(
           ...(target?.packages.map((p) => p.id) ?? []),
         ]),
       ];
-      const { data } = await queryExtensionUsage(
+      const change: Activation = {
         baseUrl,
-        { plugin_ids: ids },
-        csrfToken,
-        { signal },
-      );
-      if (!signal.aborted)
-        setActivation({
+        title,
+        enabled,
+        target,
+        backendIds,
+        usage: [],
+        siteRevision: catalog.site_revision ?? 0,
+      };
+      if (enabled) {
+        setStatus({
           baseUrl,
           title,
-          enabled,
           target,
+          targetNode: target?.node.node_id,
+          returnFocus: returnFocus.current,
+          pluginIds: ids,
           backendIds,
-          usage: data.plugins,
-          siteRevision: catalog.site_revision ?? 0,
+          phase: "applying",
         });
+        const submitted = (
+          revision: number | undefined,
+          backendEpoch?: string,
+        ) => {
+          if (!signal.aborted)
+            setStatus(
+              (current) =>
+                current && {
+                  ...current,
+                  phase: "submitted",
+                  revision,
+                  backendEpoch,
+                },
+            );
+        };
+        const result = await run(change, signal, () => {}, submitted);
+        if (result && "error" in result && !signal.aborted) {
+          setStatus(
+            (current) =>
+              current && { ...current, phase: "failed", error: result.error },
+          );
+          setError(result.error);
+        }
+      } else {
+        const { data } = await queryExtensionUsage(
+          baseUrl,
+          { plugin_ids: ids },
+          csrfToken,
+          { signal },
+        );
+        if (!signal.aborted) setActivation({ ...change, usage: data.plugins });
+      }
     } catch {
-      if (!signal.aborted) setError(t("无法读取插件使用情况，请稍后重试。"));
+      if (!signal.aborted) {
+        const message = t(
+          enabled ? saveUnknown : "无法读取插件使用情况，请稍后重试。",
+        );
+        if (enabled)
+          setStatus(
+            (current) =>
+              current && { ...current, phase: "failed", error: message },
+          );
+        setError(message);
+      }
     } finally {
       operation.current = null;
       setPreparing(false);
@@ -198,6 +259,7 @@ export function usePluginChange(
     pending: Activation,
     signal: AbortSignal,
     report: ReportProgress,
+    onSubmitted?: (revision: number | undefined, backendEpoch?: string) => void,
   ): Promise<ChangeResult | undefined> {
     report("saving");
     let saved = 0;
@@ -206,6 +268,7 @@ export function usePluginChange(
     let revision = pending.target?.node.revision;
     try {
       let siteRevision = pending.siteRevision;
+      let backendEpoch: string | undefined;
       for (const id of pending.backendIds) {
         const { data } = await saveBackendPlugin(
           baseUrl,
@@ -218,6 +281,9 @@ export function usePluginChange(
           csrfToken,
           { signal },
         );
+        backendEpoch =
+          data.nodes.find((node) => node.source_epoch)?.source_epoch ??
+          undefined;
         siteRevision = data.site_revision ?? siteRevision;
         saved++;
       }
@@ -243,7 +309,9 @@ export function usePluginChange(
           saved++;
         }
       }
-      if (pending.target && revision !== undefined && !signal.aborted) {
+      if (onSubmitted)
+        onSubmitted(pending.target ? revision : siteRevision, backendEpoch);
+      else if (pending.target && revision !== undefined && !signal.aborted) {
         report("applying");
         result = await waitForApplication(
           baseUrl,
@@ -284,6 +352,8 @@ export function usePluginChange(
   }
   return {
     pending,
+    activation: status?.baseUrl === baseUrl ? status : undefined,
+    closeStatus: () => setStatus(undefined),
     busy,
     error,
     returnFocus,

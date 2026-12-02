@@ -344,13 +344,7 @@ async function verifyWorkspace(browser, width) {
     await confirm.and(page.locator(":enabled")).waitFor();
     assert.match(await dialog.textContent(), /Gallery/);
     assert.match(await dialog.textContent(), new RegExp(targetNode));
-    const preflight = {
-      path: "/v1/admin/extensions/usage",
-      csrf: entryCsrf,
-      fromFrame: false,
-      data: { plugin_ids: [pkg.id] },
-    };
-    assert.deepEqual(usage, [preflight]);
+    assert.deepEqual(usage, []);
     assert.deepEqual(writes, []);
     await page.keyboard.press("Escape");
     await dialog.waitFor({ state: "hidden" });
@@ -380,35 +374,19 @@ async function verifyWorkspace(browser, width) {
     await confirm.and(focus).waitFor();
     await page.keyboard.press("Enter");
     await dialog.waitFor({ state: "hidden" });
-    const progress = page
-      .getByRole("status")
-      .filter({ hasText: "正在等待前端节点应用插件…" });
-    await progress
-      .getByText("已确认 1/2 个工作进程", { exact: true })
-      .waitFor();
-    await iframe.waitFor();
-    await toggle.and(child.locator(":disabled")).waitFor();
+    const progress = page.getByRole("dialog", { name: /启用.*Gallery/ });
+    await progress.getByText("已确认 1/2 个工作进程").waitFor();
+    assert.match(await progress.innerText(), new RegExp(targetNode));
     assert.equal(await frame.evaluate(() => window.fixtureIdentity), identity);
-    const notice = await progress.boundingBox();
-    assert.ok(
-      notice &&
-        notice.height < height / 3 &&
-        notice.x >= 0 &&
-        notice.y >= 0 &&
-        notice.x + notice.width <= width &&
-        notice.y + notice.height <= height,
-      "cross-node progress must fit the viewport without hiding the workspace",
-    );
-    const search = child.getByRole("searchbox", { name: "搜索插件" });
-    await search.focus();
-    await search.and(childFocus).waitFor();
     workersApplied = true;
+    await progress.getByText("已确认 2/2 个工作进程").waitFor();
+    await page.keyboard.press("Escape");
+    await progress.waitFor({ state: "hidden" });
     await child
       .getByRole("switch", { name: `Gallery · ${targetNode}`, checked: true })
       .and(child.locator(":enabled"))
       .waitFor();
-    await search.and(childFocus).waitFor({ timeout: 4_000 });
-    assert.deepEqual(usage, [preflight, preflight]);
+    assert.deepEqual(usage, []);
     const expected = {
       path: packagePath,
       csrf: entryCsrf,

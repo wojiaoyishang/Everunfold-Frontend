@@ -13,6 +13,7 @@ import {
 } from "@/core/plugins/node-management";
 import { useExtensionCatalog } from "@/core/plugins/use-catalog";
 import { usePluginChange } from "@/core/plugins/use-plugin-change";
+import { PluginActivationStatus } from "./plugin-activation-status";
 import { ConfirmDialog } from "../../components/ui/confirm-dialog";
 import { Modal } from "../../components/ui/modal";
 import { useToast } from "../../components/ui/toast/toast-provider";
@@ -107,11 +108,17 @@ export function RemotePluginAction({
   const prepare = useEffectEvent(() => {
     if (!node || !plugin) return;
     if (configuring) setForm({ node, plugin });
-    else
-      void change.prepare(plugin.title, enabling, { node, packages: [plugin] });
+    else if (!enabling)
+      void change.prepare(plugin.title, false, { node, packages: [plugin] });
   });
   const ready =
-    !exited && !closing && !loading && !unavailable && !pending && !form;
+    !enabling &&
+    !exited &&
+    !closing &&
+    !loading &&
+    !unavailable &&
+    !pending &&
+    !form;
   useEffect(() => {
     if (!ready) return;
     let active = true;
@@ -129,6 +136,14 @@ export function RemotePluginAction({
   }, [exited, change.busy]);
 
   if (exited) return null;
+  if (change.activation) {
+    return (
+      <PluginActivationStatus
+        activation={change.activation}
+        onClose={() => setExited(true)}
+      />
+    );
+  }
   if (form) {
     return (
       <NodePluginSettings
@@ -179,14 +194,24 @@ export function RemotePluginAction({
           : t("插件管理")
       }
       description={scope}
-      confirmDisabled={!pending || !!unavailable}
+      confirmDisabled={
+        (enabling ? !node || !plugin || loading : !pending) || !!unavailable
+      }
+      confirmLabel={enabling ? "启用" : "确认"}
       error={unavailable ? t(unavailable) : undefined}
       onCancel={onClose}
-      onConfirm={() => !unavailable && applyWithToast(change, targetNode)}
-      onConfirmed={() => setExited(true)}
+      onConfirm={() =>
+        !unavailable && (enabling || applyWithToast(change, targetNode))
+      }
+      onConfirmed={() => {
+        // A request from a sandboxed workspace needs a user action in the trusted entry.
+        if (enabling && node && plugin) {
+          void change.prepare(plugin.title, true, { node, packages: [plugin] });
+        } else setExited(true);
+      }}
     >
       {plugin && <bdi>{plugin.id}</bdi>}
-      {!pending && !unavailable && waiting}
+      {(enabling ? loading : !pending) && !unavailable && waiting}
       {enabling &&
         plugin?.server_entry &&
         !report?.server_allowed.includes(pluginId) && (

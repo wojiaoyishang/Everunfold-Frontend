@@ -1,7 +1,13 @@
 "use client";
 import { surfacePortalTarget } from "@/core/themes/portal";
 import { UiText, useT } from "@/core/i18n/provider";
-import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
+import {
+  useId,
+  useLayoutEffect,
+  useRef,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { createPortal } from "react-dom";
 import { Dialog, Button } from "./primitives";
 import { Icon } from "../icon";
@@ -17,6 +23,7 @@ export function Modal({
   closing = false,
   onExited,
   headerActions,
+  returnFocus,
 }: {
   title: string;
   className?: string;
@@ -26,11 +33,12 @@ export function Modal({
   closing?: boolean;
   onExited?: () => void;
   headerActions?: ReactNode;
+  returnFocus?: RefObject<HTMLElement | null>;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const t = useT();
   const titleId = useId();
-  useDialogSurface(ref);
+  useDialogSurface(ref, undefined, returnFocus);
   useLayoutEffect(() => {
     if (closing && onExited) return afterDialogMotion(ref.current, onExited);
   }, [closing, onExited]);

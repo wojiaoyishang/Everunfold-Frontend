@@ -1,7 +1,6 @@
 /** Isolated browser smoke for revision-bound plugin activation and its progress notice. */
 import assert from "node:assert/strict";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { verifyBackendPluginActivation } from "./fixtures/backend-plugin-activation.mjs";
 import { openBrowserFixture } from "./fixtures/browser.mjs";
 
 const { browser, origin, close } = await openBrowserFixture(`
@@ -34,6 +33,7 @@ const { browser, origin, close } = await openBrowserFixture(`
           </AdminAccountContext.Provider>
         </AppRouterContext.Provider>);`);
 try {
+  await verifyBackendPluginActivation(browser, origin);
   for (const [scenario, width] of [
     ["single", 1280],
     ["bulk", 390],
@@ -47,7 +47,8 @@ try {
       viewport: { width, height },
       reducedMotion,
     });
-    if (scenario === "pending confirmation") await page.clock.install();
+    if (scenario === "single" || scenario === "pending confirmation")
+      await page.clock.install();
     page.setDefaultTimeout(10_000);
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
@@ -74,12 +75,11 @@ try {
     const writes = [];
     const save = Promise.withResolvers();
     const firstWrite = Promise.withResolvers();
-    const firstWorkerReport = Promise.withResolvers();
-    const refresh = Promise.withResolvers();
+    const delayedReport = Promise.withResolvers();
+    let contributionReads = 0;
     const totalWorkers = 2;
     let revision = 1,
-      readyWorkers = 0,
-      readyReads = 0;
+      readyWorkers = 0;
     const policy = () => ({ enabled, services: [], options: {} });
 
     await page.route("**/v1/admin/**", async (route) => {
@@ -97,19 +97,16 @@ try {
             reported_at: null,
           },
         ]);
-      if (path === "/v1/admin/extensions/active-contributions")
+      if (path === "/v1/admin/extensions/active-contributions") {
+        contributionReads++;
+        if (scenario === "single" && contributionReads === 2)
+          await delayedReport.promise;
         return reply({
           backend: { "test.cloud": { routes: 4, shortcodes: 2 } },
           frontend_routes: {},
         });
+      }
       if (path === "/v1/admin/extensions") {
-        if (
-          (scenario === "partial failure" && writes.length === 2) ||
-          (readyWorkers === totalWorkers && ++readyReads === 2)
-        )
-          await refresh.promise;
-        else if (revision > 1 && readyWorkers === 0)
-          await firstWorkerReport.promise;
         const workers = [];
         if (readyWorkers > 0)
           workers.push({
@@ -170,14 +167,10 @@ try {
         });
       }
       assert.equal(req.headers()["x-csrf-token"], "fixture");
-      if (path.endsWith("/usage")) {
-        assert.equal(req.method(), "POST");
-        assert.deepEqual(
-          req.postDataJSON().plugin_ids,
-          single ? ids.slice(0, 1) : ids,
-        );
-        return reply({ scanned_at: "2026-11-30T00:00:00Z", plugins: [] });
-      }
+      assert.ok(
+        !path.endsWith("/usage"),
+        "activation must not scan content usage",
+      );
       assert.equal(req.method(), "PATCH");
       const plugin = plugins[writes.length];
       assert.equal(
@@ -231,11 +224,31 @@ try {
     }
     if (scenario === "single" || scenario === "bulk") {
       await openDetails("Gallery");
-      assert.equal(await details.getByText(/注册内容/).count(), 0);
+      assert.equal(await details.locator("summary").count(), 0);
+      assert.equal(contributionReads, 0);
       await closeDetails();
       await openDetails("Cloud");
-      await details.getByText("4 个路由", { exact: true }).waitFor();
-      await details.getByText("2 个短代码", { exact: true }).waitFor();
+      assert.equal(contributionReads, 0);
+      const diagnostics = details.locator("details");
+      await diagnostics.locator("summary").click();
+      const routes = diagnostics.getByText("4 个路由", { exact: true });
+      await routes.waitFor();
+      await diagnostics.getByText("2 个短代码", { exact: true }).waitFor();
+      if (scenario === "single") {
+        const catalogRead = page.waitForResponse("**/v1/admin/extensions");
+        const reportRead = page.waitForRequest(
+          "**/extensions/active-contributions",
+        );
+        await page.clock.fastForward(10_100);
+        await Promise.all([catalogRead, reportRead]);
+        await page.evaluate(() => new Promise(requestAnimationFrame));
+        assert.equal(
+          await routes.isVisible(),
+          true,
+          "the last registration report stays visible during refresh",
+        );
+        delayedReport.resolve();
+      }
       await closeDetails();
     }
     let trigger = page.getByRole("button", { name: /启用推荐插件/ });
@@ -245,164 +258,48 @@ try {
     }
     await trigger.and(page.locator(":enabled")).waitFor();
     await trigger.press("Enter");
-    const confirmation = page.getByRole("alertdialog");
-    const confirm = confirmation.getByRole("button", { name: "确认" });
-    if (scenario === "single") {
-      await confirmation.waitFor();
-      await page.keyboard.press("Escape");
-      await confirmation.waitFor({ state: "hidden" });
-      await trigger.and(page.locator(":focus")).waitFor();
-      assert.deepEqual(writes, []);
-      await trigger.press("Enter");
-    }
-    await confirm.press("Enter");
-    const openDialogs = page.locator("dialog[open]");
-    const lane = page
-      .getByRole("region", { name: "通知", exact: true })
-      .and(page.locator('[data-placement="top-center"]'));
-    const progress = lane.locator('[data-tone="loading"]');
-    const workerCount = lane.getByText(/^已确认 \d+\/\d+ 个工作进程$/);
-    const applying = "正在等待前端节点应用插件…";
-    const phase = async (message) => {
-      await openDialogs.waitFor({ state: "hidden" });
-      await progress
-        .getByRole("status")
-        .getByText(message, { exact: true })
-        .waitFor();
-      await page.getByRole("heading", { name: "插件管理" }).waitFor();
-      assert.equal(await lane.locator("[data-tone]").count(), 1);
-      assert.equal(await progress.getByRole("progressbar").count(), 0);
-      assert.equal(await progress.getByRole("button").count(), 0);
-      const bounds = await progress.boundingBox();
-      assert.ok(
-        bounds &&
-          bounds.height < height / 3 &&
-          bounds.x >= 0 &&
-          bounds.y >= 0 &&
-          bounds.x + bounds.width <= width &&
-          bounds.y + bounds.height <= height,
-        "the progress notice must fit inside the viewport without covering it",
-      );
-      assert.ok(
-        await page.evaluate(
-          () => document.documentElement.scrollWidth <= window.innerWidth,
-        ),
-        "progress must not cause horizontal overflow",
-      );
-    };
-    await phase("正在保存插件设置…");
-    assert.equal(await workerCount.count(), 0);
+    const status = page.getByRole("dialog", { name: /启用/ });
+    await status.getByText("正在保存插件设置…").waitFor();
     await firstWrite.promise;
-    assert.equal(await trigger.isDisabled(), true);
-    assert.equal(
-      await page
-        .getByRole("button", { name: "刷新", exact: true })
-        .isDisabled(),
-      true,
-    );
-    const originalToast = await progress.elementHandle();
-    const spinner = progress.locator('[aria-hidden="true"] > span');
-    assert.equal(
-      await spinner.evaluate(
-        (element) => getComputedStyle(element).animationName === "none",
-      ),
-      reducedMotion === "reduce",
-      "wait indicator must respect reduced motion",
-    );
-    const focus = page.locator("#plugins-installed");
-    await focus.and(page.locator(":focus")).waitFor();
-    const search = page.getByRole("searchbox", { name: "搜索插件" });
-    const navigate = page.getByRole("link", { name: "其他管理页" });
-    if (scenario === "single") {
-      await navigate.click();
-      assert.equal(page.url(), url);
-      assert.equal(await page.evaluate(() => window.navigationClicks), 0);
-      await search.click();
-      await search.fill("Gallery");
-      await page.keyboard.press("Enter");
-      assert.equal(await search.inputValue(), "Gallery");
-    }
-    await page.keyboard.press("Escape");
-    await phase("正在保存插件设置…");
-    assert.equal(writes.length, 1);
-    assert.equal(await page.evaluate(() => window.refreshes), 0);
+    assert.equal(await page.getByRole("alertdialog").count(), 0);
+    assert.equal(await status.getByText(/验证码引用|已应用页面/).count(), 0);
+    const bounds = await status.boundingBox();
+    assert.ok(bounds && bounds.x >= 0 && bounds.x + bounds.width <= width);
     save.resolve();
-
-    let outcome;
     if (scenario === "partial failure") {
-      await phase("正在刷新插件清单…");
-      assert.equal(await workerCount.count(), 0);
-      assert.equal(await page.evaluate(() => window.refreshes), 1);
-      refresh.resolve();
-      outcome = lane.locator('[data-tone="error"]');
-      const alert = outcome.getByRole("alert");
-      await alert
-        .getByText(/配置或插件版本已更改。请核对最新状态后重试。/)
+      await status
+        .getByRole("alert")
+        .filter({ hasText: /已保存 1 项。/ })
         .waitFor();
-      assert.match(await alert.innerText(), /已保存 1 项。/);
     } else {
-      await phase(applying);
-      assert.equal(await workerCount.count(), 0);
-      firstWorkerReport.resolve();
-      const confirmWorkers = async (ready) => {
-        await progress
-          .getByRole("status")
-          .getByText(`已确认 ${ready}/${totalWorkers} 个工作进程`, {
-            exact: true,
-          })
-          .waitFor();
-        await phase(applying);
-        assert.equal(await workerCount.count(), 1);
-        assert.equal(await page.evaluate(() => window.refreshes), 0);
-      };
-      await confirmWorkers(0);
+      const workers = (ready) =>
+        status.getByText(`已确认 ${ready}/${totalWorkers} 个工作进程`);
+      await workers(0).waitFor();
       readyWorkers = 1;
-      if (scenario === "pending confirmation")
-        await page.clock.fastForward(1_500);
-      await confirmWorkers(1);
+      await workers(1).waitFor();
       if (scenario === "pending confirmation") {
         await page.clock.fastForward(13_000);
-        outcome = lane.locator('[data-tone="info"]');
-        await outcome
-          .getByRole("status")
-          .getByText(`${nodeId} 设置已保存，仍在等待节点应用。`)
-          .waitFor();
+        assert.ok(await workers(1).isVisible());
+        assert.equal(
+          await status.getByText("已应用", { exact: true }).count(),
+          0,
+        );
       } else {
-        await page.screenshot({
-          path: join(tmpdir(), `everunfold-plugin-activation-${width}.png`),
-        });
         readyWorkers = totalWorkers;
-        await phase("正在刷新插件清单…");
-        assert.equal(await workerCount.count(), 0);
-        assert.equal(await page.evaluate(() => window.refreshes), 1);
-        refresh.resolve();
-        outcome = lane.locator('[data-tone="success"]');
-        await outcome
-          .getByRole("status")
-          .getByText(`${nodeId} 插件设置已应用。`)
-          .waitFor();
+        await workers(totalWorkers).waitFor();
+        await status.getByText("已应用", { exact: true }).waitFor();
       }
     }
-    await progress.waitFor({ state: "hidden" });
-    await openDialogs.waitFor({ state: "hidden" });
-    assert.equal(await workerCount.count(), 0);
-    assert.equal(
-      await outcome.evaluate(
-        (element, previous) => element === previous,
-        originalToast,
-      ),
-      true,
-      "waiting and result must reuse the same toast",
-    );
+    await page.keyboard.press("Escape");
+    await status.waitFor({ state: "hidden" });
     assert.equal(await page.evaluate(() => window.refreshes), 1);
     assert.deepEqual(writes, single ? ids.slice(0, 1) : ids);
-    await (scenario === "single" ? search : focus)
-      .and(page.locator(":focus"))
-      .waitFor();
+    const navigate = page.getByRole("link", { name: "其他管理页" });
     if (scenario === "single" || scenario === "bulk") {
       await openDetails("Gallery");
+      await details.locator("summary").click();
       await details
-        .getByText("注册内容 · " + nodeId, { exact: true })
+        .getByText("前端节点 · " + nodeId, { exact: true })
         .waitFor();
       await details.getByText("1 个短代码", { exact: true }).waitFor();
       await details.getByText("0 个路由", { exact: true }).waitFor();
@@ -416,7 +313,7 @@ try {
     assert.deepEqual(errors, []);
     await page.close();
     console.log(
-      `${scenario} at ${width}px: compact progress, refresh, and focus passed.`,
+      `${scenario} at ${width}px: activation status, registration diagnostics and revision checks passed.`,
     );
   }
 } finally {

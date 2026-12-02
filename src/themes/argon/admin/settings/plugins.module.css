@@ -120,10 +120,13 @@
   border-radius: 6px;
   padding: 5px 9px;
 }
-.dialog {
-  width: min(760px, calc(100vw - 32px)) !important;
+.dialog:global(.admin-library-modal) {
   max-height: 85dvh;
   overflow: hidden;
+}
+.dialog[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
 }
 .configurationDialog:global(.admin-library-modal) {
   --configuration-padding: var(--admin-panel-padding);
@@ -166,6 +169,7 @@
 
 .body {
   overflow: auto;
+  overscroll-behavior-y: contain;
   padding: 24px;
   min-height: 0;
   line-height: 1.7;
@@ -212,6 +216,20 @@
 .body dd {
   margin: 0;
   overflow-wrap: anywhere;
+}
+.diagnostics {
+  border-top: 1px solid var(--line);
+  margin-top: 20px;
+  padding-top: 12px;
+}
+.diagnostics summary {
+  width: fit-content;
+  cursor: pointer;
+  color: var(--admin-text);
+  font-weight: 550;
+}
+.body .diagnostics dl {
+  margin: 12px 0 0;
 }
 .markdown {
   margin: 24px 0;
@@ -317,6 +335,22 @@
     background-color 150ms,
     color 150ms;
 }
+.cardActions .backendButton {
+  background: var(--admin-surface);
+  color: var(--admin-muted);
+  box-shadow: inset 0 0 0 1px var(--admin-border);
+}
+.cardActions .backendButton[aria-pressed="true"] {
+  color: var(--admin-success, #238561);
+  background: color-mix(in srgb, currentColor 9%, var(--admin-surface));
+}
+.cardActions .backendButton:hover:enabled {
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+.backendButton :global(.icon) {
+  width: 15px;
+  height: 15px;
+}
 .detailButton {
   background: transparent;
   color: var(--admin-muted);
@@ -373,6 +407,9 @@
     align-items: flex-start;
   }
   .cardActions {
+    max-width: 100%;
+    flex-wrap: wrap;
+    justify-content: flex-end;
     margin-inline-start: auto;
   }
   .cardHeader .summary {

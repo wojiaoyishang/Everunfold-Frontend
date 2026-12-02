@@ -30,6 +30,7 @@ import { AdminPageHeading } from "../components/page-heading";
 import { AdminLoadingState } from "../components/loading-state";
 import { SettingsLayout } from "./section-navigation";
 import { SettingsSection } from "./shared";
+import { PluginActivationStatus } from "./plugin-activation-status";
 import { PluginNodeCard, kinds } from "./plugin-node-card";
 import { PluginConfiguration } from "./plugin-configuration";
 import { NodePluginSettings, type PluginDraft } from "./node-plugin-settings";
@@ -319,9 +320,27 @@ export function PluginsSettingsPage() {
           onClose={() => setSettings(undefined)}
         />
       )}
+      {change.activation && (
+        <PluginActivationStatus
+          activation={change.activation}
+          onClose={() => {
+            change.closeStatus();
+            void reload();
+            requestAnimationFrame(() => {
+              if (document.activeElement === document.body) {
+                const trigger = returnFocus.current;
+                (trigger?.isConnected && !trigger.matches(":disabled")
+                  ? trigger
+                  : document.getElementById("plugins-installed")
+                )?.focus({ preventScroll: true });
+              }
+            });
+          }}
+        />
+      )}
       <ConfirmDialog
         open={!!pending}
-        title={t(pending?.enabled ? "启用 {name}" : "停用 {name}", {
+        title={t("停用 {name}", {
           name: pending?.title ?? "",
         })}
         description={t("作用范围") + " · " + target}
@@ -336,12 +355,6 @@ export function PluginsSettingsPage() {
           change.clear();
         }}
       >
-        {!!pending?.backendIds.length && pending.enabled && (
-          <p>
-            <UiText text="将启用后端全站服务及其依赖。" />
-            {pending.backendIds.join("、")}
-          </p>
-        )}
         {!!consumers.length && (
           <p>
             <UiText text="请先停用这些前端上的插件。" />

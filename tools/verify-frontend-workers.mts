@@ -1,7 +1,7 @@
 /** Run against a production build: node --import tsx tools/verify-frontend-workers.mts */
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { createHmac, randomUUID } from "node:crypto";
+import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -93,6 +93,14 @@ function readyServers() {
   ).size;
 }
 
+function jsonLogs() {
+  return logs
+    .split("\n")
+    .slice(0, -1)
+    .filter((line) => line.startsWith("{"))
+    .map((line) => JSON.parse(line));
+}
+
 async function waitFor(test: () => boolean) {
   const deadline = Date.now() + 15000;
   while (!test()) {
@@ -143,9 +151,7 @@ try {
   };
   await writeFile(config, stringify(fixture));
   const multiple = start();
-  await waitFor(
-    () => readyServers() === 2 && reports === 1 && policyReads === 2,
-  );
+  await waitFor(() => readyServers() === 2 && reports >= 1 && policyReads >= 2);
   const origin = `http://127.0.0.1:${port}`;
   const internal = "/internal/cache/v1";
   const request = (route: string, init?: RequestInit) =>
@@ -177,6 +183,37 @@ try {
   await waitFor(() => logs.includes('"client_ip":"2001:db8::21"'));
   assert.ok(!logs.includes(signature));
   assert.ok(!logs.includes(inbound) && !logs.includes(outbound));
+  const assetLease = randomBytes(32).toString("base64url");
+  const assetURL = `/__workspace/assets/${assetLease}/probe.js?token=private-probe`;
+  const assetPath = "/__workspace/assets/[redacted]/probe.js";
+  const loggedPaths = ["/__workspace/frame.js", assetPath];
+  assert.equal((await request(loggedPaths[0])).status, 200);
+  const preflight = await request(assetURL, {
+    method: "OPTIONS",
+    headers: { Origin: "null", "X-Workspace-Session": "private-session" },
+  });
+  assert.equal(preflight.status, 204);
+  assert.equal((await request(assetURL)).status, 403);
+  const relayLogs = () =>
+    jsonLogs().filter(
+      (record) =>
+        record.event === "http_access" &&
+        loggedPaths.includes(record.request_url),
+    );
+  await waitFor(() => relayLogs().length >= 3);
+  assert.deepEqual(
+    relayLogs()
+      .map(({ method, request_url, status }) => [method, request_url, status])
+      .sort(),
+    [
+      ["GET", assetPath, 403],
+      ["GET", loggedPaths[0], 200],
+      ["OPTIONS", assetPath, 204],
+    ],
+  );
+  for (const secret of [assetLease, "private-probe", "private-session"]) {
+    assert.ok(!logs.includes(secret));
+  }
   const post = (route: string, body: unknown) =>
     request(internal + route, {
       method: "POST",
@@ -225,7 +262,17 @@ try {
   );
   assert.equal((await apply(2)).status, 200);
   assert.equal((await request("/health/ready")).status, 200);
-  assert.equal(reports, 1, "the inventory reporter is a singleton");
+  // The same reporter sends a new inventory when the workers become ready.
+  assert.deepEqual(
+    [
+      ...new Set(
+        jsonLogs()
+          .filter((row) => row.code === "inventory_registered")
+          .map((row) => row.pid),
+      ),
+    ],
+    [multiple.child.pid],
+  );
   const metricsPath = "/internal/observability/v1/metrics";
   assert.equal((await request(metricsPath)).status, 403);
   const metrics = await request(metricsPath, {
@@ -263,8 +310,9 @@ try {
   assert.deepEqual(await multiple.exited, [0, null]);
   fixture.environment.EVERUNFOLD_METRICS_NODE_ALLOWED_PEERS = "192.0.2.0/24";
   await writeFile(config, stringify(fixture));
+  const reportsBeforeRestart = reports;
   const single = start("1");
-  await waitFor(() => readyServers() === 1 && reports === 2);
+  await waitFor(() => readyServers() === 1 && reports > reportsBeforeRestart);
   assert.equal((await request("/health/ready")).status, 200);
   assert.equal((await request(internal + "/status", { headers })).status, 200);
   const denied = await request(metricsPath, {

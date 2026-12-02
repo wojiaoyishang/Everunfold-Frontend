@@ -111,10 +111,11 @@ const handler = frontendHandler(
 );
 server.on("request", (request, response) => {
   limitRequestBody(request);
+  const path = (request.url ?? "/").split("?", 1)[0];
+  access.observe(request, response, path);
   if (workspaces.handle(request, response)) return;
   delete request.headers["x-everunfold-verified-workspace"];
-  const path = (request.url ?? "/").split("?", 1)[0];
-  if (access.observe(request, response, path)) return;
+  if (access.handleDiagnostics(request, response, path)) return;
   if (monitor?.handle(path, request, response)) return;
   monitor?.observe(path, response);
   void handler(request, response);

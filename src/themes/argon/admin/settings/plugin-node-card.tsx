@@ -147,25 +147,41 @@ export function PluginNodeCard({
           >
             <UiText text="详情" />
           </Button>
-          <Button
-            className={styles.scopeButton}
-            aria-expanded={expanded}
-            aria-controls={expanded ? panel : undefined}
-            aria-label={t("启用范围") + " · " + plugin.title}
-            onClick={() => setExpanded((value) => !value)}
-          >
-            <UiText text="启用范围" />
-            <Icon name="chevron" />
-          </Button>
+          {backend && (
+            <Button
+              className={styles.backendButton}
+              aria-label={t("后端全站") + " · " + backend.title}
+              aria-pressed={global}
+              disabled={!mutable || !catalog.backend_in_sync}
+              onClick={() =>
+                void change.prepare(
+                  backend.title,
+                  !global,
+                  undefined,
+                  backend.id,
+                )
+              }
+            >
+              <Icon name="server" />
+              <UiText text={global ? "后端已启用" : "后端未启用"} />
+            </Button>
+          )}
+          {front.length > 0 && (
+            <Button
+              className={styles.scopeButton}
+              aria-expanded={expanded}
+              aria-controls={expanded ? panel : undefined}
+              aria-label={t("启用范围") + " · " + plugin.title}
+              onClick={() => setExpanded((value) => !value)}
+            >
+              <UiText text="启用范围" />
+              <Icon name="chevron" />
+            </Button>
+          )}
         </div>
       </div>
-      <div className={styles.scopeSummary}>
-        {backend && (
-          <small>
-            {t("后端全站")} · {t(global ? "已启用" : "未启用")}
-          </small>
-        )}
-        {front.length > 0 && (
+      {front.length > 0 && (
+        <div className={styles.scopeSummary}>
           <NodeStatusDots
             summary={t("{enabled} 个已启用 / {total} 个前端", {
               enabled: summary.filter((s) => s.active).length,
@@ -178,37 +194,10 @@ export function PluginNodeCard({
               tone: s.tone,
             }))}
           />
-        )}
-      </div>
+        </div>
+      )}
       {expanded && (
         <div className={styles.nodes} id={panel}>
-          {backend && (
-            <div className={styles.nodeRow}>
-              <div>
-                <strong>
-                  {group.kind === "paired" ? backend.title + " · " : ""}
-                  {t("后端全站")}
-                </strong>
-                <small>
-                  {t(global ? "已启用" : "未启用")} · {backend.version}
-                  {backend.author && " · " + backend.author}
-                  {!!backend.captcha_providers?.length &&
-                    " · " +
-                      t("验证码提供方") +
-                      " " +
-                      backend.captcha_providers.length}
-                </small>
-              </div>
-              <Switch
-                checked={global}
-                disabled={!mutable || !catalog.backend_in_sync}
-                aria-label={backend.title + " · 后端全站"}
-                onCheckedChange={(v) =>
-                  void change.prepare(backend.title, v, undefined, backend.id)
-                }
-              />
-            </div>
-          )}
           {nodes.flatMap((n) =>
             front.map((p) => {
               const s = nodePluginState(n, p.id),
