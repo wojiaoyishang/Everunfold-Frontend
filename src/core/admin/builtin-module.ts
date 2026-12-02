@@ -16,6 +16,7 @@ export const builtinAdminModule = {
   branches: [
     {
       id: "core.delivery",
+      presentation: "tabs",
       group: "core.settings",
       label: "内容分发",
       icon: "distribution",

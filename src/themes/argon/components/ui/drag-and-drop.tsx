@@ -24,6 +24,7 @@ import {
   useDroppable,
   useSensor,
   useSensors,
+  type ClientRect,
   type CollisionDetection,
   type KeyboardCoordinateGetter,
 } from "@dnd-kit/core";
@@ -38,9 +39,36 @@ const DragState = createContext<{
   over: string | null;
 }>({ active: null, over: null });
 type KeyboardTarget = { id: string; before: string | null };
+// Grid arrows follow the visible rows even when the last row is incomplete.
+function gridDestination<T extends { rect: ClientRect }>(
+  slots: T[],
+  current: ClientRect,
+  key: string,
+) {
+  if (key === "Home") return slots[0];
+  if (key === "End") return slots.at(-1);
+  const horizontal = key === "ArrowLeft" || key === "ArrowRight";
+  const forward = key === "ArrowRight" || key === "ArrowDown";
+  return slots
+    .map((slot) => {
+      const dx = slot.rect.left - current.left;
+      const dy = slot.rect.top - current.top;
+      return {
+        slot,
+        distance: (horizontal ? dx : dy) * (forward ? 1 : -1),
+        across: Math.abs(horizontal ? dy : dx),
+      };
+    })
+    .filter(
+      ({ distance, across }) => distance > 1 && (!horizontal || across < 1),
+    )
+    .sort((a, b) => a.distance - b.distance || a.across - b.across)[0]?.slot;
+}
+
 function keyboardCoordinates(
   select: (target: KeyboardTarget) => void,
   selected: () => string | undefined,
+  grid: boolean,
 ): KeyboardCoordinateGetter {
   return (event, { context, currentCoordinates }) => {
     if (
@@ -63,8 +91,8 @@ function keyboardCoordinates(
         before: d.data.current?.before ?? null,
         node: d.node.current,
       }))
-      .filter((d) => d.rect)
-      .sort((a, b) => a.rect!.top - b.rect!.top);
+      .filter((d): d is typeof d & { rect: ClientRect } => d.rect !== undefined)
+      .sort((a, b) => a.rect.top - b.rect.top || a.rect.left - b.rect.left);
     const source = context.active?.data.current as DragItem | undefined;
     const sourceIndex =
       source?.kind === "block"
@@ -77,23 +105,26 @@ function keyboardCoordinates(
     const collision = context.collisionRect;
     if (!collision) return;
     const currentRect = slots.find(
-      (d) => d.id === (selected() ?? context.over?.id),
+      (d) =>
+        d.id ===
+        (selected() ?? (grid ? slots[sourceIndex]?.id : context.over?.id)),
     )?.rect;
     const baseline = currentRect
       ? currentRect.top + currentRect.height / 2
       : collision.top + collision.height / 2;
     const forward = event.code === "ArrowDown" || event.code === "ArrowRight";
-    const picked =
-      event.code === "Home"
+    const picked = grid
+      ? gridDestination(slots, currentRect ?? collision, event.code)
+      : event.code === "Home"
         ? candidates[0]
         : event.code === "End"
           ? candidates.at(-1)
           : forward
             ? candidates.find(
-                (d) => d.rect!.top + d.rect!.height / 2 > baseline + 1,
+                (d) => d.rect.top + d.rect.height / 2 > baseline + 1,
               )
             : candidates.findLast(
-                (d) => d.rect!.top + d.rect!.height / 2 < baseline - 1,
+                (d) => d.rect.top + d.rect.height / 2 < baseline - 1,
               );
     const target = picked?.rect;
     if (target && collision && picked) {
@@ -174,6 +205,7 @@ export function DragAndDrop({
   onBusyChange,
   renderPreview,
   nested = false,
+  grid = false,
 }: {
   children: ReactNode;
   disabled: boolean;
@@ -181,6 +213,7 @@ export function DragAndDrop({
   onBusyChange: (busy: boolean) => void;
   renderPreview: (item: DragItem) => ReactNode;
   nested?: boolean;
+  grid?: boolean;
 }) {
   const id = useId(),
     [active, setActive] = useState<DragItem | null>(null),
@@ -199,8 +232,9 @@ export function DragAndDrop({
           setOver(target.id);
         },
         () => keyboardTarget.current?.id,
+        grid,
       )(event, args),
-    [],
+    [grid],
   );
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
@@ -222,7 +256,7 @@ export function DragAndDrop({
     <DndContext
       id={id}
       sensors={sensors}
-      collisionDetection={nested ? nestedCollision : collision}
+      collisionDetection={nested || grid ? nestedCollision : collision}
       autoScroll={{
         canScroll: (e) => e === document.scrollingElement,
         threshold: { x: 0, y: 0.15 },
@@ -315,11 +349,15 @@ export function useReorderMotion(
   ref: RefObject<HTMLElement | null>,
   order: string,
 ) {
-  const prior = useRef<{ order: string; top: number } | null>(null);
+  const prior = useRef<{ order: string; left: number; top: number } | null>(
+    null,
+  );
   useLayoutEffect(() => {
     const node = ref.current;
     if (!node) return;
-    const top = node.getBoundingClientRect().top + window.scrollY,
+    const rect = node.getBoundingClientRect(),
+      left = rect.left + window.scrollX,
+      top = rect.top + window.scrollY,
       old = prior.current;
     const root = node.closest<HTMLElement>(".admin-root"),
       preference = root?.dataset.adminMotion;
@@ -327,14 +365,19 @@ export function useReorderMotion(
       preference === "reduced" ||
       (preference !== "full" &&
         matchMedia("(prefers-reduced-motion: reduce)").matches);
-    if (old && old.order !== order && Math.abs(old.top - top) > 1 && !reduced)
+    if (
+      old &&
+      old.order !== order &&
+      Math.hypot(old.left - left, old.top - top) > 1 &&
+      !reduced
+    )
       node.animate(
         [
-          { transform: `translateY(${old.top - top}px)` },
-          { transform: "translateY(0)" },
+          { transform: `translate(${old.left - left}px, ${old.top - top}px)` },
+          { transform: "translate(0, 0)" },
         ],
         { duration: 240, easing: "cubic-bezier(.22,1,.36,1)" },
       );
-    prior.current = { order, top };
+    prior.current = { order, left, top };
   });
 }

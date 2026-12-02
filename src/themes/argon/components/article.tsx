@@ -52,7 +52,10 @@ export async function Article({
           articleDisplay={display}
           code={profile?.code}
           builderContext={{
-            shortcodes: siteShortcodes(snapshot.site.settings),
+            shortcodes: siteShortcodes(
+              snapshot.site.settings,
+              snapshot.site.locale,
+            ),
           }}
         />
         {content.kind === "article" && (

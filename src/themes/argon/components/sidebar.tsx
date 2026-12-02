@@ -81,11 +81,7 @@ export function Sidebar({
   }, [open, setOpen, triggerRef]);
   const profile = themeProfile(site.settings);
   const options = profile?.sidebar_navigation;
-  const identity = sidebarIdentity(
-    site,
-    site.settings?.site.author_tagline,
-    options,
-  );
+  const identity = sidebarIdentity(site, profile?.author_tagline, options);
   const showBanner =
     options?.show_banner !== false &&
     Boolean(identity.title || identity.alias || identity.tagline);

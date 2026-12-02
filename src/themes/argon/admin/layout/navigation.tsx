@@ -1,25 +1,16 @@
 "use client";
 
-import { useGeneralSettingsCatalog } from "@/core/admin/general-settings/page";
-import { useId, useMemo, useState } from "react";
+import { useId, useState } from "react";
 import { UiText, useT } from "@/core/i18n/provider";
-import {
-  createAdminPluginRegistry,
-  deliveryMenuVisible,
-} from "@/core/admin/navigation";
-import {
-  adminMenuEntries,
-  type AdminPageIcon,
-  type AdminPageRegistration,
+import type { WorkspaceNavigation } from "@/core/admin/navigation";
+import type {
+  AdminPageIcon,
+  AdminPageRegistration,
 } from "@/core/admin/registry";
-import { useAdminAccount } from "@/core/admin/account-context";
-import { adminRoutePermission, can } from "@/core/accounts/permissions";
 import { Icon, type IconName } from "../../components/icon";
 import { RouteLink } from "../../components/ui/route-link";
 import { Button } from "../../components/ui/primitives";
 import { AdminNavigationFlyout } from "./navigation-flyout";
-import { pluginAdminRoute } from "@/core/plugins/admin-routes";
-import { useAdminPluginRuntime } from "@/core/plugins/runtime/context";
 const navigationIcons: Record<AdminPageIcon, IconName> = {
   comment: "comment",
   discussion: "discussion",
@@ -55,71 +46,39 @@ const navigationIcons: Record<AdminPageIcon, IconName> = {
   page: "file",
 };
 export function AdminNavigation({
+  navigation,
   pathname,
   onNavigate,
   flyouts = false,
   collapsed = false,
   onExpand,
 }: {
+  navigation: WorkspaceNavigation;
   pathname: string;
   onNavigate?: () => void;
   flyouts?: boolean;
   collapsed?: boolean;
   onExpand?: () => void;
 }) {
-  const { adminPages, adminMenuGroups } = useAdminPluginRuntime();
+  const { groups, current, tabs } = navigation;
   const t = useT();
-  const user = useAdminAccount();
   const id = useId();
-  const catalog = useGeneralSettingsCatalog();
-  const registry = useMemo(
-    () =>
-      createAdminPluginRegistry(
-        adminPages,
-        adminMenuGroups,
-        catalog?.pages.map((p) => p.menu),
-      ),
-    [adminPages, adminMenuGroups, catalog],
-  );
-  const current = registry.resolve(pathname);
-  const groups = registry.navigation
-    .map((group) => ({
-      ...group,
-      entries: adminMenuEntries(group, (item) => {
-        if (!deliveryMenuVisible(item.href)) return false;
-        if (item.id.startsWith("backend.")) return true; // The paired catalog has already applied the session permission.
-        const route = pluginAdminRoute(item.href);
-        if (route)
-          return adminPages.some(
-            (page) =>
-              page.pluginId === route.pluginId &&
-              page.id === route.pageId &&
-              can(user, page.permission, null),
-          );
-        const capability = adminRoutePermission(item.href);
-        return (
-          !capability ||
-          can(
-            user,
-            capability,
-            item.href === "/admin/taxonomies" ? null : undefined,
-          )
-        );
-      }),
-    }))
-    .filter((group) => group.entries.length);
   const [expansion, setExpansion] = useState<{
     pathname: string;
     branch: string | undefined;
   } | null>(null);
   const expanded =
     expansion?.pathname === pathname ? expansion.branch : current?.menu?.branch;
-  const link = (item: AdminPageRegistration, onSelect?: () => void) => (
+  const link = (
+    item: Pick<AdminPageRegistration, "id" | "label" | "icon" | "href">,
+    onSelect?: () => void,
+    active = current?.id === item.id,
+  ) => (
     <RouteLink
       key={item.id}
       href={item.href}
       showPending
-      aria-current={current?.id === item.id ? "page" : undefined}
+      aria-current={active ? "page" : undefined}
       aria-label={t(item.label)}
       title={t(item.label)}
       className="admin-nav-link"
@@ -145,6 +104,17 @@ export function AdminNavigation({
             {group.entries.map((entry) => {
               if (entry.kind === "page") return link(entry.page);
               const { branch, items } = entry;
+              if (entry.kind === "tabs") {
+                const selected = entry === tabs;
+                return link(
+                  {
+                    ...branch,
+                    href: selected && current ? current.href : items[0].href,
+                  },
+                  undefined,
+                  selected,
+                );
+              }
               const panelId = `${id}-${branch.id}`;
               const pinned =
                 expanded === branch.id || current?.menu?.branch === branch.id;

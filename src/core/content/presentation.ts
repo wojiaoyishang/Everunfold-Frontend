@@ -105,7 +105,7 @@ export function queryFeed(
             builderSearchText(
               content.component_document,
               content.media_urls,
-              siteShortcodes(snapshot.site.settings),
+              siteShortcodes(snapshot.site.settings, snapshot.site.locale),
             ),
           ]
         : content.content.map((block) => block.content)),

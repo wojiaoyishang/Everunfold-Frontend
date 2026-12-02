@@ -70,8 +70,8 @@ export function ProtectedArticle({
   );
   const rendered = useMemo(() => {
     void runtime.catalog?.revision;
-    return renderContent(readable, siteShortcodes(site.settings));
-  }, [readable, site.settings, runtime.catalog?.revision]);
+    return renderContent(readable, siteShortcodes(site.settings, site.locale));
+  }, [readable, site.settings, site.locale, runtime.catalog?.revision]);
   return (
     <>
       <PagePresentation
@@ -112,7 +112,7 @@ export function ProtectedArticle({
                         contentId: content.id,
                         contentRevision: readable.updated_at,
                         media: readable.media_urls,
-                        shortcodes: siteShortcodes(site.settings),
+                        shortcodes: siteShortcodes(site.settings, site.locale),
                         readReceipt: access.content.read_receipt,
                       }}
                     />

@@ -29,9 +29,9 @@ export function buildFeed(
         ? builderSyndicationHtml(
             item.component_document,
             item.media_urls,
-            siteShortcodes(site.settings),
+            siteShortcodes(site.settings, item.language),
           ) || `<p>${escapeMarkup(item.excerpt)}</p>`
-        : renderContent(item, siteShortcodes(site.settings), {
+        : renderContent(item, siteShortcodes(site.settings, item.language), {
             disableShortcodeScripts: true,
             omitGlossaryPopups: true,
           }).html,

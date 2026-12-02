@@ -39,7 +39,7 @@ export function ThemeInformation({ theme }: { theme: InstalledTheme }) {
     <div className={styles.details}>
       <div className={styles.identity}>
         <span>{theme.id}</span>
-        <span>v{theme.version}</span>
+        {theme.version && <span>v{theme.version}</span>}
       </div>
       <dl>
         {theme.author && (

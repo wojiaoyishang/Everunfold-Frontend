@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useId, useState } from "react";
+import type { WorkspaceNavigation } from "@/core/admin/navigation";
 import type { AdminSiteBrand } from "@/core/admin/site-brand";
 import { Icon } from "../../components/icon";
 import { Button, Dialog } from "../../components/ui/primitives";
@@ -8,9 +9,11 @@ import { AdminNavigation } from "./navigation";
 import { AdminBrandLink } from "./brand-link";
 
 export function AdminMobileNavigation({
+  navigation,
   pathname,
   siteBrand,
 }: {
+  navigation: WorkspaceNavigation;
   pathname: string;
   siteBrand: AdminSiteBrand | null;
 }) {
@@ -60,7 +63,11 @@ export function AdminMobileNavigation({
               <Icon name="close" />
             </Button>
           </div>
-          <AdminNavigation pathname={pathname} onNavigate={close} />
+          <AdminNavigation
+            navigation={navigation}
+            pathname={pathname}
+            onNavigate={close}
+          />
         </div>
       </Dialog>
     </div>

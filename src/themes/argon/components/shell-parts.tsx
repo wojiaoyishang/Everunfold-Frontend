@@ -1,7 +1,8 @@
-import { useMemo, type CSSProperties } from "react";
+import type { CSSProperties } from "react";
 import { themeProfile } from "@/core/settings/theme-options";
 import type { Site } from "@/core/content/types";
 import { publicHref } from "@/core/content/urls";
+import { siteShortcodes } from "@/core/shortcodes/configuration";
 import { renderContent } from "@/core/rendering/content";
 import { AppLink } from "./navigation-link";
 import { TextLink } from "./ui/primitives";
@@ -105,23 +106,19 @@ export function SiteHero({ site }: { site: Site }) {
 }
 
 export function SiteFooter({ site }: { site: Site }) {
-  const footer = site.settings?.site.footer;
+  const footer = themeProfile(site.settings)?.footer;
   const source = footer?.html?.trim();
-  const html = useMemo(
-    () =>
-      source
-        ? renderContent(
-            {
-              id: "site-footer",
-              content: [{ id: "footer", type: "html", content: source }],
-              media_urls: {},
-            },
-            [],
-            { disableShortcodeScripts: true, omitGlossaryPopups: true },
-          ).html.trim()
-        : "",
-    [source],
-  );
+  const html = source
+    ? renderContent(
+        {
+          id: "site-footer",
+          content: [{ id: "footer", type: "html", content: source }],
+          media_urls: {},
+        },
+        siteShortcodes(site.settings, site.locale),
+        { disableShortcodeScripts: true, omitGlossaryPopups: true },
+      ).html.trim()
+    : "";
   if (source && !html) return null;
   const links = (footer?.links ?? []).filter(
     (link) => link.label.trim() && publicHref(link.href),

@@ -1,9 +1,11 @@
 import "server-only";
 import { readRuntimeCatalog } from "@/server/plugins/current";
 
+import { themeProfile } from "@/core/settings/theme-options";
 import { cache } from "react";
 import { readAppliedSettings } from "@/server/settings/current";
 import { readPageConfiguration } from "@/core/config/server";
+import { publicShortcodeExcerpt } from "@/core/shortcodes/public-excerpt";
 import type { PublicSnapshot } from "./types";
 import {
   FileContentStore,
@@ -87,6 +89,10 @@ export const readPublicSnapshot = cache(async (): Promise<PublicSnapshot> => {
     const value = applied.publicSettings;
     const publicView: PublicSnapshot = {
       ...snapshot,
+      contents: snapshot.contents.map((item) => {
+        const excerpt = publicShortcodeExcerpt(item, value);
+        return excerpt === item.excerpt ? item : { ...item, excerpt };
+      }),
       pages: snapshot.pages?.filter(
         (page) =>
           !page.implementation_id ||
@@ -103,7 +109,7 @@ export const readPublicSnapshot = cache(async (): Promise<PublicSnapshot> => {
               description: value.site.description,
               author: value.site.author,
               avatar_url: value.site.avatar_url || null,
-              notice: value.site.notice ?? "",
+              notice: themeProfile(value)?.notice ?? "",
               navigation: (value.site.navigation ?? []).map((item) => ({
                 label: item.label,
                 href: item.href,

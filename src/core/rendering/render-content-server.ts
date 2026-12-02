@@ -6,13 +6,13 @@ import { enhanceContentHtml } from "./features/content-features";
 import { readAppliedSettings } from "@/server/settings/current";
 
 export async function renderContentForReader(
-  content: Parameters<typeof renderContent>[0],
+  content: Parameters<typeof renderContent>[0] & { language?: string },
 ) {
   await readRuntimeCatalog();
   const settings = await readAppliedSettings();
   const rendered = renderContent(
     content,
-    siteShortcodes(settings.publicSettings),
+    siteShortcodes(settings.publicSettings, content.language),
   );
   return {
     ...rendered,

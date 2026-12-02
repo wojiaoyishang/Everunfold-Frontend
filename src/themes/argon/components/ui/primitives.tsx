@@ -18,6 +18,12 @@ export function Button({
   );
 }
 
+export function RadioButton(
+  props: Omit<ComponentPropsWithRef<"input">, "type">,
+) {
+  return <input {...props} type="radio" />;
+}
+
 type TextFieldProps = Omit<ComponentPropsWithRef<"input">, "type"> & {
   type?:
     | "text"

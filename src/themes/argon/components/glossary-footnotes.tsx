@@ -80,10 +80,10 @@ export default function GlossaryFootnotes({
         term,
         hint:
           normalizeText(term.summary) ||
-          richTextExcerpt(term, siteShortcodes(site.settings)) ||
+          richTextExcerpt(term, siteShortcodes(site.settings, site.locale)) ||
           translate("查看词条了解详情", uiLocale),
       })),
-    [index?.terms, site.settings, uiLocale],
+    [index?.terms, site.settings, site.locale, uiLocale],
   );
 
   if (!index?.terms.length) return null;

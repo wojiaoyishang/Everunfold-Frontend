@@ -138,7 +138,7 @@ export function ManagedPageSurface({
                   readReceipt,
                   contentRevision: String(page.revision),
                   media: page.media_urls,
-                  shortcodes: siteShortcodes(site.settings),
+                  shortcodes: siteShortcodes(site.settings, site.locale),
                   comments: <PageComments />,
                 }}
                 onReady={onReady}

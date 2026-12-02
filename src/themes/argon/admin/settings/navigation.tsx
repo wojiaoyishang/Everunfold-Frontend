@@ -4,15 +4,20 @@ import { UiText } from "@/core/i18n/provider";
 import { useSettingsEditor } from "@/core/settings/editor";
 import {
   activeThemeId,
+  themeProfile,
   updateThemeProfile,
 } from "@/core/settings/theme-options";
 import { MenuEditor } from "./menu-editor";
 import { SettingsFrame, SettingsSection } from "./shared";
 
-export function NavigationSettingsPage() {
+export function NavigationSettingsPage({
+  instanceTheme,
+}: {
+  instanceTheme?: string;
+}) {
   const { draft, setDraft } = useSettingsEditor();
-  const themeId = activeThemeId(draft);
-  const profile = draft?.theme_options?.[themeId] ?? draft?.theme;
+  const themeId = activeThemeId(draft, instanceTheme);
+  const profile = themeProfile(draft, themeId);
   const navigation = profile?.navigation ?? draft?.site.navigation ?? [];
   const usingLegacy = profile?.navigation == null;
   return (

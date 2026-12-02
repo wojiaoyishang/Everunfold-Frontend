@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   createAdminPluginRegistry,
-  deliveryMenuVisible,
+  workspaceNavigation,
 } from "../src/core/admin/navigation";
 import { adminMenuEntries } from "../src/core/admin/registry";
 import { adminRoutePermission, can } from "../src/core/accounts/permissions";
@@ -167,15 +167,10 @@ test("optional pages share the Plugins section immediately above Settings", () =
     role: "user",
     permissions: { "settings:read": "all" },
   };
-  assert.deepEqual(
-    adminMenuEntries(plugins, ({ href }) => {
-      const route = pluginAdminRoute(href);
-      const page = adminPages.find(
-        (item) => item.pluginId === route?.pluginId && item.id === route.pageId,
-      );
-      return !!page && can(reader, page.permission, null);
-    }),
-    [],
+  assert.ok(
+    !workspaceNavigation(registry, adminPages, reader, "/admin").groups.some(
+      (group) => group.id === "core.plugins",
+    ),
   );
   assert.ok(
     !createAdminPluginRegistry([], []).navigation.some(
@@ -184,43 +179,83 @@ test("optional pages share the Plugins section immediately above Settings", () =
   );
 });
 
-test("content delivery shows the shared sender and only the selected frontend's plugin pages", () => {
-  const senderHref = "/admin/settings/media-mirror";
-  const cdnHref = "/admin/plugins/core.cdn/settings";
-  const visible = (plugins: FrontendPlugin[], user?: AuthUser) => {
+test("content delivery has one sidebar entry with tabs for the enabled, authorized pages", () => {
+  const mirror = "/admin/settings/media-mirror";
+  const cdnPage = "/admin/plugins/core.cdn/settings";
+  const extra = "/admin/plugins/fixture.admin/settings";
+  const thirdParty = fixture(({ adminPages, components }) => {
+    components.register(definition.component);
+    adminPages.register({
+      ...definition,
+      menu: { group: "core.delivery", order: 80 },
+    });
+  });
+  const admin: AuthUser = {
+    id: "admin",
+    username: "admin",
+    display_name: "Admin",
+    role: "admin",
+  };
+  const limited = (permission: string): AuthUser => ({
+    ...admin,
+    role: "user",
+    permissions: { [permission]: "all" },
+  });
+  function visible(plugins: FrontendPlugin[], pathname: string, user = admin) {
     const { adminPages, adminMenuGroups } = createPluginRegistry(plugins);
     const registry = createAdminPluginRegistry(adminPages, adminMenuGroups);
-    const settings = registry.navigation.find((g) => g.id === "core.settings")!;
-    const branch = adminMenuEntries(settings, ({ href }) => {
-      if (!deliveryMenuVisible(href)) return false;
-      const route = pluginAdminRoute(href);
-      const permission = route
-        ? adminPages.find(
-            (p) => p.pluginId === route.pluginId && p.id === route.pageId,
-          )?.permission
-        : adminRoutePermission(href);
-      return !user || !permission || can(user, permission, null);
-    }).find(
-      (entry) => entry.kind === "branch" && entry.branch.id === "core.delivery",
+    const { groups, tabs } = workspaceNavigation(
+      registry,
+      adminPages,
+      user,
+      pathname,
     );
-    return branch?.kind === "branch"
-      ? branch.items.map((item) => item.href)
-      : [];
-  };
-  assert.deepEqual(visible([]), [senderHref]);
-  assert.deepEqual(visible([cdn]), [cdnHref, senderHref]);
-  assert.deepEqual(visible([receiver]), [senderHref]);
-  assert.deepEqual(visible([receiver, cdn]), [cdnHref, senderHref]);
-  const reader: AuthUser = {
-    id: "member",
-    username: "member",
-    display_name: "Member",
-    role: "user",
-    permissions: { "settings:read": "all" },
-  };
-  assert.deepEqual(visible([receiver, cdn], reader), []);
-  assert.equal(adminRoutePermission(senderHref), "settings:media-mirror");
-  assert.equal(adminRoutePermission(senderHref + "/"), "settings:media-mirror");
+    const entries = groups
+      .flatMap((group) => group.entries)
+      .filter(
+        (entry) => entry.kind !== "page" && entry.branch.id === "core.delivery",
+      );
+    assert.ok(entries.length <= 1);
+    const entry = entries[0];
+    if (!entry) return { links: [], active: false };
+    assert.equal(entry.kind, "tabs");
+    return {
+      links: entry.kind === "tabs" ? entry.items.map((item) => item.href) : [],
+      active: entry === tabs,
+    };
+  }
+  assert.deepEqual(visible([receiver], mirror), {
+    links: [mirror],
+    active: true,
+  });
+  assert.deepEqual(visible([], cdnPage), { links: [mirror], active: false });
+  for (const pathname of [cdnPage, mirror, extra])
+    assert.deepEqual(visible([cdn, receiver, thirdParty], pathname), {
+      links: [cdnPage, mirror, extra],
+      active: true,
+    });
+  assert.deepEqual(visible([cdn], "/admin"), {
+    links: [cdnPage, mirror],
+    active: false,
+  });
+  assert.deepEqual(visible([cdn], cdnPage, limited("settings:media-mirror")), {
+    links: [mirror],
+    active: false,
+  });
+  assert.deepEqual(visible([cdn], cdnPage, limited("settings:cdn")), {
+    links: [cdnPage],
+    active: true,
+  });
+  assert.deepEqual(visible([cdn], mirror, limited("settings:read")), {
+    links: [],
+    active: false,
+  });
+  assert.deepEqual(visible([], mirror, limited("settings:cdn")), {
+    links: [],
+    active: false,
+  });
+  assert.equal(adminRoutePermission(mirror), "settings:media-mirror");
+  assert.equal(adminRoutePermission(mirror + "/"), "settings:media-mirror");
 });
 
 test("page contributions require the admin surface, local renderer and permissions", () => {

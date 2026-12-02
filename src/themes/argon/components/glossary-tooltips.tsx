@@ -136,8 +136,8 @@ export default function GlossaryTooltips({
   }, [index?.terms, providedTerms]);
   const term = active?.term;
   const configuration = useMemo(
-    () => shortcodes ?? siteShortcodes(site?.settings),
-    [shortcodes, site?.settings],
+    () => shortcodes ?? siteShortcodes(site?.settings, site?.locale),
+    [shortcodes, site?.settings, site?.locale],
   );
   const fullContent = useMemo(
     () =>

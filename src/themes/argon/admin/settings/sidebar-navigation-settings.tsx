@@ -35,7 +35,7 @@ export function SidebarNavigationSettings({
   const menu = settings.menu ?? inheritedMenu;
   const identity = sidebarIdentity(
     { ...site, hero_title: theme.hero_title ?? "" },
-    site.author_tagline,
+    theme.author_tagline ?? site.author_tagline,
     settings,
   );
   return (

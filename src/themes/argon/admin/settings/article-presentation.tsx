@@ -116,9 +116,15 @@ export function ArticlePresentationSettings({
             ["stale_days", "过时提醒天数", 0, 3650],
           ] as const
         ).map(([key, label, min, max]) => (
-          <label className="admin-settings-field" key={key}>
-            <UiText text={label} />
+          <div className="admin-settings-field" key={key}>
+            <label htmlFor={`article-${key}`}>
+              <UiText text={label} />
+            </label>
             <TextField
+              id={`article-${key}`}
+              aria-describedby={
+                key === "stale_days" ? "article-stale-hint" : undefined
+              }
               type="number"
               min={min}
               max={max}
@@ -129,11 +135,11 @@ export function ArticlePresentationSettings({
               }}
             />
             {key === "stale_days" && (
-              <small>
+              <small id="article-stale-hint">
                 <UiText text="填 0 关闭过时提醒。" />
               </small>
             )}
-          </label>
+          </div>
         ))}
         <div className="admin-settings-field">
           <label htmlFor="article-stale-basis">

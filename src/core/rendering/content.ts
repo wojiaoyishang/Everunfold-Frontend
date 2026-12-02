@@ -171,6 +171,7 @@ const options: sanitizeHtml.IOptions = {
     "*": [
       "ef-shortcode",
       "ef-shortcode-region",
+      "ef-shortcode-offline",
       /^ef-sc-[a-f0-9]{32}(?:-[a-zA-Z_][a-zA-Z0-9_-]{0,63})?$/,
     ],
     code: [/^language-[a-zA-Z0-9_-]+$/, "hljs"],
@@ -258,6 +259,7 @@ export function renderContent(
         `${instancePrefix}-${index}`,
         {
           maxDepth: configuration.maxDepth,
+          missingTemplateLabel: configuration.missingTemplateLabel,
           formatMarkdown: renderMarkdownSource,
           videoPreview: rendering.videoPreview,
         },

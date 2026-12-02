@@ -16,6 +16,23 @@ export type ShortcodeNode = {
   overLimit?: boolean;
 };
 export type ShortcodeDiagnostic = { from: number; to: number; message: string };
+export type ShortcodeRange = { from: number; to: number };
+
+/** Project only parsed call ranges; code examples, escapes and author text keep their bytes. */
+export function replaceShortcodeRanges(
+  source: string,
+  ranges: readonly ShortcodeRange[],
+  replacement: string,
+) {
+  let cursor = 0;
+  let result = "";
+  for (const range of ranges) {
+    result += source.slice(cursor, range.from) + replacement;
+    cursor = range.to;
+  }
+  return result + source.slice(cursor);
+}
+
 const markdown = new MarkdownIt({ html: true });
 
 function protectedRanges(source: string, isMarkdown: boolean) {
@@ -97,6 +114,7 @@ export function parseShortcodes(
   definitions: readonly Pick<PublicShortcode, "name" | "kind">[],
   isMarkdown = false,
   maxDepth = defaultShortcodeDepth,
+  collectMissing = false,
 ) {
   const limit = Number.isInteger(maxDepth)
     ? Math.max(1, Math.min(maximumShortcodeDepth, maxDepth))
@@ -107,6 +125,8 @@ export function parseShortcodes(
   const nodes: ShortcodeNode[] = [],
     stack: { node: ShortcodeNode; markdown: boolean }[] = [],
     diagnostics: ShortcodeDiagnostic[] = [];
+  const missing: ShortcodeRange[] = [];
+  const pending = new Map<string, ShortcodeRange[]>();
   const scanners = new Map<
     boolean,
     { ranges: ReturnType<typeof protectedRanges>; index: number }
@@ -141,6 +161,22 @@ export function parseShortcodes(
     }
     const definition = known.get(head.name);
     if (!definition) {
+      if (collectMissing && !head.error) {
+        // Without a template, only a matching closer proves the extent of a
+        // container. Pair within the same known parent; a lone call is atomic.
+        const key = (stack.at(-1)?.node.from ?? -1) + ":" + head.name;
+        const openings = pending.get(key);
+        const open = head.close ? openings?.pop() : undefined;
+        if (open) open.to = head.to;
+        else {
+          const range = { from: at, to: head.to };
+          missing.push(range);
+          if (!head.close) {
+            if (openings) openings.push(range);
+            else pending.set(key, [range]);
+          }
+        }
+      }
       diagnostics.push({
         from: at,
         to: head.to,
@@ -200,5 +236,12 @@ export function parseShortcodes(
       to: node.to,
       message: `缺少结束标记：${node.name}`,
     });
-  return { nodes, diagnostics };
+  const missingTemplates: ShortcodeRange[] = [];
+  for (const range of missing) {
+    const previous = missingTemplates.at(-1);
+    if (previous && range.from < previous.to)
+      previous.to = Math.max(previous.to, range.to);
+    else missingTemplates.push(range);
+  }
+  return { nodes, diagnostics, missingTemplates };
 }

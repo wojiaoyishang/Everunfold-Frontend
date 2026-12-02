@@ -47,7 +47,7 @@ export function SidebarProfile({ site }: { site: Site }) {
   const theme = themeProfile(site.settings);
   const profile = sidebarProfile(site, theme?.sidebar_profile);
   const avatar = resourceUrl(theme?.author_avatar_url ?? site.avatar_url);
-  const tagline = site.settings?.site.author_tagline || site.description;
+  const tagline = theme?.author_tagline || site.description;
   return (
     <div className="profile">
       {avatar ? (

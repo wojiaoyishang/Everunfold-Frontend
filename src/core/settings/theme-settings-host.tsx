@@ -21,6 +21,8 @@ import {
   SettingsSection,
 } from "@/themes/argon/admin/settings/shared";
 import { InstalledThemeSection } from "@/themes/argon/admin/settings/installed-theme";
+import { NodeThemeFields } from "@/themes/argon/admin/settings/node-theme-fields";
+import { ThemeDisplaySettings } from "@/themes/argon/admin/settings/theme-display";
 import { WheelScrollFields } from "@/themes/argon/components/wheel-scroll-fields";
 import { RangeField } from "@/themes/argon/components/ui/range-field";
 import { useAdminAccount } from "@/core/admin/account-context";
@@ -30,6 +32,7 @@ import { Icon } from "@/themes/argon/components/icon";
 import type { Taxonomy } from "@/core/content/types";
 
 export type ThemeSettingsProps = {
+  instanceTheme?: string;
   taxonomies?: readonly Pick<Taxonomy, "id" | "kind" | "name" | "slug">[];
 };
 type ThemeSettingsModule = { default: ComponentType<ThemeSettingsProps> };
@@ -61,15 +64,26 @@ function ThemeUnavailable({ id }: { id: string }) {
 export function ThemeSettingsHost(props: ThemeSettingsProps) {
   const { draft, setDraft } = useSettingsEditor();
   const writable = can(useAdminAccount(), "settings:write");
-  const theme = activeThemeId(draft);
+  const theme = activeThemeId(draft, props.instanceTheme);
   const profile = themeProfile(draft, theme);
   const Panel = panels.get(theme);
   return (
-    <SettingsFrame
-      title="主题设置"
-      description="主题切换保持在公共设置；当前主题的外观与阅读选项由主题自行提供。"
-    >
+    <SettingsFrame title="主题设置">
       <InstalledThemeSection />
+      {profile && (
+        <>
+          <ThemeDisplaySettings
+            theme={profile}
+            writable={writable}
+            update={(patch) =>
+              setDraft((current) =>
+                current ? updateThemeProfile(current, theme, patch) : current,
+              )
+            }
+          />
+          <NodeThemeFields themeId={theme} defaults={profile} />
+        </>
+      )}
       {profile && (
         <SettingsSection
           id="settings-font-scale"

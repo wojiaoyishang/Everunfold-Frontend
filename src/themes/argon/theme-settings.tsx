@@ -48,10 +48,13 @@ const articleToggles: readonly [keyof ArticleDisplayPreferences, string][] = [
   ["toc_numbered", "目录显示序号"],
 ];
 
-export default function ArgonThemeSettings({ taxonomies }: ThemeSettingsProps) {
+export default function ArgonThemeSettings({
+  taxonomies,
+  instanceTheme,
+}: ThemeSettingsProps) {
   const fonts = useFontLibrary();
   const { draft, setDraft } = useSettingsEditor();
-  const themeId = activeThemeId(draft);
+  const themeId = activeThemeId(draft, instanceTheme);
   const theme = themeProfile(draft, themeId);
   if (!draft || !theme) return null;
   const update = (value: Partial<ThemePreferences>) =>

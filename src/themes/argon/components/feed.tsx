@@ -55,7 +55,8 @@ export function Feed({
   heading?: { title: string; description?: string };
   homepage?: boolean;
 }) {
-  const preferences = themeProfile(snapshot.site.settings)?.feed;
+  const profile = themeProfile(snapshot.site.settings);
+  const preferences = profile?.feed;
   const result = queryFeed(snapshot, {
     page,
     type,
@@ -68,7 +69,7 @@ export function Feed({
     <>
       <PagePresentation site={snapshot.site} />
       <SiteNotice
-        title={snapshot.site.settings?.site.notice_title}
+        title={profile?.notice_title}
         content={snapshot.site.notice ?? ""}
       />
       {heading && (
@@ -105,7 +106,10 @@ export function Feed({
                 key={entry.content.id}
                 entry={entry}
                 theme={theme}
-                shortcodes={siteShortcodes(snapshot.site.settings)}
+                shortcodes={siteShortcodes(
+                  snapshot.site.settings,
+                  snapshot.site.locale,
+                )}
               />
             ))}
           </div>

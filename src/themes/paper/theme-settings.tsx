@@ -1,5 +1,6 @@
 "use client";
 
+import type { ThemeSettingsProps } from "@/core/settings/theme-settings-host";
 import { UiText } from "@/core/i18n/provider";
 import { useSettingsEditor } from "@/core/settings/editor";
 import {
@@ -10,9 +11,11 @@ import {
 import { SettingsSection } from "../argon/admin/settings/shared";
 import { Select } from "../argon/components/ui/select";
 
-export default function PaperThemeSettings() {
+export default function PaperThemeSettings({
+  instanceTheme,
+}: ThemeSettingsProps) {
   const { draft, setDraft } = useSettingsEditor();
-  const themeId = activeThemeId(draft);
+  const themeId = activeThemeId(draft, instanceTheme);
   const theme = themeProfile(draft, themeId);
   if (!draft || !theme) return null;
   const update = (paper_tone: typeof theme.paper_tone) =>
@@ -23,7 +26,7 @@ export default function PaperThemeSettings() {
     <SettingsSection
       id="settings-paper"
       title="Paper 纸张"
-      description="Paper 继承 Argon 的阅读能力，只开放自己的纸张表面选项。"
+      description="设置 Paper 主题的纸张底色。"
     >
       <div className="admin-settings-field">
         <label>

@@ -72,11 +72,11 @@
       "sha256": "4b8bd3fda85bbe9b86d439582676ebbb5fc2f82be778d683ff5bbe770b0923eb"
     },
     "settings-v1.schema.json": {
-      "schema_version": "1.72.0",
+      "schema_version": "1.73.0",
       "source_repository": "https://github.com/wojiaoyishang/Everunfold-Backend",
       "source_path": "contracts/settings-v1.schema.json",
-      "source_commit": "533cfd8d89f6f566f57a341323d981212fd8ca60",
-      "sha256": "238d70c3e0ff5255eef4083c0ad6334f9db1de742f21cc3f833719938684ee3e"
+      "source_commit": "1dd32c388c635e5f2a5e1fffd7a61074a3483d66",
+      "sha256": "6a2b9d7e54c77496ab1365816bb98be34e7d002c0124aa1424e807112a186568"
     },
     "captcha-v1.schema.json": {
       "schema_version": "1.14.0",

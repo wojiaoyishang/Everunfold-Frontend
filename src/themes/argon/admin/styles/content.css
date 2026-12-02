@@ -14,15 +14,21 @@
   border-bottom: 1px solid var(--admin-border);
 }
 .admin-draft-list-toolbar,
-.admin-draft-tabs {
+.admin-draft-tabs,
+.admin-page-tabs {
   flex-wrap: wrap;
 }
-.admin-draft-tabs {
+.admin-draft-tabs,
+.admin-page-tabs {
   display: flex;
   max-inline-size: 100%;
   align-items: center;
   gap: 5px;
 }
+.admin-page-tabs {
+  margin-bottom: var(--admin-space);
+}
+.admin-root .admin-page-tabs > .ui-link,
 .admin-root .admin-draft-tabs > .ui-button {
   display: inline-flex;
   align-items: center;
@@ -34,9 +40,11 @@
   font-size: 13px;
   white-space: nowrap;
 }
+.admin-root .admin-page-tabs > .ui-link:hover,
 .admin-root .admin-draft-tabs > .ui-button:hover {
   background: var(--admin-subtle);
 }
+.admin-root .admin-page-tabs > .ui-link[aria-current="page"],
 .admin-root .admin-draft-tabs > .ui-button[aria-pressed="true"] {
   color: var(--admin-accent);
   background: var(--admin-accent-soft);

@@ -62,7 +62,7 @@ export async function GlossaryTerm({
   const { term, seo } = await readTerm(snapshot, slug);
   const rendered = renderGlossaryContent(
     term,
-    siteShortcodes(snapshot.site.settings),
+    siteShortcodes(snapshot.site.settings, snapshot.site.locale),
   );
   return (
     <>

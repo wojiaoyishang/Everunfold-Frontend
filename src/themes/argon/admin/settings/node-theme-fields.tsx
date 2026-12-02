@@ -11,8 +11,11 @@ import {
   saveNodeSiteOverrides,
   type NodeSiteOverrides,
   type PolicyState,
-  type SitePreferences,
 } from "@/core/contracts/settings";
+import {
+  nodeThemeOverrides,
+  type RuntimeThemePreferences,
+} from "@/core/settings/theme-options";
 import { UiText, useT } from "@/core/i18n/provider";
 import { Button } from "../../components/ui/primitives";
 import { SettingsSection, SettingsText, SettingsToggle } from "./shared";
@@ -24,24 +27,42 @@ const fields = [
   { key: "notice", label: "公告内容", limit: 1000 },
 ] as const;
 
-export function NodeSiteFields({ site }: { site: SitePreferences }) {
+type Props = { themeId: string; defaults: RuntimeThemePreferences };
+
+export function NodeThemeFields(props: Props) {
   const managed = useManagedNode(),
     node = managed?.selected;
   const online =
     !managed?.error &&
     managed?.nodes.some((n) => n.node_id === node && n.state === "online");
+  if (!node) return null;
+  return (
+    <NodeFieldsEditor
+      key={node}
+      node={node}
+      online={Boolean(online)}
+      {...props}
+    />
+  );
+}
+
+function NodeFieldsEditor({
+  node,
+  online,
+  themeId,
+  defaults,
+}: Props & { node: string; online: boolean }) {
   const account = useAdminAccount();
   const writable = online && can(account, "settings:write");
   const { baseUrl, csrfToken } = useAdminRequest(),
     t = useT();
   const [base, setBase] = useState<PolicyState>(),
-    [draft, setDraft] = useState<NodeSiteOverrides>({});
+    [edits, setEdits] = useState<Record<string, NodeSiteOverrides>>({});
   const [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false),
     [reload, setReload] = useState(0);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
-    if (!node) return;
     const controller = new AbortController();
     void readFrontendNodes(baseUrl, { signal: controller.signal })
       .then(({ data }) => {
@@ -49,7 +70,7 @@ export function NodeSiteFields({ site }: { site: SitePreferences }) {
         const value = data.nodes.find((n) => n.node_id === node);
         if (!value) throw new Error("节点未登记");
         setBase(value);
-        setDraft(value.value.site_overrides ?? {});
+        setEdits({});
         setFailed(false);
       })
       .catch(() => {
@@ -57,10 +78,23 @@ export function NodeSiteFields({ site }: { site: SitePreferences }) {
       });
     return () => controller.abort();
   }, [baseUrl, node, reload]);
-  const dirty = fields.some(
-    ({ key }) =>
-      (draft[key] ?? null) !== (base?.value.site_overrides?.[key] ?? null),
-  );
+  const draft = edits[themeId] ?? nodeThemeOverrides(base?.value, themeId);
+  function update(key: keyof NodeSiteOverrides, value: string | null) {
+    setEdits((current) => ({
+      ...current,
+      [themeId]: {
+        ...(current[themeId] ?? nodeThemeOverrides(base?.value, themeId)),
+        [key]: value,
+      },
+    }));
+  }
+  const changed = Object.entries(edits).filter(([id, values]) => {
+    const saved = nodeThemeOverrides(base?.value, id);
+    return fields.some(
+      ({ key }) => (values[key] ?? null) !== (saved[key] ?? null),
+    );
+  });
+  const dirty = changed.length > 0;
   useNodeSwitchGuard(dirty, busy);
   const hosted = useGeneralSaveSource({
     dirty,
@@ -68,28 +102,32 @@ export function NodeSiteFields({ site }: { site: SitePreferences }) {
     invalid: !writable || !base,
     save,
     reset: () => {
-      setDraft(base?.value.site_overrides ?? {});
+      setEdits({});
       setMessage("");
     },
   });
-  if (!node) return null;
   async function save() {
     if (!base || !writable || busy || !dirty) return;
     setBusy(true);
     setMessage("");
     try {
-      const { data } = await saveNodeSiteOverrides(
-        baseUrl,
-        base.node_id,
-        {
-          source_epoch: base.source_epoch,
-          expected_revision: base.revision,
-          overrides: draft,
-        },
-        csrfToken,
-      );
-      setBase(data);
-      setDraft(data.value.site_overrides ?? {});
+      let revision = base.revision;
+      for (const [id, overrides] of changed) {
+        const { data } = await saveNodeSiteOverrides(
+          baseUrl,
+          node,
+          {
+            theme_id: id,
+            source_epoch: base.source_epoch,
+            expected_revision: revision,
+            overrides,
+          },
+          csrfToken,
+        );
+        revision = data.revision;
+        setBase(data);
+      }
+      setEdits({});
       setMessage("已保存节点设置");
       return true;
     } catch (e) {
@@ -103,7 +141,9 @@ export function NodeSiteFields({ site }: { site: SitePreferences }) {
     <SettingsSection
       id="settings-node-display"
       title="节点展示"
-      description={t("当前管理 {node}。每个字段默认沿用全站值。", { node })}
+      description={t("当前管理 {node}。每个字段默认沿用当前主题的值。", {
+        node,
+      })}
     >
       {failed ? (
         <p role="alert">
@@ -134,10 +174,7 @@ export function NodeSiteFields({ site }: { site: SitePreferences }) {
                   label={t("{field} · 使用节点值", { field: t(label) })}
                   value={draft[key] != null}
                   onChange={(enabled) =>
-                    setDraft((current) => ({
-                      ...current,
-                      [key]: enabled ? (site[key] ?? "") : null,
-                    }))
+                    update(key, enabled ? defaults[key] : null)
                   }
                 />
                 {draft[key] != null ? (
@@ -146,13 +183,11 @@ export function NodeSiteFields({ site }: { site: SitePreferences }) {
                     multiline={key === "notice"}
                     maxLength={limit}
                     value={draft[key] ?? ""}
-                    onChange={(v) =>
-                      setDraft((current) => ({ ...current, [key]: v }))
-                    }
+                    onChange={(v) => update(key, v)}
                   />
                 ) : (
                   <small>
-                    {t("沿用全站值")} · {site[key] || t("留空")}
+                    {t("沿用主题值")} · {defaults[key] || t("留空")}
                   </small>
                 )}
               </div>

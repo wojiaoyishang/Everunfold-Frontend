@@ -17,6 +17,8 @@ import {
 import { readProtectedArticleExcerpt } from "@/core/contracts/content-access";
 import { RequestError } from "@/core/http/request";
 import { UiText } from "@/core/i18n/provider";
+import { publicExcerptText } from "@/core/shortcodes/public-excerpt";
+import { useRouteState } from "./route-state";
 import { shortcodeExcerpt } from "@/core/rendering/native-shortcodes";
 import { useReaderScope } from "./reader-data";
 import { ReadingLock } from "./reading-lock";
@@ -115,6 +117,7 @@ export function ProtectedCardExcerpt({
   hideFallback?: boolean;
 }) {
   const unlocked = useContext(ArticleExcerpt);
+  const { site } = useRouteState();
   if (unlocked === null)
     return hideFallback ? null : (
       <p className="post-excerpt">
@@ -123,6 +126,8 @@ export function ProtectedCardExcerpt({
         )}
       </p>
     );
-  const excerpt = shortcodeExcerpt(unlocked);
+  const excerpt = shortcodeExcerpt(
+    publicExcerptText(unlocked, site.settings, site.locale),
+  );
   return excerpt ? <p className="post-excerpt">{excerpt}</p> : null;
 }

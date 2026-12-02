@@ -101,7 +101,7 @@ export function ShortcodeRegion({
         content: [{ id, content: body.source, type: body.type }],
         media_urls: body.media_urls,
       },
-      siteShortcodes(site.settings),
+      siteShortcodes(site.settings, site.locale),
       { disableShortcodeScripts: true },
     );
     return (

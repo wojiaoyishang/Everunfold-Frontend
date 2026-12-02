@@ -1,9 +1,7 @@
 "use client";
-import { NodeSiteFields } from "./node-site-fields";
 import { SitePublishingSettings } from "./site-publishing";
 import { DiscoverySettings } from "./discovery";
 import { UiText, useT } from "@/core/i18n/provider";
-import { useId } from "react";
 
 import { useSettingsEditor } from "@/core/settings/editor";
 import {
@@ -19,17 +17,12 @@ import { useAdminAccount } from "@/core/admin/account-context";
 import { can } from "@/core/accounts/permissions";
 import { AuthoringField } from "../components/authoring-field";
 import { normalizeCatalog } from "@/core/i18n/catalog";
-import { randomUUID } from "@/core/browser/crypto";
-import { Button, TextField } from "../../components/ui/primitives";
+import { TextField } from "../../components/ui/primitives";
 import { Select } from "../../components/ui/select";
-import { Icon } from "../../components/icon";
-import { defaultFooterHtml } from "../../footer-credits";
-import AdminSourceEditor from "../components/source-editor";
 export function SiteSettingsPage() {
-  const { draft, setDraft, saved } = useSettingsEditor();
+  const { draft, setDraft } = useSettingsEditor();
   const writable = can(useAdminAccount(), "settings:write");
   const t = useT();
-  const footerId = useId();
   const site = draft?.site;
   const siteAuthoring = {
     scene: siteScene,
@@ -87,14 +80,6 @@ export function SiteSettingsPage() {
               maxLength={300}
               onChange={(description) => update({ description })}
             />
-            <SettingsText
-              settingId="host.settings-profile.author_tagline"
-              label="作者格言"
-              hint="显示在侧栏作者名称下方；留空时使用站点简介。"
-              value={site.author_tagline ?? ""}
-              maxLength={160}
-              onChange={(author_tagline) => update({ author_tagline })}
-            />
             <SettingsMediaField
               label="站点图标"
               hint={t(
@@ -107,160 +92,6 @@ export function SiteSettingsPage() {
                 update({ icon_url, icon_media_id })
               }
             />
-            <SettingsText
-              settingId="host.settings-profile.notice_title"
-              label="公告标题"
-              hint="可留空；未填写标题时，首页直接显示公告内容。"
-              value={site.notice_title ?? ""}
-              maxLength={120}
-              onChange={(notice_title) => update({ notice_title })}
-            />
-            <SettingsText
-              settingId="host.settings-profile.notice"
-              label="公告内容"
-              hint="超过一行可展开阅读；清空标题和内容后隐藏公告。"
-              value={site.notice ?? ""}
-              maxLength={1000}
-              multiline
-              onChange={(notice) => update({ notice })}
-            />
-          </SettingsSection>
-          <SettingsSection
-            id="settings-footer"
-            title="页脚"
-            description="HTML 可替换页脚内容。留空时显示主题署名和已配置的版权说明、链接。"
-          >
-            <div className="admin-settings-field">
-              <label htmlFor={footerId}>
-                <UiText text="页脚 HTML" />
-              </label>
-              <AdminSourceEditor
-                kind="html"
-                label={t("页脚 HTML")}
-                inputId={footerId}
-                value={site.footer?.html ?? ""}
-                disabled={!writable}
-                limit={8000}
-                onChange={(html) =>
-                  update({ footer: { ...site.footer, html } })
-                }
-              />
-              <div className="admin-settings-inline-actions">
-                <Button
-                  type="button"
-                  className="admin-button"
-                  disabled={!writable}
-                  onClick={() =>
-                    update({
-                      footer: { ...site.footer, html: defaultFooterHtml(t) },
-                    })
-                  }
-                >
-                  <UiText text="填入默认 HTML" />
-                </Button>
-              </div>
-            </div>
-            <SettingsText
-              settingId="host.settings-footer.copyright"
-              label="版权说明"
-              value={site.footer?.copyright ?? ""}
-              maxLength={300}
-              onChange={(copyright) =>
-                update({
-                  footer: {
-                    ...site.footer,
-                    copyright,
-                  },
-                })
-              }
-            />
-            <div className="admin-settings-field">
-              <label>页脚链接</label>
-              <div className="admin-settings-list-editor">
-                {(site.footer?.links ?? []).map((link, index) => (
-                  <div key={link.id} className="admin-settings-list-row">
-                    <TextField
-                      aria-label={`页脚链接 ${index + 1} 名称`}
-                      placeholder="名称"
-                      value={link.label}
-                      maxLength={60}
-                      onChange={(event) =>
-                        update({
-                          footer: {
-                            ...site.footer,
-                            links: (site.footer?.links ?? []).map((item) =>
-                              item.id === link.id
-                                ? { ...item, label: event.target.value }
-                                : item,
-                            ),
-                          },
-                        })
-                      }
-                    />
-                    <TextField
-                      aria-label={`页脚链接 ${index + 1} 地址`}
-                      placeholder="https://… 或 /站内路径"
-                      value={link.href}
-                      maxLength={2048}
-                      onChange={(event) =>
-                        update({
-                          footer: {
-                            ...site.footer,
-                            links: (site.footer?.links ?? []).map((item) =>
-                              item.id === link.id
-                                ? { ...item, href: event.target.value }
-                                : item,
-                            ),
-                          },
-                        })
-                      }
-                    />
-                    <Button
-                      type="button"
-                      className="admin-icon-button"
-                      aria-label={`移除页脚链接 ${link.label || index + 1}`}
-                      onClick={() =>
-                        update({
-                          footer: {
-                            ...site.footer,
-                            links: (site.footer?.links ?? []).filter(
-                              (item) => item.id !== link.id,
-                            ),
-                          },
-                        })
-                      }
-                    >
-                      <Icon name="trash" />
-                    </Button>
-                  </div>
-                ))}
-                <Button
-                  type="button"
-                  className="admin-button"
-                  disabled={(site.footer?.links ?? []).length >= 8}
-                  onClick={() =>
-                    update({
-                      footer: {
-                        ...site.footer,
-                        links: [
-                          ...(site.footer?.links ?? []),
-                          {
-                            id: `footer-${randomUUID()}`,
-                            label: "",
-                            href: "",
-                            icon: "link",
-                          },
-                        ],
-                      },
-                    })
-                  }
-                >
-                  <Icon name="plus" />
-                  添加页脚链接
-                </Button>
-              </div>
-              <small>最多 8 个链接；空名称或地址会在保存时被拒绝。</small>
-            </div>
           </SettingsSection>
           <SettingsLanguages
             value={normalizeCatalog(site.language_catalog)}
@@ -313,7 +144,6 @@ export function SiteSettingsPage() {
               onChange={(allow_indexing) => update({ allow_indexing })}
             />
           </SettingsSection>
-          {saved && <NodeSiteFields site={saved.value.site} />}
           <SitePublishingSettings site={site} update={update} />
           <DiscoverySettings />
           <SettingsSection

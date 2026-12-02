@@ -1,12 +1,18 @@
 import { builtinAdminModule } from "./builtin-module";
 import type { GeneralMenu } from "../contracts/settings";
-import { adminPageIcon, createAdminRegistry } from "./registry";
+import {
+  adminMenuEntries,
+  adminPageIcon,
+  createAdminRegistry,
+} from "./registry";
+import { adminRoutePermission, can } from "../accounts/permissions";
+import type { AuthUser } from "../contracts/auth";
 import { contentAdminModule } from "@/core/content-management/registry";
 import type {
   RegisteredPluginAdminMenuGroup,
   RegisteredPluginAdminPage,
 } from "@/core/plugins/admin-page-types";
-import { pluginAdminHref } from "@/core/plugins/admin-routes";
+import { pluginAdminHref, pluginAdminRoute } from "@/core/plugins/admin-routes";
 
 /** Explicit trusted imports only. The immutable host catalog is distinct from node-scoped settings templates. */
 const modules = [builtinAdminModule, contentAdminModule];
@@ -19,10 +25,6 @@ export const adminDestination = adminRegistry.resolve;
 const hostBranches = adminNavigationGroups.flatMap((group) => group.branches);
 export const hostMenuBranch = (id?: string) =>
   hostBranches.find((branch) => branch.id === id);
-
-export function deliveryMenuVisible(href: string) {
-  return href !== "/admin/plugins/core.media-mirror/settings";
-}
 
 function ownedGroupId(pluginId: string, group: string) {
   return `plugins.${pluginId}.group.${group}`;
@@ -116,5 +118,56 @@ export function createAdminPluginRegistry(
     },
   ]);
 }
+
+/** The sidebar and the in-page links must use the same node registrations and session permissions. */
+export function workspaceNavigation(
+  registry: typeof adminRegistry,
+  pages: readonly RegisteredPluginAdminPage[],
+  user: AuthUser,
+  pathname: string,
+) {
+  const current = registry.resolve(pathname);
+  const groups = registry.navigation
+    .map((group) => ({
+      id: group.id,
+      label: group.label,
+      entries: adminMenuEntries(group, (item) => {
+        if (item.href === "/admin/plugins/core.media-mirror/settings")
+          return false;
+        if (item.id.startsWith("backend.")) return true; // Already filtered by the paired catalog.
+        const route = pluginAdminRoute(item.href);
+        if (route)
+          return pages.some(
+            (page) =>
+              page.pluginId === route.pluginId &&
+              page.id === route.pageId &&
+              can(user, page.permission, null),
+          );
+        const permission = adminRoutePermission(item.href);
+        return (
+          !permission ||
+          can(
+            user,
+            permission,
+            item.href === "/admin/taxonomies" ? null : undefined,
+          )
+        );
+      }),
+    }))
+    .filter((group) => group.entries.length);
+  const active = groups
+    .find((group) => group.id === current?.menu?.group)
+    ?.entries.find(
+      (entry) =>
+        entry.kind === "tabs" &&
+        entry.items.some((item) => item.id === current?.id),
+    );
+  return {
+    current,
+    groups,
+    tabs: active?.kind === "tabs" ? active : undefined,
+  };
+}
+export type WorkspaceNavigation = ReturnType<typeof workspaceNavigation>;
 
 export type { AdminPageRegistration as AdminDestination } from "./registry";

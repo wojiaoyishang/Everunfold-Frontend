@@ -6,6 +6,8 @@ import {
 } from "../src/core/settings/theme-activation";
 import type { PublicSettings, SettingsState } from "@/core/contracts/settings";
 import {
+  applyNodeThemeOverrides,
+  nodeThemeOverrides,
   themeProfile,
   updateThemeProfile,
 } from "@/core/settings/theme-options";
@@ -30,7 +32,8 @@ test("theme activation uses the saved revision and never publishes unrelated dra
   assert.equal(merged.extensions?.theme, "paper");
   assert.equal(merged.site.name, "Unsaved name");
   assert.deepEqual(merged.extensions?.disabled_plugins, ["core.people"]);
-  assert.equal(merged.theme.hero_title, "Unsaved title");
+  assert.equal(merged.theme_options?.argon.hero_title, "Unsaved title");
+  assert.equal(merged.theme.hero_title, undefined);
   assert.equal(draft.extensions?.theme, "");
 });
 
@@ -63,4 +66,72 @@ test("missing theme values resolve to stable runtime defaults", () => {
   assert.equal(profile?.feed.default_type, "all");
   assert.equal(profile?.code.line_numbers, true);
   assert.equal(profile?.paper_tone, "ivory");
+});
+
+test("theme presentation inherits pre-upgrade values and preserves explicit blanks, including legacy node overrides", () => {
+  const original: PublicSettings = {
+    site: {
+      name: "Site",
+      author: "A",
+      description: "",
+      author_tagline: "Site motto",
+      notice: "Site notice",
+      footer: { html: "<p>Site</p>" },
+      reading: { date_format: "dmy", typography: { mobile_font_size: 17 } },
+    },
+    theme: {},
+    extensions: { theme: "argon" },
+  };
+  const argon = updateThemeProfile(original, "argon", {
+    notice: "",
+    typography: { desktop_font_size: 19 },
+    footer: {},
+  });
+  assert.equal(themeProfile(argon)?.notice, "");
+  assert.equal(themeProfile(argon)?.typography.desktop_font_size, 19);
+  assert.deepEqual(themeProfile(argon)?.footer, {});
+  const paper = themeActivationInput(
+    { value: argon, revision: 3 } as SettingsState,
+    "paper",
+  ).value;
+  assert.equal(themeProfile(paper)?.notice, "Site notice");
+  assert.equal(themeProfile(paper)?.footer.html, "<p>Site</p>");
+  assert.equal(themeProfile(paper)?.typography.mobile_font_size, 17);
+  assert.equal(paper.site.reading?.date_format, "dmy");
+  const legacy = { site_overrides: { notice: "Node", author_tagline: "" } };
+  assert.equal(
+    themeProfile(applyNodeThemeOverrides(paper, legacy))?.notice,
+    "Node",
+  );
+  assert.equal(
+    themeProfile(applyNodeThemeOverrides(paper, legacy))?.author_tagline,
+    "",
+  );
+  const policy = {
+    ...legacy,
+    theme_overrides: { paper: {}, argon: { notice: "" } },
+  };
+  assert.deepEqual(nodeThemeOverrides(policy, "paper"), {});
+  assert.equal(
+    themeProfile(applyNodeThemeOverrides(paper, policy))?.notice,
+    "Site notice",
+  );
+  assert.equal(
+    themeProfile(applyNodeThemeOverrides(argon, policy))?.notice,
+    "",
+  );
+  const instance = applyNodeThemeOverrides(
+    {
+      ...argon,
+      extensions: { theme: "" },
+      theme_options: {
+        ...argon.theme_options,
+        paper: { notice: "Paper notice" },
+      },
+    },
+    policy,
+    "paper",
+  );
+  assert.equal(themeProfile(instance)?.notice, "Paper notice");
+  assert.equal(original.site.notice, "Site notice");
 });

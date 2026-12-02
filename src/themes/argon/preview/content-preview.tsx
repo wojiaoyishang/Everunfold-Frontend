@@ -74,11 +74,22 @@ export function ContentPreview({
     const content = liveContent ?? previewContent(detail, terms);
     return {
       content,
-      rendered: renderContent(content, siteShortcodes(site?.settings), {
-        videoPreview: true,
-      }),
+      rendered: renderContent(
+        content,
+        siteShortcodes(site?.settings, site?.locale),
+        {
+          videoPreview: true,
+        },
+      ),
     };
-  }, [detail, liveContent, terms, site?.settings, runtime.catalog?.revision]);
+  }, [
+    detail,
+    liveContent,
+    terms,
+    site?.settings,
+    site?.locale,
+    runtime.catalog?.revision,
+  ]);
   useEffect(() => {
     if (presentation && liveContent) rendered();
   }, [presentation, liveContent, rendered]);
@@ -206,7 +217,9 @@ export function ContentPreview({
                 }}
                 detail
                 rendered={presentation.rendered}
-                builderContext={{ shortcodes: siteShortcodes(site.settings) }}
+                builderContext={{
+                  shortcodes: siteShortcodes(site.settings, site.locale),
+                }}
                 interactive={false}
               />
             ) : (
@@ -214,7 +227,9 @@ export function ContentPreview({
                 theme={runtime.catalog?.theme ?? "argon"}
                 content={presentation.content}
                 rendered={presentation.rendered}
-                builderContext={{ shortcodes: siteShortcodes(site.settings) }}
+                builderContext={{
+                  shortcodes: siteShortcodes(site.settings, site.locale),
+                }}
                 interactive={false}
               />
             )}

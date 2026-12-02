@@ -74,7 +74,7 @@ export function BlogShell({
 export function ShellFrame({ children }: { children: ReactNode }) {
   const { site, toc, presentationId } = useRouteState();
   const theme = themeProfile(site.settings);
-  const typography = readingTypography(site.settings?.site.reading?.typography);
+  const typography = theme?.typography ?? readingTypography();
   const assets = useContext(ShellAssetsContext);
   useEffect(() => {
     setSiteAppearance({

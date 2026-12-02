@@ -107,8 +107,8 @@ test("admin navigation separates primary content, tools, appearance and system s
   assert.deepEqual(
     adminNavigationGroups
       .find((group) => group.label === "设置")
-      ?.branches.map((branch) => branch.label),
-    ["内容分发"],
+      ?.branches.map(({ label, presentation }) => ({ label, presentation })),
+    [{ label: "内容分发", presentation: "tabs" }],
   );
   assert.deepEqual(ids("设置"), [
     "core.settings.plugins",

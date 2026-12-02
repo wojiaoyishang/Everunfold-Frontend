@@ -184,7 +184,7 @@
 
 [术语表与文章级 Tooltip](development/glossary.md)、[ADR0099](decisions/0099-article-scoped-glossary-tooltips.md)、[ADR0101](decisions/0101-glossary-rules-and-reader-ui.md)：后端按文章可见正文匹配并只返回实际命中的已发布词条，未命中文章返回空数组；正文继续缓存，前端空闲懒加载术语组件，命中/空结果均按内容修订缓存 5 分钟。后台以文章式区块维护 Markdown/HTML 正文，别名独立于额外匹配规则；首级 Tooltip 显示摘要或第一个非空正文区块，并保留查看详情和词条页面入口。术语目录不再单独搜索，公开词条同时进入全局搜索。
 
-[主题私有设置](development/theme-settings.md)、[ADR0100](decisions/0100-theme-owned-settings-profiles.md)：`/admin/settings/theme` 只负责主题切换和宿主，Argon、Paper 的表单分别位于各自主题目录；`theme_options` 为每个主题保存独立 profile，顶层 `theme` 保留活动主题兼容投影。站点级页脚、作者格言和术语提示仍在站点设置。
+[主题私有设置](development/theme-settings.md)、[ADR0100](decisions/0100-theme-owned-settings-profiles.md)：`/admin/settings/theme` 只负责主题切换和宿主，Argon、Paper 的表单分别位于各自主题目录；`theme_options` 为每个主题保存独立 profile，顶层 `theme` 保留活动主题兼容投影。各主题分别管理正文排版、页脚、作者格言和公告。术语识别、日期、摘要等仍在站点设置。
 
 [后端插件 HTTP 路由](development/backend-plugin-routes.md)、[ADR0098](decisions/0098-backend-plugin-http-routes.md)及[验收](handoff/backend-plugin-routes-verification.md)：原生FastAPI路由、命名空间、Session/Key授权、请求事务和动态启停，以及独立OpenAPI导出。
 

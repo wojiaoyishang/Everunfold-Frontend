@@ -1,3 +1,4 @@
+import { themeProfile } from "@/core/settings/theme-options";
 import type { PublicSnapshot } from "@/core/content/types";
 import { queryContents, type ContentFilter } from "@/core/content/query";
 import { contentMetadata } from "@/core/content/client-data";
@@ -31,7 +32,7 @@ export function ArticleList({
       <PagePresentation site={snapshot.site} />
       {home && (
         <SiteNotice
-          title={snapshot.site.settings?.site.notice_title}
+          title={themeProfile(snapshot.site.settings)?.notice_title}
           content={snapshot.site.notice ?? ""}
         />
       )}

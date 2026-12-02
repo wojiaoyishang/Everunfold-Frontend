@@ -49,8 +49,9 @@ export interface AdminMenuGroup {
   readonly label: string;
   readonly order: number;
 }
-/** A disclosure heading, not a destination or an authorization boundary. */
+/** Related destinations shown in a sidebar disclosure or as tabs within the workspace. */
 export interface AdminMenuBranch extends AdminMenuGroup {
+  readonly presentation?: "tabs";
   readonly group: string;
   readonly icon: AdminPageIcon;
 }
@@ -84,7 +85,7 @@ export interface AdminNavigationGroup extends AdminMenuGroup {
 export type AdminNavigationEntry =
   | { kind: "page"; page: AdminPageRegistration }
   | {
-      kind: "branch";
+      kind: "branch" | "tabs";
       branch: AdminMenuBranch;
       items: readonly AdminPageRegistration[];
     };
@@ -101,12 +102,16 @@ export function adminMenuEntries(
   for (const branch of group.branches) {
     const children = items.filter((page) => page.menu?.branch === branch.id);
     if (children.length)
-      entries.push({ kind: "branch", branch, items: children });
+      entries.push({
+        kind: branch.presentation ?? "branch",
+        branch,
+        items: children,
+      });
   }
   const order = (entry: AdminNavigationEntry) =>
-    entry.kind === "branch"
-      ? entry.branch
-      : { id: entry.page.id, order: entry.page.menu!.order };
+    entry.kind === "page"
+      ? { id: entry.page.id, order: entry.page.menu!.order }
+      : entry.branch;
   return entries.sort((a, b) => byOrder(order(a), order(b)));
 }
 

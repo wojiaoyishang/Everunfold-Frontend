@@ -92,7 +92,10 @@ export function ShuoshuoDetail({
           entry={entry}
           detail
           builderContext={{
-            shortcodes: siteShortcodes(snapshot.site.settings),
+            shortcodes: siteShortcodes(
+              snapshot.site.settings,
+              snapshot.site.locale,
+            ),
             comments: inlineComments ? comments : undefined,
           }}
           glossary={contentGlossaryOptions(snapshot.site, content)}

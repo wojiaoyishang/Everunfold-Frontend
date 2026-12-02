@@ -3,10 +3,14 @@ import type {
   CodePreferences,
   FeedPreferences,
   PublicSettings,
+  CachePolicy,
+  FooterPreferences,
+  NodeSiteOverrides,
   ThemePreferences,
   WheelScrollPreferences,
 } from "@/core/contracts/settings";
 
+import { readingTypography } from "./reading-typography";
 import { defaultWheelScroll } from "@/core/browser/wheel-scroll-policy";
 
 export const fallbackThemeId = "argon";
@@ -65,6 +69,11 @@ const feedDefaults: Required<FeedPreferences> = {
 export type RuntimeThemePreferences = Required<
   Omit<ThemePreferences, "navigation">
 > & {
+  author_tagline: string;
+  notice_title: string;
+  notice: string;
+  footer: FooterPreferences;
+  typography: ReturnType<typeof readingTypography>;
   article: Required<ArticleDisplayPreferences>;
   code: Required<CodePreferences>;
   feed: Required<FeedPreferences>;
@@ -72,6 +81,11 @@ export type RuntimeThemePreferences = Required<
   navigation?: ThemePreferences["navigation"];
 };
 const defaults: RuntimeThemePreferences = {
+  author_tagline: "",
+  notice_title: "",
+  notice: "",
+  footer: {},
+  typography: readingTypography(),
   author_avatar_media_id: "",
   author_avatar_url: null,
   header_brand_mode: "both",
@@ -103,19 +117,32 @@ const defaults: RuntimeThemePreferences = {
   paper_tone: "ivory",
 };
 
-export function activeThemeId(settings: PublicSettings | null | undefined) {
-  return settings?.extensions?.theme || fallbackThemeId;
+export function activeThemeId(
+  settings: PublicSettings | null | undefined,
+  instanceTheme = fallbackThemeId,
+) {
+  return settings?.extensions?.theme || instanceTheme;
 }
 
 export function themeProfile(
   settings: PublicSettings | null | undefined,
   themeId = activeThemeId(settings),
 ): RuntimeThemePreferences | undefined {
-  const value = settings?.theme_options?.[themeId] ?? settings?.theme;
-  if (!value) return undefined;
+  if (!settings) return undefined;
+  const value =
+    settings.theme_options?.[themeId] ??
+    (themeId === activeThemeId(settings) ? settings.theme : undefined) ??
+    {};
   return {
     ...defaults,
     ...value,
+    author_tagline: value.author_tagline ?? settings.site.author_tagline ?? "",
+    notice_title: value.notice_title ?? settings.site.notice_title ?? "",
+    notice: value.notice ?? settings.site.notice ?? "",
+    typography: readingTypography(
+      value.typography ?? settings.site.reading?.typography,
+    ),
+    footer: value.footer ?? settings.site.footer ?? {},
     article: { ...defaults.article, ...value.article },
     code: { ...defaults.code, ...value.code },
     feed: { ...defaults.feed, ...value.feed },
@@ -128,11 +155,45 @@ export function updateThemeProfile(
   themeId: string,
   patch: Partial<ThemePreferences>,
 ): PublicSettings {
-  const current = themeProfile(settings, themeId) ?? defaults;
+  const current =
+    settings.theme_options?.[themeId] ??
+    (themeId === activeThemeId(settings) ? settings.theme : undefined);
   const next = { ...current, ...patch };
   return {
     ...settings,
     theme: themeId === activeThemeId(settings) ? next : settings.theme,
     theme_options: { ...settings.theme_options, [themeId]: next },
   };
+}
+
+export function nodeThemeOverrides(
+  policy: CachePolicy | undefined,
+  themeId: string,
+): NodeSiteOverrides {
+  return policy?.theme_overrides?.[themeId] ?? policy?.site_overrides ?? {};
+}
+
+/** Merge into the active theme only; null inherits, while an empty string deliberately hides text. */
+export function applyNodeThemeOverrides(
+  settings: PublicSettings,
+  policy: CachePolicy | null,
+  instanceTheme = fallbackThemeId,
+) {
+  const themeId = activeThemeId(settings, instanceTheme);
+  if (!settings.extensions?.theme && themeId !== fallbackThemeId) {
+    // The backend cannot know which local theme this node deploys as its default.
+    settings = {
+      ...settings,
+      extensions: { ...settings.extensions, theme: themeId },
+      theme: settings.theme_options?.[themeId] ?? {},
+    };
+  }
+  const overrides = nodeThemeOverrides(policy ?? undefined, themeId);
+  const patch: Partial<ThemePreferences> = {};
+  for (const key of ["author_tagline", "notice_title", "notice"] as const) {
+    if (overrides[key] != null) patch[key] = overrides[key];
+  }
+  return Object.keys(patch).length
+    ? updateThemeProfile(settings, themeId, patch)
+    : settings;
 }

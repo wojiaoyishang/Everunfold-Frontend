@@ -13,6 +13,8 @@ import {
   previewShortcodeDefinitions,
 } from "../src/core/shortcodes/registry";
 import { glossaryShortcode } from "../src/core/shortcodes/glossary";
+import { siteShortcodes } from "../src/core/shortcodes/configuration";
+import { publicShortcodeExcerpt } from "../src/core/shortcodes/public-excerpt";
 import { content } from "./fixtures";
 import { backendShortcodes } from "../tools/fixtures/backend-shortcodes";
 const builtinShortcodes = () => [...backendShortcodes, ...frontendShortcodes()];
@@ -444,5 +446,100 @@ test("shortcode scripts are carried in inert JSON and get a distinct marker for 
       disableShortcodeScripts: true,
     }).html,
     /data-shortcode-scripts/,
+  );
+});
+
+test("public readers with no local template get an inline offline note without its parameters, body, or nested renderers", () => {
+  const source = [
+    'Before {{< missing:badge title="preset" >}} after.',
+    '{{< notice title="unavailable title" >}}',
+    "## unavailable heading",
+    '{{< glossary text="unavailable explanation" >}}hidden{{< /glossary >}}',
+    "{{< notice >}}hidden nested body{{< /notice >}}",
+    "{{< /notice >}}",
+    "Outside",
+    '{{< glossary text="working explanation" >}}working term{{< /glossary >}}',
+  ].join("\n\n");
+  for (const type of ["markdown", "html"] as const) {
+    const item = content({ content: [{ type, id: "body", content: source }] });
+    const { html, toc } = renderContent(item, siteShortcodes(null, "en"));
+    assert.equal(html.match(/class="ef-shortcode-offline"/g)?.length, 2);
+    assert.match(
+      html,
+      /Before <span[^>]+>This content is unavailable offline\.<\/span> after\./,
+    );
+    assert.match(html, /Outside/);
+    assert.match(html, /working explanation/);
+    assert.doesNotMatch(
+      html,
+      /preset|unavailable title|unavailable heading|unavailable explanation|hidden|missing:badge|\/notice/,
+    );
+    assert.deepEqual(toc, []);
+  }
+});
+
+test("partial catalogs, escaped examples, and follow-on author diagnostics preserve their own behavior", () => {
+  const source = [
+    "`{{< unknown >}}example{{< /unknown >}}`",
+    "\\{{< escaped >}}",
+    "ordinary [notice] text",
+    '{{< notice type="info" >}}synced body{{< /notice >}}',
+    "{{< missing >}}preset{{< /missing >}}",
+    '{{< notice type="INVALID" >}}invalid but registered{{< /notice >}}',
+  ].join("\n\n");
+  const result = renderContent(
+    content({ content: [{ type: "markdown", id: "test", content: source }] }),
+    { ...siteShortcodes(), definitions: backendShortcodes },
+  );
+  assert.match(result.html, /<code>.*example.*<\/code>/);
+  assert.match(result.html, /escaped/);
+  assert.match(result.html, /ordinary \[notice\] text/);
+  assert.match(result.html, /synced body/);
+  assert.match(result.html, /ef-sc-15184599/);
+  assert.match(result.html, /此内容暂无离线副本。/);
+  assert.doesNotMatch(result.html, /preset/);
+  const invalid = result.diagnostics.find(({ message }) =>
+    message.includes("可选范围"),
+  );
+  assert.ok(invalid);
+  assert.match(
+    source.slice(invalid.from, invalid.to),
+    /^{{< notice type="INVALID"/,
+  );
+  const unsynced = content({
+    content: [
+      {
+        type: "markdown",
+        id: "test",
+        content: "{{< missing >}}preset{{< /missing >}}",
+      },
+    ],
+  });
+  assert.match(renderContent(unsynced).html, /preset/);
+});
+
+test("public excerpts hide missing template bodies without rewriting independently authored summaries", () => {
+  const source = "开头 {{< notice >}}内部 **预设**{{< /notice >}} 结尾";
+  const item = content({
+    content: [{ type: "markdown", id: "body", content: source }],
+  });
+  assert.equal(
+    publicShortcodeExcerpt({ ...item, excerpt: source }),
+    "开头 此内容暂无离线副本。 结尾",
+  );
+  assert.equal(
+    publicShortcodeExcerpt({
+      ...item,
+      excerpt: "开头 {{ }}内部 预设{{ }} 结尾",
+    }),
+    "开头 此内容暂无离线副本。 结尾",
+  );
+  assert.equal(
+    publicShortcodeExcerpt({ ...item, excerpt: "手写 {{ }} 摘要" }),
+    "手写 {{ }} 摘要",
+  );
+  assert.equal(
+    publicShortcodeExcerpt({ ...item, excerpt: "独立摘要" }),
+    "独立摘要",
   );
 });

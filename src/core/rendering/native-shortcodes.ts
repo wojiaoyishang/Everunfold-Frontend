@@ -7,6 +7,7 @@ import {
   parseShortcodes,
   type ShortcodeNode,
   type ShortcodeDiagnostic,
+  replaceShortcodeRanges,
 } from "@/core/shortcodes/parser";
 import {
   regionKind,
@@ -132,6 +133,7 @@ export function renderNativeShortcodes(
   instancePrefix = "ef-shortcode-hole",
   options: {
     maxDepth?: number;
+    missingTemplateLabel?: string;
     formatMarkdown?: (source: string) => string;
     videoPreview?: boolean;
   } = {},
@@ -140,13 +142,31 @@ export function renderNativeShortcodes(
     shortcodeDefinitions(custom).map((item) => [item.name, item]),
   );
   // Recognize the saved marker protocol even with an older replicated settings snapshot.
-  const parsed = parseShortcodes(
+  const syntax = shortcodeSyntax([...definitions.values()]);
+  let parsed = parseShortcodes(
     source,
-    shortcodeSyntax([...definitions.values()]),
+    syntax,
     isMarkdown,
     options.maxDepth,
+    Boolean(options.missingTemplateLabel),
   );
   const diagnostics: ShortcodeDiagnostic[] = [...parsed.diagnostics];
+  const missingTemplates = parsed.missingTemplates;
+  const placeholder = `<span class="ef-shortcode-offline" role="note">${escape(options.missingTemplateLabel ?? "")}</span>`;
+  if (missingTemplates.length) {
+    // Remove the complete unavailable body before its children, headings,
+    // scripts or assets can enter the reading surface, including error paths.
+    source = replaceShortcodeRanges(source, missingTemplates, placeholder);
+    parsed = parseShortcodes(source, syntax, isMarkdown, options.maxDepth);
+  }
+  const originalOffset = (position: number) => {
+    let offset = position;
+    for (const range of missingTemplates) {
+      if (offset <= range.from) break;
+      offset += range.to - range.from - placeholder.length;
+    }
+    return offset;
+  };
   const css = new Map<string, string>(),
     mediaURLs: Record<string, string> = {};
   const scripts = new Map<
@@ -353,8 +373,8 @@ export function renderNativeShortcodes(
         text += key;
       } catch (error) {
         diagnostics.push({
-          from: node.from,
-          to: node.to,
+          from: originalOffset(node.from),
+          to: originalOffset(node.to),
           message: error instanceof Error ? error.message : "短代码无法渲染",
         });
         text +=

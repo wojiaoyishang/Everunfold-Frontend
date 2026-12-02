@@ -1,3 +1,4 @@
+import { readPageConfiguration } from "@/core/config/server";
 import { ThemeSettingsHost } from "@/core/settings/theme-settings-host";
 import {
   readPublicSnapshot,
@@ -18,5 +19,10 @@ export default async function Page() {
       if (!(error instanceof SnapshotUnavailable)) throw error;
       return undefined;
     });
-  return <ThemeSettingsHost taxonomies={taxonomies} />;
+  return (
+    <ThemeSettingsHost
+      instanceTheme={readPageConfiguration().theme.active}
+      taxonomies={taxonomies}
+    />
+  );
 }

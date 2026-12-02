@@ -5,15 +5,19 @@ import {
   useGeneralSettingsCatalog,
 } from "@/core/admin/general-settings/page";
 import { useManagedNode } from "@/core/admin/managed-node";
-import { UiText } from "@/core/i18n/provider";
+import { UiText, useT } from "@/core/i18n/provider";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import type { AuthUser } from "@/core/contracts/auth";
 import type { AdminSiteBrand } from "@/core/admin/site-brand";
 import type { AdminPreferences } from "@/core/admin/preferences";
 import { backendSettingsId } from "@/core/admin/registry";
-import { adminDestination } from "@/core/admin/navigation";
+import {
+  adminDestination,
+  createAdminPluginRegistry,
+  workspaceNavigation,
+} from "@/core/admin/navigation";
 import { isLivePreviewPath } from "@/core/preview/routes";
 import { previewPeer } from "@/core/preview/bridge";
 import { isManagedPagePreviewPath } from "@/core/pages/preview";
@@ -80,13 +84,29 @@ function AdminShellContent({
 
   const destination = adminDestination(pathname);
   const route = pluginAdminRoute(pathname);
-  const { adminPages, loading } = useAdminPluginRuntime();
+  const { adminPages, adminMenuGroups, loading } = useAdminPluginRuntime();
+  const catalog = useGeneralSettingsCatalog();
+  const t = useT();
+  const registry = useMemo(
+    () =>
+      createAdminPluginRegistry(
+        adminPages,
+        adminMenuGroups,
+        catalog?.pages.map((p) => p.menu),
+      ),
+    [adminPages, adminMenuGroups, catalog],
+  );
+  const navigation = useMemo(
+    () => workspaceNavigation(registry, adminPages, user, pathname),
+    [registry, adminPages, user, pathname],
+  );
+  const { tabs } = navigation;
   const pluginPage =
     route &&
     adminPages.find(
       (page) => page.pluginId === route.pluginId && page.id === route.pageId,
     );
-  const backendMenu = useGeneralSettingsCatalog()?.pages.find(
+  const backendMenu = catalog?.pages.find(
     (p) => p.menu.meta.page_id === backendSettingsId(pathname),
   )?.menu;
   const name = user.display_name || user.username;
@@ -186,6 +206,7 @@ function AdminShellContent({
         <aside ref={sidebar} className="admin-sidebar">
           <AdminBrandLink brand={siteBrand} />
           <AdminNavigation
+            navigation={navigation}
             pathname={pathname}
             flyouts
             collapsed={preferences.sidebarCollapsed}
@@ -211,6 +232,7 @@ function AdminShellContent({
                 <Icon name="sidebar" />
               </Button>
               <AdminMobileNavigation
+                navigation={navigation}
                 pathname={pathname}
                 siteBrand={siteBrand}
               />
@@ -221,6 +243,7 @@ function AdminShellContent({
               <span className="admin-breadcrumb-current" key={pathname}>
                 <UiText
                   text={
+                    tabs?.branch.label ??
                     backendMenu?.label ??
                     pluginPage?.label ??
                     destination?.label ??
@@ -281,7 +304,29 @@ function AdminShellContent({
           <main id="admin-main" tabIndex={-1} className="admin-main">
             <div className="admin-page" data-node-transition-content>
               {allowed ? (
-                content
+                <>
+                  {tabs && tabs.items.length > 1 && (
+                    <nav
+                      className="admin-page-tabs"
+                      aria-label={t(tabs.branch.label)}
+                    >
+                      {tabs.items.map((page) => (
+                        <RouteLink
+                          key={page.id}
+                          href={page.href}
+                          aria-current={
+                            page.id === navigation.current?.id
+                              ? "page"
+                              : undefined
+                          }
+                        >
+                          <UiText text={page.label} />
+                        </RouteLink>
+                      ))}
+                    </nav>
+                  )}
+                  {content}
+                </>
               ) : (
                 <section className="admin-panel">
                   <h1>

@@ -40,12 +40,25 @@ export function ReorderList<Id extends string>({
   label: string;
 }) {
   const [busy, setBusy] = useState(false);
+  const ids = items.map((item) => item.id);
+  const order = ids.join(",");
+  function move(from: number, to: number) {
+    if (from === to || from < 0 || to < 0 || to >= ids.length) return;
+    const next = [...ids];
+    next.splice(from, 1);
+    next.splice(to, 0, ids[from]!);
+    onChange(next);
+  }
   return (
     <DragAndDrop
+      grid
       disabled={false}
       onBusyChange={setBusy}
-      onDrop={(item, before) =>
-        onChange(moveBefore(items, item.id, before).map((item) => item.id))
+      onDrop={(item, target) =>
+        move(
+          items.findIndex(({ id }) => id === item.id),
+          items.findIndex(({ id }) => id === target),
+        )
       }
       renderPreview={(item) => (
         <div className={styles.preview}>{item.label}</div>
@@ -53,40 +66,22 @@ export function ReorderList<Id extends string>({
     >
       <ol className={styles.list} aria-label={label}>
         {items.map((item, index) => (
-          <ReorderRow
+          <ReorderCard
             key={item.id}
             id={item.id}
             label={item.label}
             index={index}
-            order={items.map((item) => item.id).join(",")}
+            order={order}
             busy={busy}
             last={index === items.length - 1}
-            move={(offset) => {
-              const next = [...items];
-              [next[index], next[index + offset]] = [
-                next[index + offset]!,
-                next[index]!,
-              ];
-              onChange(next.map((item) => item.id));
-            }}
+            move={(offset) => move(index, index + offset)}
           />
         ))}
       </ol>
-      <ReorderDropEnd />
     </DragAndDrop>
   );
 }
-function ReorderDropEnd() {
-  const { setNodeRef, over } = useDropPosition(null, false);
-  return (
-    <div
-      ref={setNodeRef}
-      className={styles.end}
-      data-over={over || undefined}
-    />
-  );
-}
-function ReorderRow({
+function ReorderCard({
   id,
   label,
   index,
@@ -115,7 +110,7 @@ function ReorderRow({
         drag.ref(node);
         drop.setNodeRef(node);
       }}
-      className={styles.row}
+      className={styles.card}
       data-dragging={drag.dragging || undefined}
       data-over={drop.over || undefined}
     >
@@ -124,17 +119,20 @@ function ReorderRow({
         {...drag.handle}
         aria-label={t("拖动排序") + " " + label}
       >
+        <span>{label}</span>
         <Icon name="grip" />
       </Button>
-      <span className={styles.number}>{index + 1}</span>
-      <span className={styles.label}>{label}</span>
-      <ReorderButtons
-        label={label}
-        first={index === 0}
-        last={last}
-        disabled={busy}
-        onMove={move}
-      />
+      <div className={styles.footer}>
+        <span className={styles.number}>{index + 1}</span>
+        <ReorderButtons
+          horizontal
+          label={label}
+          first={index === 0}
+          last={last}
+          disabled={busy}
+          onMove={move}
+        />
+      </div>
     </li>
   );
 }
@@ -143,6 +141,7 @@ export function ReorderButtons({
   first,
   last,
   disabled,
+  horizontal = false,
   onMove,
   children,
 }: {
@@ -150,29 +149,32 @@ export function ReorderButtons({
   first: boolean;
   last: boolean;
   disabled?: boolean;
+  horizontal?: boolean;
   onMove: (offset: number) => void;
   children?: ReactNode;
 }) {
   const t = useT();
+  const previous = t(horizontal ? "前移" : "上移");
+  const next = t(horizontal ? "后移" : "下移");
   return (
     <span className={styles.actions}>
       <Button
         className="admin-icon-button"
         disabled={first || disabled}
-        aria-label={t("上移") + " " + label}
-        title={t("上移")}
+        aria-label={previous + " " + label}
+        title={previous}
         onClick={() => onMove(-1)}
       >
-        <Icon name="chevron-up" />
+        <Icon name={horizontal ? "chevron-left" : "chevron-up"} />
       </Button>
       <Button
         className="admin-icon-button"
         disabled={last || disabled}
-        aria-label={t("下移") + " " + label}
-        title={t("下移")}
+        aria-label={next + " " + label}
+        title={next}
         onClick={() => onMove(1)}
       >
-        <Icon name="chevron-down" />
+        <Icon name={horizontal ? "chevron" : "chevron-down"} />
       </Button>
       {children}
     </span>
