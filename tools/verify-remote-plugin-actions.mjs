@@ -85,6 +85,8 @@ async function verifyWorkspace(browser, width) {
   let enabled = false;
   let label = "Target value";
   let workersApplied = false;
+  const entryCatalog = Promise.withResolvers();
+  const activationSave = Promise.withResolvers();
 
   const policy = (label, active) => ({
     enabled: active ? [pkg.id] : [],
@@ -207,7 +209,8 @@ async function verifyWorkspace(browser, width) {
       }
       if (url.pathname === "/__workspace/open")
         return json({ session: "s".repeat(43), assets: "a".repeat(43) });
-      if (url.pathname === "/v1/admin/extensions")
+      if (url.pathname === "/v1/admin/extensions") {
+        if (!fromFrame) await entryCatalog.promise;
         return ok({
           backend_in_sync: true,
           site_revision: 2,
@@ -215,6 +218,7 @@ async function verifyWorkspace(browser, width) {
             inventory(node, fromFrame),
           ),
         });
+      }
       const action = {
         path: url.pathname,
         csrf: req.headers["x-csrf-token"],
@@ -234,6 +238,7 @@ async function verifyWorkspace(browser, width) {
         assert.equal(data.expected_revision, revision);
         assert.equal(data.expected_build, pkg.build);
         assert.equal(data.source_epoch, epoch);
+        if (data.enabled) await activationSave.promise;
         if ("enabled" in data) enabled = data.enabled;
         if ("options" in data) label = data.options.label;
         revision++;
@@ -341,8 +346,17 @@ async function verifyWorkspace(browser, width) {
     const confirm = dialog.getByRole("button", {
       name: /^(确认(?:启用)?|启用)$/,
     });
+    // The trusted entry can show the scope while it verifies the node's current build.
+    assert.match(await dialog.innerText(), new RegExp(targetNode));
+    assert.equal(await confirm.isDisabled(), true);
+    assert.equal(usage.length, 0);
+    entryCatalog.resolve();
     await confirm.and(page.locator(":enabled")).waitFor();
     assert.match(await dialog.textContent(), /Gallery/);
+    assert.doesNotMatch(
+      await dialog.innerText(),
+      /已应用页面|已发布内容|验证码引用|工作进程|Worker/,
+    );
     assert.match(await dialog.textContent(), new RegExp(targetNode));
     assert.deepEqual(usage, []);
     assert.deepEqual(writes, []);
@@ -374,14 +388,14 @@ async function verifyWorkspace(browser, width) {
     await confirm.and(focus).waitFor();
     await page.keyboard.press("Enter");
     await dialog.waitFor({ state: "hidden" });
-    const progress = page.getByRole("dialog", { name: /启用.*Gallery/ });
-    await progress.getByText("已确认 1/2 个工作进程").waitFor();
-    assert.match(await progress.innerText(), new RegExp(targetNode));
+    const toast = page.getByRole("region", { name: "通知" });
+    await toast.getByText("正在保存插件设置…").waitFor();
+    assert.equal(await page.locator("dialog[open]").count(), 0);
+    activationSave.resolve();
+    await toast.getByText("已确认 1/2 个工作进程").waitFor();
     assert.equal(await frame.evaluate(() => window.fixtureIdentity), identity);
     workersApplied = true;
-    await progress.getByText("已确认 2/2 个工作进程").waitFor();
-    await page.keyboard.press("Escape");
-    await progress.waitFor({ state: "hidden" });
+    await toast.getByText(`${targetNode} 插件设置已应用。`).waitFor();
     await child
       .getByRole("switch", { name: `Gallery · ${targetNode}`, checked: true })
       .and(child.locator(":enabled"))
@@ -452,6 +466,8 @@ async function verifyWorkspace(browser, width) {
     assert.equal(frameLoads, 1);
     assert.deepEqual(errors, []);
   } finally {
+    entryCatalog.resolve();
+    activationSave.resolve();
     await page?.close();
     server.close();
     server.closeAllConnections();

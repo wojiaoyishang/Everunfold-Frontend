@@ -13,7 +13,6 @@ import {
 } from "@/core/plugins/node-management";
 import { useExtensionCatalog } from "@/core/plugins/use-catalog";
 import { usePluginChange } from "@/core/plugins/use-plugin-change";
-import { PluginActivationStatus } from "./plugin-activation-status";
 import { ConfirmDialog } from "../../components/ui/confirm-dialog";
 import { Modal } from "../../components/ui/modal";
 import { useToast } from "../../components/ui/toast/toast-provider";
@@ -108,17 +107,11 @@ export function RemotePluginAction({
   const prepare = useEffectEvent(() => {
     if (!node || !plugin) return;
     if (configuring) setForm({ node, plugin });
-    else if (!enabling)
-      void change.prepare(plugin.title, false, { node, packages: [plugin] });
+    else
+      void change.prepare(plugin.title, enabling, { node, packages: [plugin] });
   });
   const ready =
-    !enabling &&
-    !exited &&
-    !closing &&
-    !loading &&
-    !unavailable &&
-    !pending &&
-    !form;
+    !exited && !closing && !loading && !unavailable && !pending && !form;
   useEffect(() => {
     if (!ready) return;
     let active = true;
@@ -136,14 +129,6 @@ export function RemotePluginAction({
   }, [exited, change.busy]);
 
   if (exited) return null;
-  if (change.activation) {
-    return (
-      <PluginActivationStatus
-        activation={change.activation}
-        onClose={() => setExited(true)}
-      />
-    );
-  }
   if (form) {
     return (
       <NodePluginSettings
@@ -188,30 +173,19 @@ export function RemotePluginAction({
   return (
     <ConfirmDialog
       open
-      title={
-        plugin
-          ? t(enabling ? "启用 {name}" : "停用 {name}", { name: plugin.title })
-          : t("插件管理")
-      }
+      title={t(enabling ? "启用 {name}" : "停用 {name}", {
+        name: plugin?.title ?? pluginId,
+      })}
       description={scope}
-      confirmDisabled={
-        (enabling ? !node || !plugin || loading : !pending) || !!unavailable
-      }
+      confirmDisabled={!pending || !!unavailable}
       confirmLabel={enabling ? "启用" : "确认"}
       error={unavailable ? t(unavailable) : undefined}
       onCancel={onClose}
-      onConfirm={() =>
-        !unavailable && (enabling || applyWithToast(change, targetNode))
-      }
-      onConfirmed={() => {
-        // A request from a sandboxed workspace needs a user action in the trusted entry.
-        if (enabling && node && plugin) {
-          void change.prepare(plugin.title, true, { node, packages: [plugin] });
-        } else setExited(true);
-      }}
+      onConfirm={() => !unavailable && applyWithToast(change, targetNode)}
+      onConfirmed={() => setExited(true)}
     >
-      {plugin && <bdi>{plugin.id}</bdi>}
-      {(enabling ? loading : !pending) && !unavailable && waiting}
+      {!enabling && plugin && <bdi>{plugin.id}</bdi>}
+      {!enabling && !pending && !unavailable && waiting}
       {enabling &&
         plugin?.server_entry &&
         !report?.server_allowed.includes(pluginId) && (
@@ -219,14 +193,15 @@ export function RemotePluginAction({
             <UiText text="需要部署授权" />
           </p>
         )}
-      {pending?.usage.map((item) => (
-        <p key={item.plugin_id}>
-          {t("已应用页面")} {item.applied_pages ?? 0} · {t("已发布内容")}{" "}
-          {item.published_contents ?? 0} · 定时内容{" "}
-          {item.scheduled_contents ?? 0} · 验证码引用{" "}
-          {item.captcha_references ?? 0} · 运行任务 {item.active_tasks ?? 0}
-        </p>
-      ))}
+      {!enabling &&
+        pending?.usage.map((item) => (
+          <p key={item.plugin_id}>
+            {t("已应用页面")} {item.applied_pages ?? 0} · {t("已发布内容")}{" "}
+            {item.published_contents ?? 0} · 定时内容{" "}
+            {item.scheduled_contents ?? 0} · 验证码引用{" "}
+            {item.captcha_references ?? 0} · 运行任务 {item.active_tasks ?? 0}
+          </p>
+        ))}
     </ConfirmDialog>
   );
 }

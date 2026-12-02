@@ -4,7 +4,7 @@
 
 ## 插件运行与编写
 
-- [x] 插件列表提供全站后端按钮和按节点展开的前端操作。启用弹窗实时显示目标端回执，注册详情按需读取。[管理指南](../development/node-plugin-management.md)
+- [x] 插件列表提供全站后端按钮和按节点展开的前端操作。点击启用即可确认插件和作用范围，提交进度显示在弹窗外，注册详情按需读取。[管理指南](../development/node-plugin-management.md)
 
 - [x] 发布清单仅保留元数据，节点根据已启用的注册代码上报页面、组件、短代码和表单。[运行机制](../architecture/frontend-plugin-runtime.md)
 

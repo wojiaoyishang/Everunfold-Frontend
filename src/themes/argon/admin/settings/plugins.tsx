@@ -30,7 +30,6 @@ import { AdminPageHeading } from "../components/page-heading";
 import { AdminLoadingState } from "../components/loading-state";
 import { SettingsLayout } from "./section-navigation";
 import { SettingsSection } from "./shared";
-import { PluginActivationStatus } from "./plugin-activation-status";
 import { PluginNodeCard, kinds } from "./plugin-node-card";
 import { PluginConfiguration } from "./plugin-configuration";
 import { NodePluginSettings, type PluginDraft } from "./node-plugin-settings";
@@ -320,29 +319,12 @@ export function PluginsSettingsPage() {
           onClose={() => setSettings(undefined)}
         />
       )}
-      {change.activation && (
-        <PluginActivationStatus
-          activation={change.activation}
-          onClose={() => {
-            change.closeStatus();
-            void reload();
-            requestAnimationFrame(() => {
-              if (document.activeElement === document.body) {
-                const trigger = returnFocus.current;
-                (trigger?.isConnected && !trigger.matches(":disabled")
-                  ? trigger
-                  : document.getElementById("plugins-installed")
-                )?.focus({ preventScroll: true });
-              }
-            });
-          }}
-        />
-      )}
       <ConfirmDialog
         open={!!pending}
-        title={t("停用 {name}", {
+        title={t(pending?.enabled ? "启用 {name}" : "停用 {name}", {
           name: pending?.title ?? "",
         })}
+        confirmLabel={pending?.enabled ? "启用" : "确认"}
         description={t("作用范围") + " · " + target}
         busy={change.busy}
         error={change.error}
@@ -361,17 +343,19 @@ export function PluginsSettingsPage() {
             {consumers.join("、")}
           </p>
         )}
-        {pending?.usage.map((p) => (
-          <div key={p.plugin_id}>
-            <strong>{p.title}</strong>
-            <p>
-              已应用页面 {p.applied_pages ?? 0} · 已发布内容{" "}
-              {p.published_contents ?? 0} · 定时内容 {p.scheduled_contents ?? 0}{" "}
-              · 验证码引用 {p.captcha_references ?? 0} · 运行任务{" "}
-              {p.active_tasks ?? 0}
-            </p>
-          </div>
-        ))}
+        {pending &&
+          !pending.enabled &&
+          pending.usage.map((p) => (
+            <div key={p.plugin_id}>
+              <strong>{p.title}</strong>
+              <p>
+                已应用页面 {p.applied_pages ?? 0} · 已发布内容{" "}
+                {p.published_contents ?? 0} · 定时内容{" "}
+                {p.scheduled_contents ?? 0} · 验证码引用{" "}
+                {p.captcha_references ?? 0} · 运行任务 {p.active_tasks ?? 0}
+              </p>
+            </div>
+          ))}
       </ConfirmDialog>
     </SettingsLayout>
   );

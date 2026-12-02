@@ -1,6 +1,5 @@
 import {
   readActivePluginContributions,
-  readExtensions,
   readRuntime,
   readSettings,
   type ActivePluginContributions,
@@ -8,8 +7,11 @@ import {
   type SettingsState,
 } from "@/core/contracts/settings";
 import { pluginEnabled } from "@/core/settings/plugin-activation";
-import { nodePluginApplication } from "./node-management";
-import type { PluginActivation } from "./use-plugin-change";
+export type BackendActivation = {
+  ids: string[];
+  revision: number;
+  epoch?: string;
+};
 
 type Delivery = Pick<
   SettingsState,
@@ -89,58 +91,23 @@ export function backendActivationReport(
   };
 }
 
-export async function readPluginActivationReport(
-  activation: PluginActivation,
-  revision: number,
+export async function readBackendActivationReport(
+  baseUrl: string,
+  { ids, revision, epoch }: BackendActivation,
   signal: AbortSignal,
 ) {
-  const { baseUrl, target, backendIds } = activation;
-  const options = { signal, timeoutMs: 8000 };
-  if (target) {
-    const { data } = await readExtensions(baseUrl, options);
-    const node = data.nodes.find(
-      (entry) => entry.node_id === target.node.node_id,
-    );
-    const application = nodePluginApplication(
-      node,
-      target.node.source_epoch!,
-      revision,
-      target.packages,
-      true,
-    );
-    const management = node?.inventory?.management;
-    const problem =
-      application.status === "pending" &&
-      (node?.delivery_error
-        ? "投递失败"
-        : management?.source_epoch === target.node.source_epoch &&
-            management?.workers?.some(
-              (worker) => worker.revision === node?.revision && worker.error,
-            )
-          ? "工作进程报告加载异常"
-          : undefined);
-    return {
-      scope: "frontend" as const,
-      application,
-      problem,
-      finished: application.status !== "pending",
-    };
-  }
+  const options = { signal, timeoutMs: 3000 };
   const [settings, active, runtime] = await Promise.allSettled([
     readSettings(baseUrl, options),
     readActivePluginContributions(baseUrl, options),
     readRuntime(baseUrl, options),
   ]);
   return backendActivationReport(
-    backendIds,
+    ids,
     revision,
-    activation.backendEpoch,
+    epoch,
     settings.status === "fulfilled" ? settings.value.data : undefined,
     active.status === "fulfilled" ? active.value.data : undefined,
     runtime.status === "fulfilled" ? runtime.value.data : undefined,
   );
 }
-
-export type PluginActivationReport = Awaited<
-  ReturnType<typeof readPluginActivationReport>
->;

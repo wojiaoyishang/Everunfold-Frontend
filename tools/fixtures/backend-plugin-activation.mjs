@@ -35,10 +35,11 @@ export async function verifyBackendPluginActivation(browser, origin) {
     try {
       let enabled = false,
         revision = 1,
+        usageReads = 0,
         readyNodes = 1,
         apiReady = false,
-        telemetry = false,
-        usageReads = 0;
+        telemetry = false;
+      const reports = [];
       const writes = [];
       const save = Promise.withResolvers();
       const catalog = () => ({
@@ -115,6 +116,7 @@ export async function verifyBackendPluginActivation(browser, origin) {
             ],
           });
         }
+        reports.push(path);
         if (path === "/v1/admin/extensions/active-contributions")
           return reply({
             frontend_routes: {},
@@ -201,50 +203,49 @@ export async function verifyBackendPluginActivation(browser, origin) {
       );
       await scope.click();
       await button.press("Enter");
-      const dialog = page.getByRole("dialog", {
+      const activation = page.getByRole("alertdialog", {
         name: "启用 " + backend.title,
       });
-      await dialog.getByText("正在保存插件设置…").waitFor();
-      assert.equal(await page.getByRole("alertdialog").count(), 0);
-      assert.equal(
-        await dialog.getByText(/已应用页面|已发布内容|个路由|注册内容/).count(),
-        0,
+      const confirmEnable = activation.getByRole("button", {
+        name: "启用",
+        exact: true,
+      });
+      await confirmEnable.and(page.locator(":enabled")).waitFor();
+      assert.match(await activation.innerText(), /后端全站/);
+      assert.doesNotMatch(
+        await activation.innerText(),
+        /注册内容|已应用页面|已发布内容|验证码引用|工作进程|Worker/,
       );
       assert.equal(usageReads, 0);
-      save.resolve();
-      await dialog.getByText("1/2 节点已应用").waitFor();
-      await dialog.getByText("等待插件加载").waitFor();
-      await dialog.getByText("心跳数据暂不可用").waitFor();
-      assert.equal(
-        await dialog.getByText("前端 Worker", { exact: true }).count(),
-        0,
-      );
-      assert.deepEqual(writes, [true]);
-      readyNodes = 2;
-      apiReady = true;
-      telemetry = true;
-      await dialog.getByText("2/2 节点已应用").waitFor();
-      await dialog.getByText("插件已加载", { exact: true }).waitFor();
-      await dialog.getByText("后台调度器").waitFor();
-      assert.equal(
-        await dialog
-          .locator("dd")
-          .filter({ hasText: /^1 个进程在线/ })
-          .count(),
-        2,
-        "stale or frontend workers must not inflate backend ready worker count",
-      );
-      assert.ok(
-        await dialog.evaluate(
-          (el) =>
-            el.scrollWidth === el.clientWidth &&
-            el.getBoundingClientRect().right <= innerWidth,
-        ),
-      );
+      assert.deepEqual(writes, []);
       await page.keyboard.press("Escape");
-      await dialog.waitFor({ state: "hidden" });
+      await activation.waitFor({ state: "hidden" });
       await button.and(page.locator(":focus")).waitFor();
-      assert.equal(await button.getAttribute("aria-pressed"), "true");
+      assert.deepEqual(writes, []);
+      await button.press("Enter");
+      await confirmEnable.click();
+      await activation.waitFor({ state: "hidden" });
+      const toast = page.getByRole("region", { name: "通知" });
+      await toast.getByText("正在保存插件设置…").waitFor();
+      assert.equal(await page.locator("dialog[open]").count(), 0);
+      assert.equal(usageReads, 0);
+      assert.deepEqual(
+        reports,
+        [],
+        "the confirmation and pending save do not fetch runtime metrics",
+      );
+      save.resolve();
+      await button.and(page.locator('[aria-pressed="true"]:enabled')).waitFor();
+      await toast.getByText("后端全站 设置已保存").waitFor();
+      await toast.getByText(/等待插件加载.*1\/2 节点已应用/u).waitFor();
+      readyNodes = 2;
+      telemetry = true;
+      apiReady = true;
+      await toast
+        .getByText(/插件已加载.*2\/2 节点已应用.*1 个进程在线/u)
+        .waitFor();
+      assert.equal(await page.locator("dialog[open]").count(), 0);
+      assert.deepEqual(writes, [true]);
       await button.press("Enter");
       const confirmation = page.getByRole("alertdialog", {
         name: "停用 " + backend.title,

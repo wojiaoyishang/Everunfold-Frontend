@@ -74,7 +74,6 @@ try {
     const enabled = [];
     const writes = [];
     const save = Promise.withResolvers();
-    const firstWrite = Promise.withResolvers();
     const delayedReport = Promise.withResolvers();
     let contributionReads = 0;
     const totalWorkers = 2;
@@ -184,10 +183,7 @@ try {
         enabled: true,
       });
       writes.push(plugin.id);
-      if (writes.length === 1) {
-        firstWrite.resolve();
-        await save.promise;
-      }
+      if (writes.length === 1) await save.promise;
       if (writes.length === 2 && scenario === "partial failure")
         return route.fulfill({ status: 409, json: { code: 40920 } });
       enabled.push(plugin.id);
@@ -258,40 +254,61 @@ try {
     }
     await trigger.and(page.locator(":enabled")).waitFor();
     await trigger.press("Enter");
-    const status = page.getByRole("dialog", { name: /启用/ });
-    await status.getByText("正在保存插件设置…").waitFor();
-    await firstWrite.promise;
-    assert.equal(await page.getByRole("alertdialog").count(), 0);
-    assert.equal(await status.getByText(/验证码引用|已应用页面/).count(), 0);
-    const bounds = await status.boundingBox();
+    const confirmation = page.getByRole("alertdialog", { name: /启用/ });
+    const cancel = confirmation.getByRole("button", {
+      name: "取消",
+      exact: true,
+    });
+    const confirm = confirmation.getByRole("button", {
+      name: "启用",
+      exact: true,
+    });
+    await cancel.and(page.locator(":focus")).waitFor();
+    await confirm.and(page.locator(":enabled")).waitFor();
+    assert.match(await confirmation.innerText(), new RegExp(nodeId));
+    assert.doesNotMatch(
+      await confirmation.innerText(),
+      /已应用页面|已发布内容|验证码引用|运行任务|Worker|工作进程|正在读取/,
+    );
+    assert.deepEqual(writes, []);
+    const bounds = await confirmation.boundingBox();
     assert.ok(bounds && bounds.x >= 0 && bounds.x + bounds.width <= width);
+    await cancel.click();
+    await confirmation.waitFor({ state: "hidden" });
+    await trigger.and(page.locator(":focus")).waitFor();
+    assert.deepEqual(writes, []);
+    await trigger.press("Enter");
+    await confirm.click();
+    // Hold the PATCH open until the confirmation has released the page.
+    await confirmation.waitFor({ state: "hidden" });
+    const toast = page.getByRole("region", { name: "通知" });
+    await toast.getByText("正在保存插件设置…").waitFor();
+    assert.equal(await page.locator("dialog[open]").count(), 0);
+    await page.getByRole("searchbox").focus();
+    await page.getByRole("searchbox").and(page.locator(":focus")).waitFor();
     save.resolve();
     if (scenario === "partial failure") {
-      await status
+      await toast
         .getByRole("alert")
         .filter({ hasText: /已保存 1 项。/ })
         .waitFor();
     } else {
       const workers = (ready) =>
-        status.getByText(`已确认 ${ready}/${totalWorkers} 个工作进程`);
+        toast.getByText(`已确认 ${ready}/${totalWorkers} 个工作进程`);
       await workers(0).waitFor();
       readyWorkers = 1;
       await workers(1).waitFor();
       if (scenario === "pending confirmation") {
         await page.clock.fastForward(13_000);
-        assert.ok(await workers(1).isVisible());
-        assert.equal(
-          await status.getByText("已应用", { exact: true }).count(),
-          0,
-        );
+        await toast
+          .getByText(`${nodeId} 设置已保存，仍在等待节点应用。`)
+          .waitFor();
       } else {
         readyWorkers = totalWorkers;
-        await workers(totalWorkers).waitFor();
-        await status.getByText("已应用", { exact: true }).waitFor();
+        await toast.getByText(`${nodeId} 插件设置已应用。`).waitFor();
       }
     }
-    await page.keyboard.press("Escape");
-    await status.waitFor({ state: "hidden" });
+    assert.equal(await page.locator("dialog[open]").count(), 0);
     assert.equal(await page.evaluate(() => window.refreshes), 1);
     assert.deepEqual(writes, single ? ids.slice(0, 1) : ids);
     const navigate = page.getByRole("link", { name: "其他管理页" });
@@ -313,7 +330,7 @@ try {
     assert.deepEqual(errors, []);
     await page.close();
     console.log(
-      `${scenario} at ${width}px: activation status, registration diagnostics and revision checks passed.`,
+      `${scenario} at ${width}px: confirmation, background save and revision checks passed.`,
     );
   }
 } finally {

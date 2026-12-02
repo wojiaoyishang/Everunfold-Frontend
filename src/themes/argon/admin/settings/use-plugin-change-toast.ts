@@ -1,5 +1,5 @@
 "use client";
-import { useId, useLayoutEffect } from "react";
+import { useId, useLayoutEffect, useRef } from "react";
 import { useAdminRequest } from "@/core/admin/account-context";
 import { useT } from "@/core/i18n/provider";
 import {
@@ -7,6 +7,10 @@ import {
   pluginChangeProgress,
   type usePluginChange,
 } from "@/core/plugins/use-plugin-change";
+import {
+  readBackendActivationReport,
+  type BackendActivation,
+} from "@/core/plugins/activation-report";
 import { useToast } from "../../components/ui/toast/toast-provider";
 
 export function usePluginChangeToast() {
@@ -14,12 +18,83 @@ export function usePluginChangeToast() {
   const toast = useToast();
   const id = useId();
   const { baseUrl } = useAdminRequest();
-  useLayoutEffect(() => () => toast.remove(id), [toast, id, baseUrl]);
+  const watcher = useRef<AbortController | null>(null);
+  const placement = { id, placement: "top-center" } as const;
+  useLayoutEffect(
+    () => () => {
+      watcher.current?.abort();
+      toast.remove(id);
+    },
+    [toast, id, baseUrl],
+  );
+
+  function showBackendStatus(backend: BackendActivation, title: string) {
+    const controller = new AbortController();
+    watcher.current = controller;
+    const deadline = performance.now() + 12_000;
+    let timer: ReturnType<typeof setTimeout>;
+    controller.signal.addEventListener("abort", () => clearTimeout(timer), {
+      once: true,
+    });
+    async function update() {
+      const report = await readBackendActivationReport(
+        baseUrl,
+        backend,
+        controller.signal,
+      );
+      // A newer operation or a dismissed toast owns its own feedback.
+      if (
+        controller.signal.aborted ||
+        !toast.snapshot().some((entry) => entry.id === id && !entry.closing)
+      )
+        return;
+      const description = [
+        t(
+          report.apiReady === undefined
+            ? "状态待确认"
+            : report.apiReady
+              ? "插件已加载"
+              : "等待插件加载",
+        ),
+        report.nodes &&
+          t("{applied}/{total} 节点已应用", {
+            applied: report.nodes.applied,
+            total: report.nodes.total,
+          }),
+        report.workerOnline !== undefined &&
+          t("后台任务 Worker") +
+            " · " +
+            t("{count} 个进程在线", { count: report.workerOnline }),
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      const failed = report.sync === "blocked" || report.sync === "failed";
+      toast.show({
+        ...placement,
+        title,
+        description: failed
+          ? [
+              description,
+              t(
+                report.sync === "failed"
+                  ? "投递失败"
+                  : "站点配置已更改，请核对插件状态。",
+              ),
+            ].join(" · ")
+          : description,
+        tone: report.finished && !failed ? "success" : "info",
+        duration: 6500,
+      });
+      if (!failed && !report.finished && performance.now() < deadline)
+        timer = setTimeout(() => void update(), 2000);
+    }
+    void update();
+  }
 
   return (change: ReturnType<typeof usePluginChange>, node: string) => {
-    const placement = { id, placement: "top-center" } as const;
     return change.apply(
       (phase, workers) => {
+        watcher.current?.abort();
         toast.show({
           ...placement,
           title: t(pluginChangeProgress[phase]),
@@ -41,14 +116,16 @@ export function usePluginChangeToast() {
           });
           return;
         }
-        const { outcome } = result;
+        const { outcome, backend } = result;
+        const title = t(pluginChangeNotice[outcome], { node });
         const waiting = outcome === "pending" || outcome === "blocked";
         toast.show({
           ...placement,
-          title: t(pluginChangeNotice[outcome], { node }),
+          title,
           tone: waiting ? "info" : "success",
           duration: waiting ? 7500 : 4500,
         });
+        if (backend) showBackendStatus(backend, title);
       },
     );
   };
