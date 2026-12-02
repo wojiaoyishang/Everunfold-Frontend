@@ -87,6 +87,17 @@ try {
       });
     });
     await page.goto(origin);
+    await page.addStyleTag({
+      content: `@font-face {
+        font-family: "Node metric fixture";
+        src: local("DejaVu Sans"), local("Arial"), local("Helvetica");
+        ascent-override: 115%;
+        descent-override: 12%;
+      }`,
+    });
+    await page.evaluate(() =>
+      document.fonts.load('bold 12px "Node metric fixture"'),
+    );
     const chooser = page.getByRole("combobox", { name: /管理节点/ });
     const presence = page.getByRole("option", { name: /^remote/ });
     await chooser.locator('i[data-state="online"]').waitFor();
@@ -95,7 +106,7 @@ try {
     for (const control of [chooser, presence]) {
       // Measure the lowercase glyph band on the first baseline, including
       // system fonts whose visible text sits off-center inside the line box.
-      for (const font of ["inherit", "serif"]) {
+      for (const font of ["inherit", "serif", '"Node metric fixture"']) {
         const offset = await control.evaluate((el, font) => {
           const name = el.querySelector("strong");
           const item = name.parentElement;
