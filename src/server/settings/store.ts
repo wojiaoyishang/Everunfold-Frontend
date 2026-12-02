@@ -2,8 +2,7 @@
 import { open } from "node:fs/promises";
 import { jsonDigest, publishImmutableJson } from "../storage/immutable-json";
 import path from "node:path";
-import Ajv from "ajv";
-import addFormats from "ajv-formats";
+import { contractValidator } from "@/core/contracts/contract-validator";
 import schema from "@/core/contracts/settings-v1-schema";
 import { SyncValidationError } from "../sync-diagnostics";
 import type { SettingsDelivery } from "@/core/contracts/settings";
@@ -15,15 +14,10 @@ import {
   revisionUsage,
 } from "../storage/revisions";
 
-const ajv = new Ajv({ strict: true });
-addFormats(ajv);
-ajv.addSchema(
-  Object.fromEntries(
-    Object.entries(schema).filter(([key]) => !key.startsWith("x-")),
-  ),
+const validate = contractValidator(
   "settings",
-);
-const validate = ajv.compile<SettingsDelivery>({
+  schema,
+).compile<SettingsDelivery>({
   $ref: "settings#/properties/delivery",
 });
 export type SettingsResource = SettingsDelivery["resource"];

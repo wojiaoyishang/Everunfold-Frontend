@@ -10,6 +10,7 @@ import {
   saveCdnSettings,
   saveCachePolicy,
   retrySettingsSync,
+  validateSettingsSave,
 } from "@/core/contracts/settings";
 import type { CdnSettings, PublicSettings } from "@/core/contracts/settings";
 import { RequestError } from "../src/core/http/request";
@@ -32,6 +33,40 @@ const state = {
 };
 const ok = (data: object) =>
   Response.json({ success: true, code: 200, msg: "ok", data });
+
+test("reading typography accepts decimal steps through both settings operations and rejects invalid drafts", async () => {
+  const reading = {
+    typography: { desktop_font_size: 18.5, mobile_line_height: 1.9 },
+  };
+  const configured = { ...value, site: { ...value.site, reading } };
+  const input = { expected_revision: 1, value: configured };
+  assert.ok(validateSettingsSave(input));
+  const fetcher = async () => ok({ ...state, value: configured });
+  const base = "https://api.example.test";
+  assert.deepEqual(
+    (await saveSettings(base, input, "csrf", { fetcher })).data.value,
+    configured,
+  );
+  assert.deepEqual(
+    (await readSettings(base, { fetcher })).data.value,
+    configured,
+  );
+  for (const invalid of [NaN, null, 0, 1.92, 3]) {
+    assert.equal(
+      validateSettingsSave({
+        ...input,
+        value: {
+          ...value,
+          site: {
+            ...value.site,
+            reading: { typography: { mobile_line_height: invalid } },
+          },
+        },
+      }),
+      false,
+    );
+  }
+});
 
 test("settings reads and writes use generated direct API paths, private transport and revision guards", async () => {
   const base = "http://api.example.test";

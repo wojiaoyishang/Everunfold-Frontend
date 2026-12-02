@@ -392,7 +392,9 @@ if (notifications) {
   });
 }
 if (settings) {
-  await generateSettingsClient(schema, output);
+  await generateSettingsClient(schema, output, {
+    validators: { validateSettingsSave: "save_settings" },
+  });
   await writeArtifact(
     path.join(output, "language-regions.json"),
     await format(

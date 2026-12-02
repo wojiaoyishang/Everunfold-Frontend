@@ -35,6 +35,8 @@ import {
   SettingsLoadingContext,
   SettingsSkeleton,
 } from "@/themes/argon/admin/components/loading-state";
+import { AdminPageHeading } from "@/themes/argon/admin/components/page-heading";
+import { SettingsSectionCard } from "@/themes/argon/admin/settings/settings-section-card";
 import { GeneralSaveFrame, useGeneralSaveSource } from "./save";
 import { builtinSettingsTemplates, pluginTemplates } from "./templates";
 import { nativeSections } from "./native";
@@ -370,11 +372,7 @@ export function GeneralTemplateTitle() {
   const catalog = useGeneralSettingsCatalog();
   const { failure } = useContext(DirectoryStatus);
   if (!page && !catalog && !failure) return <SettingsSkeleton />;
-  return (
-    <h1>
-      <UiText text={page?.menu.label ?? "此设置页当前不可用"} />
-    </h1>
-  );
+  return <AdminPageHeading title={page?.menu.label ?? "此设置页当前不可用"} />;
 }
 export function GeneralLabel({
   section,
@@ -459,17 +457,9 @@ export function GeneralPageHost({
             ),
         )
         .map((s) => (
-          <section
-            className="admin-settings-section"
-            id={s.id}
-            data-settings-section={s.label}
-            key={s.id}
-          >
-            <h2>
-              <UiText text={s.label} />
-            </h2>
+          <SettingsSectionCard key={s.id} id={s.id} title={s.label}>
             <GeneralOutlet section={s.id} />
-          </section>
+          </SettingsSectionCard>
         ))}
     </>
   );

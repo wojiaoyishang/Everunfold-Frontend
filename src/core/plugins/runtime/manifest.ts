@@ -1,4 +1,8 @@
-import { assetUrl, parsePluginAsset } from "../asset-urls";
+import {
+  assetUrl,
+  parsePluginAsset,
+  type PluginAssetOrigins,
+} from "../asset-urls";
 import type { PluginPackage } from "./types";
 import { createFontRegistry } from "@/core/fonts/registry";
 import type { FontDefinition } from "@/core/fonts/types";
@@ -70,7 +74,7 @@ export function parsePluginPackage(
     (item.entries.css && !item.entries.css.endsWith(".css"))
   )
     throw new Error("Plugin entry type mismatch");
-  const fonts = createFontRegistry(item.fonts ?? [], false).all;
+  const fonts = createFontRegistry(item.fonts ?? []).all;
   if (fonts.some((font) => !font.id.startsWith(item.id + ".")))
     throw new Error("Invalid plugin font namespace");
   for (const definition of item.builderComponents ?? []) {
@@ -84,20 +88,25 @@ export function packageFontsMatch(
   declarations: readonly FontDefinition[],
   manifest: PluginPackage,
 ): boolean {
-  const published = createFontRegistry(manifest.fonts ?? [], false).all;
-  if (declarations.length !== published.length) return false;
-  const expected = declarations.map((font) => ({
+  return (
+    JSON.stringify(declarations) ===
+    JSON.stringify(createFontRegistry(manifest.fonts ?? []).all)
+  );
+}
+
+export function resolvePackageFonts(
+  manifest: Pick<PluginPackage, "id" | "fonts">,
+  origins?: PluginAssetOrigins,
+): FontDefinition[] {
+  const owner = { id: manifest.id, side: "frontend" } as const;
+  return (manifest.fonts ?? []).map((font) => ({
     ...font,
-    faces: (font.faces ?? []).map((face) => {
-      if (!face.src.startsWith("@assets/")) return face;
-      const src = assetUrl(face.src, { id: manifest.id, side: "frontend" });
-      return src ? { ...face, src } : face;
+    faces: (font.faces ?? []).flatMap((face) => {
+      if (!face.src.startsWith("@")) return [face];
+      const src = assetUrl(face.src, owner, origins);
+      return src ? [{ ...face, src }] : [];
     }),
   }));
-  return (
-    JSON.stringify(createFontRegistry(expected, false).all) ===
-    JSON.stringify(published)
-  );
 }
 
 /** These public identities must be unique across installed packages, even before activation. */

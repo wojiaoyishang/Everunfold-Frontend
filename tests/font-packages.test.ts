@@ -11,11 +11,17 @@ import {
 } from "node:fs/promises";
 import path from "node:path";
 import { tmpdir } from "node:os";
-import { readInstalledPlugins } from "../src/server/plugins/packages";
+import {
+  activateInstalledPlugins,
+  readInstalledPlugins,
+  readPluginManifests,
+} from "../src/server/plugins/packages";
 import {
   parsePluginPackage,
   packageFontsMatch,
+  resolvePackageFonts,
 } from "../src/core/plugins/runtime/manifest";
+import { createFontRegistry } from "../src/core/fonts/registry";
 
 test("registered plugin fonts package public files, survive source removal and reject escaped assets", async () => {
   const { buildPlugin } = await import("../tools/plugins/build.mjs");
@@ -36,15 +42,57 @@ test("registered plugin fonts package public files, survive source removal and r
     );
     await writeFile(
       path.join(source, "plugin.ts"),
-      `import {definePlugin,defineFont} from "@everunfold/plugin-sdk";export default definePlugin({id:"test.fonts",version:"1.0.0",setup({fonts}){fonts.register(defineFont({id:"test.fonts.body",label:"Font",faces:[{src:"@assets/fonts/body.woff2",format:"woff2"}]}));}});`,
+      `import { definePlugin, defineFont } from "@everunfold/plugin-sdk";
+export default definePlugin({
+  id: "test.fonts",
+  version: "1.0.0",
+  preview: "@plugin-assets/backend/test.fonts/cover.png",
+  setup({ fonts }) {
+    fonts.register(defineFont({
+      id: "test.fonts.body",
+      label: "Font",
+      faces: [
+        { src: "@assets/fonts/body.woff2", format: "woff2" },
+        { src: "@plugin-assets/backend/test.fonts/fonts/body.woff2", format: "woff2", weight: 700 },
+      ],
+    }));
+  },
+});`,
     );
     const original = path.resolve(
       "node_modules/katex/dist/fonts/KaTeX_Main-Regular.woff2",
     );
     await cp(original, path.join(source, "assets/fonts/body.woff2"));
     const first = await buildPlugin(root, "fonts", { output });
-    const url = first.fonts?.[0].faces?.[0].src ?? "";
-    assert.equal(url, "/plugin-assets/test.fonts/fonts/body.woff2");
+    const faceRefs = first.fonts?.[0].faces?.map((face) => face.src);
+    assert.deepEqual(faceRefs, [
+      "@assets/fonts/body.woff2",
+      "@plugin-assets/backend/test.fonts/fonts/body.woff2",
+    ]);
+    const manifest = JSON.parse(
+      await readFile(path.join(output, "fonts/manifest.json"), "utf8"),
+    );
+    assert.equal(
+      manifest.preview,
+      "@plugin-assets/backend/test.fonts/cover.png",
+    );
+    assert.deepEqual(manifest.fonts, first.fonts);
+    const fonts = resolvePackageFonts(manifest, {
+      frontend: "https://web.example.test",
+      backend: "https://api.example.test",
+    });
+    const css = createFontRegistry(fonts, false).css(["test.fonts.body"]);
+    assert.ok(
+      css.includes(
+        "https://web.example.test/plugin-assets/test.fonts/fonts/body.woff2",
+      ),
+    );
+    assert.ok(
+      css.includes(
+        "https://api.example.test/plugin-assets/test.fonts/fonts/body.woff2",
+      ),
+    );
+    assert.equal(resolvePackageFonts(manifest)[0].faces?.length, 1);
     const bytes = await readFile(
       path.join(output, "fonts/assets/fonts/body.woff2"),
     );
@@ -64,12 +112,12 @@ test("registered plugin fonts package public files, survive source removal and r
     const deployed = path.join(root, "deployed");
     await cp(output, deployed, { recursive: true });
     await rm(path.join(root, "src"), { recursive: true });
-    const cold = await readInstalledPlugins(
-      deployed,
-      path.join(root, "cold-cache"),
+    const cold = await activateInstalledPlugins(
+      await readPluginManifests(deployed, path.join(root, "cold-cache")),
+      () => true,
     );
     assert.deepEqual(cold.errors, []);
-    assert.equal(cold.packages[0].manifest.fonts?.[0].faces?.[0].src, url);
+    assert.deepEqual(cold.packages[0].manifest.fonts, first.fonts);
     const legacy = JSON.parse(JSON.stringify({ ...first, fonts: undefined }));
     assert.equal(
       Object.hasOwn(parsePluginPackage(legacy, "fonts"), "fonts"),

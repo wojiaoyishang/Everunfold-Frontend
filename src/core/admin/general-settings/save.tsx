@@ -141,20 +141,14 @@ export function GeneralSaveFrame({ children }: { children: ReactNode }) {
           {children}
         </DeliverySlot.Provider>
         <div className="admin-settings-savebar" data-general-save-bar>
-          <div>
-            <span role="status">
-              <UiText
-                text={
-                  flags.invalid
-                    ? "请检查设置项"
-                    : error && flags.dirty
-                      ? "部分修改尚未保存"
-                      : flags.dirty
-                        ? "有尚未保存的修改"
-                        : "没有待保存的修改"
-                }
-              />
-            </span>
+          <div className="admin-settings-save-status">
+            {(flags.invalid || (error && flags.dirty)) && (
+              <span role="alert">
+                <UiText
+                  text={flags.invalid ? "请检查设置项" : "部分修改尚未保存"}
+                />
+              </span>
+            )}
             <div className="admin-settings-delivery" ref={setDeliverySlot} />
           </div>
           <SettingsSaveButtons

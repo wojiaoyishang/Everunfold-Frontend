@@ -3,6 +3,7 @@ import type {
   RegisteredFontFace,
   ThemeTypography,
 } from "./types";
+import { parsePluginAsset } from "../plugins/asset-urls";
 
 const identity = /^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+$/;
 const formats = ["woff2", "woff", "truetype", "opentype"];
@@ -29,14 +30,12 @@ export function fontSource(value: string, allowAsset = true): string | null {
     /[\u0000-\u0020\u007f<>"'\\{};]/.test(value)
   )
     return null;
-  if (
-    allowAsset &&
-    /^@assets\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-][a-zA-Z0-9._-]*\.(?:woff2?|ttf|otf)$/.test(
-      value,
-    ) &&
-    !value.includes("..")
-  )
-    return value;
+  if (value.startsWith("@"))
+    return allowAsset &&
+      /\.(?:woff2?|ttf|otf)$/i.test(value) &&
+      parsePluginAsset(value, { id: "plugin.font", side: "frontend" })
+      ? value
+      : null;
   if (value.startsWith("/") && !value.startsWith("//")) return value;
   try {
     const url = new URL(value);
@@ -132,7 +131,7 @@ export function registeredFontCss(font: FontDefinition): string {
   const family = registeredFontFamily(font.id);
   if (!family) return "";
   return (font.faces ?? [])
-    .filter((face) => !face.src.startsWith("@assets/"))
+    .filter((face) => !face.src.startsWith("@"))
     .map(
       (face) =>
         `@font-face{font-family:"${family}";src:url("${face.src}") format("${face.format}");font-style:${face.style ?? "normal"};font-weight:${typeof face.weight === "number" ? face.weight : (face.weight ?? [400, 400]).join(" ")};font-display:swap;${face.unicodeRange ? `unicode-range:${face.unicodeRange};` : ""}}`,

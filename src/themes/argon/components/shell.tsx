@@ -27,6 +27,7 @@ import { CodePreferencesProvider } from "./code-preferences";
 import { ExtensionComponent } from "@/core/extensions/components";
 import { ThemeSlot } from "@/core/themes/presentation";
 import { themeProfile } from "@/core/settings/theme-options";
+import { readingTypography } from "@/core/settings/reading-typography";
 import { GlossaryHooks } from "./glossary-hooks";
 import { argonAssets, argonAssetUrl } from "../assets";
 
@@ -68,6 +69,7 @@ export function BlogShell({
 export function ShellFrame({ children }: { children: ReactNode }) {
   const { site, toc, presentationId } = useRouteState();
   const theme = themeProfile(site.settings);
+  const typography = readingTypography(site.settings?.site.reading?.typography);
   const assets = useContext(ShellAssetsContext);
   useEffect(() => {
     setSiteAppearance({
@@ -99,6 +101,10 @@ export function ShellFrame({ children }: { children: ReactNode }) {
         style={
           {
             "--site-background": `url(${JSON.stringify(background)})`,
+            "--desktop-reading-size": `${typography.desktop_font_size}px`,
+            "--mobile-reading-size": `${typography.mobile_font_size}px`,
+            "--desktop-reading-leading": typography.desktop_line_height,
+            "--mobile-reading-leading": typography.mobile_line_height,
             ...(themeFont
               ? {
                   fontFamily: `"${fontFamily(theme?.font_media_id ?? "")}", -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif`,

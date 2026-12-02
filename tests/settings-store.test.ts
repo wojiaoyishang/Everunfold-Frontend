@@ -167,6 +167,26 @@ test("receiver requires actual socket IP AND token; forwarding headers do not gr
   assert.equal((await store.read("cache-policy"))?.revision, 1);
 });
 
+test("the node applies and reopens fractional reading settings", async (t) => {
+  const directory = await mkdtemp(
+    path.join(os.tmpdir(), "everunfold-reading-"),
+  );
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const epoch = randomUUID();
+  const store = new FileSettingsStore(directory, "test", epoch);
+  const delivery = publicSettings(epoch, 4);
+  const reading = {
+    typography: { desktop_font_size: 18.5, mobile_line_height: 1.9 },
+  };
+  const value = {
+    ...delivery.value,
+    site: { ...delivery.value.site, reading },
+  };
+  await store.apply({ ...delivery, value });
+  const reopened = new FileSettingsStore(directory, "test", epoch);
+  assert.deepEqual((await reopened.read("public-settings"))?.value, value);
+});
+
 test("settings receiver accepts database-backed translation overrides", async () => {
   const directory = await mkdtemp(
     path.join(os.tmpdir(), "everunfold-settings-translations-"),

@@ -7,6 +7,7 @@ import {
   useEffect,
   useRef,
   useState,
+  useMemo,
   useCallback,
   type ReactNode,
 } from "react";
@@ -20,6 +21,7 @@ import {
   queryExtensionUsage,
   readSettings,
   saveSettings,
+  validateSettingsSave,
 } from "@/core/contracts/settings";
 import { useAdminRequest } from "@/core/admin/account-context";
 import { AdminSiteBrandUpdate } from "@/core/admin/site-brand";
@@ -123,6 +125,15 @@ function useEditor() {
   const dirty = Boolean(
     saved && draft && JSON.stringify(saved.value) !== JSON.stringify(draft),
   );
+  const invalid = useMemo(
+    () =>
+      dirty &&
+      !validateSettingsSave({
+        expected_revision: saved?.revision,
+        value: draft,
+      }),
+    [dirty, saved?.revision, draft],
+  );
   useNodeSwitchGuard(dirty, busy);
   useUnloadGuard(dirty);
   const refreshDelivery = useCallback(async () => {
@@ -205,7 +216,8 @@ function useEditor() {
     });
   }
   async function save() {
-    if (!saved || !draft || inFlight.current || pluginImpact) return false;
+    if (!saved || !draft || invalid || inFlight.current || pluginImpact)
+      return false;
     if (!pluginChangeTrigger.current?.isConnected)
       pluginChangeTrigger.current =
         document.activeElement instanceof HTMLElement
@@ -308,6 +320,7 @@ function useEditor() {
     },
     loading,
     dirty,
+    invalid,
     save,
     changePlugins,
     activateTheme,

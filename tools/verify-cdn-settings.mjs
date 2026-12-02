@@ -32,6 +32,7 @@ try {
     const bar = page.locator("[data-general-save-bar]");
     await bar.getByText("已读取版本 39").waitFor();
     await bar.getByText("2/2 节点已应用").waitFor();
+    assert.equal(await bar.getByText("没有待保存的修改").count(), 0);
     assert.equal(await page.locator(".admin-settings-message").count(), 0);
     assert.equal(
       await page.evaluate(

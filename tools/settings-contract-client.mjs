@@ -93,14 +93,11 @@ export function ${op.name}(baseUrl: string, ${parameters.map(({ argument }) => `
     ),
   ];
   const source = `/* Generated from backend operation metadata. Do not edit by hand. */
-import Ajv from "ajv";
-import addFormats from "ajv-formats";
+import { contractValidator } from "@/core/contracts/contract-validator";
 import schema from "./${schemaFile}";
 import type { ${contractName} } from "./${stem}-contract";
 import { ${imports.join(", ")}, type RequestOptions } from "@/core/http/request";
-const ajv = new Ajv({ strict: true });
-addFormats(ajv);
-ajv.addSchema(Object.fromEntries(Object.entries(schema).filter(([key]) => !key.startsWith("x-"))), "${stem}");
+const ajv = contractValidator("${stem}", schema);
 ${validation}${methods}
 `;
   await writeArtifact(

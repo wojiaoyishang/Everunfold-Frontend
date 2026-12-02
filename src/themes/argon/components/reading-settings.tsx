@@ -4,7 +4,7 @@ import { UiText } from "@/core/i18n/provider";
 import { Button, Popover } from "@/themes/argon/components/ui/primitives";
 import { RangeField } from "@/themes/argon/components/ui/range-field";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useState, useSyncExternalStore } from "react";
 import { Switch } from "./ui/switch";
 import { Icon } from "./icon";
 import { useMotion } from "../hooks/use-motion";
@@ -19,12 +19,17 @@ import type { WheelScroll } from "@/core/browser/wheel-scroll-policy";
 import { WheelScrollFields } from "./wheel-scroll-fields";
 import { fontScaleLimits } from "@/core/settings/theme-options";
 import {
+  readingFontSize,
+  readingTypography,
+} from "@/core/settings/reading-typography";
+import { useSiteReadingPreferences } from "./route-state";
+import {
   setFontScalePreference,
   usePublicFontScale,
 } from "@/core/themes/font-scale";
 
 const defaults = {
-  size: 16.5,
+  fontSize: null as number | null,
   radius: 8,
   serif: false,
   shadow: false,
@@ -32,15 +37,29 @@ const defaults = {
 };
 type Settings = typeof defaults;
 const storageKey = "everunfold.reading-settings";
+const mobileReadingQuery = "(max-width: 767px)";
+
+function subscribeViewport(notify: () => void) {
+  const media = matchMedia(mobileReadingQuery);
+  media.addEventListener("change", notify);
+  return () => media.removeEventListener("change", notify);
+}
 
 function readSettings(): Settings {
   try {
     const value = JSON.parse(localStorage.getItem(storageKey) ?? "null");
     if (!value || typeof value !== "object") return defaults;
+    // Older preferences stored the desktop default even for unrelated changes.
+    const size =
+      "fontSize" in value
+        ? value.fontSize
+        : value.size === 16.5
+          ? null
+          : value.size;
     return {
-      size: Number.isFinite(value.size)
-        ? Math.max(14, Math.min(22, value.size))
-        : defaults.size,
+      fontSize: Number.isFinite(size)
+        ? Math.max(readingFontSize.min, Math.min(readingFontSize.max, size))
+        : null,
       radius: Number.isFinite(value.radius)
         ? Math.max(0, Math.min(20, value.radius))
         : defaults.radius,
@@ -57,7 +76,8 @@ function readSettings(): Settings {
 
 function applySettings(value: Settings) {
   const root = document.documentElement;
-  root.style.setProperty("--reading-font-size", `${value.size}px`);
+  if (value.fontSize === null) root.style.removeProperty("--reading-font-size");
+  else root.style.setProperty("--reading-font-size", `${value.fontSize}px`);
   root.style.setProperty("--radius", `${value.radius}px`);
   root.dataset.readingFont = value.serif ? "serif" : "sans";
   root.dataset.readingShadow = value.shadow ? "deep" : "light";
@@ -76,7 +96,16 @@ export function ReadingSettings({
   const playback = useBackgroundPlayback();
   const homeFeed = useHomeFeed();
   const fontScale = usePublicFontScale();
+  const typography = readingTypography(useSiteReadingPreferences()?.typography);
+  const mobile = useSyncExternalStore(
+    subscribeViewport,
+    () => matchMedia(mobileReadingQuery).matches,
+    () => false,
+  );
   const [settings, setSettings] = useState(defaults);
+  const size =
+    settings.fontSize ??
+    (mobile ? typography.mobile_font_size : typography.desktop_font_size);
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
       const saved = readSettings();
@@ -247,14 +276,14 @@ export function ReadingSettings({
           </fieldset>
           <label className="setting-range">
             <UiText text="正文字号" />
-            <output>{settings.size} px</output>
+            <output>{size} px</output>
             <RangeField
               aria-label="正文字号"
-              min="14"
-              max="22"
-              step="0.5"
-              value={settings.size}
-              onChange={(event) => update({ size: Number(event.target.value) })}
+              {...readingFontSize}
+              value={size}
+              onChange={(event) =>
+                update({ fontSize: event.currentTarget.valueAsNumber })
+              }
             />
           </label>
           <fieldset>

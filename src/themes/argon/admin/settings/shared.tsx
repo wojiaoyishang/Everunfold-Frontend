@@ -5,6 +5,10 @@ import {
   SettingControl,
   useGeneralComponent,
 } from "@/core/admin/general-settings/page";
+import {
+  SettingsSectionCard,
+  type SettingsSectionProps,
+} from "./settings-section-card";
 import { SettingsSaveBar } from "./settings-save-bar";
 export { SettingsSaveBar };
 import { DeliveryDots } from "./node-status-dots";
@@ -31,50 +35,20 @@ export function SettingsSection({
   id,
   title,
   description,
-  group,
-  action,
   children,
-}: {
-  id: string;
-  title: string;
-  description?: string;
-  group?: string;
-  action?: ReactNode;
-  children: ReactNode;
-}) {
+  ...props
+}: SettingsSectionProps) {
   const template = useGeneralComponent(`host.${id}`);
-  title = template?.label ?? title;
-  description = template?.help || description;
   return (
     <GeneralNativePanel id={`host.${id}`}>
-      <section
+      <SettingsSectionCard
+        {...props}
         id={id}
-        className="admin-settings-section"
-        data-settings-section={title}
-        data-settings-group={group}
-        tabIndex={-1}
+        title={template?.label ?? title}
+        description={template?.help || description}
       >
-        <div className="admin-settings-section-heading">
-          <div>
-            <h2>
-              <UiText text={title} />
-            </h2>
-            {description && (
-              <p>
-                <UiText text={description} />
-              </p>
-            )}
-          </div>
-          {action && (
-            <div className="admin-settings-section-action">{action}</div>
-          )}
-        </div>
-        <div className="admin-settings-fields">
-          <GeneralSectionContents section={id}>
-            {children}
-          </GeneralSectionContents>
-        </div>
-      </section>
+        <GeneralSectionContents section={id}>{children}</GeneralSectionContents>
+      </SettingsSectionCard>
     </GeneralNativePanel>
   );
 }
@@ -283,7 +257,7 @@ export function SettingsFrame({
           )}
           <SettingsSaveBar
             onSave={editor.save}
-            invalid={!editable}
+            invalid={!editable || editor.invalid}
             dirty={editor.dirty}
             busy={editor.busy}
             checking={editor.checkingPlugins}

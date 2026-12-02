@@ -24,6 +24,7 @@ import type { PublicPluginPackage, RuntimeCatalog } from "./types";
 import { RuntimeComponent } from "./view";
 import { isPluginEditingRoute, packageSetChanged } from "./update-policy";
 import { activateBrowserComponents } from "./browser-components";
+import { resolvePackageFonts } from "./manifest";
 import { packageRegistryKey, stagePackageBatch } from "./package-batch";
 import styles from "./runtime.module.css";
 import { RegisteredFontsProvider } from "@/core/fonts/provider";
@@ -390,7 +391,9 @@ export function PluginRuntimeProvider({
     () =>
       value.catalog?.plugins
         .filter((plugin) => !value.catalog?.disabled.includes(plugin.id))
-        .flatMap((plugin) => plugin.fonts ?? []) ?? [],
+        .flatMap((plugin) =>
+          resolvePackageFonts(plugin, value.catalog?.assetOrigins),
+        ) ?? [],
     [value.catalog],
   );
   return (

@@ -1,6 +1,5 @@
 "use client";
 import type { ReactNode } from "react";
-import { UiText } from "@/core/i18n/provider";
 import {
   GeneralSaveDelivery,
   useGeneralSaveSource,
@@ -40,26 +39,17 @@ export function SettingsSaveBar({
   if (hosted)
     return (
       <>
-        {delivery && (
-          <GeneralSaveDelivery>
-            <span>{status}</span>
-            {delivery}
-          </GeneralSaveDelivery>
-        )}
-        {(!delivery || children) && (
-          <div className="admin-settings-message">
-            {!delivery && <span>{status}</span>}
-            {children}
-          </div>
-        )}
+        <GeneralSaveDelivery>
+          <span role="status">{status}</span>
+          {delivery}
+        </GeneralSaveDelivery>
+        {children && <div className="admin-settings-message">{children}</div>}
       </>
     );
   return (
     <div className="admin-settings-savebar">
       <div>
-        <span role="status">
-          {dirty ? <UiText text="有尚未保存的修改" /> : status}
-        </span>
+        <span role="status">{status}</span>
         {children}
         {delivery && <div className="admin-settings-delivery">{delivery}</div>}
       </div>

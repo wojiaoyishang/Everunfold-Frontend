@@ -6,6 +6,11 @@ import { readEditorOptions } from "@/core/contracts/content-admin";
 import { readManagedPages } from "@/core/contracts/pages";
 import type { SitePreferences } from "@/core/contracts/settings";
 import {
+  readingFontSize,
+  readingLineHeight,
+  readingTypography,
+} from "@/core/settings/reading-typography";
+import {
   defaultShortcodeDepth,
   maximumShortcodeDepth,
 } from "@/core/shortcodes/configuration";
@@ -20,6 +25,13 @@ const dateFormats = [
   { value: "dmy", label: "DD/MM/YYYY" },
   { value: "mdy", label: "MM/DD/YYYY" },
   { value: "localized", label: "按前台语言显示" },
+] as const;
+
+const typographyFields = [
+  ["desktop_font_size", "桌面正文字号（px）", readingFontSize],
+  ["desktop_line_height", "桌面正文行距（倍）", readingLineHeight],
+  ["mobile_font_size", "移动端正文字号（px）", readingFontSize],
+  ["mobile_line_height", "移动端正文行距（倍）", readingLineHeight],
 ] as const;
 
 export function SitePublishingSettings({
@@ -75,6 +87,7 @@ export function SitePublishingSettings({
     return () => request.abort();
   }, [baseUrl]);
   const reading = site.reading ?? {};
+  const typography = readingTypography(reading.typography);
   const writing = site.writing ?? {};
   const excerptLength = writing.excerpt_length ?? 180;
   const shortcodeDepth = writing.shortcode_max_depth ?? defaultShortcodeDepth;
@@ -102,7 +115,7 @@ export function SitePublishingSettings({
       <SettingsSection
         id="settings-reading"
         title="站点阅读"
-        description="控制公开日期和首页显示。"
+        description="设置公开日期、正文排版和首页显示。"
       >
         <SettingsText
           settingId="host.settings-reading.time_zone"
@@ -132,6 +145,37 @@ export function SitePublishingSettings({
             }}
           />
         </div>
+        <div className="admin-settings-two-col">
+          {typographyFields.map(([key, label, limits]) => (
+            <div className="admin-settings-field" key={key}>
+              <label htmlFor={`site-reading-${key}`}>
+                <UiText text={label} />
+              </label>
+              <TextField
+                id={`site-reading-${key}`}
+                type="number"
+                {...limits}
+                required
+                aria-describedby="site-reading-typography-hint"
+                value={Number.isNaN(typography[key]) ? "" : typography[key]}
+                onChange={({ currentTarget }) =>
+                  update({
+                    reading: {
+                      ...reading,
+                      typography: {
+                        ...reading.typography,
+                        [key]: currentTarget.valueAsNumber,
+                      },
+                    },
+                  })
+                }
+              />
+            </div>
+          ))}
+        </div>
+        <small id="site-reading-typography-hint">
+          <UiText text="字号可选 14 至 22 px，每档 0.5 px。行距可选 1.2 至 2.5 倍，每档 0.05 倍。" />
+        </small>
         <div className="admin-settings-field">
           <label htmlFor="site-home-page">
             <UiText text="首页显示" />

@@ -105,8 +105,8 @@
   line-height: 1.7;
   color: var(--admin-muted);
 }
-.admin-settings-page .ui-input,
-.admin-settings-page .ui-textarea {
+:is(.admin-settings-page, .admin-settings-section) .ui-input,
+:is(.admin-settings-page, .admin-settings-section) .ui-textarea {
   width: 100%;
   min-block-size: max(var(--admin-control-height), var(--admin-touch-target));
   padding: var(--admin-control-padding-block) 11px;
@@ -120,16 +120,17 @@
     border-color 160ms,
     box-shadow 160ms;
 }
-.admin-settings-page .ui-input:focus-visible,
-.admin-settings-page .ui-textarea:focus-visible {
+:is(.admin-settings-page, .admin-settings-section) .ui-input:focus-visible,
+:is(.admin-settings-page, .admin-settings-section) .ui-textarea:focus-visible {
   border-color: var(--admin-accent);
   box-shadow: 0 0 0 3px var(--admin-accent-soft);
   outline: none;
 }
-.admin-settings-page .ui-input[type="number"] {
+:is(.admin-settings-page, .admin-settings-section) .ui-input[type="number"] {
   appearance: textfield;
 }
-.admin-settings-page .ui-input::-webkit-inner-spin-button {
+:is(.admin-settings-page, .admin-settings-section)
+  .ui-input::-webkit-inner-spin-button {
   appearance: none;
 }
 .admin-settings-two-col {
@@ -171,7 +172,13 @@
   gap: 8px;
   flex-wrap: wrap;
 }
-.admin-settings-delivery {
+.admin-settings-save-status:has(> .admin-settings-delivery:only-child:empty) {
+  display: none;
+}
+.admin-settings-save-status + .admin-settings-actions {
+  margin-inline-start: auto;
+}
+.admin-settings-delivery:not(:first-child):not(:empty) {
   margin-top: 5px;
 }
 .admin-settings-message {
@@ -373,6 +380,9 @@
     flex-direction: column;
     padding: 12px;
     bottom: 6px;
+  }
+  .admin-settings-save-status + .admin-settings-actions {
+    margin-inline-start: 0;
   }
   .admin-settings-actions > button {
     flex: 1;

@@ -143,8 +143,11 @@
   }
 }
 .article-content {
-  font-size: calc(var(--reading-font-size, 1rem) * var(--public-font-scale, 1));
-  line-height: 1.95;
+  font-size: calc(
+    var(--reading-font-size, var(--desktop-reading-size, 16.5px)) *
+      var(--public-font-scale, 1)
+  );
+  line-height: var(--desktop-reading-leading, 1.95);
   overflow-wrap: anywhere;
 }
 .article-content p {
