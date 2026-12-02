@@ -56,7 +56,7 @@ test("inherited defaults and conditional node options preserve explicit false an
   });
   assert.equal(policy.options["sample.a"].unused, "old");
 });
-test("a remote plugin menu which refers to an unknown host group stays reachable in Settings", () => {
+test("a remote plugin menu which refers to an unknown host group stays reachable in Plugins", () => {
   const navigation = createAdminPluginRegistry(
     [
       {
@@ -72,6 +72,6 @@ test("a remote plugin menu which refers to an unknown host group stays reachable
   );
   assert.equal(
     navigation.resolve("/admin/plugins/sample.unknown/prefs")?.menu?.group,
-    "core.settings",
+    "core.plugins",
   );
 });
