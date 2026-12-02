@@ -11,7 +11,7 @@ AGENTS.md[SG8S]: F:定义前端宿主、后台与主题、插件 SDK、契约消
 README.md[SG6T]: F:介绍前端公开阅读、编辑工作台、主题插件、部署及开发入口 | R:code:deploy/README.md,code:docker/README.md,code:docs/README.md,code:docs/handoff/STATUS.md | A:- | S:后端暂离线时只可使用已同步且完整有效的公开快照，登录、评论等实时操作不走离线副本
 backend-node.example.toml[FC5T]: F:演示独立配置的活动后端档案、来源 UUID、浏览器 API 与服务端连接 | R:code:config.example.toml,code:deploy/README.md | A:active,profiles | S:发布地址与服务端目的地址各有独立用途；双向令牌字段仅保存对环境的引用
 config.example.toml[FC6T]: F:示例说明独立前端的节点身份、后端连接、快照、设置、主题和插件配置 | R:code:backend-node.example.toml,code:src/core/config/files.ts,code:src/core/config/schema.ts | A:- | S:样例不自动加载。发布地址不从请求推断；未绑定来源世代不启用接收。媒体接收复用配对，不需要插件专用监听
-contracts.lock.json[FV8S]: F:固定生成前端请求客户端、类型与校验器所依赖的后端发布契约 | R:code:tools/pinned-contract.mjs,code:tools/prepare-contracts.mjs,code:tools/sync-contract.mjs | A:version,contracts | S:设置契约 1.74.0 发布各主题独立的桌面与移动顶栏高度。获取源文件时同时约束提交身份和内容摘要。
+contracts.lock.json[FV8S]: F:锁定前端请求客户端、类型和校验器消费的后端契约版本与来源 | R:code:tools/pinned-contract.mjs,code:tools/prepare-contracts.mjs,code:tools/sync-contract.mjs | A:version,contracts | S:设置契约 1.75.0 包含站点上传上限和只读媒体限制操作。下载必须同时匹配发布提交和对应内容摘要。
 eslint.config.mjs[FQ6T]: F:配置 Next、TypeScript、Prettier ESLint 与共享控件使用约束 | R:code:AGENTS.md,code:package.json | A:- | S:页面、主题及插件 UI 拒绝绕过共享原生控件封装，运行/生成目录不检查
 next.config.ts[FV7T]: F:配置 Next.js 首屏元数据、构建 Worker 和开发资源来源 | R:code:package.json,code:src/proxy.ts | A:nextConfig | S:Worker 数须正整数；不强制重定向旧尾斜杠，开发来源显式允许
 package.json[FV8S]: F:声明锁定运行工具链、依赖和宿主、契约、插件构建检查流程 | R:code:package-lock.json,code:tools/plugins/run.mts,code:tools/prepare-contracts.mjs | A:scripts,engines | S:主体准备与独立插件构建有独立入口；CI 检查含宿主和插件类型，依赖脚本不能视为生产验收
@@ -24,7 +24,7 @@ ci.yml[OQ6T]: F:在推送和拉取请求上分别校验 Node 构建与 Python �
 docs.yml[OV5T]: F:复核架构图、严格构建 Sphinx 手册并独立发布到 Pages | R:code:docs/diagrams/render.py,code:docs/requirements.txt,code:docs/source/index.rst | A:build,deploy | S:拉取请求只验证构建；Pages 发布权限仅部署作业拥有
 
 ===/<repository>/deploy/===
-README.md[SO7M]: F:指导独立前端节点首次部署、构建、配对、同步、升级和故障诊断 | R:code:setup.sh,code:deploy/launcher.sh,code:docker/README.md,code:contracts.lock.json | A:- | S:根 YAML 是权威配置，兼容 TOML 和环境文件均为派生；重启不重编，插件热更新不替代宿主升级；连接导出材料含凭据，应与密钥同等保管
+README.md[SO7M]: F:说明前端节点安装、升级、配对和结构化访问日志诊断 | R:code:setup.sh,code:deploy/launcher.sh,code:docker/README.md,code:contracts.lock.json | A:- | S:公开页面、工作区代理及插件 HTTP 日志按状态分级。诊断字段使用固定错误代码，省略查询和异常原文；根 YAML 是权威部署配置。
 action_bridge.sh[OS6T]: F:在宿主响应容器助手的节点导出请求并通过文件返回退出状态 | R:code:deploy/config_actions.py,code:deploy/launcher.sh | A:- | S:只认固定导出操作，绝不在宿主解释执行容器提供的命令文本；状态使用临时文件发布
 bootstrap-mirrors.sh[OV5T]: F:在助手镜像尚未构建前解析软件源预设、派生缓存和环境覆盖 | R:code:deploy/launcher.sh,code:deploy/mirror-presets.env,code:deploy/config_mirrors.py | A:bootstrap_mirror_args,bootstrap_mirror_env | S:只解析派生缓存中已知键，不当作脚本执行；PyPI 源不接收凭据、查询或片段
 bootstrap.py[OV7M]: F:为非交互部署解析挂载和网络、生成运行文件、暂存插件并激活新发布版本 | R:code:deploy/config_context.py,code:deploy/network_inputs.py,code:deploy/plugin_stage.py,code:deploy/launcher.sh | A:main,paths,network_inputs,activate | S:主体缺构建标记或插件缺清单时不能切换；切换抛错按逆序恢复已替换插件，不回显凭据
@@ -329,8 +329,8 @@ general-settings.md[SE8T]: F:指导插件在通用设置目录定位页面、扩
 glossary.md[SE7T]: F:说明术语生命周期、按文章服务端匹配及按需阅读装饰 | R:code:docs/decisions/0099-article-scoped-glossary-tooltips.md,code:docs/development/shortcode-authoring.md | A:- | S:匹配可见字面值，不下发站点正则；公开主线程钩子须管理员授权，不等同沙箱
 honors-page.md[SE5T]: F:说明证书目录注册页的配置、筛选与共享图片查看 | R:code:docs/decisions/0082-honors-registered-page-plugin.md,code:docs/development/pages.md | A:- | S:登记缺省停用，不覆写已有配置；实例材料及来源指纹不入插件或公开配置
 mail.md[SM7T]: F:说明发件配置、默认项、测试邮件和通知解析 | R:code:docs/development/notifications.md,code:docs/development/task-progress.md | A:- | S:非空列表恰一个默认；停用不换其他配置，测试须明确选择已保存项；密码只写
-media-library.md[SD7T]: F:说明共享媒体队列、逐文件完成条件、详情、无损另存和删除恢复流程 | R:code:src/core/media/media-library.ts,code:src/core/media/upload-queue.ts,code:docs/decisions/0205-upload-workflow-receipts.md | A:- | S:只有已确认并带资源的回执可以插入或选择，传完原始字节仍可处于插件处理中。
-media-mirror.md[SN7T]: F:指导使用内容分发中的媒体同步页管理全站发送、节点接收与手动任务 | R:code:docs/development/general-settings.md,code:docs/decisions/0205-upload-workflow-receipts.md | A:- | S:只有一个可访问目标时分发入口直接打开该页。接收组件依赖当前节点登记，入队和接收确认分别核对。
+media-library.md[SD7T]: F:说明共享媒体队列、站点大小策略和延迟回执下的文件选择与编辑 | R:code:src/core/media/media-library.ts,code:src/core/media/upload-queue.ts,code:docs/decisions/0205-upload-workflow-receipts.md | A:- | S:具有上传权限的调用方可读取分类限制。只有带资源的就绪回执能插入或选择；字节已传完时插件仍可能处理中。
+media-mirror.md[SN7T]: F:说明如何在分发设置中管理节点镜像、确认进度和失败策略 | R:code:docs/development/general-settings.md,code:docs/decisions/0205-upload-workflow-receipts.md | A:- | S:复用已入库文件时逐节点检查对应原件的确认回执，只对仍未确认的目标补发；单文件的失败策略独立于手动重试。
 menu-icons.md[SD6T]: F:指导递归菜单、内置和上传图标及分发更新 | R:code:docs/decisions/0025-recursive-menus-and-icon-library.md,code:docs/development/media-library.md | A:- | S:保存图标稳定身份而非客户端 URL；改资源映射须正式投递，不可原地覆盖旧副本
 navigation-network-preview.md[SQ5T]: F:指导仅限本机的导航慢网和故障演练 | R:code:docs/decisions/0009-navigation-readiness-and-feedback.md | A:- | S:故障场景驻内存且不更改实例；竞争中只有最后意图生效，失败保留当前位置
 node-plugin-management.md[SE8T]: F:说明插件列表如何按作用范围展示、启停、配置并跟踪节点应用状态 | R:code:src/core/plugins/node-management.ts,code:src/themes/argon/admin/settings/plugins.tsx,code:docs/development/media-mirror.md | A:- | S:确认前无需读取使用量。同名双端插件先启后端、先停前端；异名配套插件按同卡展示且可以独立操作。节点启用数量按 Worker 回执确认。
@@ -363,7 +363,7 @@ render.py[XV5S]: F:将手册 JSON 中的步骤与分支生成可审阅 SVG | R:c
 
 ===/<repository>/docs/handoff/===
 AGENTS.md[SG7T]: F:保留跨仓协作规范、接手顺序与交付边界 | R:code:AGENTS.md,code:docs/handoff/STATUS.md,code:docs/development/protocol.md | A:- | S:根协作入口为本仓执行入口，后端规则不代表前端实现；不能用历史交接扩大当前授权
-STATUS.md[SG7L]: F:交接前端分阶段实现和实测结果，记录插件启停、顶栏高度、移动后台与加载反馈 | R:code:docs/development/node-plugin-management.md,code:docs/development/theme-settings.md,code:tools/verify-admin-mobile-navigation.mjs | A:- | S:移动菜单实测区分入口后台与远程工作区；插件操作分别验收确认交互、节点阻拦定位与进程应用回执。
+STATUS.md[SG7L]: F:汇总前端交付证据，覆盖媒体设置、慢速传输、主题顶栏和插件交互 | R:code:docs/development/node-plugin-management.md,code:docs/development/theme-settings.md,code:tools/verify-admin-mobile-navigation.mjs | A:- | S:媒体库和编辑器使用同一组站点限额，传输按进度续期，服务拒绝显示公开原因；镜像按节点回执判断是否补发。
 accounts-verification.md[SQ6T]: F:记录账号、个人头像、API Key 及缓存授权的阶段验证 | R:code:docs/development/accounts.md,code:docs/development/api-key-applications.md | A:- | S:记录当期实测，不能外推未跑浏览器和容量组合
 admin-cloud-manual-verification.md[SQ5T]: F:记录标签词云、后台导航和手动调度的真实验证 | R:code:docs/development/runtime-tasks.md,code:docs/architecture/admin-navigation.md | A:- | S:词云只读跳转；并发任务入队证据来自隔离进程，未重复后端全套
 admin-glossary-menu-verification.md[SQ5T]: F:记录术语管理导航权限筛选修复及其定向检查 | R:code:docs/development/glossary.md,code:docs/architecture/admin-navigation.md | A:- | S:菜单可见性单独核验权限，不等同公开术语或后台写授权
@@ -436,7 +436,7 @@ notification-html-template-verification.md[SQ6T]: F:记录通知 HTML 模板、�
 notification-policy-user-picker-verification.md[SQ5T]: F:记录用户选择器、事件快速导航及防重复刷新验证 | R:code:docs/development/notifications.md,code:docs/decisions/0118-account-user-picker-and-policy-navigation.md | A:- | S:无目录权限用稳定 ID 手填；渲染不能清空搜索或重发相同请求
 notifications-verification.md[SQ6T]: F:记录通知路由、模板、平台、投递和 Inbox 的阶段验收 | R:code:docs/development/notifications.md,code:docs/decisions/0113-notification-events-platforms-and-templates.md | A:- | S:隔离库核对幂等、邮件抑制和过期租约；未实际外发邮件
 operations-search-verification.md[SQ7T]: F:记录评论运营、索引投影、公开离线和管理隔离的真实验收 | R:code:docs/development/operations-and-search.md | A:- | S:评论提交不等于公开；暖缓存与无缓存停机行为各自独立验收
-optimization-todo.md[SQ6T]: F:记录前端优化任务的完成条件、所属范围与回归入口 | R:code:docs/handoff/STATUS.md,code:docs/development/node-plugin-management.md,code:docs/development/theme-settings.md | A:- | S:插件确认和保存状态分别验收；主题顶栏的实际高度也用于内容定位。移动后台主菜单与设置目录各有交互验收。
+optimization-todo.md[SQ6T]: F:记录媒体上传、移动导航、主题行为及插件交互优化的完成条件与验证入口 | R:code:docs/handoff/STATUS.md,code:docs/development/node-plugin-management.md,code:docs/development/theme-settings.md | A:- | S:上传项分别验收选择器限额、慢速传输、可读失败和镜像回执；移动后台仍区分主菜单与设置目录。
 original-site-ui-audit.md[SQ5T]: F:记录原站交互的只读观察、差距和后续验证建议 | R:code:docs/handoff/frontend-fidelity-verification.md,code:docs/decisions/0004-reference-fidelity.md | A:- | S:不复述实例内容；观察 DOM、读源码不证明所有线上分支或实际手感
 page-comments-verification.md[SQ7T]: F:记录页面评论 SDK、受限读者回执、宿主插槽和发布行为验收 | R:code:docs/development/page-comments.md,code:docs/decisions/0096-managed-page-comments-and-plugin-sdk.md | A:- | S:凭据目标和代次绑定；预览不发互动，关闭提交仍保留历史评论
 page-languages-preview-verification.md[SQ7T]: F:记录自定义页语言组、资源菜单关联与实时预览的多进程检查 | R:code:docs/development/pages.md,code:docs/decisions/0074-page-languages-linked-navigation-and-live-preview.md | A:- | S:草稿改址不会影响应用菜单，重复写用原回执；后续应用才更新公开地址
@@ -955,7 +955,7 @@ use-draft-editor.ts[AB9L]: F:组装文章协作、私有草稿编辑、发布及
 use-draft-versions.ts[AR9L]: F:协调线上版本与本地分支、历史恢复、合并选项和完成回执 | R:code:src/core/content-management/merge-resume.ts,code:src/core/collaboration/branches.ts,code:src/core/collaboration/session.ts | A:useDraftVersions | S:合并完成后才清对应本地分支并依据 result_revision 刷新；当前正在编辑的分支不能直接删除
 use-editor-navigation.ts[AU6T]: F:拦截编辑或操作忙碌期间的普通页面离开并联动切换节点守卫 | R:code:src/core/admin/node-switch-guard.ts,code:src/core/preview/bridge.ts | A:useEditorNavigation | S:即使无脏草稿，忙碌也阻止离开；放过同页锚点、下载、新标签及修饰键操作，嵌入成功委托父级时不重复请求
 use-editor-resources.ts[AB6T]: F:加载编辑器选项与已应用设置并按规范名称解释分类标签输入 | R:code:src/core/contracts/content-admin.ts,code:src/core/content-management/taxonomy-options.ts | A:useEditorResources | S:资源分开读取，离开取消，按规范字面匹配已有项目
-use-inline-image-uploads.ts[AU6T]: F:按编辑块排入图片上传并将同一占位替换为最终媒体标记 | R:code:src/core/media/use-upload-entries.ts,code:src/core/media/media-library.ts | A:useInlineImageUploads | S:基于最新块文本替换原上传身份，用户已删除的占位不会被重插。
+use-inline-image-uploads.ts[AU6T]: F:将编辑器图片加入媒体队列，在原编辑块内用最终资源替换上传占位 | R:code:src/core/media/use-upload-entries.ts,code:src/core/media/media-library.ts | A:useInlineImageUploads | S:使用当前后台的地址读取图片限额；仅在最新文本中替换同一上传身份，已删除占位不重新插入。
 use-taxonomies.ts[AB6T]: F:按种类与筛选条件读取并刷新私有分类词条目录 | R:code:src/core/contracts/content-admin.ts,code:src/core/content-management/taxonomy-options.ts | A:useTaxonomies | S:延迟读取可取消，不把旧筛选响应写进新列表
 use-translation-candidates.ts[AL6T]: F:分页搜索指定语言的可关联翻译稿候选 | R:code:src/core/contracts/content-admin.ts,code:src/core/content-management/use-translations.ts | A:useTranslationCandidates | S:切换语言、查询或页码清除前次请求，迟到结果不入新候选
 use-translations.ts[AL8S]: F:加载目标内容翻译组并编排创建、复制和关联译文 | R:code:src/core/contracts/content-admin.ts,code:src/core/content-management/use-translation-candidates.ts | A:useTranslations | S:提交带组期望修订，失败重试维持原操作身份，过期响应不冒用新目标
@@ -1080,14 +1080,14 @@ term-draft.ts[DB7S]: F:转换术语编辑字段并提交带操作标识的词条
 use-term-catalog.ts[AD6T]: F:按当前搜索和状态获取术语目录并支持显式刷新 | R:code:src/core/contracts/glossary.ts | A:useTermCatalog | S:切换过滤条件或卸载会取消旧请求；列表失败状态与词条保存分开。
 
 ===/<repository>/src/core/http/===
-request.ts[IN9M]: F:统一浏览器 JSON 请求、二进制上传、响应校验及取消、超时、网络和协议错误分类 | R:code:src/core/http/upload-transport.ts,code:src/core/i18n/locale.ts,code:tests/settings-client.test.ts | A:requestJSON,mutateJSON,postJSON,patchJSON,postBinary,RequestError | S:请求头按名称忽略大小写合并，调用方可覆盖默认 Accept 以协商响应。发送正文时依据实际编码指定 Content-Type，写请求不自动重试。
+request.ts[IN9M]: F:统一 JSON 和二进制请求、错误分类、响应校验与按传输进度续期 | R:code:src/core/http/upload-transport.ts,code:src/core/i18n/locale.ts,code:tests/settings-client.test.ts | A:requestJSON,mutateJSON,postJSON,patchJSON,postBinary,RequestError | S:有上传进度时新增已发送字节会延长等待，最后一块后也保留完整响应时限；仅从标准失败信封提取有长度上界的公开消息，不自动重试写入。
 upload-transport.ts[IN7T]: F:为二进制上传提供带进度的浏览器传输并保留 fetch 兼容 | R:code:src/core/http/request.ts | A:uploadTransport | S:选择发生在发送之前，失败或取消后不通过其他传输重放
 
 ===/<repository>/src/core/i18n/===
 admin-languages.tsx[AL6T]: F:为已授权后台加载并更新语言目录上下文 | R:code:src/core/i18n/provider.tsx,code:src/core/i18n/catalog.ts | A:AdminLanguageCatalog | S:切换或卸载取消旧请求，初始化目录不等于已确认运行配置
 catalog.ts[CL7T]: F:规范站点内容语言目录、缺省地区旗帜与活动语种 | R:code:src/core/contracts/language-regions.ts,code:src/core/i18n/locale.ts | A:normalizeCatalog,activeLanguage,normalizedFlag | S:内置目录仅为初始化或离线回退，运行选择来自站点设置
 choices.ts[CL6T]: F:将 Unicode 旗帜和地区数据映射为可搜索的旗帜与预设语言选项 | R:code:src/core/i18n/data/flags.json,code:src/core/i18n/catalog.ts | A:flagChoices,presetLanguages,customLanguage | S:能本地化时用 Intl 地区名，未知保留源名称；自定义语言先规范代码
-en.json[FL5L]: F:提供插件依赖提示、节点范围操作、主题顶栏高度等界面文案的英语翻译 | R:code:src/core/i18n/messages.ts,code:src/themes/argon/admin/settings/plugins.tsx,code:src/themes/argon/admin/settings/theme-display.tsx | A:- | S:保留插件名、节点清单及进程数量的命名插值。
+en.json[FL5L]: F:提供媒体类型及上限、上传失败处理、主题和插件操作的英语文案 | R:code:src/core/i18n/messages.ts,code:src/themes/argon/admin/settings/plugins.tsx,code:src/themes/argon/admin/settings/theme-display.tsx | A:- | S:保留上传限额、插件名、节点与进程数量所用的插值，区分权限、网络中断、超时和服务不可用。
 locale.ts[CL8T]: F:区分内容语言与程序界面语言，并规范已知本地页面路径 | R:code:src/core/i18n/catalog.ts,code:src/core/http/request.ts | A:localeOf,messageLocale,localePath,localizeHref | S:仅重写允许的本地内置路径并保留查询锚点；浏览器内容语种和界面语种分别读取
 messages.ts[CL7T]: F:按作用域和真实语言读取稀疏覆盖并插值程序文案 | R:code:src/core/i18n/locale.ts,code:src/core/i18n/en.json | A:translate | S:覆写优先于内置字典，未提供变量保留占位；用户内容不作翻译键
 provider.tsx[AL8S]: F:向客户端子树提供语言目录与界面语言上下文并恢复私人语言偏好 | R:code:src/core/i18n/catalog.ts,code:src/core/i18n/locale.ts,code:src/core/i18n/messages.ts | A:LocaleProvider,useLocale,useT,RegisteredPageLocale,UiText | S:公共首屏语言随 URL，Cookie 偏好只在浏览器水合后恢复；程序文案与内容语言分开
@@ -1105,14 +1105,15 @@ unicode-license.txt[SV4T]: F:保留 Unicode 旗帜派生数据的授权和分发
 import-queue.ts[DM7T]: F:把数据包解析、预览和上传纳入受限队列 | R:code:src/core/http/upload-transport.ts,code:src/core/media/upload-queue.ts | A:maintenanceImportQueue | S:先做体积与版本预检再预览，预览不应用或恢复
 
 ===/<repository>/src/core/media/===
-asset-library.ts[AU6S]: F:为字体、图标和媒体目录统一查询、分页、上传队列与刷新 | R:code:src/core/media/use-upload-entries.ts,code:src/core/media/media-library.ts,code:src/core/media/icon-library.ts | A:useAssetLibrary,LibraryAdapter | S:优先使用响应页大小，缺省按六十项计算；当前页超出总数时重读最后有效页。
-icon-library.ts[IU5T]: F:将共享图库绑定静态图标过滤、文件检查和用途为图标的上传流程 | R:code:src/core/media/asset-library.ts,code:src/core/media/media-library.ts | A:useIconLibrary | S:图标选择须等当前文件完成，不能用传输完成代替可用资源。
+asset-library.ts[AU6S]: F:将媒体、字体和图标目录共用的查询、限制提示、分页与上传队列接到当前后台 | R:code:src/core/media/use-upload-entries.ts,code:src/core/media/media-library.ts,code:src/core/media/icon-library.ts | A:useAssetLibrary,LibraryAdapter | S:适配器准备文件时获得本次 baseUrl，上传区域获得同一后台的有效限额；超出最后一页时重读可用页。
+icon-library.ts[IU5T]: F:为图标目录提供静态文件预检及标为 icon 用途的媒体上传 | R:code:src/core/media/asset-library.ts,code:src/core/media/media-library.ts | A:useIconLibrary | S:检查非空、文件后缀和当前站点的图标大小策略，再按该次回执等待资源就绪。
 image-editor.ts[KA6T]: F:计算旋转翻转、裁剪和输出尺寸并格式化字节 | R:code:src/core/media/media-attachment.ts,code:src/core/contracts/settings.ts | A:orientedSize,imageMatrix,clampCrop,outputSize | S:几何归一为纯计算，不直接修改原始文件
 media-attachment.ts[DM7S]: F:读取并更新附件详情、编辑产生新媒体、处理冲突 | R:code:src/core/media/media-library.ts,code:src/core/media/image-editor.ts | A:useMediaAttachment | S:详情与写入在请求层完成，编辑前核对输入就绪与范围
-media-library.ts[IU7S]: F:连接图片、视频等媒体选择器与共享队列，通过延迟上传和状态读取取得可用资源 | R:code:src/core/media/asset-library.ts,code:src/core/media/upload-workflow.ts | A:uploadMediaResource,mediaLibraryAdapter,useMediaLibrary | S:启动和查询共用 upload_id；字节已发送而状态未决时沿原回执查询，不生成临时可选链接。
+media-library.ts[IU7S]: F:连接媒体选择器与共享上传队列，在取得该次上传的就绪回执后提供资源 | R:code:src/core/media/asset-library.ts,code:src/core/media/upload-workflow.ts | A:uploadMediaResource,mediaLibraryAdapter,useMediaLibrary | S:按文件种类和当前后台检查上传限额；二进制传输与后续轮询共用 upload_id，进度未决时不生成可用链接。
 media-removal.ts[DR8S]: F:预检媒体移除或恢复范围并按确认执行 | R:code:src/core/media/media-library.ts,code:src/core/contracts/settings.ts | A:useMediaRemoval | S:范围变化即重查，409 冲突分别说明；删除与恢复不是同一范围
 references.ts[DR5T]: F:在 media: 与 site://media/ 引用间转换并校验 ID | R:code:src/core/media/media-library.ts | A:mediaReferenceId,siteMediaReference,parseSiteMediaReference | S:公开 URL 不是媒体身份，稳定 ID 才参与存储
-upload-queue.ts[AW8M]: F:管理多个文件上传、并行进度、插件步骤、停止等待、显式重试和完成回调 | R:code:src/core/media/upload-workflow.ts,code:src/core/media/media-library.ts | A:UploadQueue,uploadStages,uploadInProgress,currentUploadStep,InvalidUpload | S:分别处理传输、已受理和最终失败，已受理后的重试先查原任务；完成回执才驱动消费者，取消等待不撤回后端工作。
+upload-limits.ts[IU6T]: F:用上传权限从当前后台读取六类媒体限额，为选择器提供提示和发送前大小校验 | R:code:src/core/contracts/settings.ts,code:src/core/media/upload-queue.ts,code:src/core/admin/account-context.tsx | A:defaultUploadLimits,UploadLimits,useMediaUploadLimits,checkUploadSize | S:按后台地址合并同时发生的读取。读取失败由服务端校验，最小预算内的文件直接通过预检。
+upload-queue.ts[AW8M]: F:管理逐文件上传、进度、工作流确认、错误解释和显式重试 | R:code:src/core/media/upload-workflow.ts,code:src/core/media/media-library.ts | A:UploadQueue,uploadStages,uploadInProgress,currentUploadStep,InvalidUpload | S:传输完成并不触发资源选择，已受理请求沿原回执读取。优先显示标准服务错误消息，无消息时区分文件限制、权限、连接中断和无进展超时。
 upload-workflow.ts[AW8S]: F:按单个上传身份启动或恢复延迟上传，轮询实际步骤并在就绪时返回匹配资源 | R:code:src/core/media/upload-queue.ts,code:src/core/media/media-library.ts | A:awaitUploadWorkflow,UploadWorkflowFailed,UploadStatusUnavailable | S:拒绝错 ID 或 ready 缺资源的回执；网络查询失败与服务端终止失败有不同重试路径，避免意外二次传输。
 use-file-drop.ts[AU6T]: F:把文件拖放路由到选择器回调并拒绝文件夹 | R:code:src/core/media/upload-queue.ts | A:useFileDrop | S:只处理纯文件拖放，文本与块拖放原样放行
 use-upload-entries.ts[CU6T]: F:使 React 组件订阅上传队列快照，并管理当前队列的启动与释放 | R:code:src/core/media/upload-queue.ts | A:useUploadEntries | S:队列实例替换时须释放原实例，避免在切换后台节点后继续使用旧传输。
@@ -1416,11 +1417,11 @@ site-settings.tsx[LI4T]: F:懒加载 CDN 与发送端设置页 | R:code:src/sdk/
 
 ===/<repository>/src/server/===
 cdn.ts[EN7T]: F:在 Node 前端入口为可分发的静态请求提供 CDN 跳转、本地回源和应急开关 | R:code:src/server/assets/request.ts,code:src/core/assets/urls.ts,code:src/server/settings/runtime.ts | A:frontendCdn | S:仅 GET 或 HEAD，带查询和认证不触发普通跳转；确认源文件并防同主机同路径循环，再发布短期不可缓存跳转。
-http-access.ts[IS8M]: F:采集节点 HTTP 访问并按代理策略推导客户端地址，处理签名地址诊断 | R:code:tools/server.mts,code:src/server/runtime-log.ts,code:src/core/contracts/settings.ts | A:frontendHTTPAccess,requestIPObservation | S:策略过期回到直连地址。访问日志在响应关闭时输出，去除查询和片段，遮盖工作区资源租约，拒绝带外部来源的请求目标。
-http.ts[EN7T]: F:在 Next 前分派插件、CDN 和内部请求，管理请求体期限并传递真实对端和回源偏好 | R:code:src/server/assets/request.ts,code:src/server/nodes/request-peer.ts,code:src/server/cdn.ts | A:frontendHandler,limitRequestBody,allowPairedBody | S:内部命名空间不进入页面路由；已发响应头时销毁异常连接，未发时返回不可缓存的 503。
+http-access.ts[IS8M]: F:记录前端 HTTP 访问、客户端地址及响应失败分类 | R:code:tools/server.mts,code:src/server/runtime-log.ts,code:src/core/contracts/settings.ts | A:frontendHTTPAccess,requestIPObservation | S:正常完成保留 info，客户端拒绝和连接中断记 warning，服务错误记 error。仅加入受控原因代码，剔除查询、片段及工作区租约。
+http.ts[EN7T]: F:在 Next 前分派插件、CDN 和内部请求，管理请求期限和服务异常 | R:code:src/server/assets/request.ts,code:src/server/nodes/request-peer.ts,code:src/server/cdn.ts | A:frontendHandler,limitRequestBody,allowPairedBody | S:内部命名空间不交给页面；异常标记 frontend_unavailable，已发响应头则关闭连接，尚未发出则回送不可缓存 503。
 runtime-log.ts[OO5T]: F:按级别输出运行日志 | R:code:src/server/sync-diagnostics.ts | A:runtimeLog,runtimeLogger | S:日志不携带凭据与请求参数
-sync-diagnostics.ts[OO7S]: F:把同步错误归一为诊断事件 | R:code:src/server/runtime-log.ts | A:syncFailure,SyncValidationError,syncErrorDetails | S:不输出认证头与凭据，只带分类码
-workspace-relay.ts[AN8M]: F:把已认证工作区转发到后端嵌入 | R:code:src/server/settings/workspace-render.ts | A:workspaceRelay | S:不跟随外部重定向，源 Origin 校验，转发不携带节点凭据
+sync-diagnostics.ts[OO7S]: F:将同步、网络和存储异常归一化为受控的诊断代码 | R:code:src/server/runtime-log.ts | A:syncFailure,SyncValidationError,syncErrorDetails | S:作用域内验证错误仅能映射到已登记代码，未知原因归入保守分类；日志不带动态异常正文或凭据。
+workspace-relay.ts[AN8M]: F:转发已授权工作区 HTTP 请求并标识代理自身拒绝、重定向及上游故障 | R:code:src/server/settings/workspace-render.ts | A:workspaceRelay | S:检查来源，阻止外部重定向。按不可用或中途断开标明上游原因；无论结果均不转发节点凭据。
 
 ===/<repository>/src/server/content/===
 store.ts[PD8M]: F:校验、读取并清空节点公开内容副本 | R:code:src/server/storage/revisions.ts,code:src/server/sync-diagnostics.ts | A:FileContentStore,readLegacySnapshot | S:已知新版本损坏不回退旧正文，清除前先落高水位
@@ -1440,7 +1441,7 @@ packages.ts[AV8M]: F:发现已安装插件、校验内容并仅对选中的包�
 page-injection.ts[EE5T]: F:判断页面注入插件是否可用 | R:code:src/server/plugins/current.ts | A:pageInjectionPluginAvailable | S:目录读取失败视为不可用
 public-assets.ts[IE7S]: F:从本机前端插件发布包流式返回公开文件 | R:code:src/server/plugins/public-files.ts,code:src/server/plugins/packages.ts | A:servePublicPluginAsset | S:依据清单 ID 选择目录，不导入插件。响应支持短缓存、文件范围及下载。
 public-files.ts[LE7T]: F:枚举、复制及定位前端插件的公开文件 | R:code:src/core/plugins/asset-urls.ts | A:copyPluginPublicFiles,pluginAssetFile | S:逐层拒绝符号链接与包目录之外的路径，且不复制隐藏文件。
-routes.ts[EN9L]: F:加载获准的插件服务包，验证并统计各包登记的 HTTP 路由，分派公开、内部和配对请求 | R:code:src/sdk/server.ts,code:src/server/settings/receiver.ts,code:src/server/plugins/packages.ts,code:src/server/http.ts | A:loadPluginHttpRoutes | S:可复用调用方扫描结果。按每个服务包 setup 期间成功登记的路由条数计数，成功装载但无路由时记录零，未装载的包无计数。
+routes.ts[EN9L]: F:为获准服务包注册、统计和分派 HTTP 路由，并向访问日志标注本地拒绝与处理异常 | R:code:src/sdk/server.ts,code:src/server/settings/receiver.ts,code:src/server/plugins/packages.ts,code:src/server/http.ts | A:loadPluginHttpRoutes | S:仅统计成功装载插件的 setup 结果。插件抛错使用固定错误码与受控原因分类，已发送响应头时仍记原因并销毁连接。
 worker-state.ts[AO5T]: F:在当前进程保存与读取节点策略 | R:code:src/server/plugins/routes.ts | A:activeNodePolicy,publishNodePolicy | S:进程内状态，重启即失效
 
 ===/<repository>/src/server/settings/===
@@ -1629,7 +1630,7 @@ page.tsx[AB8L]: F:管理术语目录、正文与页面触发草稿，协调按�
 term-hooks.tsx[AU8L]: F:编辑词条的选择器或脚本触发规则、适用页面与优先级，协调待发布和已持久化的触发 | R:code:src/core/glossary/term-draft.ts,code:src/core/contracts/glossary.ts,code:src/themes/argon/admin/glossary/discard-changes.tsx | A:GlossaryTermHooks | S:未建词条先暂存触发，已有词条可直接保存。响应未确认时锁定该行以便原样重试；校验拒绝的行允许修正并复用触发 ID。脚本方式只对管理员开放。
 
 ===/<repository>/src/themes/argon/admin/icons/===
-icon-browser.tsx[AU7M]: F:提供内置与已上传图标的浏览、搜索、上传和选择 | R:code:src/core/media/icon-library.ts,code:src/themes/argon/admin/components/asset-library-controls.tsx | A:IconBrowser | S:上传目录读取失败时仍能浏览内置图标。
+icon-browser.tsx[AU7M]: F:提供内置和上传图标的搜索、选择及当前站点大小限制提示 | R:code:src/core/media/icon-library.ts,code:src/themes/argon/admin/components/asset-library-controls.tsx | A:IconBrowser | S:上传区域仅在取得有效策略后显示数值；已上传目录读取失败仍可选内置图标。
 page.tsx[AU4T]: F:渲染图标库页面 | R:code:src/themes/argon/admin/icons/icon-browser.tsx | A:IconLibraryPage | S:只做页面
 
 ===/<repository>/src/themes/argon/admin/layout/===
@@ -1648,14 +1649,14 @@ use-sidebar-scroll-position.ts[AU6T]: F:保存并恢复后台侧栏滚动位置 
 
 ===/<repository>/src/themes/argon/admin/media/===
 image-editor.tsx[AU7M]: F:编辑媒体图片几何 | R:code:src/core/media/image-editor.ts | A:MediaImageEditor | S:编辑产生新媒体，原件与引用不变
-media-browser.tsx[AU8M]: F:组织媒体的搜索、筛选、上传、选择与目录翻页 | R:code:src/core/media/media-library.ts,code:src/themes/argon/admin/components/asset-library-controls.tsx | A:MediaBrowser | S:库页面与选择器共用目录交互；重试读取保留当前查询。
+media-browser.tsx[AU8M]: F:在媒体库页面和选择器中提供统一的筛选、分类上传、大小提示和翻页 | R:code:src/core/media/media-library.ts,code:src/themes/argon/admin/components/asset-library-controls.tsx | A:MediaBrowser | S:从当前图库上下文向上传区提供有效限制，重试读取时保留搜索条件。
 media-details.tsx[AU8M]: F:查看并编辑媒体详情 | R:code:src/core/media/media-attachment.ts | A:MediaDetailsDialog | S:无权限不显示写动作
 media-picker-dialog.tsx[AU8M]: F:在全窗选择器中暂选媒体 | R:code:src/core/media/media-library.ts | A:MediaPickerDialog | S:确认才提交暂选
 media-picker-inspector.tsx[AU6S]: F:展示所选媒体附件资料 | R:code:src/core/media/media-attachment.ts | A:MediaPickerInspector | S:资料展示不承担编辑上传
 media-picker.module.css[FU4M]: F:媒体选择器样式 | R:code:src/themes/argon/admin/media/media-picker-dialog.tsx | A:- | S:模块样式
 media-preview.tsx[AU5T]: F:共享缩略图与播放器 | R:code:src/core/media/media-library.ts | A:MediaPreview | S:原件不作为 HTML 注入
 media-removal.tsx[AU7S]: F:执行媒体移除与恢复 | R:code:src/core/media/media-removal.ts | A:MediaRemovalControls | S:范围变化即重查
-media-upload-area.tsx[AU5T]: F:提供媒体上传区域 | R:code:src/core/media/upload-queue.ts | A:MediaUploadArea | S:只上传，确认后加入
+media-upload-area.tsx[AU5T]: F:展示媒体上传控件、支持类型提示及当前类别的站点限额 | R:code:src/core/media/upload-queue.ts | A:MediaUploadArea | S:仅在已读到限制时显示图片、SVG、视频、字体及其他文件的 MiB 值。资源的实际可用状态交给上传工作流。
 video-fields.module.css[FU4T]: F:视频字段样式 | R:code:src/themes/argon/admin/media/video-fields.tsx | A:- | S:模块样式
 video-fields.tsx[AU7S]: F:编辑视频字段与校验 | R:code:src/core/video/player.ts | A:VideoFields,videoDraft,validVideoDraft | S:来源与尺寸先校验
 
@@ -1768,7 +1769,7 @@ sidebar-navigation-preview.tsx[AU6S]: F:预览侧栏导航 | R:code:src/themes/a
 sidebar-navigation-settings.tsx[AC6S]: F:把侧栏标识、搜索和菜单继承接入主题表单与导航预览 | R:code:src/core/admin/general-settings/native.ts,code:src/themes/argon/admin/settings/shared.tsx,code:src/themes/argon/navigation.ts | A:SidebarNavigationSettings | S:侧栏身份预览优先使用主题格言，菜单明确覆盖和继承分开呈现。预览操作本身不提交设置。
 sidebar-profile.tsx[AC6S]: F:配置侧栏作者简介、可见栏目、统计与友链，按通用字段身份编辑主题草稿 | R:code:src/core/admin/general-settings/native.ts,code:src/themes/argon/admin/settings/shared.tsx | A:SidebarProfileSettings | S:空链接组与已有内容分开展示，设置按当前主题保存。
 site-publishing.tsx[AC7M]: F:编辑站点时区、公开日期、首页和文章页，以及写作、摘要和短代码默认值 | R:code:src/themes/argon/admin/settings/shared.tsx,code:src/core/contracts/content-admin.ts,code:src/core/shortcodes/configuration.ts | A:SitePublishingSettings | S:首页和文章页不得选同一已发布页面。独立读取页面和分类候选，短代码嵌套深度与摘要字数沿用站点契约范围。
-site.tsx[AC8M]: F:汇总站点资料和图标、语言、SEO、发布默认值、站点发现与术语识别设置 | R:code:src/core/settings/editor.tsx,code:src/core/admin/general-settings/native.ts,code:src/themes/argon/admin/settings/site-publishing.tsx | A:SiteSettingsPage | S:写入共享站点草稿，描述与搜索描述保留作者工具绑定。站点品牌图标供公开及管理等多处共用。
+site.tsx[AC8M]: F:编辑站点资料、图标、上传上限、语言、SEO 与发布默认值 | R:code:src/core/settings/editor.tsx,code:src/core/admin/general-settings/native.ts,code:src/themes/argon/admin/settings/site-publishing.tsx | A:SiteSettingsPage | S:文件、视频、图片和字体的单文件上限为 1 至 128 MiB，SVG 与图标为 1 至 4 MiB；所有修改写入站点草稿统一保存。
 system.tsx[AC6T]: F:组装系统设置与分组 | R:code:src/themes/argon/admin/settings/captcha.tsx | A:SystemSettingsPage | S:分组只改展示
 task-parameters.module.css[FU4T]: F:任务参数样式 | R:code:src/themes/argon/admin/settings/task-parameters.tsx | A:- | S:模块样式
 task-parameters.tsx[AW7M]: F:渲染任务参数表单 | R:code:src/core/tasks/task-parameters.ts | A:TaskParameters | S:仅映射展示，Worker 再验证
@@ -2185,7 +2186,7 @@ pinned-contract.mjs[LV7S]: F:按锁定版本读取并验签后端契约 | R:code
 prepare-contracts.mjs[LV6T]: F:从锁定契约生成前端客户端 | R:code:tools/pinned-contract.mjs | A:- | S:生成后比对摘要
 preview-navigation-network.mjs[FV5S]: F:本机导航网络演练 | R:code:src/core/navigation/transaction.ts | A:- | S:两个不同本地端口
 register-pages.mts[FV5T]: F:按当前前端节点已应用的启用选择构建清单，并通过标准输入调用后端安装器 | R:code:tools/plugins/inventory.mts,code:src/core/config/files.ts | A:- | S:指定的 node-id 须与前端配置相符。读取已编译包，启动后端安装器时传递其自己的配置文件。
-server.mts[OV7S]: F:启动前端服务，装配工作区代理、插件、内部同步、监控和 Next 请求处理 | R:code:src/server/http-access.ts,code:src/server/http.ts,code:src/server/plugins/routes.ts,code:tools/frontend-cluster.ts | A:- | S:主 HTTP 入口在工作区及其他分流前绑定一次访问记录。工作区 Upgrade 独立转发，内部请求不落入 Next。
+server.mts[OV7S]: F:装配前端主 HTTP 服务、插件独立监听、工作区转发和内部同步 | R:code:src/server/http-access.ts,code:src/server/http.ts,code:src/server/plugins/routes.ts,code:tools/frontend-cluster.ts | A:- | S:主监听在分流前采集一次访问，单独监听的插件服务也记录请求。工作区 Upgrade 单独转发，内部请求不送入 Next。
 settings-contract-client.mjs[LV6S]: F:根据后端契约的操作声明生成具备请求构造、数据验证与表单写入类型的前端客户端 | R:code:src/core/contracts/contract-validator.ts,code:src/core/contracts/settings.ts | A:generateSettingsClient | S:端点和写入权限头从操作元数据生成。客户端使用统一的 JSON Schema 校验器，保证小数步长校验与设置投递一致。
 settings-receiver.mts[FV5T]: F:兼容接收入口共享端口 | R:code:src/server/settings/runtime.ts | A:- | S:共享 HOST 与 PORT
 sync-contract.mjs[MV8L]: F:检出并校验指定后端契约，生成前端类型和运行客户端并维护提交锁定 | R:code:contracts.lock.json,code:tools/pinned-contract.mjs,code:tools/settings-contract-client.mjs | A:- | S:普通同步要求文件内容与后端 HEAD 一致。锁定模式核对提交和散列；开放设置客户端复用公共校验器，使小数步长处理与本地快照一致。
@@ -2244,7 +2245,7 @@ page.tsx[EU6T]: F:把符合后台设置页身份的动态深链交给通用模�
 
 ===/<repository>/src/core/admin/general-settings/===
 catalog.ts[LE8T]: F:给单个前端贡献者提供通用设置菜单枚举、页句柄、分区与组件的读改增及操作清单 | R:code:src/core/admin/general-settings/templates.ts,code:src/core/contracts/settings.ts | A:generalSettings,GeneralSettingsContribution | S:工作副本独立且读取返回拷贝；新增 ID 属于当前插件，更新仅允许 label、order、help 和 control，不能更换原绑定。
-native.ts[FC7L]: F:登记内置设置页的稳定分区和字段身份，供后台共享定位、导航和扩展 | R:code:src/core/admin/general-settings/templates.ts,code:src/core/admin/general-settings/page.tsx,code:src/themes/argon/admin/settings/theme-display.tsx | A:nativeSections,nativeFields | S:移动和桌面顶栏高度与排版归入主题页，站点资料和公开日期仍走站点设置。
+native.ts[FC7L]: F:登记站点、主题等内置设置分区和字段身份供管理页与扩展定位 | R:code:src/core/admin/general-settings/templates.ts,code:src/core/admin/general-settings/page.tsx,code:src/themes/argon/admin/settings/theme-display.tsx | A:nativeSections,nativeFields | S:站点新增稳定分区 settings-upload-limits。双端顶栏和文章排版留在主题节点，公开日期格式仍属于站点。
 page.tsx[AU8L]: F:按节点读取获授权的通用设置目录，装配原生面板、模板和插件分区，并绑定各来源的读取与保存 | R:code:src/core/contracts/settings.ts,code:src/core/admin/general-settings/save.tsx,code:src/core/admin/general-settings/templates.ts | A:GeneralDirectoryProvider,GeneralPageHost,GeneralSectionContents,SettingControl,useGeneralSettingsCatalog | S:读取目录时通过 Accept 请求页面归属，取消过期请求并核对节点标识。各来源按节点、插件构建和世代区分，分别保存或重试。
 save-sources.ts[AC7T]: F:依次提交当前页面上仍挂载且有改动的独立设置来源并汇总结果 | R:code:src/core/admin/general-settings/save.tsx | A:saveSources,GeneralSaveSource | S:开始时检查忙碌和无效草稿；中途已替换或变干净的来源不重复提交，某个保存失败仍继续其余来源。
 save.tsx[AU8S]: F:登记设置来源并协调表单、快捷键提交、撤销与等待确认，汇总保存栏状态 | R:code:src/core/admin/general-settings/save-sources.ts,code:src/themes/argon/admin/components/settings-save-buttons.tsx | A:GeneralSaveFrame,GeneralSaveDelivery,useGeneralSaveSource,useGeneralSaveConfirmation | S:来源可通过 Portal 交付实际版本和节点回执。空闲状态不显示占位提示；无效字段或部分保存失败仍提示，存在无效脏来源时不能提交。
