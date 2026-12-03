@@ -186,8 +186,9 @@ try {
       .filter({ hasText: "等待远程服务器响应……" })
       .locator(".ui-loading-spinner");
     assert.equal(await indicator.getAttribute("aria-hidden"), "true");
-    const spokes = indicator.locator(".ui-spinner-spokes");
-    const animation = await spokes.evaluate(
+    assert.equal(await indicator.locator("circle").count(), 1);
+    const arc = indicator.locator(".ui-loading-ring-line");
+    const animation = await arc.evaluate(
       (element) => getComputedStyle(element).animationName,
     );
     if (reducedMotion === "reduce") {
@@ -197,7 +198,7 @@ try {
         "reduced motion retains a static loading icon",
       );
     } else {
-      assert.match(animation, /ui-spinner-tick/);
+      assert.match(animation, /ui-ring-turn/);
     }
     assert.equal(
       await page.evaluate(

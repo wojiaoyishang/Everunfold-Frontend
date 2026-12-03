@@ -363,7 +363,7 @@ render.py[XV5S]: F:将手册 JSON 中的步骤与分支生成可审阅 SVG | R:c
 
 ===/<repository>/docs/handoff/===
 AGENTS.md[SG7T]: F:保留跨仓协作规范、接手顺序与交付边界 | R:code:AGENTS.md,code:docs/handoff/STATUS.md,code:docs/development/protocol.md | A:- | S:根协作入口为本仓执行入口，后端规则不代表前端实现；不能用历史交接扩大当前授权
-STATUS.md[SG7L]: F:记录前端交付范围、部署前验证、浏览器测试及实际使用的夹具 | R:code:tools/verify-remote-loading.mjs,code:tools/verify-profile-email.mjs,code:docs/handoff/optimization-todo.md | A:- | S:区分模拟身份接口和真实邮箱投递，记录节点菜单、延迟验证策略及两种登录时限的桌面与手机覆盖。
+STATUS.md[SG7L]: F:记录前端交付、部署前验证范围和浏览器实测夹具 | R:code:tools/verify-remote-loading.mjs,code:tools/verify-profile-email.mjs,code:docs/handoff/optimization-todo.md | A:- | S:记录节点菜单、验证码、登录时限与共享等待图标的桌面和窄屏覆盖，注明邮箱使用模拟接口。
 accounts-verification.md[SQ6T]: F:记录账号、个人头像、API Key 及缓存授权的阶段验证 | R:code:docs/development/accounts.md,code:docs/development/api-key-applications.md | A:- | S:记录当期实测，不能外推未跑浏览器和容量组合
 admin-cloud-manual-verification.md[SQ5T]: F:记录标签词云、后台导航和手动调度的真实验证 | R:code:docs/development/runtime-tasks.md,code:docs/architecture/admin-navigation.md | A:- | S:词云只读跳转；并发任务入队证据来自隔离进程，未重复后端全套
 admin-glossary-menu-verification.md[SQ5T]: F:记录术语管理导航权限筛选修复及其定向检查 | R:code:docs/development/glossary.md,code:docs/architecture/admin-navigation.md | A:- | S:菜单可见性单独核验权限，不等同公开术语或后台写授权
@@ -436,7 +436,7 @@ notification-html-template-verification.md[SQ6T]: F:记录通知 HTML 模板、�
 notification-policy-user-picker-verification.md[SQ5T]: F:记录用户选择器、事件快速导航及防重复刷新验证 | R:code:docs/development/notifications.md,code:docs/decisions/0118-account-user-picker-and-policy-navigation.md | A:- | S:无目录权限用稳定 ID 手填；渲染不能清空搜索或重发相同请求
 notifications-verification.md[SQ6T]: F:记录通知路由、模板、平台、投递和 Inbox 的阶段验收 | R:code:docs/development/notifications.md,code:docs/decisions/0113-notification-events-platforms-and-templates.md | A:- | S:隔离库核对幂等、邮件抑制和过期租约；未实际外发邮件
 operations-search-verification.md[SQ7T]: F:记录评论运营、索引投影、公开离线和管理隔离的真实验收 | R:code:docs/development/operations-and-search.md | A:- | S:评论提交不等于公开；暖缓存与无缓存停机行为各自独立验收
-optimization-todo.md[SQ6S]: F:跟踪前端优化的完成条件、实测范围与遗留问题 | R:code:docs/handoff/STATUS.md,code:tools/verify-workspace-relay.mts | A:- | S:记录单列节点选择、条件验证码和两步登录的时限选择，保留注入规则、保存栏及个人邮箱等既有任务状态。
+optimization-todo.md[SQ6S]: F:跟踪前端优化的完成条件、实测范围与遗留问题 | R:code:docs/handoff/STATUS.md,code:tools/verify-workspace-relay.mts | A:- | S:登记单弧加载、减少动态与确定进度，保留节点菜单、条件验证码、登录和保存栏等任务状态。
 original-site-ui-audit.md[SQ5T]: F:记录原站交互的只读观察、差距和后续验证建议 | R:code:docs/handoff/frontend-fidelity-verification.md,code:docs/decisions/0004-reference-fidelity.md | A:- | S:不复述实例内容；观察 DOM、读源码不证明所有线上分支或实际手感
 page-comments-verification.md[SQ7T]: F:记录页面评论 SDK、受限读者回执、宿主插槽和发布行为验收 | R:code:docs/development/page-comments.md,code:docs/decisions/0096-managed-page-comments-and-plugin-sdk.md | A:- | S:凭据目标和代次绑定；预览不发互动，关闭提交仍保留历史评论
 page-languages-preview-verification.md[SQ7T]: F:记录自定义页语言组、资源菜单关联与实时预览的多进程检查 | R:code:docs/development/pages.md,code:docs/decisions/0074-page-languages-linked-navigation-and-live-preview.md | A:- | S:草稿改址不会影响应用菜单，重复写用原回执；后续应用才更新公开地址
@@ -2048,7 +2048,7 @@ file-picker.tsx[AU5T]: F:共享文件选择边界 | R:code:src/themes/argon/comp
 form-field.tsx[AU4T]: F:共享标签与前导图标 | R:code:src/themes/argon/components/ui/primitives.tsx | A:FormField | S:只做容器
 horizontal-rail.tsx[AU4T]: F:横向滚动轨道 | R:code:src/themes/argon/components/related-articles.tsx | A:HorizontalRail | S:只做轨道
 image-crop-surface.tsx[AU6S]: F:封装图片裁剪指针交互 | R:code:src/core/media/image-editor.ts | A:ImageCropSurface | S:数字字段提供键盘等价
-loading-ring.tsx[AU4T]: F:绘制行内分段等待指示、边缘等待环和按完成比例显示的进度环 | R:code:src/themes/argon/styles/ui-controls.css | A:LoadingRing | S:图形本身不播报状态，读屏文案由父控件或状态区域提供。
+loading-ring.tsx[AU4T]: F:以同一条 SVG 圆弧绘制行内或贴合控件的等待指示，提供进度时绘制底轨和完成比例 | R:code:src/themes/argon/styles/ui-controls.css | A:LoadingRing | S:按调用方尺寸和颜色绘制，百分比限制于零至一；读屏状态由父控件或提示区负责。
 modal.tsx[AU7T]: F:通过主题门户渲染原生模态窗标题栏、内容和关闭控制 | R:code:src/themes/argon/hooks/use-dialog-surface.ts,code:src/themes/argon/hooks/dialog-motion.ts,code:src/core/themes/portal.ts | A:Modal | S:原生顶层控制焦点并在关闭时归还给触发元素；仅点击边界外或请求取消才向宿主交付关闭，退出回调等待动效结束。
 password-field.tsx[AU5T]: F:共享密码输入 | R:code:src/themes/argon/components/ui/primitives.tsx | A:PasswordField | S:可见性控制与标签一起
 primitives.tsx[AU6T]: F:封装主题使用的原生按钮、单选、输入、文本域、链接、表单与顶层容器 | R:code:src/themes/argon/admin/settings/theme-card.tsx,code:src/themes/argon/components/ui/modal.tsx | A:Button,RadioButton,TextField,Form,Dialog,Popover | S:单选保留浏览器分组与键盘行为；按钮缺省不提交表单，调用方的原生属性和引用继续传递。
@@ -2167,7 +2167,7 @@ scrollbars.css[FU4T]: F:滚动条样式 | R:code:src/themes/argon/components/she
 shell.css[FU4M]: F:组织公开站点外壳、背景、顶栏与横幅的布局和主题变量 | R:code:src/themes/argon/components/shell.tsx,code:src/themes/argon/styles/responsive.css | A:- | S:根元素的滚动预留取实际顶栏高度另加 24px，允许主题自定义高度时标题仍能露出。
 shuoshuo.css[FU4S]: F:说说样式 | R:code:src/themes/argon/components/shuoshuo.tsx | A:- | S:主题样式
 sidebar.css[FU4M]: F:定义主题侧栏卡片、导航和随滚动停靠的位置 | R:code:src/themes/argon/components/sidebar.tsx,code:src/themes/argon/styles/shell.css | A:- | S:固定侧栏起点位于实际顶栏下方 18px，随设备和主题设置变化。
-ui-controls.css[FU6L]: F:提供共享表单、选择弹层和焦点样式，管理行内分段等待图形及进度环动效 | R:code:src/themes/argon/components/ui/primitives.tsx,code:src/themes/argon/components/ui/loading-ring.tsx,code:src/themes/argon/components/ui/date-time-field.module.css | A:- | S:等待图形不拦截指针，遵循前台或后台的动效偏好，减少动态时保持静态可见。弹层未完成定位时不接收指针。
+ui-controls.css[FU6L]: F:提供共享表单、选择弹层和焦点样式，并控制等待圆弧和确定进度环 | R:code:src/themes/argon/components/ui/primitives.tsx,code:src/themes/argon/components/ui/loading-ring.tsx,code:src/themes/argon/components/ui/date-time-field.module.css | A:- | S:未知进度的圆头细弧匀速旋转，减少动态时静止；有完成比例时显示固定起点的进度。等待图形不拦截指针。
 video-player.css[FU4T]: F:视频播放器样式 | R:code:src/themes/argon/components/video-player.tsx | A:- | S:主题样式
 
 ===/<repository>/src/themes/paper/assets/===
@@ -2221,7 +2221,7 @@ verify-production.mjs[TQ7S]: F:在临时工作区验证前端生产构建、独�
 verify-profile-email.mjs[TU6S]: F:在浏览器验证邮箱草稿、预填弹窗、挑战策略和验证码确认 | R:code:tools/fixtures/browser.mjs,code:src/themes/argon/account/email-verification.tsx,code:src/themes/argon/account/profile.tsx | A:- | S:模拟延迟的策略请求，未知期间禁止发送且无验证控件；覆盖无需挑战、失败重试和完成图形挑战后再发送。
 verify-public-http.mjs[TQ6M]: F:验证公开 HTTP 页面与内容 | R:code:src/proxy.ts | A:- | S:演示行不虚增计数
 verify-reader-runtime.mjs[TQ8L]: F:在隔离后端和前端实例测试真实阅读量、缓存命中、撤回和离线浏览 | R:code:src/themes/argon/components/shell.tsx,code:src/core/contracts/reader-metrics.ts | A:verifyReaderRuntime | S:使用临时副本构建，控制独立后端进程验证 warm/cold 行为，保留原开发环境和公开缓存。
-verify-remote-loading.mjs[TU7M]: F:用浏览器验收节点单列菜单、快速键盘开合、延迟响应及重试反馈 | R:code:tools/fixtures/browser.mjs,code:src/themes/argon/admin/layout/remote-workspace.tsx,code:src/themes/argon/admin/layout/node-switcher.tsx | A:- | S:用长 IPv6、不同字体和窄屏核对选项尺寸、不透明弹层与状态点对齐；等待提示另覆盖减少动态偏好。
+verify-remote-loading.mjs[TU7M]: F:用浏览器验收节点单列菜单、快速键盘开合、延迟响应及重试反馈 | R:code:tools/fixtures/browser.mjs,code:src/themes/argon/admin/layout/remote-workspace.tsx,code:src/themes/argon/admin/layout/node-switcher.tsx | A:- | S:核对长 IPv6、窄屏及字体变化下的排列，验证远端等待只绘制一条弧，开启减少动态时保持可见且静止。
 verify-remote-plugin-actions.mjs[TE8L]: F:跨真实沙箱边界验证节点插件的双向启停确认、阻拦、配置和通知反馈 | R:code:src/core/admin/workspace-plugin-actions.ts,code:src/themes/argon/admin/settings/remote-plugin-action.tsx,code:src/core/plugins/use-plugin-change.ts | A:- | S:入口复核最新构建及同名后端依赖；取消或被阻拦不会写入，启停全流程不请求使用统计。在窄屏与桌面检查焦点返回。
 verify-render-recovery.mjs[TQ7M]: F:用本地 Chromium 验证页面同步后可读性、字体回源、受限语言偏好及报错诊断 | R:code:tools/fixtures/browser.mjs,code:src/core/i18n/provider.tsx,code:src/core/navigation/route-error.ts,code:src/themes/argon/components/backend-status.tsx | A:- | S:测试延迟的真实组件路径、访客与管理员、沙箱 Cookie 安全异常和失败 CDN。仅请求环回夹具，不依赖已部署业务服务。
 verify-settings-drafts.mjs[TC7M]: F:浏览器验证验证码设置权限与冲突重试、邮件草稿异步读写和设置页离开确认 | R:code:src/core/settings/use-settings-draft.ts,code:src/themes/argon/admin/settings/captcha.tsx,code:src/themes/argon/account/unsaved.tsx | A:- | S:主动延迟写入和节点读取以检查迟到响应；确认站内查询参数跳转后仍保留下次卸载保护，确认跨站离开不应再产生原生弹窗。

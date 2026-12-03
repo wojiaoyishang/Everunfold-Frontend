@@ -292,21 +292,8 @@
 .ui-loading-spinner {
   display: inline-block;
   flex: none;
-  stroke-width: 3.3;
+  stroke-width: 3.5;
   vertical-align: middle;
-}
-.ui-spinner-spokes {
-  stroke-width: 4;
-  stroke-linecap: round;
-  transform-origin: center;
-}
-.ui-loading-spinner[data-active="true"] .ui-spinner-spokes {
-  animation: var(--ui-loading-motion, ui-spinner-tick 0.96s steps(8) infinite);
-}
-@keyframes ui-spinner-tick {
-  to {
-    transform: rotate(1turn);
-  }
 }
 .ui-loading-ring[data-active="true"] {
   opacity: 1;
@@ -316,7 +303,7 @@
 }
 .ui-loading-ring-line {
   stroke-linecap: round;
-  stroke-dasharray: 36 64;
+  stroke-dasharray: 70 30;
   transform-origin: center;
   transform: rotate(-90deg);
 }
@@ -325,11 +312,7 @@
     .ui-loading-spinner
   )[data-active="true"][data-determinate="false"]
   .ui-loading-ring-line {
-  animation: var(
-    --ui-loading-motion,
-    ui-ring-turn 1.6s linear infinite,
-    ui-ring-sweep 1.6s ease-in-out infinite
-  );
+  animation: var(--ui-loading-motion, ui-ring-turn 1.1s linear infinite);
 }
 @keyframes ui-ring-turn {
   from {
@@ -337,15 +320,6 @@
   }
   to {
     transform: rotate(270deg);
-  }
-}
-@keyframes ui-ring-sweep {
-  0%,
-  100% {
-    stroke-dasharray: 30 70;
-  }
-  50% {
-    stroke-dasharray: 55 45;
   }
 }
 :is(html[data-motion="reduced"], [data-admin-motion="reduced"]) {

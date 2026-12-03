@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-11-29T14:44:15Z",
-  "updated_at": "2026-12-03T13:30:35Z",
+  "updated_at": "2026-12-03T14:17:23Z",
   "files": {
     ".editorconfig": {
       "role": "index",
@@ -65,9 +65,9 @@
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "f0782d9b4f71ac97be7d11ddb085025d759c0ad8421823187884ae4721ab4f47",
-      "size": 493901,
-      "normalized_sha256": "f0782d9b4f71ac97be7d11ddb085025d759c0ad8421823187884ae4721ab4f47"
+      "sha256": "2de31b7f48065dabbbd97910da684f3cdfdbeb0947a0505975477720bdd17855",
+      "size": 493906,
+      "normalized_sha256": "2de31b7f48065dabbbd97910da684f3cdfdbeb0947a0505975477720bdd17855"
     },
     "aoci.meta.txt": {
       "role": "index",
@@ -3019,9 +3019,9 @@
     },
     "docs/handoff/STATUS.md": {
       "role": "index",
-      "sha256": "e23bb0481a545b31c2553632c3242ed8dfa1b126014f08de585b8b5770671f36",
-      "size": 386684,
-      "normalized_sha256": "e23bb0481a545b31c2553632c3242ed8dfa1b126014f08de585b8b5770671f36"
+      "sha256": "d893433770389456d792450bc43390f6def3efd8c710c13ac2d9824ad198d0c5",
+      "size": 386946,
+      "normalized_sha256": "d893433770389456d792450bc43390f6def3efd8c710c13ac2d9824ad198d0c5"
     },
     "docs/handoff/accounts-verification.md": {
       "role": "index",
@@ -3457,9 +3457,9 @@
     },
     "docs/handoff/optimization-todo.md": {
       "role": "index",
-      "sha256": "ff416a485bae6e623218fa848148838482c8da43209f4c3ef86b5603ac3ef2cc",
-      "size": 13208,
-      "normalized_sha256": "ff416a485bae6e623218fa848148838482c8da43209f4c3ef86b5603ac3ef2cc"
+      "sha256": "5d754a88b4471c2fa1a6d2679080f8cd487499485b87d62b7406d09d05e5441b",
+      "size": 13260,
+      "normalized_sha256": "5d754a88b4471c2fa1a6d2679080f8cd487499485b87d62b7406d09d05e5441b"
     },
     "docs/handoff/original-site-ui-audit.md": {
       "role": "index",
@@ -11593,9 +11593,9 @@
     },
     "src/themes/argon/components/ui/loading-ring.tsx": {
       "role": "index",
-      "sha256": "4e439709a144de6a6dd0cffe50ca5d08c16f2eda788cc39c88634e9648984676",
-      "size": 1758,
-      "normalized_sha256": "4e439709a144de6a6dd0cffe50ca5d08c16f2eda788cc39c88634e9648984676"
+      "sha256": "b44eba8d8a0c7f53d5faa28b527c7a51b91cb0bf7356482002aca227ffb04d0b",
+      "size": 1404,
+      "normalized_sha256": "b44eba8d8a0c7f53d5faa28b527c7a51b91cb0bf7356482002aca227ffb04d0b"
     },
     "src/themes/argon/components/ui/modal.tsx": {
       "role": "index",
@@ -12199,9 +12199,9 @@
     },
     "src/themes/argon/styles/ui-controls.css": {
       "role": "index",
-      "sha256": "fbd9d7e052740fe40f92596098950033f81b07e22a6ce923effe686d0f38f946",
-      "size": 14642,
-      "normalized_sha256": "fbd9d7e052740fe40f92596098950033f81b07e22a6ce923effe686d0f38f946"
+      "sha256": "b1dbdc7bc9d5eadc139a826dd7f465d778093889c3f3dc7e5da4e6681e8c5690",
+      "size": 14157,
+      "normalized_sha256": "b1dbdc7bc9d5eadc139a826dd7f465d778093889c3f3dc7e5da4e6681e8c5690"
     },
     "src/themes/argon/styles/video-player.css": {
       "role": "index",
@@ -13339,9 +13339,9 @@
     },
     "tools/verify-remote-loading.mjs": {
       "role": "index",
-      "sha256": "b0ad38db78407678eca5be9b0c840f29f423caed3e6fb81ea06ce51d9f5ef965",
-      "size": 9399,
-      "normalized_sha256": "b0ad38db78407678eca5be9b0c840f29f423caed3e6fb81ea06ce51d9f5ef965"
+      "sha256": "be89c3353fd17615828566945937060c88bc1eee1ad333ddbb1fadf930140e13",
+      "size": 9457,
+      "normalized_sha256": "be89c3353fd17615828566945937060c88bc1eee1ad333ddbb1fadf930140e13"
     },
     "tools/verify-remote-plugin-actions.mjs": {
       "role": "index",
