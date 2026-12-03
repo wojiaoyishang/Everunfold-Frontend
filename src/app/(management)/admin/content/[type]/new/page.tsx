@@ -1,3 +1,4 @@
+import { readAppliedReadingBodyFont } from "@/server/settings/current";
 import { notFound } from "next/navigation";
 import { contentType } from "@/core/content-management/registry";
 import { ComponentDraftEditor } from "@/themes/argon/admin/content/component-draft-editor";
@@ -17,5 +18,12 @@ export default async function NewContent({
     (await searchParams).mode === "components"
   )
     return <ComponentDraftEditor key={type.id} type={type} id={null} />;
-  return <DraftEditor key={`${type.id}-new`} type={type} id={null} />;
+  return (
+    <DraftEditor
+      key={`${type.id}-new`}
+      type={type}
+      id={null}
+      bodyFont={await readAppliedReadingBodyFont()}
+    />
+  );
 }

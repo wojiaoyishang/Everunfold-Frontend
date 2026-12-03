@@ -34,10 +34,11 @@ export function ReadingBody({
   className?: string;
 }) {
   const activeGlossary = interactive ? glossary : undefined;
+  const bodyClass = `${className} reading-body-font`;
   return (
     <ArticleMedia enabled={content.show_image_viewer !== false}>
       {content.edit_mode === "components" && content.component_document ? (
-        <div className={className}>
+        <div className={bodyClass}>
           <BuilderContent
             document={content.component_document}
             preview={!interactive}
@@ -52,7 +53,7 @@ export function ReadingBody({
         </div>
       ) : (
         <StaticContentMarkup
-          className={className}
+          className={bodyClass}
           {...rendered}
           contentId={content.id}
           contentRevision={content.updated_at}

@@ -6,10 +6,14 @@ import { useOptionalAdminRequest } from "@/core/admin/account-context";
 export type FontPreviewFailure =
   | { reason: "http"; status: number }
   | { reason: "unsupported" | "offline" | "network" | "html" | "decode" };
+type PreviewFont = Pick<
+  FontAsset,
+  "url" | "css_family" | "info" | "preview_path"
+>;
 type Result = { error?: FontPreviewFailure };
 const loaded = new Map<string, Promise<Result>>();
 
-function previewUrl(font: FontAsset, baseUrl: string) {
+function previewUrl(font: PreviewFont, baseUrl: string) {
   const path = font.preview_path;
   if (!path?.startsWith("/media/")) return font.url;
   const frame = window as Window & { __ewAsset?: (value: string) => string };
@@ -19,7 +23,7 @@ function previewUrl(font: FontAsset, baseUrl: string) {
 }
 
 async function readFont(
-  font: FontAsset,
+  font: PreviewFont,
   url: string,
   retry: boolean,
 ): Promise<Result> {
@@ -55,7 +59,7 @@ async function readFont(
 }
 
 /** Share in-flight and successful loads between the editor and library. Retry failed loads on demand. */
-export function useFontPreview(font?: FontAsset) {
+export function useFontPreview(font?: PreviewFont) {
   const baseUrl = useOptionalAdminRequest()?.baseUrl ?? "";
   const url =
     font && typeof window !== "undefined" ? previewUrl(font, baseUrl) : "";

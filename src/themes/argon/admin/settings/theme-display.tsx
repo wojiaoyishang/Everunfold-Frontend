@@ -14,6 +14,8 @@ import { Icon } from "../../components/icon";
 import { defaultFooterHtml } from "../../footer-credits";
 import AdminSourceEditor from "../components/source-editor";
 import { SettingsSection, SettingsText } from "./shared";
+import { FontField } from "../fonts/font-field";
+import { useFontLibrary } from "@/core/fonts/library";
 
 const headerHeightFields = [
   ["header_height_mobile", "移动端导航栏高度"],
@@ -39,6 +41,7 @@ export function ThemeDisplaySettings({
   const footerId = useId();
   const t = useT();
   const { typography } = theme;
+  const fonts = useFontLibrary();
   return (
     <>
       <SettingsSection id="settings-theme-header-height" title="顶部导航栏">
@@ -67,6 +70,17 @@ export function ThemeDisplaySettings({
         </div>
       </SettingsSection>
       <SettingsSection id="settings-theme-typography" title="正文排版">
+        <div className="admin-settings-field">
+          <FontField
+            label="正文默认字体"
+            value={theme.font_media_id}
+            fonts={fonts.items}
+            onChange={(font_media_id) => update({ font_media_id })}
+          />
+          <small>
+            <UiText text="用于文章、说说的正文和后台正文编辑区。单独指定过字体的文字优先使用所选字体。" />
+          </small>
+        </div>
         <div className="admin-settings-two-col">
           {typographyFields.map(([key, label, limits]) => (
             <div className="admin-settings-field" key={key}>

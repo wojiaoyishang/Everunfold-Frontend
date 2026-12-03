@@ -23,7 +23,6 @@ export const nativeSections: Record<string, Record<string, string>> = {
     "settings-appearance": "色彩与外观",
     "settings-sidebar-profile": "侧栏博主卡片",
     "settings-hero": "站点横幅",
-    "settings-fonts": "字体",
     "settings-article": "文章阅读",
     "settings-background": "背景",
     "settings-installed-theme": "已安装主题",

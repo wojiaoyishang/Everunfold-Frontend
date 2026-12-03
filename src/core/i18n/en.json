@@ -1,4 +1,6 @@
 {
+  "正文默认字体": "Default body font",
+  "用于文章、说说的正文和后台正文编辑区。单独指定过字体的文字优先使用所选字体。": "Applies to article and moment bodies and their editing areas. Text with an explicit font keeps that font.",
   "字体服务器拒绝访问（HTTP {status}）。请检查资源权限。": "The font server denied access (HTTP {status}). Check the resource permissions.",
   "字体预览失败": "Font preview failed",
   "浏览器当前离线，联网后可以重试。": "Your browser is offline. Reconnect and try again.",

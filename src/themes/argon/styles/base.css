@@ -82,6 +82,10 @@ button {
 :where(.public-theme) :where(h1, h2, h3, h4, h5, h6, .hero-title) {
   font-family: var(--theme-heading-font, inherit);
 }
+.blog-shell[data-custom-reading-font] .reading-body-font {
+  --theme-heading-font: var(--reading-body-font);
+  font-family: var(--reading-body-font);
+}
 html:not(:has([data-surface="admin"]))[data-reading-font="serif"]
   .article-content {
   --theme-heading-font: Georgia, "Noto Serif SC", "Songti SC", SimSun, serif;

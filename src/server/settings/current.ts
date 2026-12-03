@@ -1,5 +1,9 @@
 import "server-only";
-import { applyNodeThemeOverrides } from "../../core/settings/theme-options";
+import {
+  applyNodeThemeOverrides,
+  themeProfile,
+} from "../../core/settings/theme-options";
+import { readingBodyFont } from "@/core/fonts/reading-body";
 import { cache } from "react";
 import { readPageConfiguration } from "../../core/config/server";
 import { activeNodePolicy } from "../plugins/worker-state";
@@ -51,4 +55,9 @@ export async function readAppliedSiteBrand() {
   return site && applied
     ? { name: site.name, icon_url: site.icon_url, revision: applied.revision }
     : null;
+}
+
+export async function readAppliedReadingBodyFont() {
+  const settings = await readAppliedSettings().catch(() => null);
+  return readingBodyFont(themeProfile(settings?.publicSettings));
 }

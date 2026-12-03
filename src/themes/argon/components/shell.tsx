@@ -15,7 +15,8 @@ import {
 import type { Site } from "@/core/content/types";
 import { setSiteAppearance } from "@/core/browser/appearance";
 import { resourceUrl } from "@/core/content/urls";
-import { fontFace, fontFamily } from "@/core/fonts/media";
+import { fontFace } from "@/core/fonts/media";
+import { readingBodyFont } from "@/core/fonts/reading-body";
 
 import { NavigationProvider } from "./navigation-state";
 import { BackgroundVideoProvider } from "./background-video";
@@ -23,7 +24,7 @@ import { ReadingStateProvider } from "./reading-state";
 import { RouteContent } from "./route-content";
 import { RouteStateProvider, useRouteState } from "./route-state";
 import { HomeFeedPreference } from "./home-feed-settings";
-import { ReaderDataProvider } from "./reader-data";
+import { ReaderDataProvider, useOptionalReaderBaseUrl } from "./reader-data";
 import { FeedbackProvider } from "./ui/feedback";
 import { CodePreferencesProvider } from "./code-preferences";
 import { ExtensionComponent } from "@/core/extensions/components";
@@ -90,18 +91,21 @@ export function ShellFrame({ children }: { children: ReactNode }) {
     resourceUrl(site.hero_url) ?? argonAssets.backgroundImage,
   );
   const backgroundVideo = themeAsset(theme?.background_video_url ?? "");
-  const themeFont =
-    theme?.font_media_id && theme.font_url && theme.font_info
-      ? fontFace(theme.font_media_id, {
-          original: theme.font_url,
-          font: theme.font_info,
-        })
-      : "";
+  const backend = useOptionalReaderBaseUrl();
+  const font = readingBodyFont(theme);
+  const fallback =
+    backend && font?.preview_path
+      ? URL.parse("/_cdn/origin" + font.preview_path, backend)?.href
+      : undefined;
+  const stylesheet = font
+    ? fontFace(font.id, { original: font.url, font: font.info }, fallback)
+    : "";
   return (
     <CodePreferencesProvider value={theme?.code}>
       <div
         className="blog-shell"
         data-surface="public"
+        data-custom-reading-font={stylesheet ? "" : undefined}
         data-paper-tone={theme?.paper_tone ?? "ivory"}
         style={
           {
@@ -114,19 +118,14 @@ export function ShellFrame({ children }: { children: ReactNode }) {
             "--mobile-reading-size": `${typography.mobile_font_size}px`,
             "--desktop-reading-leading": typography.desktop_line_height,
             "--mobile-reading-leading": typography.mobile_line_height,
-            ...(themeFont
-              ? {
-                  fontFamily: `"${fontFamily(theme?.font_media_id ?? "")}", -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif`,
-                  "--theme-heading-font": `"${fontFamily(theme?.font_media_id ?? "")}", -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif`,
-                }
-              : {}),
+            "--reading-body-font": stylesheet && font ? font.stack : undefined,
           } as CSSProperties
         }
       >
-        {themeFont && (
+        {stylesheet && (
           <style
-            data-theme-font
-            dangerouslySetInnerHTML={{ __html: themeFont }}
+            data-reading-body-font
+            dangerouslySetInnerHTML={{ __html: stylesheet }}
           />
         )}
         <BackgroundVideoProvider

@@ -22,8 +22,6 @@ import { ColorPicker } from "./components/ui/color-picker";
 import { Button, TextField } from "./components/ui/primitives";
 import { Icon } from "./components/icon";
 import { Select } from "./components/ui/select";
-import { FontField } from "./admin/fonts/font-field";
-import { useFontLibrary } from "@/core/fonts/library";
 import { HeaderBrandSettings } from "./admin/settings/header-brand-settings";
 import { SidebarNavigationSettings } from "./admin/settings/sidebar-navigation-settings";
 import { SidebarProfileSettings } from "./admin/settings/sidebar-profile";
@@ -52,7 +50,6 @@ export default function ArgonThemeSettings({
   taxonomies,
   instanceTheme,
 }: ThemeSettingsProps) {
-  const fonts = useFontLibrary();
   const { draft, setDraft } = useSettingsEditor();
   const themeId = activeThemeId(draft, instanceTheme);
   const theme = themeProfile(draft, themeId);
@@ -249,25 +246,6 @@ export default function ArgonThemeSettings({
             />
           </label>
         )}
-      </SettingsSection>
-      <SettingsSection
-        id="settings-fonts"
-        title="字体"
-        description="设置站点默认字体；文章可以为选中的文字单独指定字体。"
-      >
-        <div className="admin-settings-field">
-          <label>
-            <UiText text="默认字体" />
-          </label>
-          <FontField
-            value={theme.font_media_id}
-            fonts={fonts.items}
-            onChange={(font_media_id) => update({ font_media_id })}
-          />
-          <small>
-            <UiText text="仅在页面实际使用时加载，下载期间保留系统字体。" />
-          </small>
-        </div>
       </SettingsSection>
       <HomeFeedSettings
         value={theme.feed}

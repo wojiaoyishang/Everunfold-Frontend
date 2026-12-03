@@ -105,7 +105,7 @@ export function ProtectedArticle({
               <div ref={glossaryRoot}>
                 {readable.edit_mode === "components" &&
                 readable.component_document ? (
-                  <div className="article-content">
+                  <div className="article-content reading-body-font">
                     <BuilderContent
                       document={readable.component_document}
                       context={{
@@ -123,7 +123,7 @@ export function ProtectedArticle({
                     readReceipt={access.content.read_receipt}
                   >
                     <ContentMarkup
-                      className="article-content"
+                      className="article-content reading-body-font"
                       html={rendered.html}
                       features={rendered.features}
                       contentId={content.id}

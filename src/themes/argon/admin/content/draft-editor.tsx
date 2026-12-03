@@ -1,7 +1,7 @@
 "use client";
 import { UiText } from "@/core/i18n/provider";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
 import { ComponentDraftEditor } from "./component-draft-editor";
 import type { ContentTypeDefinition } from "@/core/contracts/content-admin";
@@ -46,12 +46,17 @@ import { LoadingProgress } from "../../components/extension-placeholder";
 import { useAppliedShortcodes } from "@/core/shortcodes/use-library";
 import { EditorLanguages } from "./editor-languages";
 import type { Locale } from "@/core/i18n/locale";
+import type { ReadingBodyFont } from "@/core/fonts/reading-body";
+import { useFontPreview } from "@/core/fonts/preview";
+import { FontPreviewFeedback } from "../fonts/preview-feedback";
 import { useLanguageCatalog } from "@/core/i18n/provider";
 
 export function DraftEditor({
   type,
   id,
+  bodyFont,
 }: {
+  bodyFont?: ReadingBodyFont;
   type: ContentTypeDefinition;
   id: string | null;
 }) {
@@ -96,6 +101,11 @@ export function DraftEditor({
   );
   const [section, setSection] = useState<"body" | "settings">("body");
   const [mode, setMode] = useState<"edit" | "preview">("edit");
+  const defaultFont = useFontPreview(
+    section === "body" && editor.detail?.edit_mode !== "components"
+      ? bodyFont
+      : undefined,
+  );
   const [confirm, setConfirm] = useState<
     "close" | "reload" | "withdraw" | null
   >(null);
@@ -232,6 +242,12 @@ export function DraftEditor({
         ref={surface}
         className={`admin-content-editor-page ${styles.workspace}`}
         data-leaving={leaving}
+        data-default-body-font={defaultFont.ready ? "" : undefined}
+        style={
+          defaultFont.ready
+            ? ({ "--reading-body-font": bodyFont?.stack } as CSSProperties)
+            : undefined
+        }
         onKeyDownCapture={(event) => {
           if (
             dragging &&
@@ -572,6 +588,12 @@ export function DraftEditor({
                 ) : (
                   (!id || editor.detail) && (
                     <div key={mode} className="admin-draft-editor-view">
+                      {defaultFont.error && (
+                        <FontPreviewFeedback
+                          error={defaultFont.error}
+                          onRetry={defaultFont.retry}
+                        />
+                      )}
                       {mode === "preview" ? (
                         <DraftPreview
                           fields={editor.fields}

@@ -604,3 +604,12 @@
   outline-offset: 4px;
   border-radius: 8px;
 }
+
+.workspace[data-default-body-font]
+  :is(
+    .bodyFields :global([data-editor-visual-canvas]),
+    .bodyFields :global([data-format="markdown"] .cm-content),
+    :global(.admin-draft-preview .article-content)
+  ) {
+  font-family: var(--reading-body-font);
+}
