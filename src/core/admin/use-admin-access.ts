@@ -7,7 +7,8 @@ import {
   recoveryForPage,
   subscribeRecovery,
 } from "@/core/collaboration/recovery";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
+import { useDocumentAwareRouter } from "@/core/navigation/document-mode";
 import { useSession } from "@/core/auth/use-session";
 import { authFailureMessage, checkedSession } from "@/core/auth/session";
 import { loginReturnPath } from "@/core/auth/routes";
@@ -18,7 +19,7 @@ import { announceSessionChange } from "@/core/auth/session-events";
 
 /** One authenticated session owner for the persistent private workspace. */
 export function useAdminAccess(baseUrl: string, delegated = false) {
-  const router = useRouter();
+  const router = useDocumentAwareRouter();
   const pathname = usePathname();
   const { state, check, fail } = useSession(baseUrl, true);
   const cachedRecovery = useSyncExternalStore(
@@ -36,26 +37,27 @@ export function useAdminAccess(baseUrl: string, delegated = false) {
   useEffect(() => () => action.current?.abort(), []);
   useEffect(() => {
     if (
+      !leaving &&
       !delegated &&
       state.phase === "failed" &&
       state.error instanceof RequestError &&
       state.error.code === 40363
     )
       router.replace("/account");
-  }, [delegated, state, router]);
+  }, [delegated, leaving, state, router]);
   const signedOut =
     state.phase === "failed" &&
     state.error instanceof RequestError &&
     state.error.status === 401;
   useEffect(() => {
-    if (!signedOut || recovery || delegated) return;
+    if (!signedOut || recovery || delegated || leaving) return;
     clearRecentTaskIds(baseUrl);
     const destination =
       loginReturnPath(
         `${pathname}${window.location.search}${window.location.hash}`,
       ) ?? "/admin";
     router.replace(`/login?next=${encodeURIComponent(destination)}`);
-  }, [signedOut, pathname, router, recovery, baseUrl, delegated]);
+  }, [signedOut, pathname, router, recovery, baseUrl, delegated, leaving]);
   const previousPath = useRef(pathname);
   useEffect(() => {
     if (previousPath.current === pathname) return;

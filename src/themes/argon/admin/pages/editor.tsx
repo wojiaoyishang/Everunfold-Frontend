@@ -11,7 +11,7 @@ import {
   useState,
   type MouseEvent,
 } from "react";
-import { useRouter } from "next/navigation";
+import { useDocumentAwareRouter } from "@/core/navigation/document-mode";
 import type {
   ManagedPageItem,
   PageTypeItem,
@@ -111,7 +111,7 @@ export function ManagedPageEditor({
   const t = useT();
   const actor = useAdminAccount(),
     { baseUrl, csrfToken } = useAdminRequest(),
-    router = useRouter();
+    router = useDocumentAwareRouter();
   const formId = useId();
   const [draftId] = useState(randomUUID);
   const generatedTitle = useRef<string | null>(null);

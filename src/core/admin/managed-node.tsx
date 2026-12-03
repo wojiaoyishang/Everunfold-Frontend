@@ -10,7 +10,7 @@ import {
   Fragment,
   type ReactNode,
 } from "react";
-import { useRouter } from "next/navigation";
+import { useDocumentAwareRouter } from "@/core/navigation/document-mode";
 import { workspacePath } from "./workspace-path";
 import { readNodePresence, type NodePresence } from "@/core/contracts/settings";
 import { useAdminAccount, useAdminRequest } from "./account-context";
@@ -47,7 +47,7 @@ export function ManagedNodeProvider({
   preferences: AdminPreferences;
   children: ReactNode;
 }) {
-  const router = useRouter();
+  const router = useDocumentAwareRouter();
   const pinned = !!parentOrigin;
   const remotePath = useRef<string | null>(null);
   const reportPath = useCallback((value: string) => {

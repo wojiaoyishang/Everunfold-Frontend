@@ -61,7 +61,7 @@ export function RouteLink({
             isManagementLink(location.pathname)
         ) {
           event.preventDefault();
-          navigateDocument(target.href, opaque && props.replace);
+          navigateDocument(target.href, props.replace);
         }
       }}
     >

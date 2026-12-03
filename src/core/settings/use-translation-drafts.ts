@@ -34,11 +34,16 @@ export function useTranslationDrafts(key: string) {
     mounted.current = true;
     queueMicrotask(() => {
       if (!mounted.current) return;
-      const restored = readTranslationDrafts(window.localStorage, key);
-      if (restored) {
-        latest.current = restored;
-        setDrafts(restored);
-        setDraftStorage("saved");
+      try {
+        const restored = readTranslationDrafts(window.localStorage, key);
+        if (restored) {
+          latest.current = restored;
+          setDrafts(restored);
+          setDraftStorage("saved");
+        }
+      } catch {
+        // Sandboxed documents may deny access to the storage object itself.
+        setDraftStorage("error");
       }
     });
     window.addEventListener("pagehide", flush);

@@ -1,6 +1,7 @@
 /** Browser fixture: A and B have different scripts. Only the entry can reach the relay. */
 import assert from "node:assert/strict";
 import { once } from "node:events";
+import { json } from "node:stream/consumers";
 import { randomBytes } from "node:crypto";
 import { readFile, mkdtemp, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -9,6 +10,10 @@ import http from "node:http";
 import { createRequire } from "node:module";
 import { launchChromium } from "./fixtures/chromium.mjs";
 import type { AddressInfo } from "node:net";
+import type {
+  DraftCreate,
+  DraftDetail,
+} from "../src/core/contracts/content-admin.ts";
 import { workspaceRelay } from "../src/server/workspace-relay.ts";
 import { renderWorkspace } from "../src/server/settings/workspace-render.ts";
 
@@ -19,6 +24,8 @@ const bootstrap = await readFile(
   new URL("../public/workspace-frame.js", import.meta.url),
 );
 const paths: string[] = [];
+const draftId = "00000000-0000-4000-8000-000000000002";
+let createdDraft: DraftDetail | null = null;
 const production = process.argv.includes("--production");
 const secret = randomBytes(32).toString("hex");
 let nextApp;
@@ -48,7 +55,12 @@ const brokerScript = (
     logLevel: "silent",
   })
 ).outputFiles[0].contents;
-const backend = http.createServer((req, res) => {
+function ok(res: http.ServerResponse, data: unknown) {
+  return res
+    .setHeader("content-type", "application/json")
+    .end(JSON.stringify({ success: true, code: 200, msg: "ok", data }));
+}
+const backend = http.createServer(async (req, res) => {
   if (!req.url?.startsWith("/private-backend/"))
     return res.writeHead(404).end();
   req.url = req.url.slice("/private-backend".length);
@@ -65,30 +77,56 @@ const backend = http.createServer((req, res) => {
         ? assetPrefix.length
         : renderPrefix.length,
     );
+    if (
+      req.url!.startsWith(renderPrefix + "/") &&
+      req.headers["x-workspace-session"] !== session
+    )
+      return res.writeHead(401).end();
     if (path === "/v1/admin/session")
-      return res.setHeader("content-type", "application/json").end(
-        JSON.stringify({
-          success: true,
-          code: 200,
-          msg: "ok",
-          data: {
-            authenticated: true,
-            mfa_required: false,
-            user: {
-              id: "00000000-0000-0000-0000-000000000001",
-              username: "tester",
-              display_name: "Relay Fixture",
-              role: "admin",
-              permissions: {},
-              must_change_password: false,
-              preferred_locale: "zh-CN",
-              avatar_url: "",
-            },
-            csrf_token: "fixture",
-            expires_at: "2032-01-01T00:00:00Z",
-          },
-        }),
-      );
+      return ok(res, {
+        authenticated: true,
+        mfa_required: false,
+        user: {
+          id: "00000000-0000-0000-0000-000000000001",
+          username: "tester",
+          display_name: "Relay Fixture",
+          role: "admin",
+          permissions: {},
+          must_change_password: false,
+          preferred_locale: "zh-CN",
+          avatar_url: "",
+        },
+        csrf_token: "fixture",
+        expires_at: "2032-01-01T00:00:00Z",
+      });
+    if (
+      path === "/v1/admin/content/components/create" &&
+      req.method === "POST"
+    ) {
+      if (req.headers["x-csrf-token"] !== "fixture")
+        return res.writeHead(403).end();
+      const { fields, type_id, language } = (await json(req)) as DraftCreate;
+      createdDraft = {
+        id: draftId,
+        type_id,
+        language,
+        title: fields.title ?? "",
+        excerpt: "",
+        preview: "",
+        author: "tester",
+        revision: 1,
+        status: "draft",
+        is_demo: false,
+        created_at: "2026-01-01T00:00:00Z",
+        updated_at: "2026-01-01T00:00:00Z",
+        edit_mode: "components",
+        component_document: fields.component_document,
+        body: fields.body,
+      };
+      return ok(res, createdDraft);
+    }
+    if (path === "/v1/admin/content/detail" && createdDraft)
+      return ok(res, createdDraft);
     if (path.startsWith("/v1/")) return res.writeHead(503).end();
     const identity = { node_id: "web-main", source_epoch: "fixture" };
     Object.assign(req.headers, {
@@ -259,8 +297,58 @@ try {
       ),
     );
     assert.ok(paths.includes("/__workspace/request/v1/admin/session"));
+    await page.setViewportSize({ width: 1280, height: 844 });
+    const child = page.frames()[1];
+    const channel = new URL(child.url()).searchParams.get("__ew_frame");
+    assert.ok(channel);
+    const blockUrl = new URL("/admin/content/article/new", base);
+    blockUrl.searchParams.set("__ew_frame", channel);
+    await child.goto(blockUrl.href);
+    const flightRequests: string[] = [];
+    page.on("request", (req) => {
+      const url = new URL(req.url());
+      if (url.searchParams.has("_rsc") || req.headers().rsc === "1")
+        flightRequests.push(url.pathname);
+    });
+    const mode = frame.getByRole("combobox", { name: "编辑方式" });
+    await mode.click();
+    await frame.getByRole("option", { name: "组件模式" }).click();
+    await frame.getByRole("heading", { name: "新建文章 · 组件模式" }).waitFor();
+    assert.equal(new URL(child.url()).searchParams.get("__ew_frame"), channel);
+    const title = "Workspace navigation fixture";
+    await frame.getByPlaceholder("添加标题").fill(title);
+    await frame.getByRole("button", { name: "保存草稿", exact: true }).click();
+    await frame.getByRole("heading", { name: "编辑文章 · 组件模式" }).waitFor();
+    assert.equal(await frame.getByPlaceholder("添加标题").inputValue(), title);
+    assert.equal(
+      new URL(child.url()).pathname,
+      `/admin/content/article/${draftId}/edit`,
+    );
+    assert.equal(new URL(child.url()).searchParams.get("__ew_frame"), channel);
+    assert.ok(
+      paths.includes("/__workspace/request/v1/admin/content/components/create"),
+    );
+    assert.ok(
+      paths.includes(
+        "/__workspace/request/admin/content/article/new?mode=components",
+      ),
+    );
+    assert.ok(
+      paths.includes(
+        `/__workspace/request/admin/content/article/${draftId}/edit?mode=components`,
+      ),
+    );
+    await child.evaluate(() => history.back());
+    await child.waitForURL(blockUrl.href);
+    await mode.waitFor();
+    assert.equal(new URL(child.url()).searchParams.get("mode"), null);
+    assert.deepEqual(
+      flightRequests,
+      [],
+      "the editor should use authorized documents for both transitions",
+    );
     console.log(
-      "PASS: production Next admin authenticated, reported readiness to its parent and navigated to the media library in an opaque workspace.",
+      "PASS: production admin authenticated and navigated in an opaque workspace; editor push and replace preserved the channel and back returned to block mode without Flight.",
     );
   } else {
     await frame

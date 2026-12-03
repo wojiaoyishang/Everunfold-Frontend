@@ -1,6 +1,6 @@
 "use client";
 import { useContext, useEffect, useState, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
+import { useDocumentAwareRouter } from "@/core/navigation/document-mode";
 import { useSession } from "@/core/auth/use-session";
 import { authFailureMessage } from "@/core/auth/session";
 import { canAccessAdmin } from "@/core/accounts/permissions";
@@ -46,7 +46,7 @@ export function AccountPage({
     window.addEventListener("focus", focus);
     return () => window.removeEventListener("focus", focus);
   }, [check]);
-  const router = useRouter();
+  const router = useDocumentAwareRouter();
   const anonymous = state.phase === "ready" && !state.session.authenticated;
   useEffect(() => {
     if (anonymous) router.replace("/login?next=%2Faccount");

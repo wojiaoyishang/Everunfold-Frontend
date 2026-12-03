@@ -8,6 +8,25 @@ export default defineConfig([
   ...nextTypeScript,
   prettier,
   {
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: ["src/core/navigation/document-mode.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            {
+              name: "next/navigation",
+              importNames: ["useRouter"],
+              message:
+                "请用 useDocumentAwareRouter，让沙箱中的页面跳转保留工作区授权。",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ["src/app/**/*.tsx", "src/themes/**/*.tsx", "src/plugins/**/*.tsx"],
     ignores: ["src/themes/argon/components/ui/**"],
     rules: {

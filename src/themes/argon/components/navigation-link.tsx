@@ -96,12 +96,12 @@ export function AppLink({
         if (canceled) return;
         if (isManagementLink(href)) {
           event.preventDefault();
-          navigateDocument(href);
+          navigateDocument(href, replace);
           return;
         }
         if (contentLocale && localeOf(contentLocale) !== locale) {
           event.preventDefault();
-          navigateDocument(href);
+          navigateDocument(href, replace);
           return;
         }
         const destination = clientNavigationHref(window.location.href, href);

@@ -1,5 +1,13 @@
 # 前端交接状态
 
+## 2026-12-03 账号和后台的沙箱导航
+
+账号中心、后台会话和编辑器共用识别沙箱的路由。普通页面使用 Next.js 路由，沙箱中的跨页操作加载目标文档，远程工作区通过现有授权通道加载。翻译详情在同页更新查询参数，保留搜索和未保存的翻译。
+
+本地生产浏览器回归 `tools/verify-opaque-navigation.mjs` 覆盖访客账号中心、后台会话过期和管理员主动退出。三种情况均只加载一次登录文档。前两种保留登录返回路径，主动退出直接打开登录页。
+
+运行 `tools/verify-workspace-relay.mts --production` 可复测远程工作区切换编辑模式、首次保存草稿和后退时的授权。翻译详情的未发布输入与搜索条件由 `tools/verify-translation-publish.mjs` 覆盖。
+
 ## 2026-12-03 沙箱里的公开页面导航
 
 不透明来源使用文档导航。公开链接和搜索表单在该环境下关闭 Next.js 数据预取，工作区保留原有的带授权转发。普通公开页面在水合后继续自动预取。生产构建的 Chromium 回归用真实首页、外部沙箱及键盘跳转验证。执行 `node --import tsx --import ./tools/extensions/node.mjs tools/verify-opaque-navigation.mjs`。

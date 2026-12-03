@@ -2,11 +2,7 @@
 import { UiText } from "@/core/i18n/provider";
 
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { useRouter } from "next/navigation";
-import {
-  navigateDocument,
-  requiresDocumentNavigation,
-} from "@/core/navigation/document-mode";
+import { useDocumentAwareRouter } from "@/core/navigation/document-mode";
 import { Icon } from "../components/icon";
 import { useMotion } from "../hooks/use-motion";
 import { startLoginHandoff } from "./login-handoff";
@@ -20,24 +16,20 @@ export function LoginSuccess({
   cardRef: RefObject<HTMLDivElement | null>;
   registered?: boolean;
 }) {
-  const router = useRouter();
+  const router = useDocumentAwareRouter();
   const { enabled } = useMotion();
   const feedback = useRef<HTMLDivElement>(null);
   const [leaving, setLeaving] = useState(false);
 
   useEffect(() => {
     if (!feedback.current || !cardRef.current) return;
-    const documentNavigation = requiresDocumentNavigation();
-    if (!documentNavigation) router.prefetch(destination);
+    router.prefetch(destination);
     return startLoginHandoff({
       feedback: feedback.current,
       card: cardRef.current,
       animated: enabled,
       onLeaving: () => setLeaving(true),
-      navigate: () =>
-        documentNavigation
-          ? navigateDocument(destination, true)
-          : router.replace(destination),
+      navigate: () => router.replace(destination),
     });
   }, [destination, router, enabled, cardRef]);
 

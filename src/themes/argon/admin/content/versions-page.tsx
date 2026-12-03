@@ -3,7 +3,11 @@ import { useUnloadGuard } from "@/core/browser/use-unload-guard";
 import { UiText } from "@/core/i18n/provider";
 
 import { useEffect, useRef, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
+import {
+  requiresDocumentNavigation,
+  useDocumentAwareRouter,
+} from "@/core/navigation/document-mode";
 import type {
   ContentTypeDefinition,
   MediaURL,
@@ -54,6 +58,7 @@ export function DraftVersionsPage({
       {editor.session ? (
         <VersionsWorkspace
           session={editor.session}
+          allowDraftUnload={editor.allowNextUnload}
           type={type}
           media={{
             ...resources.media,
@@ -88,6 +93,7 @@ export function DraftVersionsPage({
 
 function VersionsWorkspace({
   session,
+  allowDraftUnload,
   type,
   media,
   shortcodes,
@@ -96,6 +102,7 @@ function VersionsWorkspace({
   onMedia,
 }: {
   session: DraftSession;
+  allowDraftUnload: () => void;
   type: ContentTypeDefinition;
   media: Record<string, MediaURL>;
   shortcodes: RenderShortcodes;
@@ -103,7 +110,7 @@ function VersionsWorkspace({
   saveError: string;
   onMedia: (item: MediaItem) => void;
 }) {
-  const router = useRouter(),
+  const router = useDocumentAwareRouter(),
     search = useSearchParams();
   const kind = search.get("view"),
     selectedId = search.get("selected");
@@ -138,6 +145,9 @@ function VersionsWorkspace({
     versioning.targetLoading ||
     checkpointing;
   const active = versioning.merge?.status === "active";
+  const allowMergeUnload = useUnloadGuard(
+    Boolean(active && versioning.canResolve),
+  );
   const editorUrl = `/admin/content/${type.id}/${session.id}/edit`;
   const select = (value: VersionSelection) => {
     const url = new URL(location.href);
@@ -176,6 +186,10 @@ function VersionsWorkspace({
     try {
       await session.prepareNavigation();
       const url = new URL(href, location.origin);
+      if (url.origin !== location.origin || requiresDocumentNavigation()) {
+        allowDraftUnload();
+        allowMergeUnload();
+      }
       if (url.origin === location.origin)
         router.push(`${url.pathname}${url.search}${url.hash}`);
       else location.assign(url.href);
@@ -191,7 +205,6 @@ function VersionsWorkspace({
     else void navigate(href);
   };
   useEditorNavigation(Boolean(active && versioning.canResolve), working, leave);
-  useUnloadGuard(Boolean(active && versioning.canResolve));
   const startMerge = async (work: Promise<string | null | false>) => {
     const mergeId = await work;
     if (mergeId) select({ kind: "merge", id: mergeId });

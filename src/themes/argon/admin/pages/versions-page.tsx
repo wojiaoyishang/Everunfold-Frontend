@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useDocumentAwareRouter } from "@/core/navigation/document-mode";
 import { can } from "@/core/accounts/permissions";
 import { useAdminAccount, useAdminRequest } from "@/core/admin/account-context";
 import {
@@ -90,7 +90,7 @@ export function PageVersionsPage({
   id: string;
   template?: boolean;
 }) {
-  const router = useRouter();
+  const router = useDocumentAwareRouter();
   const actor = useAdminAccount();
   const { baseUrl, csrfToken } = useAdminRequest();
   const t = useT();

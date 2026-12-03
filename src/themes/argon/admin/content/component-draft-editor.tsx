@@ -2,7 +2,10 @@
 import { isEmbeddedEditor } from "@/core/preview/bridge";
 
 import { useEffect, useEffectEvent, useState } from "react";
-import { useRouter } from "next/navigation";
+import {
+  navigateDocument,
+  useDocumentAwareRouter,
+} from "@/core/navigation/document-mode";
 import { can } from "@/core/accounts/permissions";
 import { useAdminAccount, useAdminRequest } from "@/core/admin/account-context";
 import {
@@ -86,7 +89,7 @@ export function ComponentDraftEditor({
 }) {
   const account = useAdminAccount();
   const { baseUrl, csrfToken } = useAdminRequest();
-  const router = useRouter();
+  const router = useDocumentAwareRouter();
   const { default_code } = useLanguageCatalog();
   const [language, setLanguage] = useState(default_code);
   const [detail, setDetail] = useState(initialDetail);
@@ -515,7 +518,7 @@ export function ComponentDraftEditor({
           setConfirmBlocks(false);
           // Open a fresh editor so it reads the new collaboration epoch even
           // when this workspace was reached through the canonical edit URL.
-          if (switching) window.location.replace(blocksHref);
+          if (switching) navigateDocument(blocksHref, true);
           else router.push(blocksHref);
         }}
       />

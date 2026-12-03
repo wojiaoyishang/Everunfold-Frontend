@@ -374,7 +374,7 @@ export function useDraftEditor(
   const privateUnsaved = Boolean(
     detail && hasPrivateDraftChanges(displayed, detail),
   );
-  useUnloadGuard(
+  const allowNextUnload = useUnloadGuard(
     !isEmbeddedEditor() &&
       Boolean(
         (detail ? privateUnsaved : dirty) ||
@@ -629,6 +629,7 @@ export function useDraftEditor(
     fields: displayed,
     stagedBlocks: Object.keys(sources),
     awaitingSources,
+    allowNextUnload,
     loading,
     busy,
     dirty,

@@ -2,7 +2,7 @@
 import { AdminLoadingState } from "@/themes/argon/admin/components/loading-state";
 
 import { createElement, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useDocumentAwareRouter } from "@/core/navigation/document-mode";
 import { useToast } from "../../components/ui/toast/toast-provider";
 import { useManagedNode } from "@/core/admin/managed-node";
 import { useAdminAccount } from "@/core/admin/account-context";
@@ -21,7 +21,7 @@ export function AdminPluginPage({ pluginId, pageId }: PluginAdminPageProps) {
   const registration = adminPages.find(
     (item) => item.pluginId === pluginId && item.id === pageId,
   );
-  const router = useRouter(),
+  const router = useDocumentAwareRouter(),
     toast = useToast();
   const switchedPath = managed?.switchedPath,
     selected = managed?.selected;

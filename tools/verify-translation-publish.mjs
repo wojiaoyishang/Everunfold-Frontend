@@ -4,7 +4,7 @@ import { openBrowserFixture } from "./fixtures/browser.mjs";
 
 const { browser, origin, close } = await openBrowserFixture(`
   import {createRoot} from "react-dom/client";
-  import {useState} from "react";
+  import {useEffect,useState} from "react";
   import {AppRouterContext} from "next/dist/shared/lib/app-router-context.shared-runtime";
   import {PathnameContext,SearchParamsContext} from "next/dist/shared/lib/hooks-client-context.shared-runtime";
   import {AdminAccountContext, AdminRequestContext} from "./src/core/admin/account-context";
@@ -13,10 +13,22 @@ const { browser, origin, close } = await openBrowserFixture(`
   function Fixture() {
     const [url,setUrl] = useState(location.origin);
     const [user,setUser] = useState("editor");
-    const [params,setParams] = useState(new URLSearchParams());
-    const navigate = href => setParams(new URL(href,location.href).searchParams);
-    return <AppRouterContext.Provider value={{push:navigate, replace:navigate}}>
-      <PathnameContext.Provider value="/admin/translations"><SearchParamsContext.Provider value={params}>
+    // Mirror the App Router's History API integration in the standalone React fixture.
+    const [params,setParams] = useState(() => new URLSearchParams(location.search));
+    useEffect(() => {
+      const update = () => setParams(new URLSearchParams(location.search));
+      const push = history.pushState, replace = history.replaceState;
+      history.pushState = (...args) => { push.apply(history,args); update(); };
+      history.replaceState = (...args) => { replace.apply(history,args); update(); };
+      addEventListener("popstate",update);
+      return () => {
+        history.pushState = push;
+        history.replaceState = replace;
+        removeEventListener("popstate",update);
+      };
+    }, []);
+    return <AppRouterContext.Provider value={{}}>
+      <PathnameContext.Provider value={location.pathname}><SearchParamsContext.Provider value={params}>
         <AdminAccountContext.Provider value={{id:user,role:user === "reader" ? "reader" : "admin"}}>
           <AdminRequestContext.Provider value={{baseUrl:url, csrfToken:"test"}}>
             <button onClick={()=>setUrl(url === location.origin ? location.origin.replace("127.0.0.1","localhost") : location.origin)}>切换节点</button>
@@ -93,23 +105,24 @@ function fakeNode(revision) {
   return { state, apply, overrides };
 }
 
-async function setup(intercept, initial = {}) {
+async function setup(intercept, initial = {}, sandbox = false) {
   const page = await browser.newPage({
     viewport: { width: 1280, height: 800 },
   });
   page.setDefaultTimeout(5000);
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.addInitScript((seed) => {
-    if (sessionStorage.getItem("seeded")) return;
-    sessionStorage.setItem("seeded", "yes");
-    for (const [key, drafts] of Object.entries(seed)) {
-      localStorage.setItem(
-        key,
-        JSON.stringify({ version: 1, saved_at: "", drafts }),
-      );
-    }
-  }, initial);
+  if (Object.keys(initial).length)
+    await page.addInitScript((seed) => {
+      if (sessionStorage.getItem("seeded")) return;
+      sessionStorage.setItem("seeded", "yes");
+      for (const [key, drafts] of Object.entries(seed)) {
+        localStorage.setItem(
+          key,
+          JSON.stringify({ version: 1, saved_at: "", drafts }),
+        );
+      }
+    }, initial);
   await page.route("**/v1/admin/settings/translations", async (route) => {
     const request = route.request();
     const { status = 200, data } = await intercept(
@@ -119,15 +132,24 @@ async function setup(intercept, initial = {}) {
     await route.fulfill({
       status,
       headers: {
-        "Access-Control-Allow-Origin": origin,
+        "Access-Control-Allow-Origin": sandbox ? "null" : origin,
         "Access-Control-Allow-Credentials": "true",
       },
       json: { success: status === 200, code: status, msg: "fixture", data },
     });
   });
-  await page.goto(origin);
-  await page.getByText("已读取翻译版本 1").waitFor();
-  return { page, errors };
+  if (sandbox) {
+    await page.route(origin + "/sandbox", (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: '<iframe sandbox="allow-scripts allow-forms" src="/" style="width:1200px;height:760px"></iframe>',
+      }),
+    );
+  }
+  await page.goto(sandbox ? origin + "/sandbox" : origin);
+  const view = sandbox ? page.frameLocator("iframe") : page;
+  await view.getByText("已读取翻译版本 1").waitFor();
+  return { page, view, errors };
 }
 
 async function checkBatchFailure(status, changedAfterCommit = false) {
@@ -412,8 +434,64 @@ async function matchingKeysAcrossScopes() {
   }
 }
 
+async function sandboxDraftNavigation() {
+  const node = fakeNode(1);
+  const { page, view, errors } = await setup(
+    () => ({ data: node.state() }),
+    {},
+    true,
+  );
+  try {
+    const frame = page.frames().find((item) => item.parentFrame());
+    assert.equal(await frame.evaluate(() => window.origin), "null");
+    const requests = [];
+    page.on("request", (request) => {
+      if (
+        request.isNavigationRequest() ||
+        new URL(request.url()).searchParams.has("_rsc")
+      )
+        requests.push(request.url());
+    });
+    const search = view.getByRole("searchbox", { name: "搜索翻译字符串" });
+    await search.fill("test.");
+    const open = view.getByRole("button", {
+      name: "编辑翻译：test.0",
+      exact: true,
+    });
+    await open.click();
+    const editor = view.getByRole("textbox", {
+      name: "翻译：Source 0",
+      exact: true,
+    });
+    await editor.fill("浏览器内的未发布草稿");
+    await view.getByText("本机草稿保存失败，1 项仍待发布").waitFor();
+    const first = frame.url();
+    await view.getByRole("button", { name: "下一条" }).click();
+    await view
+      .getByRole("textbox", { name: "翻译：Source 1", exact: true })
+      .waitFor();
+    await frame.evaluate(() => history.back());
+    await editor.waitFor();
+    assert.equal(frame.url(), first);
+    assert.equal(await editor.innerText(), "浏览器内的未发布草稿");
+    await view.getByRole("button", { name: "返回列表" }).click();
+    await open.waitFor();
+    assert.equal(await search.inputValue(), "test.");
+    await open.click();
+    assert.equal(await editor.innerText(), "浏览器内的未发布草稿");
+    assert.deepEqual(requests, []);
+    assert.deepEqual(errors, []);
+  } finally {
+    await page.close();
+  }
+}
+
 try {
   const cases = [
+    [
+      "opaque frame keeps unpublished edits across detail history",
+      sandboxDraftNavigation,
+    ],
     [
       "navigate across identical public and admin keys",
       matchingKeysAcrossScopes,

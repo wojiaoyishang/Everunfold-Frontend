@@ -1,6 +1,7 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useRouter } from "next/navigation";
+import { useMemo, useSyncExternalStore } from "react";
 
 export function requiresDocumentNavigation() {
   // location.origin describes the URL, even when the document's origin is opaque.
@@ -25,4 +26,30 @@ export function navigateDocument(href: string, replace = false) {
   if (frame.__ewNavigate?.(href, replace)) return;
   if (replace) window.location.replace(href);
   else window.location.assign(href);
+}
+
+type PageRouter = Pick<
+  ReturnType<typeof useRouter>,
+  "push" | "replace" | "prefetch"
+>;
+
+/** Read the document origin at the time of the action, including the first redirect after hydration. */
+export function useDocumentAwareRouter(): PageRouter {
+  const router = useRouter();
+  return useMemo<PageRouter>(
+    () => ({
+      push(href, options) {
+        if (requiresDocumentNavigation()) navigateDocument(href);
+        else router.push(href, options);
+      },
+      replace(href, options) {
+        if (requiresDocumentNavigation()) navigateDocument(href, true);
+        else router.replace(href, options);
+      },
+      prefetch(href, options) {
+        if (!requiresDocumentNavigation()) router.prefetch(href, options);
+      },
+    }),
+    [router],
+  );
 }

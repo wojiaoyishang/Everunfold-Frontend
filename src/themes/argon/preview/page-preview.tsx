@@ -1,7 +1,7 @@
 "use client";
 import { usePluginRuntime } from "@/core/plugins/runtime/context";
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useDocumentAwareRouter } from "@/core/navigation/document-mode";
 import type { Site } from "@/core/content/types";
 import type { PageArticle } from "@/core/pages/articles";
 import type { PublicManagedPage } from "@/core/contracts/pages";
@@ -35,7 +35,7 @@ export function ManagedPagePreview({
 }) {
   usePluginRuntime();
   const { baseUrl } = useAdminRequest();
-  const router = useRouter();
+  const router = useDocumentAwareRouter();
   const [page, setPage] = useState<PublicManagedPage | null>(null);
   const [live, setLive] = useState(false);
   const [error, setError] = useState("");

@@ -5,7 +5,7 @@ import { AdminLoadingState } from "@/themes/argon/admin/components/loading-state
 import { AdminPagination } from "../components/admin-pagination";
 
 import { useMemo, useState } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import type {
   TranslationCatalogEntry,
   TranslationChange,
@@ -131,7 +131,6 @@ function TranslationWorkspace({
 }) {
   const t = useT();
   const languages = useLanguageCatalog();
-  const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const editor = useTranslationSettings(draftKey);
@@ -390,7 +389,7 @@ function TranslationWorkspace({
     params.set("filter", detail?.filter ?? scope);
     params.set("locale", detail?.locale ?? selectedLocale);
     params.set("key", item.key);
-    router.push(`${pathname}?${params.toString()}`);
+    window.history.pushState(null, "", `${pathname}?${params.toString()}`);
   };
   const openAdjacent = (offset: number) => {
     const nextItem = filtered[detailIndex + offset];
@@ -405,7 +404,7 @@ function TranslationWorkspace({
     params.set("filter", detail.filter);
     params.set("locale", value);
     params.set("key", detail.key);
-    router.replace(`${pathname}?${params.toString()}`);
+    window.history.replaceState(null, "", `${pathname}?${params.toString()}`);
   };
   const changeScope = (value: ScopeFilter) => {
     setScope(value);
@@ -416,7 +415,7 @@ function TranslationWorkspace({
     params.set("filter", value);
     params.set("locale", detail.locale);
     params.set("key", detail.key);
-    router.replace(`${pathname}?${params.toString()}`);
+    window.history.replaceState(null, "", `${pathname}?${params.toString()}`);
   };
   const listControls = (
     <>
@@ -441,7 +440,7 @@ function TranslationWorkspace({
       <TranslationProgress {...progress} />
     </>
   );
-  const closeDetail = () => router.replace(pathname);
+  const closeDetail = () => window.history.replaceState(null, "", pathname);
   const transferActions = editor.saved ? (
     <div className={styles.transferActions}>
       <DownloadButton

@@ -7,12 +7,12 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { useRouter } from "next/navigation";
 import { NavigationTransaction } from "@/core/navigation/transaction";
 import { prepareNavigationDocument } from "@/core/navigation/document";
 import {
   navigateDocument,
   requiresDocumentNavigation,
+  useDocumentAwareRouter,
 } from "@/core/navigation/document-mode";
 import { preferredHomeHref } from "@/core/browser/home-feed-policy";
 import { readHomeFeedPreference } from "@/core/browser/home-feed-preference";
@@ -34,7 +34,7 @@ export function usePageNavigation(
   route: string,
   defaultHomeFeed: "all" | "article" | "shuoshuo" = "all",
 ) {
-  const router = useRouter();
+  const router = useDocumentAwareRouter();
   const [transaction] = useState(
     () =>
       new NavigationTransaction({

@@ -21,21 +21,109 @@ await once(portProbe, "listening");
 const { port } = portProbe.address();
 await new Promise((resolve) => portProbe.close(resolve));
 const origin = `http://127.0.0.1:${port}`;
-const parent = createServer((_request, response) => {
+const parent = createServer((request, response) => {
+  if (!["/", "/account", "/admin"].includes(request.url))
+    return response.writeHead(404).end();
   response
     .setHeader("Content-Type", "text/html; charset=utf-8")
     .end(
-      `<!doctype html><iframe title="blog" sandbox="allow-scripts allow-forms" src="${origin}/" style="width:100%;height:850px"></iframe>`,
+      `<!doctype html><iframe title="blog" sandbox="allow-scripts allow-forms" src="${origin}${request.url}" style="width:100%;height:850px"></iframe>`,
     );
 }).listen(0, "127.0.0.1");
 await once(parent, "listening");
+const fixtureOrigin = `http://127.0.0.1:${parent.address().port}`;
 
 let service;
 let browser;
 let serviceLog = "";
 const isFlight = (request) =>
   request.url().startsWith(origin + "/") &&
-  new URL(request.url()).searchParams.has("_rsc");
+  (new URL(request.url()).searchParams.has("_rsc") ||
+    request.headers().rsc === "1");
+
+async function checkLoginRedirect(browser, path, signOut = false) {
+  const page = await browser.newPage();
+  const requests = [];
+  const loginDocuments = [];
+  page.on("request", (request) => {
+    if (isFlight(request)) requests.push(new URL(request.url()).pathname);
+  });
+  page.on("response", (response) => {
+    if (!response.request().isNavigationRequest()) return;
+    const url = new URL(response.url());
+    if (url.origin === origin && url.pathname === "/login")
+      loginDocuments.push(response.status());
+  });
+  // Only the session API is simulated. Navigation, CORS and Next's fallback
+  // requests to the production frontend stay under the browser's control.
+  let authenticated = signOut;
+  await page.route(fixtureOrigin + "/v1/**", async (route) => {
+    const request = route.request();
+    const endpoint = new URL(request.url()).pathname;
+    const headers = {
+      "access-control-allow-origin": "null",
+      "access-control-allow-credentials": "true",
+      "access-control-allow-headers":
+        "content-type, x-csrf-token, x-site-ui-locale, x-site-locale",
+    };
+    if (request.method() === "OPTIONS")
+      return route.fulfill({ status: 204, headers });
+    if (endpoint === "/v1/auth/logout" && request.method() === "POST")
+      authenticated = false;
+    else if (endpoint === "/v1/admin/session" && !authenticated)
+      return route.fulfill({
+        status: 401,
+        headers,
+        json: { success: false, code: 401, msg: "Unauthorized", data: null },
+      });
+    else if (
+      endpoint !== "/v1/auth/session" &&
+      endpoint !== "/v1/admin/session"
+    )
+      return route.fulfill({ status: 404, headers });
+    const user = authenticated
+      ? {
+          id: "00000000-0000-0000-0000-000000000001",
+          username: "tester",
+          display_name: "测试管理员",
+          role: "admin",
+        }
+      : null;
+    return route.fulfill({
+      headers,
+      json: {
+        success: true,
+        code: 200,
+        msg: "ok",
+        data: {
+          authenticated,
+          user,
+          csrf_token: "fixture",
+          expires_at: "2032-01-01T00:00:00Z",
+        },
+      },
+    });
+  });
+  try {
+    const frame = page.frameLocator("iframe");
+    await page.goto(fixtureOrigin + path);
+    if (signOut) await frame.getByRole("button", { name: "退出登录" }).click();
+    const login = frame.getByRole("heading", { name: "登录你的账号" });
+    await login.waitFor();
+    assert.equal(authenticated, false, "the API must confirm sign-out");
+    assert.deepEqual(loginDocuments, [200], "expected one login document");
+    assert.equal(
+      await login.evaluate(() =>
+        new URL(location.href).searchParams.get("next"),
+      ),
+      signOut ? null : path,
+    );
+    assert.equal(await login.evaluate(() => window.origin), "null");
+    return requests;
+  } finally {
+    await page.close();
+  }
+}
 
 try {
   const epoch = randomUUID();
@@ -55,7 +143,7 @@ try {
   await writeFile(
     config,
     `
-BACKEND_BASE_URL = "http://127.0.0.1:1"
+BACKEND_BASE_URL = "${fixtureOrigin}"
 FRONTEND_NODE_ID = "${node}"
 PUBLIC_SITE_URL = "${origin}"
 [cache]
@@ -107,7 +195,7 @@ source_epoch = "${epoch}"
     if (isFlight(request))
       sandboxRequests.push(new URL(request.url()).pathname);
   });
-  await sandboxed.goto(`http://127.0.0.1:${parent.address().port}/`);
+  await sandboxed.goto(fixtureOrigin);
   const article = inFrame.locator(openArticle).first();
   await article.hover();
   assert.equal(await article.evaluate(() => window.origin), "null");
@@ -126,8 +214,14 @@ source_epoch = "${epoch}"
     .waitFor();
   assert.deepEqual(sandboxRequests, []);
   await sandboxed.close();
+  const redirects = {
+    account: await checkLoginRedirect(browser, "/account"),
+    admin: await checkLoginRedirect(browser, "/admin"),
+    signOut: await checkLoginRedirect(browser, "/admin", true),
+  };
+  assert.deepEqual(redirects, { account: [], admin: [], signOut: [] });
   console.log(
-    "Passed production prefetch at the site origin and document navigation from an opaque iframe.",
+    "Passed site-origin prefetch and sandboxed article navigation, guest login redirects and admin sign-out.",
   );
 } catch (error) {
   console.error(serviceLog);

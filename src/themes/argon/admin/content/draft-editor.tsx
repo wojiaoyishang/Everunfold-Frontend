@@ -2,7 +2,10 @@
 import { UiText } from "@/core/i18n/provider";
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { useRouter } from "next/navigation";
+import {
+  requiresDocumentNavigation,
+  useDocumentAwareRouter,
+} from "@/core/navigation/document-mode";
 import { ComponentDraftEditor } from "./component-draft-editor";
 import type { ContentTypeDefinition } from "@/core/contracts/content-admin";
 import { useEmbeddedPreviewPublisher } from "@/core/preview/use-embedded-publisher";
@@ -72,7 +75,8 @@ export function DraftEditor({
     at: editor.detail?.scheduled_for ?? null,
   };
   const account = useAdminAccount();
-  const router = useRouter();
+  const router = useDocumentAwareRouter();
+  const { allowNextUnload } = editor;
   const resources = useEditorResources();
   const shortcodes = useAppliedShortcodes();
   const uploads = useInlineImageUploads({
@@ -142,16 +146,33 @@ export function DraftEditor({
     // Reuse bounded motion completion; reduced/cancelled motion also completes navigation.
     return afterDialogMotion(surface.current, () => {
       const url = new URL(destination, location.origin);
+      if (url.origin !== location.origin || requiresDocumentNavigation())
+        allowNextUnload();
       if (url.origin === location.origin)
         router.push(`${url.pathname}${url.search}${url.hash}`);
       else location.assign(url.href);
     });
-  }, [leaving, destination, router]);
+  }, [leaving, destination, router, allowNextUnload]);
+  const prepareNavigation = async () => {
+    try {
+      await editor.session?.prepareNavigation();
+      return true;
+    } catch (cause) {
+      setNavigationError(
+        cause instanceof Error ? cause.message : "请先保存本地草稿。",
+      );
+      return false;
+    }
+  };
+  const prepareAndNavigate = async (href: string) => {
+    if (await prepareNavigation()) navigate(href);
+  };
   const requestLeave = (href: string) => {
     if (editor.busy || leaving) return;
     if (requestEmbeddedLeave(href)) return;
     if (editor.unsaved || editor.uncertain) {
       setDestination(href);
+      setNavigationError("");
       setConfirm("close");
     } else navigate(href);
   };
@@ -170,8 +191,10 @@ export function DraftEditor({
     );
     if (result && ["schedule", "cancel_schedule", "publish"].includes(action))
       setPublication(null);
-    if (result && !id)
+    if (result && !id) {
+      if (requiresDocumentNavigation()) allowNextUnload();
       router.replace(`/admin/content/${type.id}/${result.id}/edit`);
+    }
     return result;
   };
   const save = async (action: DraftSaveAction = "save") =>
@@ -407,17 +430,7 @@ export function DraftEditor({
                 requestLeave(href);
                 return;
               }
-              if (editor.session)
-                void editor.session
-                  .prepareNavigation()
-                  .then(() => navigate(href))
-                  .catch((cause: unknown) =>
-                    setNavigationError(
-                      cause instanceof Error
-                        ? cause.message
-                        : "请先保存本地草稿。",
-                    ),
-                  );
+              if (editor.session) void prepareAndNavigate(href);
               else requestLeave(href);
             }}
           />
@@ -441,17 +454,7 @@ export function DraftEditor({
               if (!id || !editor.session) return;
               const href = `/admin/content/${type.id}/${id}/versions`;
               if (editor.privateUnsaved || editor.uncertain) requestLeave(href);
-              else
-                void editor.session
-                  .prepareNavigation()
-                  .then(() => navigate(href))
-                  .catch((cause: unknown) =>
-                    setNavigationError(
-                      cause instanceof Error
-                        ? cause.message
-                        : "无法保存草稿，请导出后继续。",
-                    ),
-                  );
+              else void prepareAndNavigate(href);
             }}
           />
         </div>
@@ -507,9 +510,18 @@ export function DraftEditor({
                 : "离开编辑"
           }
           cancelLabel="继续编辑"
-          error={confirm === "withdraw" ? editor.error : undefined}
+          error={
+            confirm === "withdraw"
+              ? editor.error
+              : confirm === "close"
+                ? navigationError
+                : undefined
+          }
           onCancel={() => setConfirm(null)}
-          onConfirm={() => (confirm === "withdraw" ? save("withdraw") : true)}
+          onConfirm={() => {
+            if (confirm === "withdraw") return save("withdraw");
+            return confirm === "close" ? prepareNavigation() : true;
+          }}
           onConfirmed={() => {
             if (confirm === "reload") editor.acceptLatest();
             else if (confirm === "close") {

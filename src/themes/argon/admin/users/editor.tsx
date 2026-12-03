@@ -1,7 +1,7 @@
 "use client";
 import { AdminLoadingState } from "@/themes/argon/admin/components/loading-state";
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useDocumentAwareRouter } from "@/core/navigation/document-mode";
 import type {
   AccountProfile,
   PermissionCatalog,
@@ -44,7 +44,7 @@ import { UserPresetPicker } from "./preset-picker";
 export function UserEditor({ id }: { id?: string }) {
   const actor = useAdminAccount(),
     { baseUrl, csrfToken } = useAdminRequest(),
-    router = useRouter();
+    router = useDocumentAwareRouter();
   const action = useToastAction();
   const presetReload = useAccountAction();
   const [presets, setPresets] = useState<UserPreset[]>([]);

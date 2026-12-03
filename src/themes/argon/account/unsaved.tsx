@@ -1,4 +1,8 @@
 "use client";
+import {
+  requiresDocumentNavigation,
+  useDocumentAwareRouter,
+} from "@/core/navigation/document-mode";
 import { useUnloadGuard } from "@/core/browser/use-unload-guard";
 import {
   createContext,
@@ -9,7 +13,6 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { useRouter } from "next/navigation";
 import { useEditorNavigation } from "@/core/content-management/use-editor-navigation";
 import { ConfirmDialog } from "../components/ui/confirm-dialog";
 import { isEmbeddedEditor } from "@/core/preview/bridge";
@@ -23,16 +26,17 @@ interface AccountNavigation {
 const AccountNavigationContext = createContext<AccountNavigation | null>(null);
 
 function navigateAfterDiscard(
-  router: ReturnType<typeof useRouter>,
+  router: ReturnType<typeof useDocumentAwareRouter>,
   href: string,
-  allowExternal?: () => void,
+  allowUnload?: () => void,
 ) {
   const target = new URL(href, location.href);
   if (target.origin !== location.origin) {
-    allowExternal?.();
+    allowUnload?.();
     location.assign(target.href);
     return;
   }
+  if (requiresDocumentNavigation()) allowUnload?.();
   router.push(`${target.pathname}${target.search}${target.hash}`);
 }
 
@@ -46,7 +50,7 @@ export function AccountNavigationProvider({
 }: {
   children: ReactNode;
 }) {
-  const router = useRouter();
+  const router = useDocumentAwareRouter();
   const [changes, setChanges] = useState(new Map<symbol, Changes>());
   const [pending, setPending] = useState<(() => void) | null>(null);
   const dirty = [...changes.values()].some((value) => value.dirty);
@@ -123,7 +127,7 @@ function ScopedAccountChanges({
 }
 
 function StandaloneChanges({ dirty, busy }: Changes) {
-  const router = useRouter();
+  const router = useDocumentAwareRouter();
   const [destination, setDestination] = useState("");
   const request = useCallback((href: string) => setDestination(href), []);
   useEditorNavigation(dirty, busy, request);

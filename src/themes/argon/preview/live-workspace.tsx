@@ -1,4 +1,5 @@
 "use client";
+import { navigateDocument } from "@/core/navigation/document-mode";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useAdminAccount, useAdminRequest } from "@/core/admin/account-context";
 import { adminPreferencesKey } from "@/core/admin/preferences";
@@ -90,7 +91,7 @@ export function LivePreviewWorkspace({
         /^\/admin\/content\/(article|shuoshuo)\/([a-f0-9-]{36})\/edit$/.exec(
           url.pathname,
         );
-      window.location.assign(
+      navigateDocument(
         page
           ? livePreviewPath("page", page[1])
           : template

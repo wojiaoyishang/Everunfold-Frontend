@@ -6,6 +6,7 @@ import { usePublicAccount } from "@/core/auth/use-public-account";
 import { logout } from "@/core/contracts/auth";
 import { authFailureMessage } from "@/core/auth/session";
 import { useAccountAction } from "@/core/accounts/use-action";
+import { navigateDocument } from "@/core/navigation/document-mode";
 import { readerPhase, readerProgress } from "@/core/reader/state";
 import { useReaderData } from "./reader-data";
 import { Button, Popover } from "./ui/primitives";
@@ -130,9 +131,7 @@ export function BackendStatus() {
             panel.current?.hidePopover();
             // Public/private surfaces use a document navigation, as RouteLink does.
             leaving.current = afterDialogMotion(panel.current, () =>
-              window.location.assign(
-                new URL("/account", window.location.href).href,
-              ),
+              navigateDocument("/account"),
             );
           }}
         >

@@ -2,7 +2,7 @@
 import { AdminLoadingState } from "@/themes/argon/admin/components/loading-state";
 
 import { useEffect, useEffectEvent, useId, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useDocumentAwareRouter } from "@/core/navigation/document-mode";
 import { can } from "@/core/accounts/permissions";
 import { useAdminAccount, useAdminRequest } from "@/core/admin/account-context";
 import { randomUUID } from "@/core/browser/crypto";
@@ -50,7 +50,7 @@ const emptyTemplate: TitledPageCode = {
 export function PageTemplateEditor({ id }: { id?: string }) {
   const actor = useAdminAccount();
   const { baseUrl, csrfToken } = useAdminRequest();
-  const router = useRouter();
+  const router = useDocumentAwareRouter();
   const formId = useId();
   const [draftId] = useState(randomUUID);
   const [saved, setSaved] = useState<PageTemplateItem | null>(null);

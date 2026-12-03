@@ -1,4 +1,5 @@
 "use client";
+import { navigateDocument } from "@/core/navigation/document-mode";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { randomUUID } from "@/core/browser/crypto";
 import { useEditorNavigation } from "@/core/content-management/use-editor-navigation";
@@ -15,7 +16,7 @@ export function useLiveLeave(fallback: string, dirty: boolean, busy: boolean) {
     (href: string) => {
       allowed.current = true;
       if (href === back && hadBack.current) history.go(-2);
-      else location.assign(href === back ? fallback : href);
+      else navigateDocument(href === back ? fallback : href);
     },
     [fallback],
   );
@@ -47,7 +48,7 @@ export function useLiveLeave(fallback: string, dirty: boolean, busy: boolean) {
       if (!dirty && !busy) {
         allowed.current = true;
         if (hadBack.current) history.back();
-        else location.assign(fallback);
+        else navigateDocument(fallback);
         return;
       }
       // The preceding entry has the same URL, so restoring it never unloads the editor.
