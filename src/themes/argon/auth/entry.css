@@ -131,6 +131,16 @@
   flex-direction: column;
   gap: 16px;
 }
+.login-remember {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 8px;
+  min-height: 28px;
+  color: var(--entry-secondary);
+  font-size: 14px;
+  cursor: pointer;
+}
 .login-form .ui-form-field {
   --field-height: 50px;
   --field-radius: 8px;

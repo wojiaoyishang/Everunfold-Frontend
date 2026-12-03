@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 
 import { openBrowserFixture } from "./fixtures/browser.mjs";
 
+const peerIP = "2001:0db8:1234:5678:90ab:cdef:ffff:0018";
 const { browser, origin, close } = await openBrowserFixture(`
       import {createRoot} from "react-dom/client";
       import {AppRouterContext} from "next/dist/shared/lib/app-router-context.shared-runtime";
@@ -62,7 +63,7 @@ try {
         },
         {
           node_id: "remote",
-          connection_ip: "2001:db8::18",
+          connection_ip: peerIP,
           base_url: "https://node.example.test",
           state: "online",
           checked_at: "2026-11-30T00:00:00Z",
@@ -116,51 +117,63 @@ try {
     );
     await chooser.press("Enter");
     await presence.waitFor();
-    assert.ok((await presence.innerText()).includes("2001:db8::18"));
+    assert.ok((await presence.innerText()).includes(peerIP));
     assert.ok(
       !(await page.getByRole("listbox").innerText()).includes(
         "node.example.test",
       ),
     );
-    const cards = page.getByRole("option");
-    // Read both positions on one animation frame while the popover is opening.
-    const [firstCard, secondCard] = await cards.evaluateAll((elements) =>
+    const options = page.getByRole("option");
+    const [first, second] = await options.evaluateAll((elements) =>
       elements.map((el) => {
-        const { x, y } = el.getBoundingClientRect();
-        return { x, y };
+        const { x, y, width, height } = el.getBoundingClientRect();
+        return { x, y, width, height };
       }),
     );
-    assert.equal(firstCard.y, secondCard.y);
-    assert.ok(secondCard.x > firstCard.x);
-    const centerDelta = await chooser.evaluate((el) => {
-      const icon = el.querySelector("svg").getBoundingClientRect();
-      const name = el.querySelector("strong").getBoundingClientRect();
-      return Math.abs(icon.y + icon.height / 2 - name.y - name.height / 2);
-    });
-    assert.ok(centerDelta <= 1, "server icon and node name alignment");
+    assert.equal(first.x, second.x);
+    assert.ok(second.y >= first.y + first.height);
+    assert.ok(first.height <= 56 && second.height <= 70, "compact option rows");
+    assert.ok(
+      await presence.evaluate((el) => el.scrollWidth <= el.clientWidth),
+    );
+    assert.ok(initialBox.width <= 160, "compact node trigger");
+    const listbox = page.getByRole("listbox");
+    const box = await listbox.boundingBox();
+    assert.ok(box.width <= 240 && box.x >= 0 && box.x + box.width <= width);
+    assert.equal(
+      await listbox.evaluate((el) => getComputedStyle(el).opacity),
+      "1",
+    );
+    assert.match(
+      await listbox.evaluate((el) => getComputedStyle(el).backgroundColor),
+      /^rgb\(/,
+    );
+    assert.match(await options.first().innerText(), /本机/);
     for (const control of [chooser, presence]) {
       for (const font of ["inherit", "serif", '"Node metric fixture"']) {
         const offset = await control.evaluate((el, font) => {
           const dot = el.querySelector("i");
-          const status = dot.parentElement;
-          status.style.fontFamily = font;
-          const probe = document.createElement("span");
-          probe.style.cssText =
-            "display:inline-block;width:0;height:1ex;vertical-align:baseline";
-          status.append(probe);
-          const text = probe.getBoundingClientRect();
+          const name = el.querySelector("strong");
+          name.style.fontFamily = font;
+          const text = name.getBoundingClientRect();
           const circle = dot.getBoundingClientRect();
-          probe.remove();
-          status.style.removeProperty("font-family");
+          name.style.removeProperty("font-family");
           return circle.y + circle.height / 2 - (text.y + text.height / 2);
         }, font);
-        assert.ok(
-          Math.abs(offset) <= 0.75,
-          `status dot at text midline (${font}): ${offset}px`,
-        );
+        assert.ok(Math.abs(offset) <= 0.75, `node row alignment (${font})`);
       }
     }
-    await chooser.press("ArrowRight");
+    await chooser.press("Escape");
+    assert.equal(
+      await page
+        .locator("#admin-managed-node-options")
+        .evaluate((el) => el.getClientRects().length),
+      0,
+      "closing the node list removes it from view immediately",
+    );
+    await chooser.press("Enter");
+    await presence.waitFor();
+    await chooser.press("ArrowDown");
     await chooser.press("Enter");
     const waiting = page.getByRole("status").getByText("等待远程服务器响应……");
     await waiting.waitFor();

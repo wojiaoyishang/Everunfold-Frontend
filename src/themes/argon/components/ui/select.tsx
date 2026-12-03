@@ -96,7 +96,9 @@ export function Select({
     trigger.current?.focus({ preventScroll: true });
   };
   function keyDown(event: KeyboardEvent<HTMLButtonElement>) {
-    if (event.key === "Escape" && open) {
+    // Native popovers can be reopened before their queued toggle event updates React.
+    const expanded = panel.current?.matches(":popover-open");
+    if (event.key === "Escape" && expanded) {
       event.preventDefault();
       event.stopPropagation();
       panel.current?.hidePopover();
@@ -113,13 +115,13 @@ export function Select({
       ["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)
     ) {
       event.preventDefault();
-      if (!open) panel.current?.showPopover();
+      if (!expanded) panel.current?.showPopover();
       const start =
         event.key === "Home"
           ? -1
           : event.key === "End"
             ? 0
-            : open
+            : expanded
               ? active
               : selectedIndex;
       const direction = ["ArrowLeft", "ArrowUp", "End"].includes(event.key)
@@ -148,7 +150,7 @@ export function Select({
       setActive(next);
     } else if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
-      if (open) choose(active);
+      if (expanded) choose(active);
       else {
         setActive(selectedIndex);
         panel.current?.showPopover();
@@ -167,7 +169,7 @@ export function Select({
           : event.key;
       typeahead.current = { text, at: now };
       const index = matchOption(options, text, active);
-      if (!open) panel.current?.showPopover();
+      if (!expanded) panel.current?.showPopover();
       setActive(index);
     }
   }

@@ -4,7 +4,6 @@ import { useManagedNode } from "@/core/admin/managed-node";
 import { can } from "@/core/accounts/permissions";
 import { useAdminAccount } from "@/core/admin/account-context";
 import { useT } from "@/core/i18n/provider";
-import { Icon } from "../../components/icon";
 import { Select } from "../../components/ui/select";
 import { presenceLabels as labels } from "../settings/node-status-dots";
 import type { NodePresence } from "@/core/contracts/settings";
@@ -68,46 +67,43 @@ export function NodeSwitcher() {
       value={selected}
       onValueChange={select}
       options={entries}
-      optionGrid
-      panelMinWidth={entries.length > 1 ? 392 : 220}
+      panelMinWidth={228}
       renderOption={(option, compact) => {
-        const n = entries.find((e) => e.value === option.value)?.node;
-        const status = error ? "stale" : (n?.state ?? "unknown");
-        const state = stateLabel(n);
+        const node = entries.find(
+          (entry) => entry.value === option.value,
+        )?.node;
+        const state = stateLabel(node);
+        const isLocal = option.value === entryNode;
         return (
           <span
             className={styles.item}
-            data-compact={compact || undefined}
             title={[
               option.label,
               state,
-              n?.connection_ip,
-              n && new Date(n.checked_at).toLocaleString(),
+              node?.connection_ip,
+              node && new Date(node.checked_at).toLocaleString(),
             ]
               .filter(Boolean)
               .join(" · ")}
           >
-            {compact && (
-              <span className={styles.server}>
-                <Icon name="server" />
-              </span>
-            )}
-            <strong className={styles.name}>{option.label}</strong>
-            {!compact && n?.connection_ip && (
-              <small className={styles.address} title={t("最近的同步连接 IP")}>
-                IP <code>{n.connection_ip}</code>
-              </small>
-            )}
-            <span className={styles.presence}>
+            <span className={styles.line}>
               <i
                 aria-hidden="true"
                 className={styles.dot}
-                data-state={status}
+                data-state={error ? "stale" : (node?.state ?? "unknown")}
               />
-              <span>{state}</span>
+              <strong className={styles.name}>{option.label}</strong>
+              {!compact && <small className={styles.state}>{state}</small>}
             </span>
-            {!compact && option.value === entryNode && (
-              <small className={styles.local}>{t("本机")}</small>
+            {!compact && (node?.connection_ip || isLocal) && (
+              <small className={styles.meta}>
+                {node?.connection_ip && (
+                  <code title={t("最近的同步连接 IP")}>
+                    IP {node.connection_ip}
+                  </code>
+                )}
+                {isLocal && <span>{t("本机")}</span>}
+              </small>
             )}
           </span>
         );

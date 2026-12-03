@@ -32,12 +32,7 @@ export function CaptchaField({
         plugin.components.includes(control.challenge?.widget ?? "") &&
         !runtime.catalog?.disabled.includes(plugin.id),
     );
-  if (
-    control.challenge?.required === false &&
-    !control.pending &&
-    !control.error
-  )
-    return null;
+  if (!control.challenge?.required && !control.error) return null;
   return (
     <div
       className={`${styles.field} ${

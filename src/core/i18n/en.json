@@ -3543,6 +3543,7 @@
   "向已配置的节点重发当前公开副本，并重置投递重试次数。": "Resend the current public copy to configured nodes and reset delivery attempts.",
   "保存并发布后可管理缓存。": "Save and publish to manage the cache.",
   "忘记密码？": "Forgot your password?",
+  "记住我（30天）": "Remember me for 30 days",
   "登录状态已刷新，已保留输入。请再次登录。": "Your session has been refreshed. Sign in again using your existing input.",
   "登录状态已刷新，已保留输入。请重试。": "Your session has been refreshed. Your input is still here. Please try again.",
   "无法刷新登录状态，请重新检查。": "Unable to refresh your session. Check your session and try again.",

@@ -21,6 +21,7 @@ import { useToastFeedback } from "../components/ui/toast/feedback";
 import { EntrySubmit } from "./entry-submit";
 import { Button, Form, TextField } from "../components/ui/primitives";
 import { FormField } from "../components/ui/form-field";
+import { Checkbox } from "../components/ui/checkbox";
 import { PasswordField } from "../components/ui/password-field";
 import { RouteLink } from "../components/ui/route-link";
 import { EntryFooter } from "./entry-footer";
@@ -44,6 +45,7 @@ export function LoginPage({
   const captcha = useCaptcha(baseUrl, "login");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [rememberMe, setRememberMe] = useState(false);
   const [secondFactor, setSecondFactor] = useState("");
   const [busy, setBusy] = useState(false);
   const notify = useToastFeedback();
@@ -126,7 +128,12 @@ export function LoginPage({
       try {
         const response = await login(
           baseUrl,
-          { username: username.trim(), password, captcha: captcha.response },
+          {
+            username: username.trim(),
+            password,
+            captcha: captcha.response,
+            remember_me: rememberMe,
+          },
           csrf,
           { signal },
         );
@@ -189,7 +196,7 @@ export function LoginPage({
       try {
         const response = await completeSecondFactor(
           baseUrl,
-          { code: secondFactor.trim() },
+          { code: secondFactor.trim(), remember_me: rememberMe },
           csrf,
           { signal },
         );
@@ -229,6 +236,18 @@ export function LoginPage({
       }
     });
   }
+
+  const rememberField = (
+    <label className="login-remember">
+      <Checkbox
+        name="remember_me"
+        checked={rememberMe}
+        onChange={(event) => setRememberMe(event.target.checked)}
+        disabled={busy}
+      />
+      <UiText text="记住我（30天）" />
+    </label>
+  );
 
   return (
     <ManagementEntry
@@ -279,6 +298,7 @@ export function LoginPage({
               ref={secondFactorField}
             />
           </FormField>
+          {rememberField}
           <EntrySubmit
             label="完成登录"
             busyLabel="正在验证…"
@@ -369,6 +389,7 @@ export function LoginPage({
             />
           </FormField>
           <CaptchaField control={captcha} appearance="login" disabled={busy} />
+          {rememberField}
           <EntrySubmit
             label="登录"
             busyLabel="正在登录"

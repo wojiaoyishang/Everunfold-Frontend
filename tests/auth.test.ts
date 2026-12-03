@@ -13,6 +13,7 @@ import { authFailureMessage, checkedSession } from "../src/core/auth/session";
 import { clientNavigationHref } from "../src/core/navigation/targets";
 import { RequestError } from "../src/core/http/request";
 import {
+  completeSecondFactor,
   login,
   logout,
   readAuthSession,
@@ -176,6 +177,29 @@ test("login and logout use POST, bind the server CSRF header and accept rotated 
       return ok(guest);
     },
   });
+});
+
+test("password and second-factor login send the chosen session duration", async () => {
+  for (const remember_me of [false, true]) {
+    const options = {
+      fetcher: async (_input: RequestInfo | URL, init?: RequestInit) => {
+        assert.equal(JSON.parse(String(init?.body)).remember_me, remember_me);
+        return ok(member);
+      },
+    };
+    await login(
+      "http://example.test",
+      { username: "tester", password: "test-input", remember_me },
+      guest.csrf_token,
+      options,
+    );
+    await completeSecondFactor(
+      "http://example.test",
+      { code: "123456", remember_me },
+      guest.csrf_token,
+      options,
+    );
+  }
 });
 
 test("credential rejection and uncertain writes stay failures with no automatic retry", async () => {

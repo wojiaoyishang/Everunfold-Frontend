@@ -35,18 +35,40 @@ try {
     const candidate = "reader@example.com",
       requestId = "a1db5995-1900-433d-9008-83e0e64318f6";
     const requests = [];
+    const initialPolicy = Promise.withResolvers();
+    let captchaMode = "off";
     let savedProfile = { ...profile };
     await page.route("**/v1/**", async (route) => {
       const { pathname } = new URL(route.request().url());
       const body = route.request().postDataJSON();
       let data;
-      if (pathname.endsWith("/captcha/challenge")) data = { required: false };
-      else if (pathname.endsWith("/account/profile")) {
+      if (pathname.endsWith("/captcha/challenge")) {
+        await initialPolicy.promise;
+        if (captchaMode === "unavailable")
+          return route.fulfill({
+            status: 503,
+            json: { success: false, code: 50386, msg: "Unavailable" },
+          });
+        data =
+          captchaMode === "required"
+            ? {
+                required: true,
+                provider: "local",
+                challenge_id: requestId,
+                image:
+                  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E",
+              }
+            : { required: false };
+      } else if (pathname.endsWith("/account/profile")) {
         assert.ok(!body.value.email);
         savedProfile = { ...savedProfile, ...body.value, revision: 2 };
         data = savedProfile;
       } else if (pathname.endsWith("/email-verification/request")) {
         requests.push(body.email);
+        assert.equal(
+          body.captcha?.answer,
+          captchaMode === "required" ? "ABCDE" : undefined,
+        );
         data = {
           request_id: requestId,
           email: candidate,
@@ -90,7 +112,17 @@ try {
     );
     assert.equal(await email.inputValue(), candidate);
     const modal = page.getByRole("alertdialog").or(page.getByRole("dialog"));
+    const send = modal.getByRole("button", { name: "发送验证码" });
+    const policyPending = page.waitForRequest("**/captcha/challenge");
     await verify.click();
+    await policyPending;
+    assert.equal(await modal.locator("[data-captcha-field]").count(), 0);
+    assert.ok(await send.isDisabled());
+    initialPolicy.resolve();
+    await modal
+      .getByRole("button", { name: "发送验证码", disabled: false })
+      .waitFor();
+    assert.equal(await modal.locator("[data-captcha-field]").count(), 0);
     assert.equal(
       await modal
         .getByRole("textbox", { name: "邮箱", exact: true })
@@ -100,8 +132,19 @@ try {
     assert.deepEqual(requests, []);
     await modal.getByRole("button", { name: "取消" }).click();
     assert.equal(await email.inputValue(), candidate);
+    if (width === 1280) captchaMode = "unavailable";
     await verify.click();
-    await modal.getByRole("button", { name: "发送验证码" }).click();
+    if (captchaMode === "unavailable") {
+      await modal.getByRole("alert").waitFor();
+      assert.ok(await send.isDisabled());
+      captchaMode = "required";
+      await modal.getByRole("button", { name: "刷新验证码" }).click();
+      const answer = modal.getByRole("textbox", { name: "图形验证码" });
+      await answer.waitFor();
+      assert.ok(await send.isDisabled());
+      await answer.fill("ABCDE");
+    }
+    await send.click();
     await modal.getByRole("textbox", { name: "6 位验证码" }).fill("123456");
     await modal.getByRole("button", { name: "确认验证" }).click();
     await modal.waitFor({ state: "hidden" });
