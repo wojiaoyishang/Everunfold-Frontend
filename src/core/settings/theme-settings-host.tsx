@@ -68,7 +68,7 @@ export function ThemeSettingsHost(props: ThemeSettingsProps) {
   const profile = themeProfile(draft, theme);
   const Panel = panels.get(theme);
   return (
-    <SettingsFrame title="主题设置">
+    <SettingsFrame title="主题设置" searchable>
       <InstalledThemeSection />
       {profile && (
         <>

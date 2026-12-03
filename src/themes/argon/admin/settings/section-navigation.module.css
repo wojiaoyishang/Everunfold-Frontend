@@ -139,3 +139,89 @@
   display: block;
   max-width: none;
 }
+
+.layout[data-searchable="true"] {
+  --settings-sticky-top: calc(
+    var(--settings-header-height, var(--admin-header-height, 56px)) +
+      var(--admin-header-dock-height, 0px)
+  );
+}
+.searchBar {
+  grid-area: search;
+  position: sticky;
+  top: var(--settings-sticky-top);
+  z-index: 5;
+  padding-block: 6px;
+  background: var(--admin-workspace);
+}
+.search {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.search > svg {
+  position: absolute;
+  inset-inline-start: 14px;
+  pointer-events: none;
+  color: var(--admin-muted);
+}
+.search > input:global(.ui-input) {
+  width: 100%;
+  height: 42px;
+  padding-inline: 42px 12px;
+  border: 1px solid var(--admin-border);
+  border-radius: 6px;
+  background: var(--admin-canvas);
+  color: var(--admin-text);
+}
+.results {
+  position: absolute;
+  inset: calc(100% + 4px) 0 auto;
+  max-height: min(48dvh, 350px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 4px;
+  border: 1px solid var(--admin-border);
+  border-radius: 6px;
+  background: var(--admin-canvas);
+  box-shadow: var(--admin-shadow);
+}
+.results [role="option"],
+.noMatches {
+  padding: 10px;
+  overflow-wrap: anywhere;
+}
+.results [role="option"] {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+}
+.results small,
+.noMatches {
+  color: var(--admin-muted);
+}
+.results [aria-selected="true"] {
+  background: var(--admin-accent-soft);
+}
+.results [role="option"]:hover {
+  background: var(--admin-subtle);
+}
+.layout[data-searchable="true"] [data-settings-section] {
+  scroll-margin-top: 62px;
+}
+@media (min-width: 1200px) {
+  .layout:global(.admin-settings-page)[data-searchable="true"] {
+    grid-template-areas: "search search" "content navigation";
+  }
+  .layout[data-searchable="true"] .navigation {
+    top: calc(var(--settings-sticky-top) + 62px);
+    max-height: calc(100dvh - var(--settings-sticky-top) - 80px);
+  }
+}
+@media (max-width: 1199.98px) {
+  .searchBar {
+    margin-bottom: 10px;
+  }
+}

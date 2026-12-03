@@ -9,6 +9,7 @@ import { createServer as reservePort } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
+import { FileSettingsStore } from "../src/server/settings/store.ts";
 import { FileContentStore } from "../src/server/content/store.ts";
 import { snapshot } from "../tests/fixtures.ts";
 import { launchChromium } from "./fixtures/chromium.mjs";
@@ -179,6 +180,29 @@ source_epoch = "${epoch}"
   }
   assert.equal(status, 200, serviceLog);
 
+  const adminTitle = async (path) => {
+    const response = await fetch(origin + path);
+    assert.equal(response.status, 200);
+    return (await response.text()).match(/<title>([^<]*)<\/title>/)?.[1];
+  };
+  assert.equal(await adminTitle("/admin"), "工作台 · Everunfold");
+  const settings = new FileSettingsStore(
+    join(temporary, "settings"),
+    node,
+    epoch,
+  );
+  for (const [index, name] of ["山间来信", "雨后书房"].entries()) {
+    await settings.apply({
+      protocol: "settings-1",
+      node_id: node,
+      source_epoch: epoch,
+      resource: "public-settings",
+      revision: index + 1,
+      value: { site: { name, description: "", author: "Editor" }, theme: {} },
+    });
+    assert.equal(await adminTitle("/admin"), "工作台 · " + name);
+    assert.equal(await adminTitle("/admin/media"), "媒体库 · " + name);
+  }
   browser = await launchChromium();
   const openArticle = 'a[href="/hello.html"]:visible';
   const regular = await browser.newPage();

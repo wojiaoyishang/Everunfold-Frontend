@@ -12,6 +12,7 @@ import {
 import { flushSync } from "react-dom";
 import { Icon } from "../../components/icon";
 import { Button, TextLink } from "../../components/ui/primitives";
+import { SettingsSearch } from "./settings-search";
 import styles from "./section-navigation.module.css";
 import { adminScrollBehavior } from "@/core/admin/scroll";
 
@@ -70,11 +71,15 @@ export function SettingsSectionLink({
 export function SettingsLayout({
   children,
   fullWidth = false,
+  searchable = false,
 }: {
   children: ReactNode;
   fullWidth?: boolean;
+  searchable?: boolean;
 }) {
   const t = useT();
+  const content = useRef<HTMLDivElement>(null);
+  const searchBar = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const [sections, setSections] = useState<SectionLink[]>([]);
   const [active, setActive] = useState("");
@@ -112,7 +117,10 @@ export function SettingsLayout({
       const hashTarget = location.hash
         ? nodes.find((node) => "#" + node.id === location.hash)
         : undefined;
-      const boundary = (header?.getBoundingClientRect().bottom ?? 56) + 24;
+      const boundary =
+        (header?.getBoundingClientRect().bottom ?? 56) +
+        (searchBar.current?.offsetHeight ?? 0) +
+        24;
       if (!restored && nodes.length && (!location.hash || hashTarget)) {
         restored = true;
         hashTarget?.scrollIntoView({ block: "start", behavior: "instant" });
@@ -158,7 +166,19 @@ export function SettingsLayout({
     };
     const mutations = new MutationObserver(schedule);
     mutations.observe(page, { subtree: true, childList: true });
-    const resize = new ResizeObserver(schedule);
+    const resize = new ResizeObserver((changes) => {
+      if (
+        header &&
+        searchBar.current &&
+        changes.some((change) => change.target === header)
+      ) {
+        page.style.setProperty(
+          "--settings-header-height",
+          header.getBoundingClientRect().height + "px",
+        );
+      }
+      schedule();
+    });
     resize.observe(page);
     if (header) resize.observe(header);
     window.addEventListener("scroll", schedule, { passive: true });
@@ -188,7 +208,18 @@ export function SettingsLayout({
       ref={root}
       className={`admin-settings-page admin-density-controls ${styles.layout}`}
       data-full-width={fullWidth}
+      data-searchable={searchable}
     >
+      {searchable && (
+        <div ref={searchBar} className={styles.searchBar}>
+          <SettingsSearch
+            content={content}
+            onNavigate={() => {
+              if (expanded) flushSync(() => setExpanded(false));
+            }}
+          />
+        </div>
+      )}
       {!fullWidth && sections.length > 1 && (
         <nav
           className={styles.navigation}
@@ -257,7 +288,9 @@ export function SettingsLayout({
           </div>
         </nav>
       )}
-      <div className={styles.main}>{children}</div>
+      <div ref={content} className={styles.main}>
+        {children}
+      </div>
     </div>
   );
 }

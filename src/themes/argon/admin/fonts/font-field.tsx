@@ -1,12 +1,22 @@
 "use client";
-import { useId, useState } from "react";
-import { useT } from "@/core/i18n/provider";
-import type { FontAsset } from "@/core/contracts/settings";
-import { Select } from "../../components/ui/select";
+import { useEffect, useId, useState } from "react";
+import { UiText, useT } from "@/core/i18n/provider";
+import { queryFonts, type FontAsset } from "@/core/contracts/settings";
+import { useAdminAccount, useAdminRequest } from "@/core/admin/account-context";
+import { can } from "@/core/accounts/permissions";
+import { useFontLibrary } from "@/core/fonts/library";
+import { Button, RadioButton, TextField } from "../../components/ui/primitives";
 import { Modal } from "../../components/ui/modal";
-import { FontLibraryPage } from "./page";
+import { FilePicker } from "../../components/ui/file-picker";
+import { UploadQueueView } from "../../components/ui/upload-queue";
+import {
+  LibraryFeedback,
+  LibraryPagination,
+} from "../components/asset-library-controls";
+import { UploadedFontSample } from "./preview-feedback";
+import styles from "./fonts.module.css";
 
-/** A picker uses the same upload, preview and paging view as the library route. */
+type Selection = { id: string; font?: FontAsset };
 export function FontField({
   value,
   onChange,
@@ -15,7 +25,7 @@ export function FontField({
   defaultLabel = "默认字体",
   id,
   "aria-describedby": describedBy,
-  className,
+  className = "",
 }: {
   value: string;
   onChange: (id: string, font?: FontAsset) => void;
@@ -26,76 +36,195 @@ export function FontField({
   "aria-describedby"?: string;
   className?: string;
 }) {
-  const name = useId();
   const t = useT();
-  const [open, setOpen] = useState(false),
-    [closing, setClosing] = useState(false),
-    [picked, setPicked] = useState<FontAsset | null>(null),
-    [pending, setPending] = useState<FontAsset | null>(null);
-  const choices =
-    picked && !fonts.some((f) => f.id === picked.id)
-      ? [picked, ...fonts]
-      : fonts;
-  const options = [
-    { value: "", label: t(defaultLabel) },
-    ...choices.map((font) => ({
-      value: font.id,
-      label: `${font.info.family} · ${font.info.format.toUpperCase()}`,
-    })),
-    ...(!choices.some((f) => f.id === value) && value
-      ? [{ value, label: "已选字体" }]
-      : []),
-    { value: "__library", label: "从字体库选择…" },
-  ];
+  const [open, setOpen] = useState(false);
+  const [closing, setClosing] = useState(false);
+  const [confirmed, setConfirmed] = useState<Selection>();
+  const [remembered, setRemembered] = useState<FontAsset>();
+  const { baseUrl, csrfToken } = useAdminRequest();
+  const current =
+    fonts.find((f) => f.id === value) ??
+    (remembered?.id === value ? remembered : undefined);
+  useEffect(() => {
+    if (!value || current) return;
+    const abort = new AbortController();
+    void queryFonts(baseUrl, { query: value, page: 1 }, csrfToken, {
+      signal: abort.signal,
+    })
+      .then(({ data }) => {
+        const font = data.items.find((item) => item.id === value);
+        if (font && !abort.signal.aborted) setRemembered(font);
+      })
+      .catch(() => {});
+    return () => abort.abort();
+  }, [value, current, baseUrl, csrfToken]);
+  const name = current?.info.family ?? t(value ? "已选字体" : defaultLabel);
   return (
     <>
-      <Select
+      <Button
         id={id}
-        name={name}
+        className={styles.trigger + " " + className}
         aria-describedby={describedBy}
-        label={label}
-        className={className}
-        options={options}
-        value={value}
-        onValueChange={(selected) => {
-          if (selected === "__library") {
-            setPending(null);
-            setClosing(false);
-            setOpen(true);
-          } else
-            onChange(
-              selected,
-              choices.find((font) => font.id === selected),
-            );
-        }}
-      />
+        aria-label={t(label) + " · " + name}
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+      >
+        <span aria-hidden="true" className={styles.glyph}>
+          Aa
+        </span>
+        <span className={styles.family}>{name}</span>
+        <span className={styles.change}>{t("更换")}</span>
+      </Button>
       {open && (
         <Modal
-          title="选择字体"
-          onClose={() => setClosing(true)}
+          title={label}
+          className={styles.picker}
+          closeLabel="关闭字体选择"
           closing={closing}
+          onClose={() => setClosing(true)}
           onExited={() => {
-            if (pending) {
-              setPicked(pending);
-              onChange(pending.id, pending);
-            }
             setOpen(false);
             setClosing(false);
-            setPending(null);
+            if (confirmed) {
+              setRemembered(confirmed.font);
+              onChange(confirmed.id, confirmed.font);
+              setConfirmed(undefined);
+            }
           }}
-          closeLabel="关闭字体选择"
         >
-          <div inert={closing}>
-            <FontLibraryPage
-              compact
-              onSelect={(font) => {
-                setPending(font);
-                setClosing(true);
-              }}
-            />
-          </div>
+          <FontChoices
+            value={value}
+            current={current}
+            defaultLabel={defaultLabel}
+            closing={closing}
+            onCancel={() => setClosing(true)}
+            onConfirm={(choice) => {
+              setConfirmed(choice);
+              setClosing(true);
+            }}
+          />
         </Modal>
       )}
     </>
+  );
+}
+
+function FontChoices({
+  value,
+  current,
+  defaultLabel,
+  closing,
+  onCancel,
+  onConfirm,
+}: {
+  value: string;
+  current?: FontAsset;
+  defaultLabel: string;
+  closing: boolean;
+  onCancel: () => void;
+  onConfirm: (choice: Selection) => void;
+}) {
+  const library = useFontLibrary();
+  const canUpload = can(useAdminAccount(), "media:upload");
+  const t = useT();
+  const group = useId();
+  const [draft, setDraft] = useState<Selection>({ id: value, font: current });
+  const selectedFont =
+    draft.font ??
+    library.items.find((f) => f.id === draft.id) ??
+    (draft.id === value ? current : undefined);
+  const sample = "山川与日常，记录在这里。 Aa 0123";
+  const selectedName =
+    selectedFont?.info.family ?? t(draft.id ? "已选字体" : defaultLabel);
+  const choose = (font: FontAsset) => setDraft({ id: font.id, font });
+  const pinned =
+    !library.query && draft.id && !library.items.some((f) => f.id === draft.id);
+  return (
+    <div className={styles.choiceBody} inert={closing}>
+      <div className={styles.pickerTools}>
+        <TextField
+          type="search"
+          aria-label={t("搜索字体")}
+          placeholder={t("搜索字体或文件名…")}
+          value={library.query}
+          onChange={(e) => library.setQuery(e.target.value)}
+        />
+        {canUpload && (
+          <FilePicker
+            label="上传字体"
+            display={t("上传字体")}
+            className="admin-button"
+            accept=".woff2,.woff,.ttf,.otf"
+            onFiles={library.upload}
+          />
+        )}
+      </div>
+      <UploadQueueView
+        items={library.uploads}
+        queue={library.queue}
+        onSelect={choose}
+      />
+      <LibraryFeedback error={library.error} onRetry={library.refresh} />
+      <div
+        role="radiogroup"
+        aria-label={t("选择字体")}
+        className={styles.fontList}
+        aria-busy={library.loading}
+      >
+        <label>
+          <RadioButton
+            name={group}
+            checked={!draft.id}
+            onChange={() => setDraft({ id: "" })}
+          />
+          <span>{t(defaultLabel)}</span>
+        </label>
+        {pinned && (
+          <label>
+            <RadioButton name={group} checked readOnly />
+            <span>{selectedName}</span>
+            <small>{selectedFont?.info.format.toUpperCase()}</small>
+          </label>
+        )}
+        {library.items.map((font) => (
+          <label key={font.id}>
+            <RadioButton
+              name={group}
+              checked={draft.id === font.id}
+              onChange={() => choose(font)}
+            />
+            <span>{font.info.family}</span>
+            <small>{font.info.format.toUpperCase()}</small>
+          </label>
+        ))}
+        {!library.loading && !library.error && !library.items.length && (
+          <p>{t(library.query ? "没有找到字体" : "还没有上传字体")}</p>
+        )}
+      </div>
+      <LibraryPagination library={library} />
+      {selectedFont && (
+        <div className={styles.specimen}>
+          <small>
+            {t("预览文字")} · {selectedName}
+          </small>
+          <UploadedFontSample font={selectedFont} sample={sample} />
+        </div>
+      )}
+      <footer className={styles.pickerActions}>
+        <Button className="admin-button" onClick={onCancel}>
+          <UiText text="取消" />
+        </Button>
+        <Button
+          className="admin-button admin-button-primary"
+          onClick={() =>
+            draft.id === value
+              ? onCancel()
+              : onConfirm({ id: draft.id, font: selectedFont })
+          }
+        >
+          <UiText text="使用字体" />
+        </Button>
+      </footer>
+    </div>
   );
 }

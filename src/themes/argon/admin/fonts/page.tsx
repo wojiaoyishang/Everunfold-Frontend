@@ -7,8 +7,7 @@ import { FileDropZone } from "../../components/ui/file-drop-zone";
 import { UiText } from "@/core/i18n/provider";
 
 import { useId, useState } from "react";
-import { FontPreviewFeedback } from "./preview-feedback";
-import { useFontPreview } from "@/core/fonts/preview";
+import { UploadedFontSample } from "./preview-feedback";
 import { useFontLibrary } from "@/core/fonts/library";
 import { Button, TextField } from "../../components/ui/primitives";
 import { FilePicker } from "../../components/ui/file-picker";
@@ -173,36 +172,5 @@ export function FontLibraryPage({
         />
       )}
     </FileDropZone>
-  );
-}
-
-function UploadedFontSample({
-  font,
-  sample,
-}: {
-  font: FontAsset;
-  sample: string;
-}) {
-  const preview = useFontPreview(font);
-  if (preview.error)
-    return (
-      <FontPreviewFeedback error={preview.error} onRetry={preview.retry} />
-    );
-  return (
-    <div
-      className={styles.sample}
-      aria-busy={!preview.ready}
-      style={
-        preview.ready
-          ? { fontFamily: `"${font.css_family}", sans-serif` }
-          : undefined
-      }
-    >
-      {preview.ready ? (
-        sample || <UiText text="Aa 字体预览" />
-      ) : (
-        <UiText text="正在加载字体…" />
-      )}
-    </div>
   );
 }

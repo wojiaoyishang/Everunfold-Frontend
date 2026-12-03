@@ -1,5 +1,11 @@
 "use client";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { AdminView } from "@/core/plugins/runtime/admin-view";
 import { WorkspaceSurface } from "@/themes/argon/admin/layout/remote-workspace";
 import { WorkspaceBridge } from "@/core/admin/workspace-bridge";
@@ -20,7 +26,7 @@ import { AdminShell } from "@/themes/argon/admin/layout/admin-shell";
 import type { AuthUser } from "@/core/contracts/auth";
 import { LocalDraftRecovery } from "@/themes/argon/admin/content/local-recovery";
 import { AdminSeoContext, type AdminSeo } from "@/core/admin/seo-context";
-import { SiteBrandContext } from "@/core/site/brand";
+import { defaultSiteName, SiteBrandContext } from "@/core/site/brand";
 import { AdminPluginRuntimeProvider } from "@/core/plugins/runtime/provider";
 import { useAdminPluginRuntime } from "@/core/plugins/runtime/context";
 import { PrivatePageInjections } from "@/core/page-injections/private";
@@ -81,6 +87,16 @@ export function AdminWorkspace({
     confirmedBrand && confirmedBrand.revision >= (initialBrand?.revision ?? 0)
       ? confirmedBrand
       : initialBrand;
+  const siteName = brand?.name.trim() || defaultSiteName;
+  const previousName = useRef(siteName);
+  useEffect(() => {
+    const suffix = " · " + previousName.current;
+    if (previousName.current !== siteName && document.title.endsWith(suffix)) {
+      document.title =
+        document.title.slice(0, -suffix.length) + " · " + siteName;
+    }
+    previousName.current = siteName;
+  }, [siteName]);
   if (!access.user && access.recovery)
     return (
       <LocalDraftRecovery recovery={access.recovery} onRetry={access.retry} />

@@ -10,9 +10,13 @@ import { readAdminSeo } from "@/server/settings/seo";
 import { AdminWorkspace } from "./workspace";
 import "@/themes/argon/admin/admin.css";
 import "@/themes/argon/account/account.css";
-export const metadata: Metadata = {
-  title: { default: "工作台", template: "%s · Everunfold" },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const brand = await readAppliedSiteBrand();
+  const siteName = brand?.name.trim() || "Everunfold";
+  return {
+    title: { absolute: `工作台 · ${siteName}`, template: `%s · ${siteName}` },
+  };
+}
 export default async function AdminLayout({
   children,
 }: {

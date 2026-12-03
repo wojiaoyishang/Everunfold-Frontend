@@ -1,4 +1,12 @@
 {
+  "搜索设置": "Search settings",
+  "设置候选项": "Matching settings",
+  "没有匹配的设置": "No matching settings",
+  "更换": "Change",
+  "已选字体": "Selected font",
+  "关闭字体选择": "Close font picker",
+  "选择字体": "Choose a font",
+  "搜索字体或文件名…": "Search fonts or filenames\u2026",
   "字体设置": "Font settings",
   "仅用于动态首页的文章卡片摘要。": "Applies only to article excerpts on the dynamic home feed.",
   "当前使用静态首页，切回动态首页后生效。": "A static home page is active. This takes effect when the dynamic home feed is restored.",

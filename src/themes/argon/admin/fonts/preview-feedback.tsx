@@ -1,5 +1,7 @@
 "use client";
-import type { FontPreviewFailure } from "@/core/fonts/preview";
+import type { FontAsset } from "@/core/contracts/settings";
+import styles from "./fonts.module.css";
+import { useFontPreview, type FontPreviewFailure } from "@/core/fonts/preview";
 import { UiText } from "@/core/i18n/provider";
 import { Button } from "../../components/ui/primitives";
 
@@ -42,6 +44,37 @@ export function FontPreviewFeedback({
         <Button type="button" className="admin-button" onClick={onRetry}>
           <UiText text="重试" />
         </Button>
+      )}
+    </div>
+  );
+}
+
+export function UploadedFontSample({
+  font,
+  sample,
+}: {
+  font: FontAsset;
+  sample: string;
+}) {
+  const preview = useFontPreview(font);
+  if (preview.error)
+    return (
+      <FontPreviewFeedback error={preview.error} onRetry={preview.retry} />
+    );
+  return (
+    <div
+      className={styles.sample}
+      aria-busy={!preview.ready}
+      style={
+        preview.ready
+          ? { fontFamily: `"${font.css_family}", sans-serif` }
+          : undefined
+      }
+    >
+      {preview.ready ? (
+        sample || <UiText text="Aa 字体预览" />
+      ) : (
+        <UiText text="正在加载字体…" />
       )}
     </div>
   );

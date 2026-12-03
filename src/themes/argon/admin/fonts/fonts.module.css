@@ -164,3 +164,115 @@
   color: var(--admin-muted);
   overflow-wrap: anywhere;
 }
+.trigger:global(.ui-button) {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 40px;
+  padding: 6px 12px;
+  border: 1px solid var(--admin-border);
+  border-radius: 6px;
+  background: var(--admin-canvas);
+  color: var(--admin-text);
+  text-align: start;
+}
+.glyph {
+  font:
+    20px/1 Georgia,
+    serif;
+  color: var(--admin-muted);
+}
+.family {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.change {
+  margin-inline-start: auto;
+  font-size: 12px;
+  color: var(--admin-muted);
+}
+.picker:global(.admin-library-modal) {
+  width: min(540px, calc(100vw - 24px));
+  max-height: calc(100dvh - 32px);
+  overscroll-behavior: contain;
+}
+.choiceBody {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.pickerTools,
+.pickerActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pickerTools > input {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--admin-border);
+  border-radius: 6px;
+  padding: 9px 12px;
+  background: var(--admin-canvas);
+  color: var(--admin-text);
+}
+.pickerTools > button {
+  white-space: nowrap;
+}
+.fontList {
+  max-height: min(32dvh, 280px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-block: 1px solid var(--admin-border);
+  padding-block: 2px;
+}
+.fontList label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  padding: 6px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.fontList label:has(:checked) {
+  background: var(--admin-accent-soft);
+}
+.fontList input {
+  accent-color: var(--admin-accent);
+  flex: none;
+}
+.fontList small {
+  margin-inline-start: auto;
+}
+.fontList small,
+.fontList p,
+.specimen small {
+  font-size: 12px;
+  color: var(--admin-muted);
+}
+.specimen {
+  border-inline-start: 2px solid var(--admin-border);
+  padding-inline: 14px;
+  min-width: 0;
+}
+.specimen .sample {
+  min-height: 0;
+  margin: 8px 0 0;
+  padding: 0;
+  font-size: 22px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.pickerActions {
+  justify-content: flex-end;
+}
+.fontList input[type="radio"] {
+  appearance: auto;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}

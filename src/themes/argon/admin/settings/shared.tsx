@@ -195,17 +195,19 @@ export function SettingsFrame({
   title,
   description,
   fullWidth,
+  searchable,
   children,
 }: {
   title: string;
   description?: string;
   fullWidth?: boolean;
+  searchable?: boolean;
   children: ReactNode;
 }) {
   const editor = useSettingsEditor();
   const editable = can(useAdminAccount(), "settings:write");
   return (
-    <SettingsLayout fullWidth={fullWidth}>
+    <SettingsLayout fullWidth={fullWidth} searchable={searchable}>
       <AdminPageHeading
         title={title}
         description={description}
