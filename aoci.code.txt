@@ -363,7 +363,7 @@ render.py[XV5S]: F:将手册 JSON 中的步骤与分支生成可审阅 SVG | R:c
 
 ===/<repository>/docs/handoff/===
 AGENTS.md[SG7T]: F:保留跨仓协作规范、接手顺序与交付边界 | R:code:AGENTS.md,code:docs/handoff/STATUS.md,code:docs/development/protocol.md | A:- | S:根协作入口为本仓执行入口，后端规则不代表前端实现；不能用历史交接扩大当前授权
-STATUS.md[SG7L]: F:汇总前端交付证据，覆盖主题、插件、上传和故障诊断 | R:code:docs/development/node-plugin-management.md,code:docs/development/theme-settings.md,code:tools/verify-render-recovery.mjs | A:- | S:记录语言偏好在受限浏览器的本页回退，字体原件与 CDN 选择，以及浏览器与服务端日志通过错误摘要关联。
+STATUS.md[SG7L]: F:汇总前端交付证据，覆盖主题、插件、上传、阅读导航和故障诊断 | R:code:docs/development/node-plugin-management.md,code:docs/development/theme-settings.md,code:tools/verify-render-recovery.mjs,code:tools/verify-opaque-navigation.mjs | A:- | S:记录不透明来源的文档跳转与生产构建回归，也记录受限语言偏好和服务端错误摘要的排查入口。
 accounts-verification.md[SQ6T]: F:记录账号、个人头像、API Key 及缓存授权的阶段验证 | R:code:docs/development/accounts.md,code:docs/development/api-key-applications.md | A:- | S:记录当期实测，不能外推未跑浏览器和容量组合
 admin-cloud-manual-verification.md[SQ5T]: F:记录标签词云、后台导航和手动调度的真实验证 | R:code:docs/development/runtime-tasks.md,code:docs/architecture/admin-navigation.md | A:- | S:词云只读跳转；并发任务入队证据来自隔离进程，未重复后端全套
 admin-glossary-menu-verification.md[SQ5T]: F:记录术语管理导航权限筛选修复及其定向检查 | R:code:docs/development/glossary.md,code:docs/architecture/admin-navigation.md | A:- | S:菜单可见性单独核验权限，不等同公开术语或后台写授权
@@ -436,7 +436,7 @@ notification-html-template-verification.md[SQ6T]: F:记录通知 HTML 模板、�
 notification-policy-user-picker-verification.md[SQ5T]: F:记录用户选择器、事件快速导航及防重复刷新验证 | R:code:docs/development/notifications.md,code:docs/decisions/0118-account-user-picker-and-policy-navigation.md | A:- | S:无目录权限用稳定 ID 手填；渲染不能清空搜索或重发相同请求
 notifications-verification.md[SQ6T]: F:记录通知路由、模板、平台、投递和 Inbox 的阶段验收 | R:code:docs/development/notifications.md,code:docs/decisions/0113-notification-events-platforms-and-templates.md | A:- | S:隔离库核对幂等、邮件抑制和过期租约；未实际外发邮件
 operations-search-verification.md[SQ7T]: F:记录评论运营、索引投影、公开离线和管理隔离的真实验收 | R:code:docs/development/operations-and-search.md | A:- | S:评论提交不等于公开；暖缓存与无缓存停机行为各自独立验收
-optimization-todo.md[SQ6T]: F:记录媒体上传、移动导航、主题行为及插件交互优化的完成条件与验证入口 | R:code:docs/handoff/STATUS.md,code:docs/development/node-plugin-management.md,code:docs/development/theme-settings.md,code:tools/verify-render-recovery.mjs | A:- | S:首页的 500 回归分别覆盖动态请求失败、异常边界与服务端错误摘要。正文和摘要字体分别应用。
+optimization-todo.md[SQ6T]: F:维护媒体上传、移动导航、主题行为及插件交互优化的完成条件与验证入口 | R:code:docs/handoff/STATUS.md,code:docs/development/node-plugin-management.md,code:tools/verify-render-recovery.mjs,code:tools/verify-opaque-navigation.mjs | A:- | S:沙箱使用文档导航，本地回归验证预取限制、延迟同步和渲染错误的诊断。
 original-site-ui-audit.md[SQ5T]: F:记录原站交互的只读观察、差距和后续验证建议 | R:code:docs/handoff/frontend-fidelity-verification.md,code:docs/decisions/0004-reference-fidelity.md | A:- | S:不复述实例内容；观察 DOM、读源码不证明所有线上分支或实际手感
 page-comments-verification.md[SQ7T]: F:记录页面评论 SDK、受限读者回执、宿主插槽和发布行为验收 | R:code:docs/development/page-comments.md,code:docs/decisions/0096-managed-page-comments-and-plugin-sdk.md | A:- | S:凭据目标和代次绑定；预览不发互动，关闭提交仍保留历史评论
 page-languages-preview-verification.md[SQ7T]: F:记录自定义页语言组、资源菜单关联与实时预览的多进程检查 | R:code:docs/development/pages.md,code:docs/decisions/0074-page-languages-linked-navigation-and-live-preview.md | A:- | S:草稿改址不会影响应用菜单，重复写用原回执；后续应用才更新公开地址
@@ -569,7 +569,7 @@ fonts.css[FU5T]: F:声明 MathLive 窗口所用本地数学字体与字体字重
 sources.json[FD4T]: F:记录参考视觉资源的出处、大小与内容摘要 | R:code:docs/handoff/original-site-ui-audit.md | A:- | S:不保留签名查询或备份内容；资料并不定义站点媒体配置
 
 ===/<repository>/public/===
-workspace-frame.js[AN9L]: F:在不透明来源的托管后台帧中恢复目标页面资源、导航、通讯及私有草稿桥接 | R:code:docs/decisions/0196-node-admin-gateway.md,code:src/server/workspace-relay.ts | A:asset,relay,render,messages | S:父页授予工作区会话，站内转送不带主站 Cookie，内嵌帧须匹配活跃通道与来源。渲染失败时发出父页通知并在浏览器记录原因、状态和堆栈，不使用响应正文。
+workspace-frame.js[AN9L]: F:在不透明来源的托管后台帧中恢复目标页面资源、导航、通讯及私有草稿桥接 | R:code:docs/decisions/0196-node-admin-gateway.md,code:src/server/workspace-relay.ts,code:src/core/navigation/document-mode.ts | A:asset,relay,render,messages,routeDoc | S:文档跳转复用现有同站工作区通道并保留替换历史语义。父页授予工作区会话，转送不带主站 Cookie，内嵌帧须匹配活跃通道及来源。失败时发出父页通知并记录原因。
 
 ===/<repository>/src/app/%5F%5Fplugins/admin/assets/[directory]/[filename]/===
 route.ts[EE6T]: F:提供后台插件的具名资产下载路由 | R:code:src/server/plugins/assets.ts | A:GET | S:明确选后台资产面，继承私有不缓存策略，不用公开资产路径
@@ -1119,6 +1119,7 @@ use-file-drop.ts[AU6T]: F:把文件拖放路由到选择器回调并拒绝文件
 use-upload-entries.ts[CU6T]: F:使 React 组件订阅上传队列快照，并管理当前队列的启动与释放 | R:code:src/core/media/upload-queue.ts | A:useUploadEntries | S:有工作流且尚未收到回执的条目使用传入的有序插件预告。预告更新不重启队列；更换队列才释放旧实例。
 
 ===/<repository>/src/core/navigation/===
+document-mode.ts[CN7T]: F:识别不透明窗口并提供原生文档导航及工作区转发入口 | R:code:public/workspace-frame.js,code:src/themes/argon/components/navigation-link.tsx,code:src/themes/argon/components/ui/route-link.tsx | A:requiresDocumentNavigation,useDocumentNavigation,navigateDocument | S:用窗口实际来源识别不透明文档，水合前禁止预取。工作区识别同站目标后接管跳转。
 document.ts[EN7T]: F:获取并校验下一页的 HTML 文档与就绪标记 | R:code:src/core/navigation/transaction.ts,code:src/core/navigation/failure-page.ts | A:prepareNavigationDocument | S:404 与不可用分开，只有带页面就绪标记的 HTML 才提交；取消保留原页
 failure-page.ts[EU6T]: F:为预渲染 HTTP 门与错误边界提供共享失败文案 | R:code:src/core/navigation/document.ts | A:failurePage | S:404、500、503 与内容及插件同步失败区分
 labels.ts[CL5T]: F:按活动语言回退菜单显示名 | R:code:src/core/content/types.ts,code:src/core/i18n/locale.ts | A:localizedMenuLabel | S:只取用户自定义标签，缺失时回退默认名称
@@ -1862,7 +1863,7 @@ entry-submit.tsx[AU4T]: F:渲染认证表单提交控件，在等待时切换为
 entry.css[FU4L]: F:排版认证入口、提交区、身份指示与不同视口下的交互反馈 | R:code:src/themes/argon/auth/entry-submit.tsx,code:src/themes/argon/auth/management-entry.tsx | A:- | S:仅可操作的提交按钮在完整动效下移动悬停图标，等待图形交由共享控件。
 login-handoff.ts[AU6T]: F:登录成功后的动效交接 | R:code:src/themes/argon/auth/login-page.tsx | A:startLoginHandoff | S:等待真实动画完成，取消有界
 login-page.tsx[AI8M]: F:处理登录与会话回跳 | R:code:src/core/auth/use-session.ts | A:LoginPage | S:超时写入可能已成功，先复核再重发凭据
-login-success.tsx[AU5T]: F:展示登录成功确认 | R:code:src/themes/argon/auth/login-handoff.ts | A:LoginSuccess | S:只做确认
+login-success.tsx[AU5T]: F:在登录成功反馈退场后转到原始目标页面 | R:code:src/themes/argon/auth/login-handoff.ts,code:src/core/navigation/document-mode.ts | A:LoginSuccess | S:不透明来源跳过目标预取并以文档跳转替换历史。
 management-entry.tsx[AI7S]: F:渲染账号登录与预认证入口 | R:code:src/themes/argon/auth/login-page.tsx | A:ManagementEntry | S:完成或取消只结算一次
 management-scene.tsx[AU5S]: F:渲染认证背景场景 | R:code:src/themes/argon/auth/management-entry.tsx | A:ManagementScene | S:只做背景
 password-recovery-page.tsx[AS7M]: F:处理密码找回 | R:code:src/core/auth/routes.ts | A:PasswordRecoveryPage | S:请求不暴露账号存在，重置绑定原浏览器
@@ -1932,7 +1933,7 @@ languages.module.css[FU4S]: F:语言组件样式 | R:code:src/themes/argon/compo
 library-icon.tsx[AU5T]: F:渲染媒体库图标 | R:code:src/core/media/references.ts | A:LibraryIcon | S:上传 SVG 只作隔离图片资源
 navigation-branch.css[FU4T]: F:导航分支样式 | R:code:src/themes/argon/components/navigation-branch.tsx | A:- | S:主题样式
 navigation-branch.tsx[AU6T]: F:渲染导航分支下拉 | R:code:src/themes/argon/components/header-navigation.tsx | A:NavigationBranch | S:递归披露
-navigation-link.tsx[AU7S]: F:保持 Next 预取与手势的导航链接 | R:code:src/core/navigation/targets.ts | A:AppLink,SearchForm | S:只共享待提交转换
+navigation-link.tsx[AU7S]: F:提供公开内容、语言版本与搜索的导航控件并保留原生手势 | R:code:src/core/navigation/targets.ts,code:src/core/navigation/document-mode.ts,code:src/themes/argon/components/route-state.tsx | A:AppLink,SearchForm | S:水合后的普通同源页面允许预取。不透明环境下链接和搜索表单停止 Next 路由数据预取，导航通过文档提交。
 navigation-progress.tsx[AU6S]: F:订阅导航事务并呈现跨页等待、失败、重试等反馈 | R:code:src/core/navigation/transaction.ts,code:src/themes/argon/components/ui/loading-ring.tsx | A:NavigationProgress | S:加载使用不定进度图形，失败保留独立标识；反馈不能假定导航已抵达。
 navigation-state.tsx[AU5T]: F:提供导航状态上下文 | R:code:src/themes/argon/components/header-navigation.tsx | A:NavigationProvider,useNavigation | S:只做上下文
 pagination.tsx[AU5T]: F:渲染公开分页 | R:code:src/core/navigation/page-numbers.ts | A:Pagination | S:单页不渲染
@@ -2055,7 +2056,7 @@ reorder-list.tsx[AU6S]: F:以有序卡片显示条目，为拖放和逐位前移
 reveal-editor-selection.ts[AU5T]: F:等待替换视图与滚动后显示选区 | R:code:src/themes/argon/components/ui/code-editor.tsx | A:revealEditorSelection | S:避开吸顶栏
 rich-text-editor.module.css[FU4M]: F:富文本编辑器样式 | R:code:src/themes/argon/components/ui/rich-text-editor.tsx | A:- | S:模块样式
 rich-text-editor.tsx[AU9L]: F:富文本编辑器与协同绑定 | R:code:src/core/collaboration/session.ts | A:RichTextEditor | S:销毁引擎不可触碰命令与 Schema
-route-link.tsx[AU6T]: F:封装框架内页面链接，在导航未完成时为当前链接展示共享等待弧线 | R:code:src/themes/argon/components/navigation-link.tsx,code:src/themes/argon/components/ui/loading-ring.tsx | A:RouteLink | S:仅将代码路由交给 RouteLink，公开快照链接仍使用应用内容路由。
+route-link.tsx[AU6T]: F:封装代码路由链接及当前链接的过渡等待状态 | R:code:src/themes/argon/components/navigation-link.tsx,code:src/themes/argon/components/ui/loading-ring.tsx,code:src/core/navigation/document-mode.ts | A:RouteLink | S:不透明 iframe 使用文档导航并遵循取消回调。管理与公开表面之间也通过文档跳转。
 select-model.ts[AU6T]: F:选择框选项模型与弹出定位 | R:code:src/themes/argon/components/ui/select.tsx | A:moveOption,matchOption,placePopover | S:只算定位，不写 DOM
 select.tsx[AU6M]: F:渲染选择框 | R:code:src/themes/argon/components/ui/select-model.ts | A:Select | S:只滚动自身列表
 source-highlight.ts[FU4T]: F:声明源码语法高亮主题 | R:code:src/themes/argon/components/ui/source-highlight.ts | A:sourceHighlight | S:主题变量适配两种配色
@@ -2114,7 +2115,7 @@ use-home-feed.ts[AU5T]: F:读取首页信息流偏好 | R:code:src/core/browser/
 use-markup-enhancements.ts[CU7S]: F:为同一版本正文添加可聚焦的滚动表格、按需代码高亮与公式排版 | R:code:src/core/rendering/features/code-frame.ts,code:src/core/rendering/features/math.ts | A:useMarkupEnhancements | S:异步结果仅写入仍在文档的当前版本；已有行号和标记保留，渲染失败保留原文。
 use-modal-dialog.ts[AU5T]: F:原生模态对话框 | R:code:src/themes/argon/components/ui/modal.tsx | A:useModalDialog | S:原生聚焦与 Esc
 use-motion.ts[AU4T]: F:读取动效偏好 | R:code:src/core/browser/motion-policy.ts | A:useMotion | S:只读
-use-page-navigation.ts[AU7S]: F:页面导航与滚动位置提交 | R:code:src/core/browser/scroll-restoration.ts | A:usePageNavigation | S:新 DOM 提交后绘制前恢复
+use-page-navigation.ts[AU7S]: F:协调准备后提交的公共导航与滚动位置恢复 | R:code:src/core/navigation/transaction.ts,code:src/core/navigation/document-mode.ts,code:src/core/browser/scroll-restoration.ts | A:usePageNavigation | S:普通页面按事务准备和提交，在新 DOM 绘制前恢复滚动。不透明来源直接导航到同站文档，避免发送页面数据请求。
 use-scene-shortcuts.ts[AU5T]: F:场景快捷键 | R:code:src/core/keyboard-shortcuts.ts | A:useSceneShortcuts | S:模态保留自身键盘
 use-scroll-position.ts[AU4T]: F:读取滚动位置 | R:code:src/themes/argon/components/floating-tools.tsx | A:useScrollPosition | S:只读
 use-sidebar-flyout.ts[AU6S]: F:侧栏飞出面板 | R:code:src/themes/argon/components/sidebar-flyout.tsx | A:useSidebarFlyout | S:独立于编辑器树
@@ -2208,6 +2209,7 @@ verify-frontend-workers.mts[TQ7M]: F:在生产构建上验证多前端 Worker �
 verify-glossary-editor.mjs[TB7M]: F:用桌面和窄屏 Chromium 验证术语草稿离开、键盘排序、上传、只读权限及触发保存 | R:code:src/themes/argon/admin/glossary/page.tsx,code:src/core/glossary/term-draft.ts,code:src/themes/argon/admin/content/inline-upload-toasts.tsx | A:- | S:模拟服务端已经提交但浏览器丢失回执，并另行返回 422。断言未知结果复用完全相同载荷、已成功项不重发、校验失败项允许改后再交。
 verify-media-sync.mjs[TQ8L]: F:使用桌面及窄屏夹具验证媒体镜像接收配置、补扫和全量同步反馈 | R:code:tools/fixtures/browser.mjs,code:src/themes/argon/admin/settings/mirror-sender.tsx,code:src/core/admin/use-media-mirror.ts | A:- | S:用受控的新旧契约与注册状态检查入队、接收确认、失败和跳过，不连接部署节点。
 verify-not-found.mjs[TU7T]: F:在生产构建的两种视口验证缺失上传文件的全页 404、键盘焦点和返回首页 | R:code:src/app/not-found.tsx,code:src/app/not-found.css,code:tools/verify-admin-runtime.mjs | A:verifyNotFoundBrowser | S:既检查实际 HTTP 404，也核对错误页从视口原点铺满、无周边站点栏和横向溢出。Tab 后回车返回正常页面。
+verify-opaque-navigation.mjs[TQ7S]: F:启动带临时快照的生产前端并回归普通与沙箱首页导航 | R:code:src/core/navigation/document-mode.ts,code:src/server/content/store.ts,code:tools/fixtures/chromium.mjs | A:- | S:普通页面须产生预取，不透明 iframe 在等待和悬停期间无 RSC 请求，键盘打开文章以文档请求完成。全程使用环回测试服务。
 verify-plugin-activation.mjs[TE8M]: F:在 Chromium 中覆盖插件范围、即时启停确认、保存反馈与运行时注册调试 | R:code:src/core/plugins/use-plugin-change.ts,code:src/themes/argon/admin/settings/plugin-node-card.tsx,code:src/themes/argon/admin/settings/plugins.tsx,code:tools/fixtures/backend-plugin-activation.mjs | A:- | S:区分单端和双端范围，最窄 320px 下仍能打开操作。延迟写入验证确认退出，取消不得提交或提前请求使用量。
 verify-plugin-runtime.mjs[TQ6S]: F:验证已构建宿主中的浏览器包后装、更新、卸载和单包错误隔离 | R:code:src/core/plugins/runtime/provider.tsx,code:tools/verify-admin-runtime.mjs | A:verifyRuntimePlugins | S:先等受管节点报告启用，再用浏览器时钟触发正常轮询；不导入停用包，编辑器有草稿时保留旧实现。
 verify-plugin-sdk.mjs[TE7S]: F:以浏览器夹具验证 v3 插件包的按需请求、SDK 加载与组件身份 | R:code:tools/fixtures/browser.mjs,code:src/core/plugins/runtime/provider.tsx,code:src/sdk/protocol.ts | A:- | S:停用用例须零请求，纯声明包不加载组件运行桥；有浏览器入口时校验 SDK 2 的组件映射。
