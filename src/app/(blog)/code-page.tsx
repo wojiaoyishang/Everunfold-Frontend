@@ -1,4 +1,7 @@
-import { readConfiguration } from "@/core/config/server";
+import {
+  readBrowserBackendBaseUrl,
+  readConfiguration,
+} from "@/core/config/server";
 import { defaultHomeSeo, managedPageSeo } from "@/core/seo/page";
 import { seoSite, siteIdentity } from "@/core/seo/metadata";
 import { StructuredData } from "@/core/seo/structured-data";
@@ -108,7 +111,7 @@ type CodePageProps = {
 export async function CodePage(props: CodePageProps) {
   const { snapshot, path, parameters = {} } = props;
   const theme = await readActiveTheme();
-  const output = renderCodePage(props, theme);
+  const output = await renderCodePage(props, theme);
   const query = parameters.q || parameters.s;
   const origin = readConfiguration().publicSiteUrl;
   const isHome = path === "/" && !query;
@@ -163,7 +166,7 @@ export async function CodePage(props: CodePageProps) {
   );
 }
 
-function renderCodePage(
+async function renderCodePage(
   {
     snapshot,
     path,
@@ -258,6 +261,9 @@ function renderCodePage(
         snapshot={snapshot}
         page={page}
         homepage={path === "/"}
+        backendBaseUrl={
+          path === "/" ? await readBrowserBackendBaseUrl() : undefined
+        }
         type={
           path === "/ss"
             ? "shuoshuo"

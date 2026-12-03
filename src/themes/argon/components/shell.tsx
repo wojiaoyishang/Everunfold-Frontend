@@ -15,8 +15,10 @@ import {
 import type { Site } from "@/core/content/types";
 import { setSiteAppearance } from "@/core/browser/appearance";
 import { resourceUrl } from "@/core/content/urls";
-import { fontFace } from "@/core/fonts/media";
-import { readingBodyFont } from "@/core/fonts/reading-body";
+import {
+  selectedFontFace,
+  selectedMediaFont,
+} from "@/core/fonts/media-selection";
 
 import { NavigationProvider } from "./navigation-state";
 import { BackgroundVideoProvider } from "./background-video";
@@ -92,14 +94,8 @@ export function ShellFrame({ children }: { children: ReactNode }) {
   );
   const backgroundVideo = themeAsset(theme?.background_video_url ?? "");
   const backend = useOptionalReaderBaseUrl();
-  const font = readingBodyFont(theme);
-  const fallback =
-    backend && font?.preview_path
-      ? URL.parse("/_cdn/origin" + font.preview_path, backend)?.href
-      : undefined;
-  const stylesheet = font
-    ? fontFace(font.id, { original: font.url, font: font.info }, fallback)
-    : "";
+  const font = selectedMediaFont(theme);
+  const stylesheet = font ? selectedFontFace(font, backend) : "";
   return (
     <CodePreferencesProvider value={theme?.code}>
       <div

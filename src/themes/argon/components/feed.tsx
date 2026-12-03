@@ -1,3 +1,8 @@
+import type { CSSProperties } from "react";
+import {
+  selectedFontFace,
+  selectedMediaFont,
+} from "@/core/fonts/media-selection";
 import { siteShortcodes } from "@/core/shortcodes/configuration";
 import { UiText } from "@/core/i18n/provider";
 import type { PublicSnapshot } from "@/core/content/types";
@@ -46,6 +51,7 @@ export function Feed({
   pathname = "/",
   heading,
   homepage = false,
+  backendBaseUrl,
 }: {
   theme: string;
   snapshot: PublicSnapshot;
@@ -54,9 +60,13 @@ export function Feed({
   pathname?: string;
   heading?: { title: string; description?: string };
   homepage?: boolean;
+  backendBaseUrl?: string;
 }) {
   const profile = themeProfile(snapshot.site.settings);
   const preferences = profile?.feed;
+  const excerptFont = selectedMediaFont(
+    homepage ? (preferences?.excerpt_font ?? undefined) : undefined,
+  );
   const result = queryFeed(snapshot, {
     page,
     type,
@@ -95,7 +105,23 @@ export function Feed({
         </header>
       )}
       {result.items.length ? (
-        <div className="feed-layout-container">
+        <div
+          className="feed-layout-container"
+          data-home-excerpt-font={excerptFont ? "" : undefined}
+          style={
+            excerptFont
+              ? ({ "--home-excerpt-font": excerptFont.stack } as CSSProperties)
+              : undefined
+          }
+        >
+          {excerptFont && (
+            <style
+              data-home-excerpt-font-face
+              dangerouslySetInnerHTML={{
+                __html: selectedFontFace(excerptFont, backendBaseUrl),
+              }}
+            />
+          )}
           <div
             className="article-list feed-layout"
             data-layout={homepage ? preferences?.layout : undefined}

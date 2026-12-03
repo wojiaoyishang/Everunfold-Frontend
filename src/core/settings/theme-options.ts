@@ -60,6 +60,7 @@ const codeDefaults: Required<CodePreferences> = {
   font_info: null,
 };
 const feedDefaults: Required<FeedPreferences> = {
+  excerpt_font: null,
   default_type: "all",
   page_size: 10,
   layout: "list",

@@ -75,6 +75,9 @@ test("one read-side projection supplies home, article, author, and SEO media wit
         author_avatar_media_id: `media:${imageId}`,
         author_avatar_url: image,
         background_url: themeBackground,
+        feed: {
+          excerpt_font: { font_media_id: `media:${fontId}`, font_url: font },
+        },
       },
     },
     icon_urls: { [`media:${imageId}`]: image },
@@ -136,6 +139,15 @@ test("one read-side projection supplies home, article, author, and SEO media wit
   );
   assert.equal(projected.site.settings?.theme.author_avatar_url, external);
   assert.equal(projected.site.hero_url, themeBackground);
+  assert.equal(
+    themeProfile(projected.site.settings)?.feed.excerpt_font?.font_url,
+    `https://fonts.example.test/library${font.slice("/media".length)}`,
+  );
+  assert.equal(
+    data.site.settings.theme_options?.argon.feed?.excerpt_font?.font_url,
+    font,
+  );
+
   assert.equal(
     themeProfile(projected.site.settings)?.background_url,
     themeBackground,

@@ -143,6 +143,9 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+[data-home-excerpt-font] .post-excerpt {
+  font-family: var(--home-excerpt-font);
+}
 .post-card-footer {
   display: flex;
   justify-content: space-between;

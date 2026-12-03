@@ -3,7 +3,7 @@ import {
   applyNodeThemeOverrides,
   themeProfile,
 } from "../../core/settings/theme-options";
-import { readingBodyFont } from "@/core/fonts/reading-body";
+import { selectedMediaFont } from "@/core/fonts/media-selection";
 import { cache } from "react";
 import { readPageConfiguration } from "../../core/config/server";
 import { activeNodePolicy } from "../plugins/worker-state";
@@ -59,5 +59,5 @@ export async function readAppliedSiteBrand() {
 
 export async function readAppliedReadingBodyFont() {
   const settings = await readAppliedSettings().catch(() => null);
-  return readingBodyFont(themeProfile(settings?.publicSettings));
+  return selectedMediaFont(themeProfile(settings?.publicSettings));
 }

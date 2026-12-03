@@ -2,6 +2,10 @@
 
 审计基线：2026-11-29，`0b9703e`。[三仓总索引](https://github.com/wojiaoyishang/Everunfold-Backend/blob/main/docs/handoff/optimization-todo.md)。本页是 FE 任务的唯一勾选位置。P1 先保证现有插件可用，再打通新插件和新设置页的编写流程；P2 随相关模块迭代。
 
+## 首页摘要字体
+
+- [x] 动态首页文章卡片的摘要可选择独立字体。
+
 ## 正文默认字体
 
 - [x] 主题支持设置正文默认字体，后台正文编辑与前台正文使用同一字体。

@@ -46,7 +46,7 @@ import { LoadingProgress } from "../../components/extension-placeholder";
 import { useAppliedShortcodes } from "@/core/shortcodes/use-library";
 import { EditorLanguages } from "./editor-languages";
 import type { Locale } from "@/core/i18n/locale";
-import type { ReadingBodyFont } from "@/core/fonts/reading-body";
+import type { SelectedMediaFont } from "@/core/fonts/media-selection";
 import { useFontPreview } from "@/core/fonts/preview";
 import { FontPreviewFeedback } from "../fonts/preview-feedback";
 import { useLanguageCatalog } from "@/core/i18n/provider";
@@ -56,7 +56,7 @@ export function DraftEditor({
   id,
   bodyFont,
 }: {
-  bodyFont?: ReadingBodyFont;
+  bodyFont?: SelectedMediaFont;
   type: ContentTypeDefinition;
   id: string | null;
 }) {

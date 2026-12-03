@@ -150,7 +150,19 @@ function projectTheme(
       [["font_url", "font_media_id", "fonts"]],
       resolve,
     );
-  return code === value.code ? profile : { ...profile, code };
+  const excerptFont = value.feed?.excerpt_font;
+  const excerpt =
+    excerptFont &&
+    projectMediaPicks(
+      excerptFont,
+      [["font_url", "font_media_id", "fonts"]],
+      resolve,
+    );
+  return excerpt !== excerptFont
+    ? { ...profile, code, feed: { ...profile.feed, excerpt_font: excerpt } }
+    : code === value.code
+      ? profile
+      : { ...profile, code };
 }
 
 function projectSettings(

@@ -1,10 +1,12 @@
 import type { ThemePreferences } from "@/core/contracts/settings";
 import { resourceUrl } from "@/core/content/urls";
-import { fontFamily } from "./media";
+import { fontFace, fontFamily } from "./media";
 
-export type ReadingBodyFont = NonNullable<ReturnType<typeof readingBodyFont>>;
+export type SelectedMediaFont = NonNullable<
+  ReturnType<typeof selectedMediaFont>
+>;
 
-export function readingBodyFont(
+export function selectedMediaFont(
   theme?: Pick<ThemePreferences, "font_media_id" | "font_url" | "font_info">,
 ) {
   const id = theme?.font_media_id ?? "";
@@ -26,4 +28,15 @@ export function readingBodyFont(
       key && id === "media:" + key[1] ? "/media" + key[0] : undefined,
     stack: `"${family}", -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif`,
   };
+}
+
+export function selectedFontFace(
+  font: SelectedMediaFont,
+  backend?: string | null,
+) {
+  const fallback =
+    backend && font.preview_path
+      ? URL.parse("/_cdn/origin" + font.preview_path, backend)?.href
+      : undefined;
+  return fontFace(font.id, { original: font.url, font: font.info }, fallback);
 }

@@ -8,6 +8,8 @@ import { Icon } from "../../components/icon";
 import { Button, TextField } from "../../components/ui/primitives";
 import { Select } from "../../components/ui/select";
 import { SettingsSection } from "./shared";
+import { FontField } from "../fonts/font-field";
+import { useFontLibrary } from "@/core/fonts/library";
 import "../../components/feed-layout.css";
 import styles from "./home-feed.module.css";
 
@@ -33,6 +35,7 @@ export function HomeFeedSettings({
   const [phone, setPhone] = useState(false);
   const [term, setTerm] = useState("");
   const t = useT();
+  const fonts = useFontLibrary();
   const update = (patch: Partial<Preferences>) =>
     onChange({ ...value, ...patch });
   const chosen = new Set(value.excluded_taxonomy_ids);
@@ -56,6 +59,19 @@ export function HomeFeedSettings({
           <UiText text="当前首页使用静态页面。这些选项在使用动态首页时生效。" />
         </p>
       )}
+      <div className="admin-settings-field">
+        <FontField
+          label="首页摘要字体"
+          value={value.excerpt_font?.font_media_id ?? ""}
+          fonts={fonts.items}
+          onChange={(font_media_id) =>
+            update({ excerpt_font: font_media_id ? { font_media_id } : null })
+          }
+        />
+        <small>
+          <UiText text="只用于动态首页的文章卡片摘要，留空时使用主题原有字体。" />
+        </small>
+      </div>
       <div className={styles.fields}>
         <div className="admin-settings-field">
           <span>

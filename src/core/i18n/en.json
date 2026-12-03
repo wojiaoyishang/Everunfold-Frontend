@@ -1,4 +1,6 @@
 {
+  "首页摘要字体": "Home excerpt font",
+  "只用于动态首页的文章卡片摘要，留空时使用主题原有字体。": "Applies to article excerpts on the dynamic home feed. Leave blank to use the theme font.",
   "正文默认字体": "Default body font",
   "用于文章、说说的正文和后台正文编辑区。单独指定过字体的文字优先使用所选字体。": "Applies to article and moment bodies and their editing areas. Text with an explicit font keeps that font.",
   "字体服务器拒绝访问（HTTP {status}）。请检查资源权限。": "The font server denied access (HTTP {status}). Check the resource permissions.",
