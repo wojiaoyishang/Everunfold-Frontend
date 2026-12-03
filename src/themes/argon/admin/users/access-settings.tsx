@@ -18,6 +18,7 @@ import {
   SettingsSection,
   SettingsToggle,
 } from "../settings/shared";
+import { LoginGuardSettings, validLoginGuard } from "./login-guard";
 import { RegistrationInvitations } from "./registration-invitations";
 
 export function AccessSettingsPage() {
@@ -32,13 +33,17 @@ export function AccessSettingsPage() {
   const dirty =
     !!draft &&
     !!saved &&
-    (draft.registration_mode !== saved.registration_mode ||
+    (JSON.stringify(draft.login_guard) !== JSON.stringify(saved.login_guard) ||
+      draft.registration_mode !== saved.registration_mode ||
       draft.mail_profile_id !== saved.mail_profile_id ||
       draft.password_recovery_enabled !== saved.password_recovery_enabled);
+  const invalid = !!draft && !validLoginGuard(draft.login_guard);
   const submit = () =>
     draft &&
     dirty &&
+    !invalid &&
     save({
+      login_guard: draft.login_guard,
       registration_mode: draft.registration_mode,
       password_recovery_enabled: draft.password_recovery_enabled,
       mail_profile_id: draft.mail_profile_id,
@@ -66,6 +71,11 @@ export function AccessSettingsPage() {
           }}
         >
           <fieldset className="admin-settings-form" disabled={busy}>
+            <LoginGuardSettings
+              value={draft.login_guard}
+              saved={saved?.login_guard ?? draft.login_guard}
+              onChange={(login_guard) => setDraft({ ...draft, login_guard })}
+            />
             <SettingsSection
               id="access-registration"
               title="注册"
@@ -200,7 +210,7 @@ export function AccessSettingsPage() {
       {saved && draft && (
         <SettingsSaveBar
           onSave={submit}
-          invalid={false}
+          invalid={invalid}
           form={formId}
           dirty={dirty}
           busy={busy}

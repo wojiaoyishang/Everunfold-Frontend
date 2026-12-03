@@ -2,11 +2,11 @@
   "version": 1,
   "contracts": {
     "accounts-v1.schema.json": {
-      "schema_version": "1.13.0",
+      "schema_version": "1.14.0",
       "source_repository": "https://github.com/wojiaoyishang/Everunfold-Backend",
       "source_path": "contracts/accounts-v1.schema.json",
-      "source_commit": "aff94d50682fb6c29a41bbc0e827298bc600afac",
-      "sha256": "40e53efd48513f2d93adae65434586d2ec431f4577e4e2467dc10f8d81c83c51"
+      "source_commit": "309ab2449b45984a48f555ceafa5be7e2a623a96",
+      "sha256": "e92c555e68c0b2dff53c61d9016459dbdcdde7c14f782ebd4029404b43e76d4d"
     },
     "auth-v0.1.schema.json": {
       "schema_version": "0.8.0",

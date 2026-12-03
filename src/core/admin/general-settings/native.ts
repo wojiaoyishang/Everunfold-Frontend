@@ -73,6 +73,7 @@ export const nativeSections: Record<string, Record<string, string>> = {
   },
   "core.access": {
     "access-login": "人机验证",
+    "access-login-guard": "登录防护",
     "access-registration": "注册",
     "access-password-recovery": "找回密码",
     "access-email": "邮箱验证",

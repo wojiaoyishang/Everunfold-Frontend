@@ -26,6 +26,7 @@ export function authFailureMessage(
   intent: "login" | "session" | "logout",
 ): string {
   if (error instanceof RequestError) {
+    if (error.code === 42979) return "此来源登录失败过多，请在封禁到期后重试。";
     if (error.status === 429) return "尝试次数较多，请稍后再试。";
     if (error.status === 401)
       return intent === "login"
