@@ -42,35 +42,54 @@ async function request<T>(
   signal: AbortSignal,
   input?: WriteRule,
 ): Promise<T> {
-  const response = await fetch(
-    admin.baseUrl.replace(/\/$/, "") + prefix + path,
-    {
+  const deadline = AbortSignal.timeout(15000);
+  let response: Response;
+  let result: { success?: boolean; data?: T; msg?: string } | null;
+  try {
+    response = await fetch(admin.baseUrl.replace(/\/$/, "") + prefix + path, {
       method,
       credentials: "include",
       cache: "no-store",
       redirect: "error",
-      signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
+      signal: AbortSignal.any([signal, deadline]),
       headers: {
         Accept: "application/json",
         ...(method === "GET" ? {} : { "X-CSRF-Token": admin.csrfToken }),
         ...(input ? { "Content-Type": "application/json" } : {}),
       },
       body: input ? JSON.stringify(input) : undefined,
-    },
-  );
-  const result = await response.json().catch(() => null);
+    });
+    result = await response.json().catch((error: unknown) => {
+      if (error instanceof SyntaxError) return null;
+      throw error;
+    });
+  } catch (error) {
+    signal.throwIfAborted();
+    const reason =
+      deadline.aborted ||
+      (error instanceof Error && error.name === "TimeoutError")
+        ? "请求超时"
+        : "连接中断";
+    throw new Error(
+      method === "GET"
+        ? `读取规则时${reason}，请重试。`
+        : `${reason}，请重新读取规则确认操作结果。`,
+    );
+  }
   if (!response.ok || result?.success !== true || !result.data) {
     const fallback =
-      response.status === 409
-        ? "配置已更新，请重新读取后再试。"
-        : response.status === 403
-          ? "当前账号没有此操作的权限。"
-          : "仓库同步请求失败，请重试。";
+      response.ok && !result
+        ? "服务返回了无法读取的响应，请重新读取规则。"
+        : response.status === 409
+          ? "配置已更新，请重新读取后再试。"
+          : response.status === 403
+            ? "当前账号没有此操作的权限。"
+            : "仓库同步请求失败，请重试。";
     throw new Error(
       typeof result?.msg === "string" && !response.ok ? result.msg : fallback,
     );
   }
-  return result.data as T;
+  return result.data;
 }
 const configuration = (id: string) =>
   "/configuration/" + encodeURIComponent(id);

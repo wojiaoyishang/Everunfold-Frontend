@@ -6,6 +6,9 @@ export const SDK_SITE_SETTINGS_EXPORTS = [
 
 export const SDK_CLIENT_EXPORTS = [
   "AdminLoadingState",
+  "AdminActionButton",
+  "SettingsSectionCard",
+  "SettingsToggle",
   "AdminSourceEditor",
   "usePluginSettings",
   ...SDK_SITE_SETTINGS_EXPORTS,
