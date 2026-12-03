@@ -3,6 +3,10 @@ import { UiText } from "@/core/i18n/provider";
 
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { useRouter } from "next/navigation";
+import {
+  navigateDocument,
+  requiresDocumentNavigation,
+} from "@/core/navigation/document-mode";
 import { Icon } from "../components/icon";
 import { useMotion } from "../hooks/use-motion";
 import { startLoginHandoff } from "./login-handoff";
@@ -23,13 +27,17 @@ export function LoginSuccess({
 
   useEffect(() => {
     if (!feedback.current || !cardRef.current) return;
-    router.prefetch(destination);
+    const documentNavigation = requiresDocumentNavigation();
+    if (!documentNavigation) router.prefetch(destination);
     return startLoginHandoff({
       feedback: feedback.current,
       card: cardRef.current,
       animated: enabled,
       onLeaving: () => setLeaving(true),
-      navigate: () => router.replace(destination),
+      navigate: () =>
+        documentNavigation
+          ? navigateDocument(destination, true)
+          : router.replace(destination),
     });
   }, [destination, router, enabled, cardRef]);
 

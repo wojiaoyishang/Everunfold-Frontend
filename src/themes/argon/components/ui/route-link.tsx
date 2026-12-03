@@ -3,8 +3,13 @@ import { UiText } from "@/core/i18n/provider";
 
 import { LoadingRing } from "./loading-ring";
 import Link, { useLinkStatus } from "next/link";
-import type { ComponentProps } from "react";
+import { useRef, type ComponentProps } from "react";
 import { isManagementLink } from "@/core/auth/routes";
+import {
+  navigateDocument,
+  requiresDocumentNavigation,
+  useDocumentNavigation,
+} from "@/core/navigation/document-mode";
 
 function RoutePending() {
   const { pending } = useLinkStatus();
@@ -24,14 +29,21 @@ export function RouteLink({
   prefetch = false,
   showPending = false,
   children,
+  onClick,
   onNavigate,
   ...props
 }: ComponentProps<typeof Link> & { showPending?: boolean }) {
+  const documentNavigation = useDocumentNavigation();
+  const clickedHref = useRef<string | null>(null);
   return (
     <Link
       {...props}
-      prefetch={prefetch}
+      prefetch={documentNavigation ? false : prefetch}
       className={`ui-link ${className}`}
+      onClick={(event) => {
+        clickedHref.current = event.currentTarget.href;
+        onClick?.(event);
+      }}
       onNavigate={(event) => {
         let cancelled = false;
         onNavigate?.({
@@ -40,14 +52,16 @@ export function RouteLink({
             event.preventDefault();
           },
         });
-        if (cancelled || typeof props.href !== "string") return;
-        const target = new URL(props.href, location.href);
+        if (cancelled || !clickedHref.current) return;
+        const target = new URL(clickedHref.current);
+        const opaque = requiresDocumentNavigation();
         if (
+          opaque ||
           isManagementLink(target.pathname) !==
-          isManagementLink(location.pathname)
+            isManagementLink(location.pathname)
         ) {
           event.preventDefault();
-          location.assign(target.href);
+          navigateDocument(target.href, opaque && props.replace);
         }
       }}
     >

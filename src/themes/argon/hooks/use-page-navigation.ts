@@ -10,6 +10,10 @@ import {
 import { useRouter } from "next/navigation";
 import { NavigationTransaction } from "@/core/navigation/transaction";
 import { prepareNavigationDocument } from "@/core/navigation/document";
+import {
+  navigateDocument,
+  requiresDocumentNavigation,
+} from "@/core/navigation/document-mode";
 import { preferredHomeHref } from "@/core/browser/home-feed-policy";
 import { readHomeFeedPreference } from "@/core/browser/home-feed-preference";
 import { stopScrolling } from "@/core/browser/scroll";
@@ -105,6 +109,10 @@ export function usePageNavigation(
         return;
       }
       if (destination.origin !== window.location.origin) return;
+      if (requiresDocumentNavigation()) {
+        navigateDocument(destination.href, options.replace);
+        return;
+      }
       transaction.start({
         href: `${destination.pathname}${destination.search}${destination.hash}`,
         origin: window.location.href,

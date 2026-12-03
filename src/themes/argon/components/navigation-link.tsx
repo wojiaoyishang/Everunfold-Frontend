@@ -4,6 +4,11 @@ import Link from "next/link";
 import Form from "next/form";
 import type { ComponentProps, FormEvent, ReactNode } from "react";
 import { clientNavigationHref, searchHref } from "@/core/navigation/targets";
+import {
+  navigateDocument,
+  requiresDocumentNavigation,
+  useDocumentNavigation,
+} from "@/core/navigation/document-mode";
 import { useRouteState } from "./route-state";
 import { useNavigation } from "./navigation-state";
 import { navigateToAnchor } from "@/core/browser/scroll-restoration";
@@ -30,6 +35,7 @@ export function AppLink({
   ...props
 }: AppLinkProps) {
   const { navigate, site } = useRouteState();
+  const documentNavigation = useDocumentNavigation();
   const { locale, preferred } = useLocale();
   const catalog = useLanguageCatalog();
   const originalHref = sourceHref;
@@ -50,7 +56,9 @@ export function AppLink({
   return (
     <Link
       {...props}
-      prefetch={isManagementLink(href) ? false : props.prefetch}
+      prefetch={
+        documentNavigation || isManagementLink(href) ? false : props.prefetch
+      }
       href={href}
       replace={replace}
       scroll={scroll}
@@ -88,16 +96,22 @@ export function AppLink({
         if (canceled) return;
         if (isManagementLink(href)) {
           event.preventDefault();
-          window.location.assign(href);
+          navigateDocument(href);
           return;
         }
         if (contentLocale && localeOf(contentLocale) !== locale) {
           event.preventDefault();
-          window.location.assign(href);
+          navigateDocument(href);
           return;
         }
         const destination = clientNavigationHref(window.location.href, href);
-        if (!destination) return;
+        if (!destination) {
+          if (requiresDocumentNavigation()) {
+            event.preventDefault();
+            navigateDocument(href, replace);
+          }
+          return;
+        }
         event.preventDefault();
         navigate(destination, { replace, scroll, expectedContent });
       }}
@@ -116,6 +130,7 @@ export function SearchForm({
   onSearch?: () => void;
 }) {
   const { navigate } = useRouteState();
+  const documentNavigation = useDocumentNavigation();
   const { locale } = useLocale();
   const catalog = useLanguageCatalog();
   const { setOpen } = useNavigation();
@@ -148,6 +163,7 @@ export function SearchForm({
     <Form
       action={localizeHref("/search", locale, catalog)}
       className={className}
+      prefetch={documentNavigation ? false : undefined}
       onSubmit={onSubmit}
     >
       {children}

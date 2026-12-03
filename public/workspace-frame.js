@@ -252,9 +252,12 @@
         },
       });
   }
-  function routeDoc(p) {
+  function routeDoc(p, replace = false) {
     const u = new URL(p, here);
-    if (u.origin === entry) location.assign(framed(u));
+    if (u.origin !== entry) return false;
+    if (replace) location.replace(framed(u));
+    else location.assign(framed(u));
+    return true;
   }
   const children = new Set();
   const openWindow = window.open.bind(window);
@@ -354,6 +357,7 @@
     // Keep Next's build-relative URLs in server component payloads and runtime chunks
     // resolvable without altering arbitrary editor content or inline JavaScript text.
     document.open();
+    window.__ewNavigate = routeDoc;
     window.addEventListener("message", messages);
     for (const name of ["replaceState", "pushState"]) {
       const orig = history[name].bind(history);
@@ -365,7 +369,7 @@
       const u = new URL(e.destination.url, here);
       if (u.origin === entry && !u.searchParams.has("__ew_frame")) {
         e.preventDefault();
-        routeDoc(u);
+        routeDoc(u, e.navigationType === "replace");
       }
     });
     window.addEventListener("click", (e) => {
