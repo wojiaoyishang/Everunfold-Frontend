@@ -20,7 +20,7 @@ const {
       <AdminAccountContext.Provider value={{id:"fixture",role:"admin"}}>
         <AdminRequestContext.Provider value={{baseUrl:location.origin,csrfToken:"fixture"}}>
           <main className="admin-root" data-surface="admin">
-            {library === "icons" ? <IconBrowser /> : library === "fonts" ? <FontLibraryPage compact onSelect={() => {}} /> : <MediaBrowser />}
+            {library === "icons" ? <IconBrowser /> : library === "fonts" ? <FontLibraryPage /> : <MediaBrowser />}
           </main>
         </AdminRequestContext.Provider>
       </AdminAccountContext.Provider>);
@@ -33,13 +33,48 @@ try {
     });
     const errors = [];
     const requests = [];
+    const indexed = new Map();
     let fail = true;
     let total = 5;
     page.on("pageerror", (error) => errors.push(error.message));
     page.setDefaultTimeout(6000);
     await page.route("**/v1/**", async (route) => {
+      const path = new URL(route.request().url()).pathname;
+      if (path !== "/v1/admin/media/detail" && !path.endsWith("/query"))
+        return route.fulfill({ status: 404 });
       const query = route.request().postDataJSON();
-      const current = query.page ?? 1;
+      if (path === "/v1/admin/media/detail") {
+        const item = indexed.get(query.id);
+        return route.fulfill({
+          json: {
+            success: true,
+            code: 200,
+            msg: "ok",
+            data: {
+              id: item.id,
+              label: item.label,
+              url: item.url,
+              mime: item.mime,
+              size: item.size,
+              created_at: item.created_at,
+              kind: "file",
+              metadata: {
+                title: item.label,
+                caption: "",
+                description: "",
+                alt_text: "",
+              },
+              revision: 1,
+              width: null,
+              height: null,
+              uploader: "admin",
+              source_id: null,
+              editable: false,
+            },
+          },
+        });
+      }
+      const current = query?.page ?? 1;
       requests.push(current);
       if (fail) {
         fail = false;
@@ -54,7 +89,10 @@ try {
             id: `media:00000000-0000-4000-8000-00000000000${start + i + 1}`,
             label: name,
             url: "/asset",
-            mime: "application/octet-stream",
+            mime:
+              library === "fonts" || (library === "media" && start + i === 0)
+                ? "font/woff2"
+                : "application/octet-stream",
             size: 100,
             created_at: "2026-01-01T00:00:00Z",
             ...(library === "media"
@@ -74,6 +112,7 @@ try {
           };
         },
       );
+      items.forEach((item) => indexed.set(item.id, item));
       await route.fulfill({
         json: {
           success: true,
@@ -82,6 +121,17 @@ try {
           data: { items, total, page: current, page_size: 2 },
         },
       });
+    });
+    let reads = 0;
+    let failSample = library === "media";
+    await page.route(base + "/asset", (route) => {
+      reads++;
+      return failSample
+        ? route.fulfill({ status: 404 })
+        : route.fulfill({
+            contentType: "font/woff2",
+            path: "public/content-features/katex-0.19.1/fonts/KaTeX_Main-Regular.woff2",
+          });
     });
     await page.goto(base + "/?" + library);
     if (library === "icons")
@@ -105,6 +155,41 @@ try {
     await pagination.waitFor({ state: "detached" });
     await page.getByText("Asset 1", { exact: true }).first().waitFor();
     assert.deepEqual(requests, [1, 1, 2, 3, 1]);
+    if (library !== "icons") {
+      if (library === "media") assert.equal(reads, 0);
+      await page
+        .getByRole("button", {
+          name: library === "media" ? "查看附件 Asset 1" : "查看 Asset 1 资料",
+          exact: true,
+        })
+        .click();
+      const dialog = page.getByRole("dialog", { name: "附件详情" });
+      await dialog
+        .getByRole("textbox", { name: "标题", exact: true })
+        .waitFor();
+      const stage = dialog.getByRole("region", { name: "附件预览" });
+      if (library === "media") {
+        await stage.getByText(/HTTP 404/).waitFor();
+        failSample = false;
+        await stage.getByRole("button", { name: "重试" }).click();
+      }
+      const specimen = stage.getByText(/The quick brown fox/);
+      await specimen.waitFor();
+      assert.ok(
+        await specimen.evaluate((el) =>
+          [...document.fonts].some(
+            (face) =>
+              face.status === "loaded" &&
+              el.style.fontFamily.includes(face.family.replaceAll('"', "")),
+          ),
+        ),
+      );
+      if (library === "media") {
+        await dialog.getByRole("button", { name: "下一附件" }).click();
+        await page.locator(".admin-media-file-placeholder").last().waitFor();
+        assert.equal(await specimen.count(), 0);
+      }
+    }
     assert.deepEqual(errors, []);
     await page.close();
     console.log(

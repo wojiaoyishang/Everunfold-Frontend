@@ -43,6 +43,6 @@ const adapter: LibraryAdapter<FontAsset, MediaUploadPayload> = {
   unavailable: "暂时无法读取字体，请重试。",
   rejected: "字体未通过校验，请检查文件后重试。",
 };
-export function useFontLibrary() {
-  return useAssetLibrary(adapter);
+export function useFontLibrary(itemsPerPage?: number) {
+  return useAssetLibrary(adapter, "all", itemsPerPage);
 }

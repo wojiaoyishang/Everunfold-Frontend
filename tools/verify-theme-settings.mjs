@@ -104,15 +104,46 @@ try {
         weight_max: 400,
       },
     };
-    let previews = 0;
-    await page.route(origin + "/v1/admin/fonts/query", (route) =>
-      ok(route, { items: [font], total: 1, page: 1, page_size: 60 }),
+    const fonts = Array.from({ length: 9 }, (_, i) =>
+      i === 0
+        ? font
+        : {
+            ...font,
+            id:
+              "media:00000000-0000-4000-8000-" +
+              String(i + 1).padStart(12, "0"),
+            label: "Specimen " + (i + 1),
+            url: origin + "/sample-" + (i + 1) + ".woff2",
+            css_family: "Specimen" + (i + 1),
+            info: { ...font.info, family: "Specimen " + (i + 1) },
+          },
     );
-    await page.route(origin + "/sample.woff2", (route) => {
-      previews++;
+    const previews = new Set();
+    await page.route(origin + "/v1/admin/fonts/query", (route) => {
+      const { query, page: batch } = route.request().postDataJSON();
+      const matches = fonts.filter(
+        (f) => !query || f.label.includes(query) || f.id === query,
+      );
+      return ok(route, {
+        items: matches.slice((batch - 1) * 7, batch * 7),
+        total: matches.length,
+        page: batch,
+        page_size: 7,
+      });
+    });
+    let failSample = true;
+    await page.route(origin + "/sample*.woff2", (route) => {
+      previews.add(route.request().url());
+      if (failSample && route.request().url() === fonts[6].url) {
+        failSample = false;
+        return route.fulfill({ status: 404 });
+      }
       return route.fulfill({
         contentType: "font/woff2",
-        path: "public/content-features/katex-0.19.1/fonts/KaTeX_Main-Regular.woff2",
+        path:
+          route.request().url() === font.url
+            ? "public/content-features/katex-0.19.1/fonts/KaTeX_Main-Regular.woff2"
+            : "public/content-features/katex-0.19.1/fonts/KaTeX_SansSerif-Regular.woff2",
       });
     });
     await page.goto(origin);
@@ -235,8 +266,39 @@ try {
     const serif = picker.getByRole("radio", { name: /Fixture Serif/ });
     await serif.waitFor();
     assert.ok(await picker.evaluate((el) => el.scrollWidth <= el.clientWidth));
-    assert.equal(previews, 0);
+    await page.waitForFunction(() => [...document.fonts].length >= 6);
+    assert.deepEqual(
+      [...previews].sort(),
+      fonts
+        .slice(0, 6)
+        .map((f) => f.url)
+        .sort(),
+    );
+    assert.equal(await serif.isChecked(), false);
     await serif.check();
+    const paging = picker.getByRole("navigation", { name: "分页" });
+    await paging.getByRole("button", { name: "第 2 页", exact: true }).click();
+    await picker.getByRole("radio", { name: /Specimen 7/ }).waitFor();
+    assert.equal(await serif.count(), 0);
+    await picker.getByText(/HTTP 404/).waitFor();
+    await picker.getByRole("button", { name: "重试", exact: true }).click();
+    assert.equal(
+      await picker.getByRole("radio", { name: /Specimen 7/ }).isChecked(),
+      false,
+    );
+    await page.waitForFunction(() =>
+      [...document.fonts].some((face) => face.family === "Specimen7"),
+    );
+    assert.equal(previews.size, 7);
+    await paging.getByRole("button", { name: "第 3 页", exact: true }).click();
+    await picker.getByRole("radio", { name: /Specimen 9/ }).waitFor();
+    await page.waitForFunction(() =>
+      [...document.fonts].some((face) => face.family === "Specimen9"),
+    );
+    await picker.getByRole("searchbox").fill("Fixture Serif");
+    await serif.waitFor();
+    assert.equal(await paging.count(), 0);
+    assert.equal(await serif.isChecked(), true);
     await page.waitForFunction(
       () =>
         document.fonts.check("14px FixtureSerif") &&

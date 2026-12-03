@@ -124,7 +124,7 @@ function FontChoices({
   onCancel: () => void;
   onConfirm: (choice: Selection) => void;
 }) {
-  const library = useFontLibrary();
+  const library = useFontLibrary(6);
   const canUpload = can(useAdminAccount(), "media:upload");
   const t = useT();
   const group = useId();
@@ -133,12 +133,9 @@ function FontChoices({
     draft.font ??
     library.items.find((f) => f.id === draft.id) ??
     (draft.id === value ? current : undefined);
-  const sample = "山川与日常，记录在这里。 Aa 0123";
   const selectedName =
     selectedFont?.info.family ?? t(draft.id ? "已选字体" : defaultLabel);
   const choose = (font: FontAsset) => setDraft({ id: font.id, font });
-  const pinned =
-    !library.query && draft.id && !library.items.some((f) => f.id === draft.id);
   return (
     <div className={styles.choiceBody} inert={closing}>
       <div className={styles.pickerTools}>
@@ -171,7 +168,7 @@ function FontChoices({
         className={styles.fontList}
         aria-busy={library.loading}
       >
-        <label>
+        <label className={styles.defaultOption}>
           <RadioButton
             name={group}
             checked={!draft.id}
@@ -179,38 +176,37 @@ function FontChoices({
           />
           <span>{t(defaultLabel)}</span>
         </label>
-        {pinned && (
-          <label>
-            <RadioButton name={group} checked readOnly />
-            <span>{selectedName}</span>
-            <small>{selectedFont?.info.format.toUpperCase()}</small>
-          </label>
-        )}
-        {library.items.map((font) => (
-          <label key={font.id}>
-            <RadioButton
-              name={group}
-              checked={draft.id === font.id}
-              onChange={() => choose(font)}
-            />
-            <span>{font.info.family}</span>
-            <small>{font.info.format.toUpperCase()}</small>
-          </label>
-        ))}
+        <div
+          key={library.page + ":" + library.query}
+          className={styles.fontCards}
+        >
+          {library.items.map((font) => (
+            <div key={font.id} className={styles.fontCard}>
+              <label>
+                <RadioButton
+                  name={group}
+                  checked={draft.id === font.id}
+                  onChange={() => choose(font)}
+                />
+                <span className={styles.cardName}>
+                  <strong>{font.info.family}</strong>
+                  {font.label !== font.info.family && (
+                    <small>{font.label}</small>
+                  )}
+                </span>
+                <small>{font.info.format.toUpperCase()}</small>
+              </label>
+              <UploadedFontSample font={font} />
+            </div>
+          ))}
+        </div>
         {!library.loading && !library.error && !library.items.length && (
           <p>{t(library.query ? "没有找到字体" : "还没有上传字体")}</p>
         )}
       </div>
       <LibraryPagination library={library} />
-      {selectedFont && (
-        <div className={styles.specimen}>
-          <small>
-            {t("预览文字")} · {selectedName}
-          </small>
-          <UploadedFontSample font={selectedFont} sample={sample} />
-        </div>
-      )}
       <footer className={styles.pickerActions}>
+        <span>{selectedName}</span>
         <Button className="admin-button" onClick={onCancel}>
           <UiText text="取消" />
         </Button>

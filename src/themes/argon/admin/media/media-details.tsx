@@ -5,7 +5,11 @@ import { UiText } from "@/core/i18n/provider";
 import { useRef, useState } from "react";
 import { useMediaAttachment } from "@/core/media/media-attachment";
 import { formatBytes } from "@/core/media/image-editor";
-import type { MediaDetails, MediaItem } from "@/core/contracts/settings";
+import type {
+  FontAsset,
+  MediaDetails,
+  MediaItem,
+} from "@/core/contracts/settings";
 import {
   Button,
   TextArea,
@@ -15,6 +19,8 @@ import {
 import { ConfirmDialog } from "../../components/ui/confirm-dialog";
 import { Modal } from "../../components/ui/modal";
 import { Icon } from "../../components/icon";
+import { attachmentPreviewFont } from "@/core/fonts/media";
+import { UploadedFontSample } from "../fonts/preview-feedback";
 import { MediaPreview } from "./media-preview";
 import { MediaRemovalControls } from "./media-removal";
 import { MediaImageEditor } from "./image-editor";
@@ -22,6 +28,7 @@ import { useAdminAccount } from "@/core/admin/account-context";
 import { can } from "@/core/accounts/permissions";
 export function MediaDetailsDialog({
   item,
+  font,
   previous,
   next,
   onClose,
@@ -30,6 +37,7 @@ export function MediaDetailsDialog({
   onRemoved,
 }: {
   item: MediaItem;
+  font?: FontAsset;
   previous?: MediaItem;
   next?: MediaItem;
   onClose: () => void;
@@ -57,6 +65,8 @@ export function MediaDetailsDialog({
     } else action();
   };
   const info = detail ?? item;
+  const specimen =
+    !info.deleted && font?.id === info.id ? font : attachmentPreviewFont(info);
   return (
     <Modal
       title={editing ? "编辑图片" : "附件详情"}
@@ -146,13 +156,22 @@ export function MediaDetailsDialog({
               aria-label="附件预览"
             >
               <div className="admin-media-detail-stage">
-                <MediaPreview
-                  url={info.url}
-                  kind={info.kind}
-                  label={info.title || info.label}
-                  playable
-                  deleted={info.deleted}
-                />
+                {specimen ? (
+                  <UploadedFontSample
+                    font={specimen}
+                    sample={
+                      "山川与日常，记录在这里。\nThe quick brown fox jumps over the lazy dog.\n0123456789"
+                    }
+                  />
+                ) : (
+                  <MediaPreview
+                    url={info.url}
+                    kind={info.kind}
+                    label={info.title || info.label}
+                    playable
+                    deleted={info.deleted}
+                  />
+                )}
               </div>
               <div className="admin-media-preview-actions">
                 {detail?.editable && (

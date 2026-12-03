@@ -29,6 +29,7 @@ export interface LibraryAdapter<T, P> {
 export function useAssetLibrary<T, P>(
   adapter: LibraryAdapter<T, P>,
   kind = "all",
+  itemsPerPage?: number,
 ) {
   const { baseUrl, csrfToken } = useAdminRequest();
   const limits = useMediaUploadLimits();
@@ -36,9 +37,17 @@ export function useAssetLibrary<T, P>(
     items: [] as T[],
     total: 0,
     pages: 1,
+    pageSize: 60,
+    batch: 1,
+    query: "",
   });
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
+  // A preview picker can show several smaller card pages from one metadata request.
+  const pagesPerBatch = itemsPerPage
+    ? Math.ceil(catalog.pageSize / itemsPerPage)
+    : 1;
+  const batch = Math.floor((page - 1) / pagesPerBatch) + 1;
   const [loading, setLoading] = useState(true);
   const [queryError, setQueryError] = useState("");
   const [refresh, setRefresh] = useState(0);
@@ -50,7 +59,7 @@ export function useAssetLibrary<T, P>(
         const result = await adapter.read(
           baseUrl,
           query,
-          page,
+          batch,
           kind,
           csrfToken,
           abort.signal,
@@ -58,13 +67,23 @@ export function useAssetLibrary<T, P>(
         if (abort.signal.aborted) return;
         const pageSize =
           result.page_size && result.page_size > 0 ? result.page_size : 60;
-        const pages = Math.max(1, Math.ceil(result.total / pageSize));
+        const cardLimit = itemsPerPage ?? pageSize;
+        const pages = Math.max(
+          1,
+          Math.floor(result.total / pageSize) *
+            Math.ceil(pageSize / cardLimit) +
+            Math.ceil((result.total % pageSize) / cardLimit),
+        );
         setQueryError("");
-        if (page > pages) {
-          setPage(pages);
-          return;
-        }
-        setCatalog({ items: result.items, total: result.total, pages });
+        setCatalog({
+          items: result.items,
+          total: result.total,
+          pages,
+          pageSize,
+          batch,
+          query,
+        });
+        setPage((current) => Math.min(current, pages));
       } catch {
         if (abort.signal.aborted) return;
         setQueryError(adapter.unavailable);
@@ -75,7 +94,7 @@ export function useAssetLibrary<T, P>(
       clearTimeout(timer);
       abort.abort();
     };
-  }, [adapter, baseUrl, csrfToken, query, page, kind, refresh]);
+  }, [adapter, baseUrl, csrfToken, query, batch, kind, refresh, itemsPerPage]);
   const queue = useMemo(
     () =>
       new UploadQueue<T, P>({
@@ -95,8 +114,17 @@ export function useAssetLibrary<T, P>(
     [adapter, baseUrl, csrfToken],
   );
   const uploads = useUploadEntries(queue, limits?.plugin_steps);
+  const currentBatch = catalog.batch === batch && catalog.query === query;
+  const offset =
+    ((page - 1) % pagesPerBatch) * (itemsPerPage ?? catalog.pageSize);
   return {
-    ...catalog,
+    items: !currentBatch
+      ? []
+      : itemsPerPage
+        ? catalog.items.slice(offset, offset + itemsPerPage)
+        : catalog.items,
+    pages: catalog.pages,
+    total: catalog.total,
     limits,
     query,
     setQuery: (q: string) => {
@@ -105,7 +133,7 @@ export function useAssetLibrary<T, P>(
     },
     page,
     setPage,
-    loading,
+    loading: loading || (!currentBatch && !queryError),
     error: queryError,
     refresh: () => setRefresh((v) => v + 1),
     queue,

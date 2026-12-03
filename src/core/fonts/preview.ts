@@ -7,10 +7,10 @@ import { fontOriginUrl } from "./media";
 export type FontPreviewFailure =
   | { reason: "http"; status: number }
   | { reason: "unsupported" | "offline" | "network" | "html" | "decode" };
-type PreviewFont = Pick<
+export type PreviewFont = Pick<
   FontAsset,
-  "url" | "css_family" | "info" | "preview_path"
->;
+  "url" | "css_family" | "preview_path"
+> & { info?: FontAsset["info"] };
 type Result = { error?: FontPreviewFailure };
 const loaded = new Map<string, Promise<Result>>();
 
@@ -48,8 +48,10 @@ async function readFont(
   }
   try {
     const face = new FontFace(font.css_family, bytes, {
-      style: font.info.style,
-      weight: `${font.info.weight_min} ${font.info.weight_max}`,
+      style: font.info?.style,
+      weight: font.info
+        ? `${font.info.weight_min} ${font.info.weight_max}`
+        : undefined,
       display: "swap",
     });
     document.fonts.add(await face.load());

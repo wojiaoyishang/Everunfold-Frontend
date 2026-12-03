@@ -1,7 +1,10 @@
 "use client";
-import type { FontAsset } from "@/core/contracts/settings";
 import styles from "./fonts.module.css";
-import { useFontPreview, type FontPreviewFailure } from "@/core/fonts/preview";
+import {
+  useFontPreview,
+  type FontPreviewFailure,
+  type PreviewFont,
+} from "@/core/fonts/preview";
 import { UiText } from "@/core/i18n/provider";
 import { Button } from "../../components/ui/primitives";
 
@@ -51,10 +54,10 @@ export function FontPreviewFeedback({
 
 export function UploadedFontSample({
   font,
-  sample,
+  sample = "山川与日常，记录在这里。 Aa 0123",
 }: {
-  font: FontAsset;
-  sample: string;
+  font: PreviewFont;
+  sample?: string;
 }) {
   const preview = useFontPreview(font);
   if (preview.error)
@@ -67,7 +70,10 @@ export function UploadedFontSample({
       aria-busy={!preview.ready}
       style={
         preview.ready
-          ? { fontFamily: `"${font.css_family}", sans-serif` }
+          ? {
+              fontFamily: `"${font.css_family}", sans-serif`,
+              fontStyle: font.info?.style,
+            }
           : undefined
       }
     >

@@ -2,9 +2,9 @@
 
 ## 2026-12-03 工作台标题与主题设置
 
-工作台及后台子页标题使用本节点已应用的站点名称。主题设置的吸顶搜索读取当前可见分区和字段，插件可声明 `<SettingsLayout searchable>`。字体选择弹窗按需预览单款字体，“使用字体”写入字段草稿，页面保存后生效。
+工作台及后台子页标题使用本节点已应用的站点名称。主题设置的吸顶搜索读取当前可见分区和字段，插件可声明 `<SettingsLayout searchable>`。字体选择弹窗按页展示最多 6 张卡片，进入一页即渲染该页字体样例；从媒体库或字体库打开字体附件详情也可直接看中英文及数字示例。“使用字体”写入字段草稿，页面保存后生效。
 
-本地 Chromium 夹具 `tools/verify-theme-settings.mjs` 检查窄屏和桌面的搜索定位、吸顶、字体预览、取消、保存和恢复默认。生产构建的 `tools/verify-opaque-navigation.mjs` 同时检查工作台和媒体库的标签页标题。
+本地 Chromium 夹具 `tools/verify-theme-settings.mjs` 检查窄屏和桌面的搜索定位、吸顶、字体预览、取消、保存和恢复默认。`tools/verify-asset-libraries.mjs` 验证字体附件预览、失败重试和切换到普通附件。生产构建的 `tools/verify-opaque-navigation.mjs` 同时检查工作台和媒体库的标签页标题。
 
 ## 2026-12-03 账号和后台的沙箱导航
 

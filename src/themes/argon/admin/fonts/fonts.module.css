@@ -65,7 +65,14 @@
   padding: 28px 20px;
   font-size: 25px;
   line-height: 1.65;
+  white-space: pre-line;
   overflow-wrap: anywhere;
+}
+:global(.admin-media-detail-stage) .sample {
+  max-width: 100%;
+  min-height: 0;
+  padding: clamp(8px, 2vw, 22px);
+  font-size: clamp(18px, 2vw, 28px);
 }
 .card footer {
   display: flex;
@@ -195,7 +202,7 @@
   color: var(--admin-muted);
 }
 .picker:global(.admin-library-modal) {
-  width: min(540px, calc(100vw - 24px));
+  width: min(740px, calc(100vw - 24px));
   max-height: calc(100dvh - 32px);
   overscroll-behavior: contain;
 }
@@ -223,56 +230,98 @@
   white-space: nowrap;
 }
 .fontList {
-  max-height: min(32dvh, 280px);
-  overflow: auto;
-  overscroll-behavior: contain;
-  border-block: 1px solid var(--admin-border);
-  padding-block: 2px;
-}
-.fontList label {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 42px;
-  padding: 6px;
-  cursor: pointer;
-  overflow-wrap: anywhere;
-}
-.fontList label:has(:checked) {
-  background: var(--admin-accent-soft);
-}
-.fontList input {
-  accent-color: var(--admin-accent);
-  flex: none;
-}
-.fontList small {
-  margin-inline-start: auto;
-}
-.fontList small,
-.fontList p,
-.specimen small {
-  font-size: 12px;
-  color: var(--admin-muted);
-}
-.specimen {
-  border-inline-start: 2px solid var(--admin-border);
-  padding-inline: 14px;
   min-width: 0;
 }
-.specimen .sample {
-  min-height: 0;
-  margin: 8px 0 0;
-  padding: 0;
-  font-size: 22px;
-  line-height: 1.6;
+.defaultOption,
+.fontCard label {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  cursor: pointer;
+}
+.defaultOption {
+  align-items: center;
+  min-height: 42px;
+  margin-bottom: 8px;
+}
+.fontList input[type="radio"] {
+  appearance: auto;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--admin-accent);
+  align-self: center;
+}
+.fontCards {
+  max-height: min(48dvh, 420px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 3px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 10px;
+}
+.fontCard {
+  position: relative;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--admin-border);
+  border-radius: 6px;
+}
+.fontCard:has(:checked) {
+  border-color: var(--admin-accent);
+}
+.fontCard:focus-within {
+  outline: 2px solid var(--admin-accent);
+  outline-offset: 2px;
+}
+.fontCard label::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  cursor: pointer;
+}
+.cardName {
+  display: grid;
+  min-width: 0;
   overflow-wrap: anywhere;
+}
+.cardName small {
+  color: var(--admin-muted);
+  font-size: 12px;
+}
+.fontCard label strong {
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.fontCard label > small {
+  margin-inline-start: auto;
+  color: var(--admin-muted);
+  font-size: 11px;
+}
+.fontCard .sample {
+  min-height: 2.8em;
+  padding: 0;
+  margin-top: 12px;
+  font-size: 20px;
+  line-height: 1.4;
+}
+.fontCard input,
+.fontCard button {
+  position: relative;
+  z-index: 1;
 }
 .pickerActions {
   justify-content: flex-end;
 }
-.fontList input[type="radio"] {
-  appearance: auto;
-  width: 16px;
-  height: 16px;
-  margin: 0;
+.pickerActions > span {
+  margin-inline-end: auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  color: var(--admin-muted);
+}
+.pickerActions > button {
+  flex: none;
 }

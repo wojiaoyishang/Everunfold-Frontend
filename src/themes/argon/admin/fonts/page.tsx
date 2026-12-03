@@ -159,6 +159,7 @@ export function FontLibraryPage({
       {selected && (
         <MediaDetailsDialog
           item={{ ...selected, kind: "file" }}
+          font={selected}
           onClose={() => {
             setSelected(null);
             library.refresh();
