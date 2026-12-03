@@ -363,7 +363,7 @@ render.py[XV5S]: F:将手册 JSON 中的步骤与分支生成可审阅 SVG | R:c
 
 ===/<repository>/docs/handoff/===
 AGENTS.md[SG7T]: F:保留跨仓协作规范、接手顺序与交付边界 | R:code:AGENTS.md,code:docs/handoff/STATUS.md,code:docs/development/protocol.md | A:- | S:根协作入口为本仓执行入口，后端规则不代表前端实现；不能用历史交接扩大当前授权
-STATUS.md[SG7L]: F:汇总前端交付证据，覆盖媒体设置、慢速传输、主题顶栏和插件交互 | R:code:docs/development/node-plugin-management.md,code:docs/development/theme-settings.md,code:tools/verify-admin-mobile-navigation.mjs | A:- | S:记录后台字体预览及跨域配置的桌面和窄屏浏览器验证，另含上传前预告和回执更新的交付证据。
+STATUS.md[SG7L]: F:汇总前端交付证据，覆盖媒体设置、慢速传输、主题顶栏和插件交互 | R:code:docs/development/node-plugin-management.md,code:docs/development/theme-settings.md,code:tools/verify-admin-mobile-navigation.mjs | A:- | S:跨域弹窗的夹具验收涵盖桌面和窄屏长列表、保留操作栏、键盘回焦和减少动态；同节记录字体与访问配置。
 accounts-verification.md[SQ6T]: F:记录账号、个人头像、API Key 及缓存授权的阶段验证 | R:code:docs/development/accounts.md,code:docs/development/api-key-applications.md | A:- | S:记录当期实测，不能外推未跑浏览器和容量组合
 admin-cloud-manual-verification.md[SQ5T]: F:记录标签词云、后台导航和手动调度的真实验证 | R:code:docs/development/runtime-tasks.md,code:docs/architecture/admin-navigation.md | A:- | S:词云只读跳转；并发任务入队证据来自隔离进程，未重复后端全套
 admin-glossary-menu-verification.md[SQ5T]: F:记录术语管理导航权限筛选修复及其定向检查 | R:code:docs/development/glossary.md,code:docs/architecture/admin-navigation.md | A:- | S:菜单可见性单独核验权限，不等同公开术语或后台写授权
@@ -436,7 +436,7 @@ notification-html-template-verification.md[SQ6T]: F:记录通知 HTML 模板、�
 notification-policy-user-picker-verification.md[SQ5T]: F:记录用户选择器、事件快速导航及防重复刷新验证 | R:code:docs/development/notifications.md,code:docs/decisions/0118-account-user-picker-and-policy-navigation.md | A:- | S:无目录权限用稳定 ID 手填；渲染不能清空搜索或重发相同请求
 notifications-verification.md[SQ6T]: F:记录通知路由、模板、平台、投递和 Inbox 的阶段验收 | R:code:docs/development/notifications.md,code:docs/decisions/0113-notification-events-platforms-and-templates.md | A:- | S:隔离库核对幂等、邮件抑制和过期租约；未实际外发邮件
 operations-search-verification.md[SQ7T]: F:记录评论运营、索引投影、公开离线和管理隔离的真实验收 | R:code:docs/development/operations-and-search.md | A:- | S:评论提交不等于公开；暖缓存与无缓存停机行为各自独立验收
-optimization-todo.md[SQ6T]: F:记录媒体上传、移动导航、主题行为及插件交互优化的完成条件与验证入口 | R:code:docs/handoff/STATUS.md,code:docs/development/node-plugin-management.md,code:docs/development/theme-settings.md | A:- | S:后台字体项验收包含加载失败原因和重试，以及站点额外来源保存；媒体队列可预览插件步骤。
+optimization-todo.md[SQ6T]: F:记录媒体上传、移动导航、主题行为及插件交互优化的完成条件与验证入口 | R:code:docs/handoff/STATUS.md,code:docs/development/node-plugin-management.md,code:docs/development/theme-settings.md | A:- | S:站点跨域弹窗的验收包含来源分组、窄屏独立滚动及可见操作栏；保留字体和上传队列检验入口。
 original-site-ui-audit.md[SQ5T]: F:记录原站交互的只读观察、差距和后续验证建议 | R:code:docs/handoff/frontend-fidelity-verification.md,code:docs/decisions/0004-reference-fidelity.md | A:- | S:不复述实例内容；观察 DOM、读源码不证明所有线上分支或实际手感
 page-comments-verification.md[SQ7T]: F:记录页面评论 SDK、受限读者回执、宿主插槽和发布行为验收 | R:code:docs/development/page-comments.md,code:docs/decisions/0096-managed-page-comments-and-plugin-sdk.md | A:- | S:凭据目标和代次绑定；预览不发互动，关闭提交仍保留历史评论
 page-languages-preview-verification.md[SQ7T]: F:记录自定义页语言组、资源菜单关联与实时预览的多进程检查 | R:code:docs/development/pages.md,code:docs/decisions/0074-page-languages-linked-navigation-and-live-preview.md | A:- | S:草稿改址不会影响应用菜单，重复写用原回执；后续应用才更新公开地址
@@ -1705,7 +1705,8 @@ versions.module.css[FU4T]: F:页面版本样式 | R:code:src/themes/argon/admin/
 account-captcha.tsx[AS7S]: F:管理账号认证各场景的验证码和准入设置，将专用设置草稿加入页面保存 | R:code:src/core/accounts/use-access-settings.ts,code:src/core/captcha/use-settings.ts,code:src/core/admin/general-settings/save.tsx | A:AccountCaptchaSection,AccountCaptchaPage | S:账号策略与其他站点设置分开校验和确认修订，切换界面不自行提交。
 add-language.tsx[AL6S]: F:添加内容语言 | R:code:src/core/i18n/catalog.ts | A:AddLanguage | S:语言代码先规范，缺键不删
 article-presentation.tsx[AU6S]: F:编辑主题的文章元信息卡片顺序、封面、阅读时长、过时提醒与尾注 | R:code:src/themes/argon/components/ui/reorder-list.tsx,code:src/themes/argon/admin/settings/shared.tsx,code:src/themes/argon/admin/styles/settings.css | A:ArticlePresentationSettings,articleMeta | S:排序提交稳定字段标识；日期基准与天数统一使用显式标签，关闭提醒的说明仅通过天数控件的描述关联。
-browser-origins.tsx[AC7M]: F:在站点设置中为管理员展示部署、配对节点和额外浏览器来源并编辑额外授权 | R:code:src/themes/argon/admin/settings/shared.tsx,code:src/core/contracts/settings.ts,code:src/core/accounts/use-action.ts | A:BrowserOriginsSection | S:弹窗逐行验证来源并按独立修订提交；远程工作区只读，冲突需重新读取。
+browser-origins.module.css[FU4S]: F:布局跨域配置弹窗的来源分组、输入、反馈和操作区 | R:code:src/themes/argon/admin/settings/browser-origins.tsx,code:src/themes/argon/admin/styles/library.css | A:- | S:弹窗在视口内限制高度，正文单独滚动。窄屏来源单列，长网址折行且操作栏保持可见。
+browser-origins.tsx[AC7M]: F:在站点设置中为管理员展示部署、配对节点和额外浏览器来源并编辑额外授权 | R:code:src/themes/argon/admin/settings/shared.tsx,code:src/core/contracts/settings.ts,code:src/core/accounts/use-action.ts | A:BrowserOriginsSection | S:按部署配置与配对节点分组；弹窗验证额外来源，错误后回焦输入，按独立修订提交。远程工作区保持只读，关闭时沿共用弹窗退场。
 cache-policy.tsx[AR7S]: F:呈现并维护所选节点缓存策略，以独立草稿、修订和提交结果接入统一保存 | R:code:src/core/settings/use-cache-management.ts,code:src/core/admin/general-settings/save.tsx | A:CachePolicySection | S:策略保存与节点实际落盘是不同事实；未确认的更改保留在当前节点编辑器。
 cache.module.css[FU4T]: F:缓存设置样式 | R:code:src/themes/argon/admin/settings/cache-policy.tsx | A:- | S:模块样式
 captcha.module.css[FU4T]: F:验证码设置样式 | R:code:src/themes/argon/admin/settings/captcha.tsx | A:- | S:模块样式
