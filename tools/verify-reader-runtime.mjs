@@ -200,13 +200,13 @@ export async function verifyReaderRuntime({
         [
           "import uvicorn",
           "import asyncio",
-          "from app.core.config import load_settings, ReaderPreviewConfig, CORSConfig",
+          "from app.core.config import load_settings, CORSConfig",
           "from app.entrypoints.api import create_app",
-          `settings = load_settings().model_copy(update={'reader_preview': ReaderPreviewConfig(enabled=True), 'cors': CORSConfig(allowed_origins=['${warm}', '${cold}'])})`,
+          `settings = load_settings().model_copy(update={'cors': CORSConfig(allowed_origins=['${warm}', '${cold}'])})`,
           "app = create_app(settings)",
           "@app.middleware('http')",
           "async def preview_delay(request, call_next):",
-          `    if request.url.path.startswith(('/v1/reader-preview/', '/v1/comments')): await asyncio.sleep(${delay})`,
+          `    if request.url.path.startswith(('/v1/reader/', '/v1/comments')): await asyncio.sleep(${delay})`,
           "    return await call_next(request)",
           "uvicorn.run(app, host='127.0.0.1', port=8991, log_level='warning', access_log=False)",
         ].join("\n"),
@@ -334,16 +334,19 @@ export async function verifyReaderRuntime({
     await online();
     await waitFor(warm);
     await waitFor(cold, 503);
-    const metric = await fetch(
-      `${api}/v1/reader-preview/metrics?ids=${content.id}`,
-      { headers: { Origin: warm } },
-    );
+    const metric = await fetch(`${api}/v1/reader/metrics?ids=${content.id}`, {
+      headers: { Origin: warm },
+    });
     assert.equal(metric.status, 200);
     assert.equal(metric.headers.get("access-control-allow-origin"), warm);
-    assert.equal((await metric.json()).data.mode, "demo");
+    assert.ok(
+      (await metric.json()).data.items.some(
+        (item) => item.content_id === content.id,
+      ),
+    );
     const before = await htmlAt(warm, content.path, 200);
     await stop(backend);
-    await assert.rejects(fetch(`${api}/v1/reader-preview/identity`));
+    await assert.rejects(fetch(`${api}/health/live`));
     const cached = await htmlAt(warm, content.path, 200);
     assert.ok(visibleText(cached).includes(content.title));
     for (const comment of snapshot.comments[content.id] ?? [])

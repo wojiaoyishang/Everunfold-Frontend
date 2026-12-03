@@ -2,6 +2,10 @@
 
 审计基线：2026-11-29，`0b9703e`。[三仓总索引](https://github.com/wojiaoyishang/Everunfold-Backend/blob/main/docs/handoff/optimization-todo.md)。本页是 FE 任务的唯一勾选位置。P1 先保证现有插件可用，再打通新插件和新设置页的编写流程；P2 随相关模块迭代。
 
+## 阅读联调演示
+
+- [x] 移除云端面板的模拟身份入口并更新浏览量客户端。
+
 ## 首页摘要字体
 
 - [x] Argon 和 Paper 共用字体设置入口，首页摘要与正文分别标注，并可独立修改。

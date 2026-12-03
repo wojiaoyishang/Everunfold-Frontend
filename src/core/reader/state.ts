@@ -1,10 +1,8 @@
-import type { ReaderPreviewContract } from "@/core/contracts/reader-preview";
+import type { ReaderMetricsContract } from "@/core/contracts/reader-metrics";
 import { RequestError } from "@/core/http/request";
 
-export type Identity = ReaderPreviewContract["identity"]["data"];
 export type Metric =
-  ReaderPreviewContract["article_metrics"]["data"]["items"][number];
-export type Persona = Identity["persona"];
+  ReaderMetricsContract["article_metrics"]["data"]["items"][number];
 export type LoadState<T> =
   | { status: "idle" | "loading" }
   | { status: "ready"; value: T }
@@ -12,8 +10,6 @@ export type LoadState<T> =
 export interface ReaderSnapshot {
   route: string;
   offline: boolean;
-  persona: Persona;
-  identity: LoadState<Identity>;
   metrics: Record<string, LoadState<Metric>>;
   requests: Record<string, LoadState<unknown>>;
   completedAt: number | null;
@@ -21,8 +17,6 @@ export interface ReaderSnapshot {
 export const emptyReaderSnapshot: ReaderSnapshot = {
   route: "",
   offline: false,
-  persona: "guest",
-  identity: { status: "idle" },
   metrics: {},
   requests: {},
   completedAt: null,

@@ -7,7 +7,7 @@ import { logout } from "@/core/contracts/auth";
 import { authFailureMessage } from "@/core/auth/session";
 import { useAccountAction } from "@/core/accounts/use-action";
 import { readerPhase, readerProgress } from "@/core/reader/state";
-import { useReaderData, DynamicStatusExtensions } from "./reader-data";
+import { useReaderData } from "./reader-data";
 import { Button, Popover } from "./ui/primitives";
 import { LoadingRing } from "./ui/loading-ring";
 import { useAnchoredPopover } from "./ui/use-anchored-popover";
@@ -185,7 +185,6 @@ export function BackendStatus() {
             <UiText text="已加载的页面仍可正常阅读。" />
           </p>
         )}
-        <DynamicStatusExtensions />
         <div className="backend-status-footer">
           <span className="backend-status-time">
             {snapshot.completedAt !== null ? (

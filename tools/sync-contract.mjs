@@ -73,7 +73,7 @@ const schema = JSON.parse(source);
 const presentation =
   path.basename(absoluteSource) === "presentation-v0.2.schema.json";
 const reader =
-  path.basename(absoluteSource) === "reader-preview-v0.1.schema.json";
+  path.basename(absoluteSource) === "reader-metrics-v0.1.schema.json";
 const likes =
   path.basename(absoluteSource) === "comment-likes-v0.1.schema.json";
 const auth = path.basename(absoluteSource) === "auth-v0.1.schema.json";
@@ -119,7 +119,7 @@ const rootName = glossary
                       : likes
                         ? "CommentLikesContract"
                         : reader
-                          ? "ReaderPreviewContract"
+                          ? "ReaderMetricsContract"
                           : presentation
                             ? "ContentPresentation"
                             : "PublicSnapshot";
@@ -148,7 +148,7 @@ const outputName = glossary
                       : likes
                         ? "comment-likes-contract"
                         : reader
-                          ? "reader-preview-contract"
+                          ? "reader-metrics-contract"
                           : presentation
                             ? "presentation-contract"
                             : "public-contract";
@@ -228,7 +228,7 @@ const sourceName = glossary
                       : likes
                         ? "comment-likes-source.json"
                         : reader
-                          ? "reader-preview-source.json"
+                          ? "reader-metrics-source.json"
                           : presentation
                             ? "presentation-source.json"
                             : "contract-source.json";
@@ -255,10 +255,8 @@ if (reader) {
         !(
           (!op.method &&
             schema.properties[op.query] &&
-            ((/^readPreview[A-Za-z]+$/.test(op.name) &&
-              /^\/v1\/reader-preview\/[a-z]+$/.test(op.path)) ||
-              (op.name === "readArticleMetrics" &&
-                op.path === "/v1/reader/metrics"))) ||
+            op.name === "readArticleMetrics" &&
+            op.path === "/v1/reader/metrics") ||
           (op.method === "POST" &&
             op.name === "recordArticleView" &&
             op.path === "/v1/reader/views" &&
@@ -270,25 +268,25 @@ if (reader) {
   const functions = operations
     .map(
       (op) => `
-const ${op.name}Validator = ajv.compile<ReaderPreviewContract[${JSON.stringify(op.response)}]>({
-  $ref: ${JSON.stringify(`reader-preview#/properties/${op.response}`)},
+const ${op.name}Validator = ajv.compile<ReaderMetricsContract[${JSON.stringify(op.response)}]>({
+  $ref: ${JSON.stringify(`reader-metrics#/properties/${op.response}`)},
 });
-export function ${op.name}(baseUrl: string, payload: ReaderPreviewContract[${JSON.stringify(op.input ?? op.query)}], options: RequestOptions = {}) {
+export function ${op.name}(baseUrl: string, payload: ReaderMetricsContract[${JSON.stringify(op.input ?? op.query)}], options: RequestOptions = {}) {
   return ${op.method === "POST" ? "postJSON" : "requestJSON"}(baseUrl, ${JSON.stringify(op.path)}, payload, ${op.name}Validator, { ...options, credentials: "omit" });
 }`,
     )
     .join("\n");
   await writeArtifact(
-    path.join(output, "reader-preview-client.ts"),
+    path.join(output, "reader-metrics-client.ts"),
     `/* Generated from backend operation metadata. Do not edit by hand. */
 import Ajv from "ajv";
 import addFormats from "ajv-formats";
-import schema from "./reader-preview-v0.1.schema.json";
-import type { ReaderPreviewContract } from "./reader-preview-contract";
+import schema from "./reader-metrics-v0.1.schema.json";
+import type { ReaderMetricsContract } from "./reader-metrics-contract";
 import { requestJSON, postJSON, type RequestOptions } from "@/core/http/request";
 const ajv = new Ajv({ strict: true });
 addFormats(ajv);
-ajv.addSchema(Object.fromEntries(Object.entries(schema).filter(([key]) => !key.startsWith("x-"))), "reader-preview");
+ajv.addSchema(Object.fromEntries(Object.entries(schema).filter(([key]) => !key.startsWith("x-"))), "reader-metrics");
 ${functions}\n`,
   );
 }

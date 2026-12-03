@@ -64,13 +64,6 @@
       "source_commit": "f8e29f4d62dc211e8eb41ffc8c2cbc3f19544ac1",
       "sha256": "1e56a43ce37b77d46c9c3851be8f9208120ed0262afde5d011601a643e323732"
     },
-    "reader-preview-v0.1.schema.json": {
-      "schema_version": "0.3.0",
-      "source_repository": "https://github.com/wojiaoyishang/Everunfold-Backend",
-      "source_path": "contracts/reader-preview-v0.1.schema.json",
-      "source_commit": "919e52669ba096ddc826b79849e99a104c1fca3c",
-      "sha256": "4b8bd3fda85bbe9b86d439582676ebbb5fc2f82be778d683ff5bbe770b0923eb"
-    },
     "settings-v1.schema.json": {
       "schema_version": "1.78.0",
       "source_repository": "https://github.com/wojiaoyishang/Everunfold-Backend",
@@ -112,6 +105,13 @@
       "source_path": "contracts/maintenance-v1.schema.json",
       "source_commit": "9948ea809e3631120159f72ca7fd5db22e11ef64",
       "sha256": "682f0ff936774db3816361544303fb9a0cdfff4e8c2f5eb06182e32b3a65e358"
+    },
+    "reader-metrics-v0.1.schema.json": {
+      "schema_version": "0.4.0",
+      "source_repository": "https://github.com/wojiaoyishang/Everunfold-Backend",
+      "source_path": "contracts/reader-metrics-v0.1.schema.json",
+      "source_commit": "6961d0ab8ae25f2c0580af62dc9363dbddf8dcb2",
+      "sha256": "aaa64ae151952c88d54c64883947186ebf17536a0b406241379264f9ae9f8931"
     }
   }
 }

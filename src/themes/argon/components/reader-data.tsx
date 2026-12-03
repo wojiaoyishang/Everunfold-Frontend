@@ -2,7 +2,6 @@
 
 import {
   createContext,
-  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -10,10 +9,9 @@ import {
   useState,
   useSyncExternalStore,
   type ReactNode,
-  type ComponentType,
 } from "react";
 import { ReaderStore } from "@/core/reader/store";
-import { recordArticleView } from "@/core/contracts/reader-preview";
+import { recordArticleView } from "@/core/contracts/reader-metrics";
 import { emptyReaderSnapshot, type LoadState } from "@/core/reader/state";
 import type { RequestOptions } from "@/core/http/request";
 import { useRouteState } from "./route-state";
@@ -21,19 +19,6 @@ import { Icon } from "./icon";
 
 const ReaderContext = createContext<ReaderStore | null>(null);
 const ReaderBaseUrlContext = createContext<string | null>(null);
-interface StatusSlot {
-  route: string;
-  component: ComponentType;
-  token: symbol;
-}
-const StatusSlotsContext = createContext<{
-  slots: Record<string, StatusSlot>;
-  register: (
-    route: string,
-    key: string,
-    component: ComponentType,
-  ) => () => void;
-} | null>(null);
 
 export function ReaderDataProvider({
   baseUrl,
@@ -60,24 +45,6 @@ export function ReaderDataProvider({
       policy?.batch_delay_ms,
     ],
   );
-  const [slots, setSlots] = useState<Record<string, StatusSlot>>({});
-  const register = useCallback(
-    (route: string, key: string, component: ComponentType) => {
-      const token = Symbol(key);
-      setSlots((current) => ({
-        ...current,
-        [key]: { route, component, token },
-      }));
-      return () =>
-        setSlots((current) => {
-          if (current[key]?.token !== token) return current;
-          const next = { ...current };
-          delete next[key];
-          return next;
-        });
-    },
-    [],
-  );
   useEffect(() => {
     store.beginPage(route);
   }, [route, store]);
@@ -101,11 +68,7 @@ export function ReaderDataProvider({
   }, [store]);
   return (
     <ReaderBaseUrlContext.Provider value={baseUrl}>
-      <ReaderContext.Provider value={store}>
-        <StatusSlotsContext.Provider value={{ slots, register }}>
-          {children}
-        </StatusSlotsContext.Provider>
-      </ReaderContext.Provider>
+      <ReaderContext.Provider value={store}>{children}</ReaderContext.Provider>
     </ReaderBaseUrlContext.Provider>
   );
 }
@@ -119,33 +82,6 @@ export function useReaderBaseUrl() {
   if (!value)
     throw new Error("Reader endpoint requires the shared public shell");
   return value;
-}
-
-export function useStatusSlot(key: string, component: ComponentType) {
-  const context = useContext(StatusSlotsContext);
-  if (!context) throw new Error("Status slots require the shared public shell");
-  const { register } = context;
-  const { route } = useRouteState();
-  useEffect(
-    () => register(route, key, component),
-    [register, route, key, component],
-  );
-}
-
-export function DynamicStatusExtensions() {
-  const context = useContext(StatusSlotsContext);
-  const { route } = useRouteState();
-  if (!context) return null;
-  return (
-    <>
-      {Object.entries(context.slots)
-        .filter(([, slot]) => slot.route === route)
-        .map(([key, slot]) => {
-          const Content = slot.component;
-          return <Content key={key} />;
-        })}
-    </>
-  );
 }
 
 export function useReaderScope() {

@@ -12,7 +12,6 @@ import {
 import { RelatedArticles } from "./related-articles";
 import { articleDisplay } from "./article-reading";
 import { ArticleNeighbors } from "./article-neighbors";
-import { ReaderPreviewRegistration } from "./reader-preview";
 import { themeProfile } from "@/core/settings/theme-options";
 
 export async function Article({
@@ -37,7 +36,6 @@ export async function Article({
         toc={display.show_toc === false ? [] : rendered.toc}
         id={content.id}
       />
-      {content.kind === "article" && <ReaderPreviewRegistration />}
       <ServerThemeTemplate
         theme={theme}
         name={content.kind === "page" ? "page" : "article"}

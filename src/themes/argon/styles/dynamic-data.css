@@ -204,48 +204,6 @@
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
-.backend-demo-controls {
-  margin-top: 16px;
-  padding-top: 14px;
-  border-top: 1px solid var(--line);
-}
-.backend-demo-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 6px 10px;
-  margin-bottom: 12px;
-}
-.backend-demo-identity {
-  font-size: calc(12px * var(--public-font-scale, 1));
-  color: var(--muted);
-}
-.backend-demo-options {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px;
-  padding: 4px;
-  border-radius: 10px;
-  background: var(--accent-soft);
-}
-.backend-demo-options .ui-button {
-  padding: 8px 6px;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--accent);
-  font-size: calc(13px * var(--public-font-scale, 1));
-}
-.backend-demo-options [aria-pressed="true"] {
-  background: var(--brand-accent);
-  color: white;
-}
-.backend-demo-note {
-  margin: 10px 0 0;
-  color: var(--muted);
-  font-size: calc(11px * var(--public-font-scale, 1));
-  line-height: 1.6;
-}
 .backend-status-footer {
   display: flex;
   justify-content: space-between;

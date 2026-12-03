@@ -1,20 +1,15 @@
-import {
-  readArticleMetrics,
-  readPreviewIdentity,
-} from "@/core/contracts/reader-preview";
+import { readArticleMetrics } from "@/core/contracts/reader-metrics";
 import { RequestError, type RequestOptions } from "@/core/http/request";
 import { RequestTasks } from "./tasks";
 import {
   emptyReaderSnapshot,
   failureReason,
-  type Persona,
   type ReaderSnapshot,
   type LoadState,
   type Metric,
 } from "./state";
 
 interface ReaderClient {
-  identity: typeof readPreviewIdentity;
   metrics: (...request: Parameters<typeof readArticleMetrics>) => Promise<{
     data: { items: Metric[] };
   }>;
@@ -42,7 +37,7 @@ function pause(ms: number, signal: AbortSignal) {
   });
 }
 
-/** One owner per mounted public shell; never serializes identity or metrics into a snapshot. */
+/** One owner per mounted public shell; never serializes metrics into a snapshot. */
 export class ReaderStore {
   private snapshot: ReaderSnapshot = emptyReaderSnapshot;
   private listeners = new Set<() => void>();
@@ -61,7 +56,6 @@ export class ReaderStore {
     private options: ReaderStoreOptions = {},
   ) {
     this.client = options.client ?? {
-      identity: readPreviewIdentity,
       metrics: readArticleMetrics,
     };
     this.tasks = new RequestTasks(
@@ -98,7 +92,6 @@ export class ReaderStore {
     this.publish({
       route,
       metrics: {},
-      identity: { status: "idle" },
       completedAt: null,
     });
   }
@@ -187,24 +180,6 @@ export class ReaderStore {
       onState?.(state);
     });
   }
-  registerIdentity(route: string) {
-    return this.registerTask(
-      route,
-      "reader:identity",
-      async (options) => {
-        const { persona } = this.snapshot;
-        const response = await this.client.identity(
-          this.baseUrl,
-          { persona },
-          options,
-        );
-        if (response.data.persona !== persona)
-          throw new RequestError("invalid");
-        return response.data;
-      },
-      (identity) => this.publish({ identity }),
-    );
-  }
   private flush() {
     this.batchTimer = undefined;
     const ids = [...this.queue].slice(0, 20);
@@ -272,10 +247,6 @@ export class ReaderStore {
           if (currentId(id))
             this.tasks.report(`reader:metric:${id}`, metrics[id]);
       });
-  }
-  selectPersona(persona: Persona) {
-    this.publish({ persona });
-    this.tasks.restart("reader:identity");
   }
   refreshTask(route: string, key: string) {
     if (
