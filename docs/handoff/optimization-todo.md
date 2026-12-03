@@ -1,5 +1,10 @@
 # 前端优化 Todo
 
+## 仓库同步管理
+
+- [x] 仓库规则按列表管理，详情支持分支、路径、凭据、同步结果及草稿链接。
+- [x] 桌面和移动端验证新增、修改、保留密钥和结果页。
+
 审计基线：2026-11-29，`0b9703e`。[三仓总索引](https://github.com/wojiaoyishang/Everunfold-Backend/blob/main/docs/handoff/optimization-todo.md)。本页是 FE 任务的唯一勾选位置。P1 先保证现有插件可用，再打通新插件和新设置页的编写流程；P2 随相关模块迭代。
 
 ## 规则、保存栏与个人邮箱

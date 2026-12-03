@@ -1,0 +1,131 @@
+.editor,
+.fields {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.editor {
+  align-items: start;
+}
+.panel {
+  display: grid;
+  gap: 18px;
+  padding: clamp(16px, 2.5vw, 28px);
+  min-width: 0;
+}
+.toolbar,
+.actions,
+.file,
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.toolbar {
+  justify-content: space-between;
+}
+.toolbar > input {
+  width: min(100%, 23rem);
+}
+.actions {
+  gap: 8px;
+}
+.row {
+  display: grid;
+  grid-template-columns:
+    minmax(0, 1.5fr) minmax(0, 1fr) minmax(7rem, 0.65fr)
+    auto;
+  align-items: center;
+  gap: 16px;
+  padding: 13px 0;
+  border-top: 1px solid var(--admin-border);
+}
+.row[data-head] {
+  border: 0;
+  color: var(--admin-muted);
+  font-size: 0.85em;
+}
+.row > div,
+.file code {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.row small {
+  display: block;
+  color: var(--admin-muted);
+}
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  background: transparent;
+  color: var(--admin-accent);
+  padding: 0;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.fields {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  gap: 10px;
+}
+.fields + .fields {
+  border-top: 1px solid var(--admin-border);
+  padding-top: 14px;
+}
+.fields legend {
+  font-weight: 600;
+  margin: 0 0 12px;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 20px;
+  align-items: start;
+}
+.fields label,
+.grid > div:not(.toggle) {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.toggle {
+  justify-content: space-between;
+  align-self: center;
+}
+.file {
+  border-top: 1px solid var(--admin-border);
+  padding-top: 12px;
+}
+.file code {
+  margin-inline-end: auto;
+}
+.editor [aria-pressed="true"] {
+  color: var(--admin-accent);
+  border-color: currentColor;
+}
+@media (max-width: 700px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 12px;
+  }
+  .row[data-head] {
+    display: none;
+  }
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .actions {
+    justify-self: end;
+  }
+}
+@media (max-width: 400px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .row .actions {
+    justify-self: start;
+  }
+}
