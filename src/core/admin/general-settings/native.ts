@@ -2,6 +2,7 @@
 export const nativeSections: Record<string, Record<string, string>> = {
   "core.settings.site": {
     "settings-profile": "基本资料",
+    "settings-cors": "跨域访问",
     "settings-upload-limits": "上传大小限制",
     "settings-seo": "搜索展示",
     "settings-glossary": "正文术语识别",

@@ -1,4 +1,5 @@
 "use client";
+import { BrowserOriginsSection } from "./browser-origins";
 import { SitePublishingSettings } from "./site-publishing";
 import { DiscoverySettings } from "./discovery";
 import { UiText, useT } from "@/core/i18n/provider";
@@ -140,6 +141,7 @@ export function SiteSettingsPage() {
             value={normalizeCatalog(site.language_catalog)}
             onChange={(language_catalog) => update({ language_catalog })}
           />
+          <BrowserOriginsSection />
           <SettingsSection
             id="settings-seo"
             title="搜索展示"

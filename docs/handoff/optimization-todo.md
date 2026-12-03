@@ -2,6 +2,10 @@
 
 审计基线：2026-11-29，`0b9703e`。[三仓总索引](https://github.com/wojiaoyishang/Everunfold-Backend/blob/main/docs/handoff/optimization-todo.md)。本页是 FE 任务的唯一勾选位置。P1 先保证现有插件可用，再打通新插件和新设置页的编写流程；P2 随相关模块迭代。
 
+## 字体预览与跨域访问
+
+- [x] 字体预览报告具体失败原因并支持重试，站点设置加入额外可信来源的管理入口。
+
 ## 媒体上传
 
 - [x] 入队即展示已启用插件的上传步骤，收到回执后更新相应步骤的状态。

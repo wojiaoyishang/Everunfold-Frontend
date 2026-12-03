@@ -7,7 +7,8 @@ import { FileDropZone } from "../../components/ui/file-drop-zone";
 import { UiText } from "@/core/i18n/provider";
 
 import { useId, useState } from "react";
-import { useFontPreviews } from "@/core/fonts/preview";
+import { FontPreviewFeedback } from "./preview-feedback";
+import { useFontPreview } from "@/core/fonts/preview";
 import { useFontLibrary } from "@/core/fonts/library";
 import { Button, TextField } from "../../components/ui/primitives";
 import { FilePicker } from "../../components/ui/file-picker";
@@ -29,7 +30,6 @@ export function FontLibraryPage({
   const library = useFontLibrary();
   const sampleId = useId();
   const uploadAllowed = can(useAdminAccount(), "media:upload");
-  useFontPreviews(library.items);
   const [sample, setSample] = useState(
     "山川与日常，记录在这里。 The quick brown fox 0123456789",
   );
@@ -111,12 +111,7 @@ export function FontLibraryPage({
               </div>
               <span>{font.info.format.toUpperCase()}</span>
             </div>
-            <div
-              className={styles.sample}
-              style={{ fontFamily: `"${font.css_family}", sans-serif` }}
-            >
-              {sample || <UiText text="Aa 字体预览" />}
-            </div>
+            <UploadedFontSample font={font} sample={sample} />
             <footer>
               <span>
                 {font.info.style === "italic" ? (
@@ -178,5 +173,36 @@ export function FontLibraryPage({
         />
       )}
     </FileDropZone>
+  );
+}
+
+function UploadedFontSample({
+  font,
+  sample,
+}: {
+  font: FontAsset;
+  sample: string;
+}) {
+  const preview = useFontPreview(font);
+  if (preview.error)
+    return (
+      <FontPreviewFeedback error={preview.error} onRetry={preview.retry} />
+    );
+  return (
+    <div
+      className={styles.sample}
+      aria-busy={!preview.ready}
+      style={
+        preview.ready
+          ? { fontFamily: `"${font.css_family}", sans-serif` }
+          : undefined
+      }
+    >
+      {preview.ready ? (
+        sample || <UiText text="Aa 字体预览" />
+      ) : (
+        <UiText text="正在加载字体…" />
+      )}
+    </div>
   );
 }

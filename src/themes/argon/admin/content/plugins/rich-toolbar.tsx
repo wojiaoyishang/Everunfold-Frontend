@@ -4,7 +4,8 @@ import { UiText } from "@/core/i18n/provider";
 import { useState } from "react";
 import { useEditorState, type Editor } from "@tiptap/react";
 import type { FontAsset } from "@/core/contracts/settings";
-import { loadFont } from "@/core/fonts/preview";
+import { FontPreviewFeedback } from "../../fonts/preview-feedback";
+import { useFontPreview } from "@/core/fonts/preview";
 import { FontField } from "../../fonts/font-field";
 import { Button, TextField, Form } from "../../../components/ui/primitives";
 import { FilePicker } from "../../../components/ui/file-picker";
@@ -68,6 +69,13 @@ export function RichToolbar({
       ),
     }),
   });
+  const [chosenFont, setChosenFont] = useState<FontAsset>();
+  const preview = useFontPreview(
+    !markdown && !emailTemplate && state.font
+      ? (fonts.find((font) => font.id === state.font) ??
+          (chosenFont?.id === state.font ? chosenFont : undefined))
+      : undefined,
+  );
   const button = (
     label: string,
     icon: IconName,
@@ -285,13 +293,19 @@ export function RichToolbar({
               value={state.font}
               fonts={fonts}
               onChange={(fontId, font) => {
-                if (font) void loadFont(font);
+                setChosenFont(font);
                 editor
                   .chain()
                   .focus()
                   .setMark("textStyle", { fontId: fontId || null })
                   .run();
               }}
+            />
+          )}
+          {preview.error && (
+            <FontPreviewFeedback
+              error={preview.error}
+              onRetry={preview.retry}
             />
           )}
           <Select
