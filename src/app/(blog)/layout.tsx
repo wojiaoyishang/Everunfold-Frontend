@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { readPageSnapshot as readPublicSnapshot } from "@/core/i18n/server";
 import {
   readBrowserBackendBaseUrl,
+  readBrowserMediaBaseUrl,
   readPageConfiguration,
 } from "@/core/config/server";
 import { PublicTheme } from "@/core/themes/presentation";
@@ -69,9 +70,10 @@ export default async function BlogLayout({
 }: {
   children: ReactNode;
 }) {
-  const [{ site }, backendBaseUrl, resolve] = await Promise.all([
+  const [{ site }, backendBaseUrl, mediaBaseUrl, resolve] = await Promise.all([
     readPublicSnapshot(),
     readBrowserBackendBaseUrl(),
+    readBrowserMediaBaseUrl(),
     readPublicResourceResolver(),
   ]);
   const shellAssets = Object.fromEntries(
@@ -89,6 +91,7 @@ export default async function BlogLayout({
       <BlogShell
         site={site}
         backendBaseUrl={backendBaseUrl}
+        mediaBaseUrl={mediaBaseUrl}
         shellAssets={shellAssets}
       >
         {children}

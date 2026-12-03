@@ -3,6 +3,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useRef,
   useState,
   useSyncExternalStore,
   type ReactNode,
@@ -58,19 +59,14 @@ export function LocaleProvider({
 }) {
   const [locale, setLocale] = useState(initial);
   const [uiLocale, setUI] = useState(initialUI ?? messageLocale(initial));
+  const sessionPreference = useRef<Locale | null>(null);
   // Public SSR follows the URL; cookie preferences are restored after hydration.
   const cookieName = privateUI
     ? "everunfold-admin-locale"
     : "everunfold-locale";
   const preferred = useSyncExternalStore(
     subscribeLocale,
-    () => {
-      const cookie = document.cookie
-        .split(";")
-        .map((entry) => entry.trim())
-        .find((entry) => entry.startsWith(cookieName + "="));
-      return cookie ? localeOf(cookie.slice(cookieName.length + 1)) : initial;
-    },
+    () => sessionPreference.current ?? readLocaleCookie(cookieName) ?? initial,
     () => initial,
   );
   useEffect(() => {
@@ -87,12 +83,18 @@ export function LocaleProvider({
           scope: privateUI ? "admin" : "public",
           translations,
           change: (value, fallback) => {
-            document.cookie = `${privateUI ? "everunfold-admin-locale" : "everunfold-locale"}=${value}; Path=/; Max-Age=31536000; SameSite=Lax`;
             if (privateUI) {
               setLocale(value);
               setUI(fallback ?? messageLocale(value));
-              document.cookie = `everunfold-admin-ui=${fallback ?? messageLocale(value)}; Path=/; Max-Age=31536000; SameSite=Lax`;
+              writeLocaleCookie(
+                "everunfold-admin-ui",
+                fallback ?? messageLocale(value),
+              );
             }
+            writeLocaleCookie(cookieName, value);
+            // Opaque frames and restrictive browser settings can discard a write.
+            sessionPreference.current =
+              readLocaleCookie(cookieName) === value ? null : value;
             window.dispatchEvent(new Event("everunfold-locale-change"));
           },
         }}
@@ -123,6 +125,26 @@ export function RegisteredPageLocale({ children }: { children: ReactNode }) {
     </LocaleContext>
   );
 }
+function readLocaleCookie(name: string) {
+  try {
+    const value = document.cookie
+      .split(";")
+      .map((entry) => entry.trim())
+      .find((entry) => entry.startsWith(name + "="));
+    return value ? localeOf(value.slice(name.length + 1)) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeLocaleCookie(name: string, value: Locale) {
+  try {
+    document.cookie = `${name}=${localeOf(value)}; Path=/; Max-Age=31536000; SameSite=Lax`;
+  } catch {
+    // The current document can still update its language without persistence.
+  }
+}
+
 function subscribeLocale(listener: () => void) {
   window.addEventListener("everunfold-locale-change", listener);
   window.addEventListener("focus", listener);

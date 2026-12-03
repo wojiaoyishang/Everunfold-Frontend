@@ -2,8 +2,16 @@
 import { FailureView } from "@/themes/argon/failure/failure-view";
 import { initializeAppearance } from "@/core/browser/appearance-policy";
 import { initializeMotion } from "@/core/browser/motion-policy";
+import { useRouteErrorLog } from "@/core/navigation/route-error";
 
-export default function GlobalError({ reset }: { reset: () => void }) {
+export default function GlobalError({
+  error,
+  reset,
+}: {
+  error: unknown;
+  reset: () => void;
+}) {
+  useRouteErrorLog("root", error);
   return (
     <html lang="zh-CN" data-failure-document suppressHydrationWarning>
       <head>

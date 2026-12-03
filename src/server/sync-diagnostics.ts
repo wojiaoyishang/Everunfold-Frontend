@@ -164,6 +164,8 @@ type SyncContext = {
   target?: string;
   target_source?: string;
   status?: number;
+  settings_revision?: number;
+  content_revision?: number;
   config_file?: string;
   profile?: string;
   token_env?: string;

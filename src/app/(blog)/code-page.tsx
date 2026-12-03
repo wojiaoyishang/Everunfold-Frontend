@@ -1,5 +1,5 @@
 import {
-  readBrowserBackendBaseUrl,
+  readBrowserMediaBaseUrl,
   readConfiguration,
 } from "@/core/config/server";
 import { defaultHomeSeo, managedPageSeo } from "@/core/seo/page";
@@ -261,8 +261,8 @@ async function renderCodePage(
         snapshot={snapshot}
         page={page}
         homepage={path === "/"}
-        backendBaseUrl={
-          path === "/" ? await readBrowserBackendBaseUrl() : undefined
+        mediaBaseUrl={
+          path === "/" ? await readBrowserMediaBaseUrl() : undefined
         }
         type={
           path === "/ss"

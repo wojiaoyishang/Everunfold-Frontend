@@ -7,6 +7,23 @@ export function fontFamily(id: string) {
   const key = id.replace(/^media:/, "");
   return identity.test(key) ? "ef-font-" + key : null;
 }
+
+/** Reuse the storage key only when it belongs to the selected media identity. */
+export function fontMediaPath(id: string, url: string) {
+  const path = URL.parse(url, "https://everunfold.invalid")?.pathname;
+  const key = path?.match(
+    /\/\d{4}\/(?:0[1-9]|1[0-2])\/([0-9a-f-]+)\/original\.(?:woff2?|ttf|otf)$/,
+  );
+  return key && identity.test(key[1]) && fontFamily(id) === fontFamily(key[1])
+    ? "/media" + key[0]
+    : undefined;
+}
+
+export function fontOriginUrl(path: string, backend?: string | null) {
+  const origin = backend && resourceUrl(backend);
+  return origin ? URL.parse("/_cdn/origin" + path, origin)?.href : undefined;
+}
+
 /** Declarations do not preload files. Browsers request a face only when visible text uses it. */
 export function fontFace(
   id: string,

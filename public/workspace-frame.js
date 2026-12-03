@@ -322,20 +322,23 @@
       }
     }
   }
-  function fail() {
+  function fail(error) {
+    console.error("[Everunfold] 工作区页面加载失败", {
+      path: here.pathname,
+      reason: error instanceof Error ? error.message : "工作区请求未能完成",
+      stack: error instanceof Error ? error.stack : undefined,
+    });
     owner.postMessage({ type: "ew:error", channel }, "*");
   }
   async function render() {
     const result = await window.fetch(here.href);
     if (result.headers.has("x-workspace-location"))
       return routeDoc(result.headers.get("x-workspace-location"));
-    if (
-      !result.ok ||
-      !result.headers.get("content-type")?.includes("text/html")
-    )
-      throw new Error();
+    if (!result.ok) throw new Error("工作区页面请求返回 HTTP " + result.status);
+    if (!result.headers.get("content-type")?.includes("text/html"))
+      throw new Error("工作区响应不是 HTML");
     const html = await result.text();
-    if (!html) throw new Error();
+    if (!html) throw new Error("工作区页面响应为空");
     // Parse in an inert template: DOMParser may start fetching images before rewriting.
     const parsed = document.implementation.createHTMLDocument("");
     parsed.documentElement.innerHTML = html

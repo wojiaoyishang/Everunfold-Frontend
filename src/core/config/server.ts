@@ -95,3 +95,10 @@ export const readBrowserBackendBaseUrl = cache(async () => {
     request.get(browserProtocolHeader),
   );
 });
+
+/** Workspace API calls use the entry relay. Immutable public media uses the backend origin. */
+export const readBrowserMediaBaseUrl = cache(async () =>
+  (await readWorkspaceContext())
+    ? readPageConfiguration().backendBaseUrl
+    : readBrowserBackendBaseUrl(),
+);

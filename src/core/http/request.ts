@@ -202,13 +202,25 @@ async function sendJSON<T>(
           }
           const retry = response.headers.get("Retry-After");
           const seconds = retry && /^\d+$/.test(retry) ? Number(retry) : NaN;
-          throw new RequestError(
+          const error = new RequestError(
             "http",
             response.status,
             code,
             Number.isSafeInteger(seconds) ? seconds : undefined,
             publicMessage,
           );
+          if (response.status >= 500 && typeof window !== "undefined") {
+            console.error("[Everunfold] API 请求失败", {
+              method,
+              path: url.pathname,
+              status: error.status,
+              code: error.code,
+              reason: error.publicMessage ?? error.message,
+              requestId: response.headers.get("x-request-id") ?? undefined,
+              stack: error.stack,
+            });
+          }
+          throw error;
         }
         let result: unknown;
         try {

@@ -51,7 +51,7 @@ export function Feed({
   pathname = "/",
   heading,
   homepage = false,
-  backendBaseUrl,
+  mediaBaseUrl,
 }: {
   theme: string;
   snapshot: PublicSnapshot;
@@ -60,7 +60,7 @@ export function Feed({
   pathname?: string;
   heading?: { title: string; description?: string };
   homepage?: boolean;
-  backendBaseUrl?: string;
+  mediaBaseUrl?: string;
 }) {
   const profile = themeProfile(snapshot.site.settings);
   const preferences = profile?.feed;
@@ -118,7 +118,11 @@ export function Feed({
             <style
               data-home-excerpt-font-face
               dangerouslySetInnerHTML={{
-                __html: selectedFontFace(excerptFont, backendBaseUrl),
+                __html: selectedFontFace(
+                  excerptFont,
+                  mediaBaseUrl,
+                  snapshot.site.settings?.cdn?.media?.fonts,
+                ),
               }}
             />
           )}

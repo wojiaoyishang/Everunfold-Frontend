@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import type { FontAsset } from "@/core/contracts/settings";
 import { useOptionalAdminRequest } from "@/core/admin/account-context";
+import { fontOriginUrl } from "./media";
 
 export type FontPreviewFailure =
   | { reason: "http"; status: number }
@@ -19,7 +20,7 @@ function previewUrl(font: PreviewFont, baseUrl: string) {
   const frame = window as Window & { __ewAsset?: (value: string) => string };
   return frame.__ewAsset
     ? frame.__ewAsset(path)
-    : new URL("/_cdn/origin" + path, baseUrl || location.origin).href;
+    : (fontOriginUrl(path, baseUrl || location.origin) ?? font.url);
 }
 
 async function readFont(

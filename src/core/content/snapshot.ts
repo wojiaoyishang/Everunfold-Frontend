@@ -65,14 +65,20 @@ async function readContentReplica(
 }
 
 export const readPublicSnapshot = cache(async (): Promise<PublicSnapshot> => {
+  let nodeId: string | undefined;
+  let settingsRevision: number | undefined;
+  let contentRevision: number | undefined;
   try {
     const configuration = readPageConfiguration();
+    nodeId = configuration.frontendNodeId;
     const [catalog, applied, snapshot, resolve] = await Promise.all([
       readRuntimeCatalog(),
       readAppliedSettings(),
       readContentReplica(configuration),
       readPublicResourceResolver(),
     ]);
+    settingsRevision = applied.revision;
+    contentRevision = snapshot?.generation;
     if (!snapshot) throw new SnapshotUnavailable("unsynced");
     const disabledPages = new Set(
       catalog.plugins
@@ -139,7 +145,14 @@ export const readPublicSnapshot = cache(async (): Promise<PublicSnapshot> => {
     if (last === undefined || now - last >= 60_000) {
       lastReadFailure[failure.reason] = now;
       syncFailure(
-        { direction: "local", operation: "read public snapshot", status: 503 },
+        {
+          direction: "local",
+          operation: "read public snapshot",
+          status: 503,
+          node_id: nodeId,
+          settings_revision: settingsRevision,
+          content_revision: contentRevision,
+        },
         failure.reason === "unsynced"
           ? "public_data_not_synced"
           : "replica_unavailable",

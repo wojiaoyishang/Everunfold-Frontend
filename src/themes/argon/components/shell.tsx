@@ -26,7 +26,7 @@ import { ReadingStateProvider } from "./reading-state";
 import { RouteContent } from "./route-content";
 import { RouteStateProvider, useRouteState } from "./route-state";
 import { HomeFeedPreference } from "./home-feed-settings";
-import { ReaderDataProvider, useOptionalReaderBaseUrl } from "./reader-data";
+import { ReaderDataProvider, useOptionalMediaBaseUrl } from "./reader-data";
 import { FeedbackProvider } from "./ui/feedback";
 import { CodePreferencesProvider } from "./code-preferences";
 import { ExtensionComponent } from "@/core/extensions/components";
@@ -45,12 +45,14 @@ const ShellAssetsContext = createContext<ShellAssets | undefined>(undefined);
 export function BlogShell({
   site,
   backendBaseUrl,
+  mediaBaseUrl,
   embeddedPreview,
   shellAssets,
   children,
 }: {
   site: Site;
   backendBaseUrl: string;
+  mediaBaseUrl?: string;
   embeddedPreview?: boolean;
   shellAssets?: ShellAssets;
   children: ReactNode;
@@ -59,7 +61,10 @@ export function BlogShell({
     <NavigationProvider>
       <RouteStateProvider site={site} embeddedPreview={embeddedPreview}>
         <ReadingStateProvider>
-          <ReaderDataProvider baseUrl={backendBaseUrl}>
+          <ReaderDataProvider
+            baseUrl={backendBaseUrl}
+            mediaBaseUrl={mediaBaseUrl}
+          >
             <FeedbackProvider>
               <ShellAssetsContext.Provider value={shellAssets}>
                 <ExtensionComponent name="public.shell">
@@ -93,9 +98,11 @@ export function ShellFrame({ children }: { children: ReactNode }) {
     resourceUrl(site.hero_url) ?? argonAssets.backgroundImage,
   );
   const backgroundVideo = themeAsset(theme?.background_video_url ?? "");
-  const backend = useOptionalReaderBaseUrl();
+  const backend = useOptionalMediaBaseUrl();
   const font = selectedMediaFont(theme);
-  const stylesheet = font ? selectedFontFace(font, backend) : "";
+  const stylesheet = font
+    ? selectedFontFace(font, backend, site.settings?.cdn?.media?.fonts)
+    : "";
   return (
     <CodePreferencesProvider value={theme?.code}>
       <div

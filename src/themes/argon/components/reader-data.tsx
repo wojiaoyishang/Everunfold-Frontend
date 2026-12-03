@@ -18,13 +18,18 @@ import { useRouteState } from "./route-state";
 import { Icon } from "./icon";
 
 const ReaderContext = createContext<ReaderStore | null>(null);
-const ReaderBaseUrlContext = createContext<string | null>(null);
+const ReaderUrlsContext = createContext<{
+  baseUrl: string;
+  mediaBaseUrl: string;
+} | null>(null);
 
 export function ReaderDataProvider({
   baseUrl,
+  mediaBaseUrl = baseUrl,
   children,
 }: {
   baseUrl: string;
+  mediaBaseUrl?: string;
   children: ReactNode;
 }) {
   const { route, site } = useRouteState();
@@ -67,14 +72,18 @@ export function ReaderDataProvider({
     };
   }, [store]);
   return (
-    <ReaderBaseUrlContext.Provider value={baseUrl}>
+    <ReaderUrlsContext.Provider value={{ baseUrl, mediaBaseUrl }}>
       <ReaderContext.Provider value={store}>{children}</ReaderContext.Provider>
-    </ReaderBaseUrlContext.Provider>
+    </ReaderUrlsContext.Provider>
   );
 }
 
 export function useOptionalReaderBaseUrl() {
-  return useContext(ReaderBaseUrlContext);
+  return useContext(ReaderUrlsContext)?.baseUrl ?? null;
+}
+
+export function useOptionalMediaBaseUrl() {
+  return useContext(ReaderUrlsContext)?.mediaBaseUrl ?? null;
 }
 
 export function useReaderBaseUrl() {
