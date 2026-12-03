@@ -1,72 +1,163 @@
 .switcher:global(.ui-select) {
   min-width: 0;
-  max-width: 15rem;
+  width: 17.5rem;
+  max-width: 100%;
 }
 .switcher :global(.ui-select-trigger) {
-  min-height: 34px;
-  padding-block: 4px;
+  min-height: 38px;
+  padding: 4px 8px 4px 4px;
+  gap: 10px;
+}
+.switcher :global(.ui-select-trigger) > span,
+.switcher :global(.ui-select-options) > button > span {
+  flex: 1;
+}
+.switcher :global(.ui-select-options:popover-open) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  align-content: start;
+  gap: 7px;
+  padding: 8px;
+}
+.switcher :global(.ui-select-options) > button {
+  position: relative;
+  align-items: stretch;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--admin-border);
+  border-radius: 6px;
+  background: var(--admin-canvas);
+  color: var(--admin-text);
+}
+.switcher :global(.ui-select-options) > button[aria-selected="true"] {
+  border-color: var(--admin-accent);
+  background: var(--admin-accent-soft);
+}
+.switcher :global(.ui-select-options) > button[data-highlighted="true"] {
+  box-shadow: inset 0 0 0 1px var(--admin-accent);
+}
+.switcher :global(.ui-select-options) > button > :global(.icon) {
+  position: absolute;
+  inset-block-start: 12px;
+  inset-inline-end: 12px;
+  color: var(--admin-accent);
 }
 .item {
-  display: grid;
-  grid-template-columns: 8px minmax(0, 1fr);
-  align-items: center;
-  column-gap: 8px;
+  width: 100%;
   min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto 1fr auto;
+  grid-template-areas: "name name" "address address" "presence local";
+  align-items: start;
+  gap: 3px 8px;
   text-align: start;
-  font-size: 0.85rem;
-  line-height: 1.3;
 }
-.item[data-compact] {
-  grid-template-columns: 8px minmax(0, 1fr) auto;
-}
-.marker,
-.item strong {
-  align-self: first baseline;
-  font-weight: 700;
-}
-.item strong {
-  overflow-wrap: anywhere;
-}
-.item small {
-  grid-column: 2;
+.server {
+  grid-area: server;
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 4px;
+  background: var(--admin-subtle);
   color: var(--admin-muted);
-  font-size: 0.72rem;
-  overflow-wrap: anywhere;
 }
-.item .compact {
-  grid-column: 3;
+.server :global(.icon) {
+  width: 16px;
+  height: 16px;
 }
-.item[data-compact] strong {
+.item[data-compact] .server {
+  background: var(--admin-accent-soft);
+  color: var(--admin-accent);
+}
+.name {
+  min-width: 0;
   overflow: hidden;
+  white-space: nowrap;
   text-overflow: ellipsis;
+}
+.name {
+  grid-area: name;
+  font-size: 0.95rem;
+  line-height: 20px;
+}
+.item:not([data-compact]) .name {
+  padding-inline-end: 18px;
+}
+.address {
+  overflow-wrap: anywhere;
+  grid-area: address;
+}
+.presence,
+.address,
+.local {
+  color: var(--admin-muted);
+  font-size: 0.78rem;
+  line-height: 18px;
+}
+.presence {
+  grid-area: presence;
+  white-space: nowrap;
+}
+.local {
+  grid-area: local;
+  text-align: end;
+}
+.item:not([data-compact]) :is(.presence, .local) {
+  margin-top: 7px;
 }
 .dot {
   display: inline-block;
-  /* Use the node label’s x-height to center the indicator on its visible text. */
-  vertical-align: middle;
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
+  margin-inline-end: 5px;
+  vertical-align: middle;
   background: var(--admin-muted);
 }
 .dot[data-state="online"] {
-  background: var(--admin-success, #238561);
+  background: var(--admin-positive);
 }
 .dot[data-state="stale"] {
-  background: var(--admin-warning, #b47616);
+  background: var(--admin-warning);
 }
 .dot:is([data-state="offline"], [data-state="rejected"]) {
-  background: var(--admin-danger, #c74a55);
+  background: var(--admin-danger);
+}
+.item[data-compact] {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-rows: 1fr;
+  grid-template-areas: "server name presence";
+  align-items: center;
+}
+.item[data-compact] .presence {
+  min-width: calc(5em + 12px);
+  text-align: end;
+}
+@media (max-width: 860px) {
+  .switcher :global(.ui-select-trigger) {
+    min-height: 44px;
+  }
 }
 @media (max-width: 700px) {
-  .item .compact {
-    display: none;
-  }
   .switcher:global(.ui-select) {
-    max-width: 8rem;
+    width: 11.5rem;
   }
   .switcher :global(.ui-select-trigger) {
-    padding-inline: 6px;
-    gap: 4px;
+    padding-inline: 4px;
+    gap: 3px;
+  }
+  .item[data-compact] {
+    column-gap: 4px;
+  }
+  .item[data-compact] .presence {
+    min-width: 0;
+  }
+  .item[data-compact] .presence > span {
+    display: none;
+  }
+  .item[data-compact] .dot {
+    margin-inline-end: 0;
   }
 }

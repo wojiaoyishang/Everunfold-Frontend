@@ -91,7 +91,7 @@ export function MailTestPanel({
             (!test.unconfirmed && (dirty || !ready))
           }
         >
-          <Icon name={test.busy || test.running ? "refresh" : "send"} />
+          <Icon name="send" busy={test.busy || test.running} />
           <UiText
             text={
               test.unconfirmed

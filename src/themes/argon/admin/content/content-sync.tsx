@@ -67,7 +67,7 @@ export function ContentSync({
         disabled={sync.busy}
         onClick={() => void sync.retry()}
       >
-        <Icon name="refresh" className={sync.busy ? "admin-draft-spin" : ""} />
+        <Icon name="refresh" busy={sync.busy} />
         {sync.busy ? <UiText text="正在重试…" /> : <UiText text="重新同步" />}
       </Button>
     </section>

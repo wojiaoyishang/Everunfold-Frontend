@@ -179,7 +179,7 @@ export function CachePolicySection({
               type="submit"
               disabled={!canSave}
             >
-              <Icon name={policy.saving ? "refresh" : "check"} />
+              <Icon name="check" busy={policy.saving} />
               <UiText text={policy.saving ? "正在保存" : "保存节点策略"} />
             </Button>
             <Button

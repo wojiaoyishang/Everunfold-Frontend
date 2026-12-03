@@ -64,12 +64,11 @@ export function CaptchaField({
         <Button
           type="button"
           className={styles.refresh}
-          data-loading={control.pending}
           disabled={interactionBlocked}
           onClick={() => void control.refresh()}
           aria-label={t("刷新验证码")}
         >
-          <Icon name="refresh" />
+          <Icon name="refresh" busy={control.pending} />
           <UiText
             text={
               appearance === "dialog" && local

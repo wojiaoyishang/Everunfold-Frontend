@@ -4,6 +4,7 @@ import { useManagedNode } from "@/core/admin/managed-node";
 import { can } from "@/core/accounts/permissions";
 import { useAdminAccount } from "@/core/admin/account-context";
 import { useT } from "@/core/i18n/provider";
+import { Icon } from "../../components/icon";
 import { Select } from "../../components/ui/select";
 import { presenceLabels as labels } from "../settings/node-status-dots";
 import type { NodePresence } from "@/core/contracts/settings";
@@ -52,20 +53,27 @@ export function NodeSwitcher() {
     entries.unshift({ value: entryNode, label: entryNode });
   if (!entries.some((e) => e.value === selected))
     entries.unshift({ value: selected, label: selected, node: undefined });
+  const stateLabel = (node?: NodePresence) =>
+    t(error ? "状态未更新" : labels[node?.state ?? "unknown"]);
   return (
     <Select
       className={styles.switcher}
       id="admin-managed-node"
       name="managed-node"
-      label={t("管理节点") + " · " + selected}
+      label={[
+        t("管理节点"),
+        selected,
+        stateLabel(entries.find((e) => e.value === selected)?.node),
+      ].join(" · ")}
       value={selected}
       onValueChange={select}
       options={entries}
-      panelMinWidth={270}
+      optionGrid
+      panelMinWidth={entries.length > 1 ? 392 : 220}
       renderOption={(option, compact) => {
         const n = entries.find((e) => e.value === option.value)?.node;
         const status = error ? "stale" : (n?.state ?? "unknown");
-        const state = t(error ? "状态未更新" : labels[status]);
+        const state = stateLabel(n);
         return (
           <span
             className={styles.item}
@@ -73,29 +81,33 @@ export function NodeSwitcher() {
             title={[
               option.label,
               state,
-              n?.base_url,
+              n?.connection_ip,
               n && new Date(n.checked_at).toLocaleString(),
             ]
               .filter(Boolean)
               .join(" · ")}
           >
-            <span aria-hidden="true" className={styles.marker}>
-              <i className={styles.dot} data-state={status} />
-            </span>
-            <strong>{option.label}</strong>
-            {compact ? (
-              <small className={styles.compact}>{state}</small>
-            ) : (
-              <small>
-                {[
-                  state,
-                  option.value === entryNode ? t("本机") : "",
-                  n?.base_url,
-                  n && new Date(n.checked_at).toLocaleTimeString(),
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
+            {compact && (
+              <span className={styles.server}>
+                <Icon name="server" />
+              </span>
+            )}
+            <strong className={styles.name}>{option.label}</strong>
+            {!compact && n?.connection_ip && (
+              <small className={styles.address} title={t("最近的同步连接 IP")}>
+                IP <code>{n.connection_ip}</code>
               </small>
+            )}
+            <span className={styles.presence}>
+              <i
+                aria-hidden="true"
+                className={styles.dot}
+                data-state={status}
+              />
+              <span>{state}</span>
+            </span>
+            {!compact && option.value === entryNode && (
+              <small className={styles.local}>{t("本机")}</small>
             )}
           </span>
         );

@@ -152,10 +152,7 @@ export function DraftList({ type }: { type: ContentTypeDefinition }) {
               disabled={catalog.loading}
               onClick={catalog.refresh}
             >
-              <Icon
-                name="refresh"
-                className={catalog.loading ? "admin-draft-spin" : ""}
-              />
+              <Icon name="refresh" busy={catalog.loading} />
             </Button>
           </Form>
         </div>

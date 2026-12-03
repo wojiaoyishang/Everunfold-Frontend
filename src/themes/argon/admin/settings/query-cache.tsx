@@ -232,7 +232,7 @@ export function QueryCacheSection() {
               onClick={refresh}
               disabled={loading}
             >
-              <Icon name="refresh" />
+              <Icon name="refresh" busy={loading} />
               <UiText text="刷新指标" />
             </Button>
           </div>

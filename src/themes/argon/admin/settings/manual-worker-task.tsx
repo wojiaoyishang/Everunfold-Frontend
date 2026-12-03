@@ -191,7 +191,7 @@ export function ManualWorkerTaskDialog({
             className="admin-button admin-button-primary"
             disabled={!ready || request.busy}
           >
-            <Icon name={request.busy ? "refresh" : "play"} />
+            <Icon name="play" busy={request.busy} />
             <UiText text={request.busy ? "正在加入队列…" : "加入队列"} />
           </Button>
         </footer>

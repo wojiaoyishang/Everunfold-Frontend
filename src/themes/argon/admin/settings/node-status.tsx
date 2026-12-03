@@ -215,7 +215,7 @@ export function NodeStatusPage({ runtime }: { runtime: DeploymentSummary }) {
               onClick={cache.refresh}
               disabled={cache.loading || cache.busy}
             >
-              <Icon name="refresh" />
+              <Icon name="refresh" busy={cache.loading} />
               <UiText text="刷新状态" />
             </Button>
           </div>

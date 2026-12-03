@@ -455,7 +455,7 @@ export function NotificationPolicyPage() {
               void editor.reload();
             }}
           >
-            <Icon name="refresh" />
+            <Icon name="refresh" busy={editor.loading} />
             <UiText text="重新读取" />
           </Button>
         }
@@ -537,7 +537,7 @@ export function NotificationPolicyPage() {
                   disabled={!editable || !dirty || editor.busy}
                   onClick={() => void save()}
                 >
-                  <Icon name={editor.busy ? "refresh" : "save"} />
+                  <Icon name="save" busy={editor.busy} />
                   <UiText text={editor.busy ? "正在保存" : "保存策略"} />
                 </Button>
               </div>

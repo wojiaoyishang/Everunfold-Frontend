@@ -149,8 +149,10 @@
   margin-top: min(6px, var(--admin-label-gap));
 }
 .admin-settings-savebar {
+  margin-block-start: var(--admin-panel-gap, 16px);
+  flex-wrap: wrap;
   position: sticky;
-  bottom: 12px;
+  bottom: max(12px, env(safe-area-inset-bottom));
   z-index: 5;
   display: flex;
   align-items: center;
@@ -172,6 +174,10 @@
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+}
+.admin-settings-save-status {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .admin-settings-save-status:has(> .admin-settings-delivery:only-child:empty) {
   display: none;
@@ -380,7 +386,7 @@
     align-items: stretch;
     flex-direction: column;
     padding: 12px;
-    bottom: 6px;
+    bottom: max(6px, env(safe-area-inset-bottom));
   }
   .admin-settings-save-status + .admin-settings-actions {
     margin-inline-start: 0;

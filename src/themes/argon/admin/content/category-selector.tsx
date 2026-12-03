@@ -153,10 +153,7 @@ export function CategorySelector({
               disabled={disabled || busy || !name.trim()}
               onClick={() => void add()}
             >
-              <Icon
-                name={busy ? "refresh" : "plus"}
-                className={busy ? "admin-draft-spin" : ""}
-              />
+              <Icon name="plus" busy={busy} />
               {busy ? (
                 <UiText text="正在添加…" />
               ) : (

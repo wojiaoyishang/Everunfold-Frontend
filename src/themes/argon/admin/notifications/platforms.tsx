@@ -151,7 +151,7 @@ export function NotificationPlatformsPage() {
               void mailEditor.reload();
             }}
           >
-            <Icon name="refresh" />
+            <Icon name="refresh" busy={editor.loading || mailEditor.loading} />
             <UiText text="刷新状态" />
           </Button>
         }

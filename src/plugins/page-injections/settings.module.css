@@ -4,6 +4,7 @@
   gap: 18px;
 }
 .actions,
+.detailActions,
 .ruleState,
 .codeTabs {
   display: flex;
@@ -18,10 +19,96 @@
   align-items: center;
   justify-content: space-between;
 }
-.heading p {
+
+.heading h2 {
   margin: 0;
-  flex: 1 1 18em;
+  font-size: 1.05rem;
+  overflow-wrap: anywhere;
 }
+.heading p {
+  margin: 4px 0 0;
+}
+.detailHeading {
+  min-width: 0;
+}
+.detailActions {
+  justify-content: space-between;
+}
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 0;
+  margin-bottom: 6px;
+  background: transparent;
+  color: var(--admin-accent);
+}
+.back :global(.icon),
+.row > :global(.icon) {
+  width: 15px;
+  height: 15px;
+}
+.columns,
+.row {
+  display: grid;
+  grid-template-columns:
+    minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr)
+    5rem 16px;
+  align-items: center;
+  gap: 6px 16px;
+  padding: 12px;
+}
+.columns,
+.name small,
+.path,
+.state {
+  color: var(--admin-muted);
+}
+.columns {
+  font-size: 0.8rem;
+}
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.list li {
+  border-top: 1px solid var(--admin-border);
+}
+.row {
+  width: 100%;
+  background: transparent;
+  color: var(--admin-text);
+  border-radius: 4px;
+  text-align: start;
+  font: inherit;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.row:hover,
+.row:focus-visible {
+  background: var(--admin-subtle);
+}
+.row > :global(.icon) {
+  color: var(--admin-muted);
+}
+.name {
+  display: grid;
+  gap: 3px;
+}
+.path code {
+  font-size: 0.9em;
+}
+.state[data-enabled="true"] {
+  color: var(--admin-positive);
+}
+.empty {
+  border-top: 1px solid var(--admin-border);
+  padding: 20px 0 0;
+  margin: 0;
+  color: var(--admin-muted);
+}
+
 .codeTabs button[aria-pressed="true"] {
   color: var(--admin-accent);
   background: var(--admin-subtle);
@@ -52,6 +139,30 @@
   color: var(--admin-danger, var(--danger));
 }
 @media (max-width: 620px) {
+  .columns {
+    display: none;
+  }
+  .row {
+    grid-template-columns: minmax(0, 1fr) auto 12px;
+    grid-template-areas: "name state arrow" "match match arrow" "path path arrow";
+    padding: 12px 2px;
+    column-gap: 8px;
+  }
+  .name {
+    grid-area: name;
+  }
+  .match {
+    grid-area: match;
+  }
+  .path {
+    grid-area: path;
+  }
+  .state {
+    grid-area: state;
+  }
+  .row > :global(.icon) {
+    grid-area: arrow;
+  }
   .fields {
     grid-template-columns: minmax(0, 1fr);
   }

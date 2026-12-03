@@ -1,5 +1,8 @@
 "use client";
-import { useGeneralSaveSource } from "@/core/admin/general-settings/save";
+import {
+  GeneralSaveFooter,
+  useGeneralSaveSource,
+} from "@/core/admin/general-settings/save";
 
 import { AdminLoadingState } from "@/themes/argon/admin/components/loading-state";
 import { AdminPagination } from "../components/admin-pagination";
@@ -778,11 +781,7 @@ function TranslationWorkspace({
             {transferMessage}
           </p>
         )}
-        <div
-          className={
-            hosted ? "admin-settings-message" : "admin-settings-savebar"
-          }
-        >
+        <GeneralSaveFooter>
           <div>
             <span>
               {dirtyChanges.length ? (
@@ -823,12 +822,12 @@ function TranslationWorkspace({
                   editor.loading
                 }
               >
-                <Icon name={editor.busy ? "refresh" : "upload"} />
+                <Icon name="upload" busy={editor.busy} />
                 <UiText text={editor.busy ? "正在发布" : "发布"} />
               </Button>
             </div>
           )}
-        </div>
+        </GeneralSaveFooter>
       </Form>
     </SettingsLayout>
   );

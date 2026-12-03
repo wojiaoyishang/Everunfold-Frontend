@@ -41,10 +41,7 @@ export function EditorActions({
       disabled={disabled}
       onClick={() => onSave("save")}
     >
-      <Icon
-        name={busy ? "refresh" : "save"}
-        className={busy ? "admin-draft-spin" : ""}
-      />
+      <Icon name="save" busy={busy} />
       {busy ? (
         <UiText text="正在保存…" />
       ) : uncertain ? (

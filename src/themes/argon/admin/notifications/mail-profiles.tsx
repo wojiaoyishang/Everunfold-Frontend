@@ -642,7 +642,7 @@ export function MailProfilesPanel({ editor }: { editor: Editor }) {
                       !profiles.length
                     }
                   >
-                    <Icon name={editor.busy ? "refresh" : "save"} />
+                    <Icon name="save" busy={editor.busy} />
                     <UiText text={editor.busy ? "正在保存" : "保存发信配置"} />
                   </Button>
                 </div>

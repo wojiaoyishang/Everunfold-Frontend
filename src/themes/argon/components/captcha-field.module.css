@@ -28,9 +28,6 @@
   width: 16px;
   height: 16px;
 }
-:global(html[data-motion="full"]) .refresh[data-loading="true"] svg {
-  animation: captcha-spin 900ms linear infinite;
-}
 .image {
   width: fit-content;
   max-width: 100%;
@@ -364,14 +361,4 @@
   place-items: center;
   color: var(--text);
   font-size: calc(12px * var(--public-font-scale, 1));
-}
-@keyframes captcha-spin {
-  to {
-    rotate: 1turn;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  :global(html[data-motion="full"]) .refresh[data-loading="true"] svg {
-    animation: none;
-  }
 }

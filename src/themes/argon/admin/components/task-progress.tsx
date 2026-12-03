@@ -116,7 +116,10 @@ export function TaskProgressPanel({ monitor }: { monitor: TaskMonitor }) {
           </span>
         </div>
         <Button className="admin-button" onClick={refresh}>
-          <Icon name="refresh" />
+          <Icon
+            name="refresh"
+            busy={connection === "connecting" || connection === "reconnecting"}
+          />
           <UiText text="刷新状态" />
         </Button>
       </div>

@@ -251,14 +251,6 @@
   gap: 9px;
   margin-top: 25px;
 }
-.admin-spinning {
-  animation: admin-spin 1.2s linear infinite;
-}
-@keyframes admin-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
 @media (max-width: 1080px) {
   .admin-overview-grid {
     grid-template-columns: 1fr;

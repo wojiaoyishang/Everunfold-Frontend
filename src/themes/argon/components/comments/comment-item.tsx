@@ -145,9 +145,7 @@ export function CommentItem({
                 : "示例和仅本页留言暂不支持点赞"
             }
           >
-            <span className={liking ? "ui-spinner" : undefined}>
-              <Icon name={liking ? "refresh" : "heart"} />
-            </span>
+            <Icon name="heart" busy={liking} />
             {liking ? (
               <UiText text="提交中" />
             ) : liked ? (

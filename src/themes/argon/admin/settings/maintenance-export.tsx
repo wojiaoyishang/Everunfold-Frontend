@@ -162,7 +162,7 @@ export function MaintenanceExport() {
             type="submit"
             disabled={exportAction.busy || !selected.length || reversedDates}
           >
-            <Icon name={exportAction.busy ? "refresh" : "download"} />
+            <Icon name="download" busy={exportAction.busy} />
             <UiText text={exportAction.busy ? "正在导出…" : "导出 JSON"} />
           </Button>
           <small className={styles.muted}>

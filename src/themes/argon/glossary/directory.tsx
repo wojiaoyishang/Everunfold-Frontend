@@ -55,7 +55,7 @@ export function GlossaryDirectory() {
       </header>
       {!index && !error && (
         <div className={`surface ${styles.state}`} role="status">
-          <Icon name="refresh" className={styles.spin} />
+          <Icon name="refresh" busy />
           <UiText text="正在读取术语…" />
         </div>
       )}

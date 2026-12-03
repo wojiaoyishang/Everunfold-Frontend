@@ -426,10 +426,7 @@ function GlossaryEditor() {
                 disabled={loading}
                 onClick={reload}
               >
-                <Icon
-                  name="refresh"
-                  className={loading ? "admin-draft-spin" : ""}
-                />
+                <Icon name="refresh" busy={loading} />
               </Button>
             </div>
           </header>
@@ -484,7 +481,6 @@ function GlossaryEditor() {
           <div className={styles.list} aria-busy={loading}>
             {loading && !catalog ? (
               <div className="admin-draft-empty" role="status">
-                <Icon name="refresh" className="admin-draft-spin" />
                 <AdminLoadingState label="正在读取术语…" />
               </div>
             ) : null}

@@ -295,6 +295,19 @@
   stroke-width: 3.3;
   vertical-align: middle;
 }
+.ui-spinner-spokes {
+  stroke-width: 4;
+  stroke-linecap: round;
+  transform-origin: center;
+}
+.ui-loading-spinner[data-active="true"] .ui-spinner-spokes {
+  animation: var(--ui-loading-motion, ui-spinner-tick 0.96s steps(8) infinite);
+}
+@keyframes ui-spinner-tick {
+  to {
+    transform: rotate(1turn);
+  }
+}
 .ui-loading-ring[data-active="true"] {
   opacity: 1;
 }

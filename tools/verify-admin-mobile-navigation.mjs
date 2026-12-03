@@ -11,6 +11,8 @@ const { browser, origin, close } = await openBrowserFixture(`
   import {AdminAccountContext, AdminRequestContext} from "./src/core/admin/account-context";
   import {ManagedNodeProvider} from "./src/core/admin/managed-node";
   import {defaultAdminPreferences} from "./src/core/admin/preferences";
+  import {AdminPluginRuntimeContext,useAdminPluginRuntime} from "./src/core/plugins/runtime/context";
+  import {GeneralDirectoryProvider} from "./src/core/admin/general-settings/page";
   import {AdminShell} from "./src/themes/argon/admin/layout/admin-shell";
   import {ToastProvider} from "./src/themes/argon/components/ui/toast/toast-provider";
   import "./src/app/globals.css";
@@ -19,6 +21,7 @@ const { browser, origin, close } = await openBrowserFixture(`
   const user = {id:"fixture",role:"admin",permissions:{},username:"fixture", display_name:"管理员"};
   const parentOrigin = self !== parent ? location.origin : null;
   function Workspace() {
+    const runtime = useAdminPluginRuntime();
     const [pathname, navigate] = useState("/admin");
     // The fixture supplies Next's route transition while the real drawer handles its link click.
     const follow = (event) => {
@@ -31,13 +34,13 @@ const { browser, origin, close } = await openBrowserFixture(`
           <AdminRequestContext.Provider value={{baseUrl:location.origin,csrfToken:"fixture"}}>
             <ManagedNodeProvider local="${nodeId}" parentOrigin={parentOrigin}
               storageKey="drawer-fixture" preferences={defaultAdminPreferences}>
-              <ToastProvider><div onClickCapture={follow}>
+              <AdminPluginRuntimeContext value={{...runtime,catalog:{revision:"fixture",plugins:[],disabled:[],errors:[]}}}><GeneralDirectoryProvider><ToastProvider><div onClickCapture={follow}>
                 <AdminShell user={user} parentOrigin={parentOrigin}
                   siteBrand={{name:"工作台与内容管理",icon_url:null}}
                   preferences={defaultAdminPreferences} onPreferencesChange={() => {}} onSignOut={async()=>{}}>
                   <div data-fixture-path={pathname} style={{minHeight:"150vh"}} />
                 </AdminShell>
-              </div></ToastProvider>
+              </div></ToastProvider></GeneralDirectoryProvider></AdminPluginRuntimeContext>
             </ManagedNodeProvider>
           </AdminRequestContext.Provider>
         </AdminAccountContext.Provider>
@@ -59,7 +62,9 @@ try {
       const errors = [];
       page.on("pageerror", (error) => errors.push(error.message));
       await page.route("**/v1/**", (route) => {
-        if (!new URL(route.request().url()).pathname.endsWith("/presence"))
+        const path = new URL(route.request().url()).pathname;
+        const directory = path.endsWith("/general-settings");
+        if (!directory && !path.endsWith("/presence"))
           return route.fulfill({ status: 503 });
         return route.fulfill({
           headers: {
@@ -71,15 +76,22 @@ try {
             success: true,
             code: 200,
             msg: "ok",
-            data: [
-              {
-                node_id: nodeId,
-                state: "online",
-                base_url: origin,
-                checked_at: new Date().toISOString(),
-                reported_at: null,
-              },
-            ],
+            data: directory
+              ? {
+                  node_id: nodeId,
+                  source_epoch: "dc31275d-f6fb-4eaf-8e27-b20004e71904",
+                  pages: [],
+                  sources: {},
+                }
+              : [
+                  {
+                    node_id: nodeId,
+                    state: "online",
+                    base_url: origin,
+                    checked_at: new Date().toISOString(),
+                    reported_at: null,
+                  },
+                ],
           },
         });
       });

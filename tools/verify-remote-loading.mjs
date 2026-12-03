@@ -42,29 +42,34 @@ try {
     });
     const errors = [];
     let tickets = 0;
+    const firstPresence = Promise.withResolvers();
     const failFirst = Promise.withResolvers();
     const loadFrame = Promise.withResolvers();
     page.on("pageerror", (error) => errors.push(error.message));
     const reply = (route, data) =>
       route.fulfill({ json: { success: true, code: 200, msg: "ok", data } });
-    await page.route("**/v1/admin/frontend-nodes/presence", (route) =>
-      reply(route, [
+    await page.route("**/v1/admin/frontend-nodes/presence", async (route) => {
+      assert.match(route.request().headers().accept, /connection-ip=1/);
+      await firstPresence.promise;
+      return reply(route, [
         {
           node_id: "web-remote",
-          base_url: "",
+          connection_ip: "192.0.2.24",
+          base_url: "https://node.example.test",
           state: "online",
           checked_at: "2026-11-30T00:00:00Z",
           reported_at: null,
         },
         {
           node_id: "remote",
-          base_url: "",
+          connection_ip: "2001:db8::18",
+          base_url: "https://node.example.test",
           state: "online",
           checked_at: "2026-11-30T00:00:00Z",
           reported_at: null,
         },
-      ]),
-    );
+      ]);
+    });
     await page.route("**/remote/workspace-session", async (route) => {
       assert.equal(route.request().headers()["x-csrf-token"], "fixture");
       if (++tickets === 1) {
@@ -100,34 +105,62 @@ try {
     );
     const chooser = page.getByRole("combobox", { name: /管理节点/ });
     const presence = page.getByRole("option", { name: /^remote/ });
+    await chooser.locator('i[data-state="unknown"]').waitFor();
+    const initialBox = await chooser.boundingBox();
+    firstPresence.resolve();
     await chooser.locator('i[data-state="online"]').waitFor();
+    assert.deepEqual(
+      await chooser.boundingBox(),
+      initialBox,
+      "presence update moved the selector",
+    );
     await chooser.press("Enter");
     await presence.waitFor();
+    assert.ok((await presence.innerText()).includes("2001:db8::18"));
+    assert.ok(
+      !(await page.getByRole("listbox").innerText()).includes(
+        "node.example.test",
+      ),
+    );
+    const cards = page.getByRole("option");
+    // Read both positions on one animation frame while the popover is opening.
+    const [firstCard, secondCard] = await cards.evaluateAll((elements) =>
+      elements.map((el) => {
+        const { x, y } = el.getBoundingClientRect();
+        return { x, y };
+      }),
+    );
+    assert.equal(firstCard.y, secondCard.y);
+    assert.ok(secondCard.x > firstCard.x);
+    const centerDelta = await chooser.evaluate((el) => {
+      const icon = el.querySelector("svg").getBoundingClientRect();
+      const name = el.querySelector("strong").getBoundingClientRect();
+      return Math.abs(icon.y + icon.height / 2 - name.y - name.height / 2);
+    });
+    assert.ok(centerDelta <= 1, "server icon and node name alignment");
     for (const control of [chooser, presence]) {
-      // Measure the lowercase glyph band on the first baseline, including
-      // system fonts whose visible text sits off-center inside the line box.
       for (const font of ["inherit", "serif", '"Node metric fixture"']) {
         const offset = await control.evaluate((el, font) => {
-          const name = el.querySelector("strong");
-          const item = name.parentElement;
-          item.style.fontFamily = font;
+          const dot = el.querySelector("i");
+          const status = dot.parentElement;
+          status.style.fontFamily = font;
           const probe = document.createElement("span");
           probe.style.cssText =
             "display:inline-block;width:0;height:1ex;vertical-align:baseline";
-          name.prepend(probe);
+          status.append(probe);
           const text = probe.getBoundingClientRect();
-          const dot = item.querySelector("i").getBoundingClientRect();
+          const circle = dot.getBoundingClientRect();
           probe.remove();
-          item.style.removeProperty("font-family");
-          return dot.y + dot.height / 2 - (text.y + text.height / 2);
+          status.style.removeProperty("font-family");
+          return circle.y + circle.height / 2 - (text.y + text.height / 2);
         }, font);
         assert.ok(
           Math.abs(offset) <= 0.75,
-          `node dot at text midline (${font}): ${offset}px`,
+          `status dot at text midline (${font}): ${offset}px`,
         );
       }
     }
-    await chooser.press("ArrowDown");
+    await chooser.press("ArrowRight");
     await chooser.press("Enter");
     const waiting = page.getByRole("status").getByText("等待远程服务器响应……");
     await waiting.waitFor();
@@ -140,8 +173,8 @@ try {
       .filter({ hasText: "等待远程服务器响应……" })
       .locator(".ui-loading-spinner");
     assert.equal(await indicator.getAttribute("aria-hidden"), "true");
-    const arc = indicator.locator(".ui-loading-ring-line");
-    const animation = await arc.evaluate(
+    const spokes = indicator.locator(".ui-spinner-spokes");
+    const animation = await spokes.evaluate(
       (element) => getComputedStyle(element).animationName,
     );
     if (reducedMotion === "reduce") {
@@ -151,8 +184,7 @@ try {
         "reduced motion retains a static loading icon",
       );
     } else {
-      assert.match(animation, /ui-ring-turn/);
-      assert.match(animation, /ui-ring-sweep/);
+      assert.match(animation, /ui-spinner-tick/);
     }
     assert.equal(
       await page.evaluate(

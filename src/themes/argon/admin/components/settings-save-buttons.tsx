@@ -37,7 +37,7 @@ export function SettingsSaveButtons({
         className="admin-button admin-button-primary"
         disabled={busy || !dirty || invalid}
       >
-        <Icon name={busy ? "refresh" : "check"} />
+        <Icon name="check" busy={busy} />
         <UiText
           text={checking ? "正在检查使用情况…" : busy ? "正在保存" : "保存更改"}
         />

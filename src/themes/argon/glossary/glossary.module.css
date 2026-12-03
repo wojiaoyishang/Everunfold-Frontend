@@ -127,10 +127,6 @@
   color: var(--muted);
 }
 
-.spin {
-  animation: glossary-spin 1s linear infinite;
-}
-
 .breadcrumb {
   margin-bottom: 14px;
 }
@@ -202,12 +198,6 @@
   margin-top: 0;
 }
 
-@keyframes glossary-spin {
-  to {
-    rotate: 1turn;
-  }
-}
-
 @keyframes glossary-card-in {
   from {
     opacity: 0;
@@ -247,9 +237,5 @@
 
   .card:is(:hover, :focus-visible) {
     transform: none;
-  }
-
-  .spin {
-    animation: none;
   }
 }

@@ -324,14 +324,6 @@
   gap: 16px;
   align-items: center;
 }
-.admin-draft-spin {
-  animation: admin-draft-spin 1s linear infinite;
-}
-@keyframes admin-draft-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
 .admin-library-modal[data-state="closing"] {
   pointer-events: none;
   animation: admin-draft-exit 190ms ease-in both;
@@ -438,7 +430,6 @@
     .admin-draft-row,
     .admin-draft-editor-view,
     .admin-draft-message,
-    .admin-draft-spin,
     .admin-draft-notice,
     .admin-draft-saved,
     .admin-library-modal[data-state="closing"]
@@ -456,7 +447,6 @@
       .admin-draft-row,
       .admin-draft-editor-view,
       .admin-draft-message,
-      .admin-draft-spin,
       .admin-draft-notice,
       .admin-draft-saved,
       .admin-library-modal[data-state="closing"]

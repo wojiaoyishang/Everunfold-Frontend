@@ -60,10 +60,7 @@ export function NotificationCenter({
                 disabled={loading}
                 onClick={() => void refresh()}
               >
-                <Icon
-                  name="refresh"
-                  className={loading ? "admin-spinning" : ""}
-                />
+                <Icon name="refresh" busy={loading} />
               </Button>
               {unread > 0 && (
                 <>

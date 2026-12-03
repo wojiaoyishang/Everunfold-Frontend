@@ -3,7 +3,10 @@ import {
   GeneralLabel,
   GeneralNativeSection,
 } from "@/core/admin/general-settings/page";
-import { useGeneralSaveSource } from "@/core/admin/general-settings/save";
+import {
+  GeneralSaveFooter,
+  useGeneralSaveSource,
+} from "@/core/admin/general-settings/save";
 
 import { AdminLoadingState } from "@/themes/argon/admin/components/loading-state";
 
@@ -342,7 +345,7 @@ export function NotificationTemplatesPage() {
               disabled={editor.loading || editor.busy}
               onClick={() => void editor.reload()}
             >
-              <Icon name="refresh" />
+              <Icon name="refresh" busy={editor.loading} />
               <UiText text="重新读取" />
             </Button>
           </div>
@@ -744,7 +747,7 @@ export function NotificationTemplatesPage() {
                   </GeneralNativeSection>
                 </aside>
               </div>
-              <div className={hosted ? styles.sectionActions : styles.savebar}>
+              <GeneralSaveFooter>
                 <span>
                   <UiText
                     text={dirty ? "有尚未保存的模板修改" : "模板已同步"}
@@ -788,13 +791,13 @@ export function NotificationTemplatesPage() {
                         disabled={!editable || !dirty || editor.busy}
                         onClick={() => void save()}
                       >
-                        <Icon name={editor.busy ? "refresh" : "save"} />
+                        <Icon name="save" busy={editor.busy} />
                         <UiText text={editor.busy ? "正在保存" : "保存模板"} />
                       </Button>{" "}
                     </>
                   )}
                 </div>
-              </div>
+              </GeneralSaveFooter>
             </>
           )}
         </div>

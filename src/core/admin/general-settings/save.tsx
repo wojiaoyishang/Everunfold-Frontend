@@ -33,6 +33,15 @@ export function GeneralSaveDelivery({ children }: { children: ReactNode }) {
   return target ? createPortal(children, target) : null;
 }
 
+/** Keep page-specific status and actions with the buttons that save the same draft. */
+export function GeneralSaveFooter({ children }: { children: ReactNode }) {
+  return useContext(SaveContext) ? (
+    <GeneralSaveDelivery>{children}</GeneralSaveDelivery>
+  ) : (
+    <div className="admin-settings-savebar">{children}</div>
+  );
+}
+
 /** A standalone plugin dialog keeps its existing actions; the page has one host-owned bar. */
 export function useGeneralSaveSource(
   source: GeneralSaveSource,

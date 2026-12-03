@@ -65,7 +65,7 @@ function CacheControls({
           disabled={cache.loading}
           onClick={cache.refresh}
         >
-          <Icon name="refresh" />
+          <Icon name="refresh" busy={cache.loading} />
         </Button>
       </div>
       {busy && <AdminLoadingState label="正在读取缓存状态…" compact />}

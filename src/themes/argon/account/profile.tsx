@@ -16,10 +16,7 @@ import { UnsavedAccountChanges } from "./unsaved";
 import { AvatarPicker } from "./avatar-picker";
 import { AccountAvatar } from "../components/ui/account-avatar";
 import { Icon } from "../components/icon";
-import {
-  EmailVerificationControl,
-  EmailVerificationStatus,
-} from "./email-verification";
+import { EmailVerificationField } from "./email-verification";
 
 export function AccountProfileEditor({
   profile,
@@ -139,16 +136,14 @@ export function AccountProfileEditor({
             <ProfileFieldsEditor
               value={value}
               onChange={setValue}
-              emailReadOnly
-              emailStatus={
-                <EmailVerificationStatus
-                  source={profile.email_verification_source}
-                />
-              }
-              emailAction={
-                <EmailVerificationControl
-                  email={value.email ?? ""}
-                  source={profile.email_verification_source}
+              emailField={
+                <EmailVerificationField
+                  email={profile.email ?? ""}
+                  source={
+                    profile.email_verified
+                      ? "mailbox"
+                      : profile.email_verification_source
+                  }
                   disabled={action.busy}
                   onVerified={(updated) => {
                     setValue((draft) => ({

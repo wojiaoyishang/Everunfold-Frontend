@@ -139,6 +139,7 @@ export function ManagedNodeProvider({
       if (document.visibilityState !== "hidden") {
         try {
           const response = await readNodePresence(baseUrl, {
+            headers: { Accept: "application/json; connection-ip=1" },
             signal: abort.signal,
           });
           if (!abort.signal.aborted) {

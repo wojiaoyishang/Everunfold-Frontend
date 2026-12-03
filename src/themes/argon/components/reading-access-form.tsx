@@ -77,7 +77,7 @@ export function ReadingAccessForm({
             (passwordRequired && !password)
           }
         >
-          <Icon name={pending ? "refresh" : "lock"} />
+          <Icon name="lock" busy={pending} />
           <UiText text={pending ? "正在验证…" : "解锁阅读"} />
         </Button>
       </Form>

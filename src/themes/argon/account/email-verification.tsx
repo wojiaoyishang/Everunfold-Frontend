@@ -33,7 +33,7 @@ const statusText: Record<EmailVerificationState["status"], string> = {
   verified: "邮箱已验证。",
 };
 
-export function EmailVerificationStatus({
+function EmailVerificationStatus({
   source,
 }: {
   source?: AccountProfile["email_verification_source"];
@@ -47,7 +47,7 @@ export function EmailVerificationStatus({
   );
 }
 
-export function EmailVerificationControl({
+export function EmailVerificationField({
   email,
   source,
   disabled,
@@ -60,25 +60,54 @@ export function EmailVerificationControl({
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
+  // The verification draft is independent of profile submission and its native form validation.
+  const [draft, setDraft] = useState<string | null>(null);
+  const changing = source === "mailbox";
+  const address = changing ? email : (draft ?? email);
+  const normalized = address.trim();
   return (
     <>
-      <Button
-        ref={trigger}
-        type="button"
-        className="admin-button account-email-verify"
-        disabled={disabled}
-        onClick={() => setOpen(true)}
-      >
-        <Icon name="mail" />
-        <UiText text={source === "mailbox" ? "更换邮箱" : "验证邮箱"} />
-      </Button>
+      <AccountField
+        label="邮箱"
+        labelAside={
+          normalized.toLowerCase() === email.trim().toLowerCase() && (
+            <EmailVerificationStatus source={source} />
+          )
+        }
+        value={address}
+        onChange={setDraft}
+        inputMode="email"
+        autoComplete="email"
+        maxLength={254}
+        readOnly={changing}
+        hint={
+          changing
+            ? "邮箱用于接收验证码和通知；修改邮箱后需要重新验证。"
+            : "填写邮箱后点击验证邮箱，验证通过后生效。"
+        }
+        action={
+          <Button
+            ref={trigger}
+            type="button"
+            className="admin-button account-email-verify"
+            disabled={disabled || (!changing && !emailPattern.test(normalized))}
+            onClick={() => setOpen(true)}
+          >
+            <Icon name="mail" />
+            <UiText text={changing ? "更换邮箱" : "验证邮箱"} />
+          </Button>
+        }
+      />
       {open && (
         <VerificationDialog
-          email={email}
-          changing={source === "mailbox"}
+          email={normalized}
+          changing={changing}
           trigger={trigger}
           onClose={() => setOpen(false)}
-          onVerified={onVerified}
+          onVerified={(profile) => {
+            setDraft(null);
+            onVerified(profile);
+          }}
         />
       )}
     </>

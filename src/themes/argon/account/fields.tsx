@@ -1,6 +1,6 @@
 "use client";
 import { useId } from "react";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import type { ProfileFields } from "@/core/contracts/accounts";
 import { UiText, useLanguageCatalog } from "@/core/i18n/provider";
 import { TextArea, TextField } from "../components/ui/primitives";
@@ -21,6 +21,7 @@ export function AccountField({
   minLength,
   maxLength = 2048,
   autoComplete,
+  inputMode,
   type = "text",
   disabled = false,
   readOnly = false,
@@ -42,6 +43,7 @@ export function AccountField({
   minLength?: number;
   maxLength?: number;
   autoComplete?: string;
+  inputMode?: ComponentProps<"input">["inputMode"];
   type?: "text" | "email" | "url" | "search" | "number";
   min?: number;
   max?: number;
@@ -60,6 +62,7 @@ export function AccountField({
     minLength,
     maxLength,
     autoComplete,
+    inputMode,
     placeholder,
     min,
     max,
@@ -102,15 +105,11 @@ export function AccountField({
 export function ProfileFieldsEditor({
   value,
   onChange,
-  emailAction,
-  emailStatus,
-  emailReadOnly = false,
+  emailField,
 }: {
   value: ProfileFields;
   onChange: (value: ProfileFields) => void;
-  emailAction?: ReactNode;
-  emailStatus?: ReactNode;
-  emailReadOnly?: boolean;
+  emailField?: ReactNode;
 }) {
   const catalog = useLanguageCatalog();
   const change = (field: keyof ProfileFields, next: string) =>
@@ -134,18 +133,17 @@ export function ProfileFieldsEditor({
         maxLength={100}
         autoComplete="nickname"
       />
-      <AccountField
-        label="邮箱"
-        labelAside={emailStatus}
-        value={value.email ?? ""}
-        onChange={(next) => change("email", next)}
-        type="email"
-        autoComplete="email"
-        hint="邮箱用于接收验证码和通知；修改邮箱后需要重新验证。"
-        maxLength={254}
-        action={emailAction}
-        readOnly={emailReadOnly}
-      />
+      {emailField ?? (
+        <AccountField
+          label="邮箱"
+          value={value.email ?? ""}
+          onChange={(next) => change("email", next)}
+          type="email"
+          autoComplete="email"
+          hint="邮箱用于接收验证码和通知；修改邮箱后需要重新验证。"
+          maxLength={254}
+        />
+      )}
       <AccountField
         label="个人网站"
         value={value.website ?? ""}

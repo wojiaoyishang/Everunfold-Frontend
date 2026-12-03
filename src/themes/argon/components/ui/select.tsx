@@ -28,6 +28,7 @@ export function Select({
   className,
   panelMinWidth,
   programOptions = false,
+  optionGrid = false,
   id: providedId,
   "aria-describedby": describedBy,
   "aria-required": required,
@@ -43,6 +44,7 @@ export function Select({
   className?: string;
   panelMinWidth?: number;
   programOptions?: boolean;
+  optionGrid?: boolean;
   id?: string;
   "aria-describedby"?: string;
   "aria-required"?: boolean;
@@ -104,7 +106,12 @@ export function Select({
       panel.current?.hidePopover();
       return;
     }
-    if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
+    const horizontal =
+      optionGrid && (event.key === "ArrowLeft" || event.key === "ArrowRight");
+    if (
+      horizontal ||
+      ["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)
+    ) {
       event.preventDefault();
       if (!open) panel.current?.showPopover();
       const start =
@@ -115,13 +122,30 @@ export function Select({
             : open
               ? active
               : selectedIndex;
-      setActive(
-        moveOption(
-          options,
-          start,
-          event.key === "ArrowUp" || event.key === "End" ? -1 : 1,
-        ),
-      );
+      const direction = ["ArrowLeft", "ArrowUp", "End"].includes(event.key)
+        ? -1
+        : 1;
+      let next = moveOption(options, start, direction);
+      if (
+        optionGrid &&
+        panel.current &&
+        (event.key === "ArrowUp" || event.key === "ArrowDown")
+      ) {
+        const columns = getComputedStyle(
+          panel.current,
+        ).gridTemplateColumns.split(" ").length;
+        for (
+          let index = start + direction * columns;
+          index >= 0 && index < options.length;
+          index += direction * columns
+        ) {
+          if (!options[index].disabled) {
+            next = index;
+            break;
+          }
+        }
+      }
+      setActive(next);
     } else if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
       if (open) choose(active);
