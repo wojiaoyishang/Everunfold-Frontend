@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-11-29T14:44:15Z",
-  "updated_at": "2026-12-02T23:32:42Z",
+  "updated_at": "2026-12-03T01:10:18Z",
   "files": {
     ".editorconfig": {
       "role": "index",
@@ -65,9 +65,9 @@
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "ca9ca563386538ae697e2572103ab39c84ad0d985423edd20a14e17096e95f71",
-      "size": 484262,
-      "normalized_sha256": "ca9ca563386538ae697e2572103ab39c84ad0d985423edd20a14e17096e95f71"
+      "sha256": "958f6dbb913d33c4a00483cad2dffe5168a282deee07eb93b9e34a9edb57ccbd",
+      "size": 484409,
+      "normalized_sha256": "958f6dbb913d33c4a00483cad2dffe5168a282deee07eb93b9e34a9edb57ccbd"
     },
     "aoci.meta.txt": {
       "role": "index",
@@ -95,9 +95,9 @@
     },
     "contracts.lock.json": {
       "role": "index",
-      "sha256": "8324755c9976cbadc41737e3085fe8ff88249d8c39e1d70bfe764eae6f730360",
+      "sha256": "b4490c4d8960a75346c3c9228ee28f7e3e1a73e3f24295c9ee1fdf11c3e9a1d2",
       "size": 5949,
-      "normalized_sha256": "8324755c9976cbadc41737e3085fe8ff88249d8c39e1d70bfe764eae6f730360"
+      "normalized_sha256": "b4490c4d8960a75346c3c9228ee28f7e3e1a73e3f24295c9ee1fdf11c3e9a1d2"
     },
     "deploy/README.md": {
       "role": "index",
@@ -3019,9 +3019,9 @@
     },
     "docs/handoff/STATUS.md": {
       "role": "index",
-      "sha256": "1b88e6199e6c02c2e909fbdf57502ff8a186fbf9dd3954fdae5bf34de9957970",
-      "size": 380198,
-      "normalized_sha256": "1b88e6199e6c02c2e909fbdf57502ff8a186fbf9dd3954fdae5bf34de9957970"
+      "sha256": "80f20342b83188488110b7a0e9e5bdd757600b1ca7027906ee1a64c00955847a",
+      "size": 380447,
+      "normalized_sha256": "80f20342b83188488110b7a0e9e5bdd757600b1ca7027906ee1a64c00955847a"
     },
     "docs/handoff/accounts-verification.md": {
       "role": "index",
@@ -3457,9 +3457,9 @@
     },
     "docs/handoff/optimization-todo.md": {
       "role": "index",
-      "sha256": "75d3f6fed660e63b740bf7059829fcaf22035ad4dd06b76d138518e75b14eb74",
-      "size": 10860,
-      "normalized_sha256": "75d3f6fed660e63b740bf7059829fcaf22035ad4dd06b76d138518e75b14eb74"
+      "sha256": "7a879018cda3cb071fe06a4c6b98e9fdc97232ead0b40c550a08b50406872a2c",
+      "size": 10961,
+      "normalized_sha256": "7a879018cda3cb071fe06a4c6b98e9fdc97232ead0b40c550a08b50406872a2c"
     },
     "docs/handoff/original-site-ui-audit.md": {
       "role": "index",
@@ -4987,9 +4987,9 @@
     },
     "src/core/accounts/avatar-library.ts": {
       "role": "index",
-      "sha256": "68f110896a748ec8f4b060a7743c4ae001739d4a7bba58c566c1b19713a85cc0",
-      "size": 3860,
-      "normalized_sha256": "68f110896a748ec8f4b060a7743c4ae001739d4a7bba58c566c1b19713a85cc0"
+      "sha256": "cdbb5446decef6141d57b3669a2e957016e881146899196f413906aec2a55fc7",
+      "size": 3883,
+      "normalized_sha256": "cdbb5446decef6141d57b3669a2e957016e881146899196f413906aec2a55fc7"
     },
     "src/core/accounts/avatar-source.ts": {
       "role": "index",
@@ -5635,9 +5635,9 @@
     },
     "src/core/content-management/use-inline-image-uploads.ts": {
       "role": "index",
-      "sha256": "3038c6054103d4d853b2320de0b4de27102124aaa98b7a20a27b00f923bee57a",
-      "size": 2777,
-      "normalized_sha256": "3038c6054103d4d853b2320de0b4de27102124aaa98b7a20a27b00f923bee57a"
+      "sha256": "16b38d289774e64ffb8d29d4bdd5881667510b1f6caf6f9435ff4e0d3d9b865f",
+      "size": 2909,
+      "normalized_sha256": "16b38d289774e64ffb8d29d4bdd5881667510b1f6caf6f9435ff4e0d3d9b865f"
     },
     "src/core/content-management/use-taxonomies.ts": {
       "role": "index",
@@ -6451,9 +6451,9 @@
     },
     "src/core/media/asset-library.ts": {
       "role": "index",
-      "sha256": "db41407e7165d24f3e28ea16b749f7fa4ed7e727b09dc49b6faf39f11d23eb85",
-      "size": 3343,
-      "normalized_sha256": "db41407e7165d24f3e28ea16b749f7fa4ed7e727b09dc49b6faf39f11d23eb85"
+      "sha256": "d0fac688cba22d35d8347880e467927e3f8ef5e0bdb490153ad5e918a8d86c12",
+      "size": 3365,
+      "normalized_sha256": "d0fac688cba22d35d8347880e467927e3f8ef5e0bdb490153ad5e918a8d86c12"
     },
     "src/core/media/icon-library.ts": {
       "role": "index",
@@ -6493,15 +6493,15 @@
     },
     "src/core/media/upload-limits.ts": {
       "role": "index",
-      "sha256": "29e38fde3a4ea43422b22efb46fc6550179bfcb895f4089eeccc21a49e9c73cd",
-      "size": 2020,
-      "normalized_sha256": "29e38fde3a4ea43422b22efb46fc6550179bfcb895f4089eeccc21a49e9c73cd"
+      "sha256": "68a617775e2ca3a649a4987b7e0e2cc9f937a2d6bcede6da9f57fde1cb5ddc21",
+      "size": 2127,
+      "normalized_sha256": "68a617775e2ca3a649a4987b7e0e2cc9f937a2d6bcede6da9f57fde1cb5ddc21"
     },
     "src/core/media/upload-queue.ts": {
       "role": "index",
-      "sha256": "1576813d2988bd90d52b769b7c203ce2d871ee2062d12a5be8454c122522c0d7",
-      "size": 10014,
-      "normalized_sha256": "1576813d2988bd90d52b769b7c203ce2d871ee2062d12a5be8454c122522c0d7"
+      "sha256": "f2f0f184184fba242ebd4728ce0fec86b69f5eb9db3ca71f1d0baf536b7edd36",
+      "size": 10333,
+      "normalized_sha256": "f2f0f184184fba242ebd4728ce0fec86b69f5eb9db3ca71f1d0baf536b7edd36"
     },
     "src/core/media/upload-workflow.ts": {
       "role": "index",
@@ -6517,9 +6517,9 @@
     },
     "src/core/media/use-upload-entries.ts": {
       "role": "index",
-      "sha256": "d7a9410a3645a415bcc870a1b92ba523826cc094974690bb8e1e6ac8001c21d0",
-      "size": 361,
-      "normalized_sha256": "d7a9410a3645a415bcc870a1b92ba523826cc094974690bb8e1e6ac8001c21d0"
+      "sha256": "fb0cfa94a2c72e0ee32be68ce21b99f44cc7f14f3359da8d65fd063a1e2ee93f",
+      "size": 746,
+      "normalized_sha256": "fb0cfa94a2c72e0ee32be68ce21b99f44cc7f14f3359da8d65fd063a1e2ee93f"
     },
     "src/core/navigation/document.ts": {
       "role": "index",
@@ -13267,9 +13267,9 @@
     },
     "tools/verify-upload-workflow.mjs": {
       "role": "index",
-      "sha256": "9afaa1da3f372fad77f576210f4b20e7fd7ee468ce5591fde8fcc8a4134b7342",
-      "size": 7961,
-      "normalized_sha256": "9afaa1da3f372fad77f576210f4b20e7fd7ee468ce5591fde8fcc8a4134b7342"
+      "sha256": "fc1b52e2c807553f173b8e430590d123ef34bc3badee03edf195a2ee4ff70e7c",
+      "size": 8427,
+      "normalized_sha256": "fc1b52e2c807553f173b8e430590d123ef34bc3badee03edf195a2ee4ff70e7c"
     },
     "tools/verify-workspace-relay.mts": {
       "role": "index",
