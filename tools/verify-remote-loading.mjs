@@ -12,6 +12,8 @@ const { browser, origin, close } = await openBrowserFixture(`
       import {AdminAccountContext, AdminRequestContext} from "./src/core/admin/account-context";
       import {ManagedNodeProvider} from "./src/core/admin/managed-node";
       import {defaultAdminPreferences} from "./src/core/admin/preferences";
+      import {Icon} from "./src/themes/argon/components/icon";
+      import {LoadingRing} from "./src/themes/argon/components/ui/loading-ring";
       import {NodeSwitcher} from "./src/themes/argon/admin/layout/node-switcher";
       import {WorkspaceSurface} from "./src/themes/argon/admin/layout/remote-workspace";
       import "./src/app/globals.css";
@@ -20,7 +22,20 @@ const { browser, origin, close } = await openBrowserFixture(`
       const account = {id:"test", role:"admin", must_change_password:false};
       const request = {baseUrl:location.origin, csrfToken:"fixture"};
       const preferences = {...defaultAdminPreferences, motion:"system"};
-      createRoot(document.querySelector("#root")).render(
+      function LoadingControls() {
+        return <div className="admin-root" data-surface="admin" style={{padding:16}}>
+          <div data-loading-controls style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+            <button className="admin-button"><Icon name="refresh" busy/><span>刷新状态</span></button>
+            <button className="admin-button admin-button-primary"><LoadingRing size={17}/><span>保存更改</span></button>
+            <button className="admin-button admin-action-button" data-tone="danger"><Icon name="trash" busy/><span>删除文件</span></button>
+            <button className="admin-button" style={{color:"#1c746a"}}><LoadingRing size={12}/><span>同步资源</span></button>
+          </div>
+          <div data-progress style={{position:"relative",width:32,height:32}}>
+            <LoadingRing progress={0.4}/>
+          </div>
+        </div>;
+      }
+      createRoot(document.querySelector("#root")).render(location.search === "?controls" ? <LoadingControls/> : (
         <AppRouterContext.Provider value={{replace(){}}}>
           <AdminAccountContext.Provider value={account}>
             <AdminRequestContext.Provider value={request}>
@@ -33,7 +48,7 @@ const { browser, origin, close } = await openBrowserFixture(`
               </ManagedNodeProvider>
             </AdminRequestContext.Provider>
           </AdminAccountContext.Provider>
-        </AppRouterContext.Provider>);`);
+        </AppRouterContext.Provider>));`);
 try {
   for (const width of [1280, 390]) {
     const reducedMotion = width === 390 ? "reduce" : "no-preference";
@@ -91,6 +106,56 @@ try {
         body: `<!doctype html><h1>Fixture workspace</h1><script>parent.postMessage(
           {type:"everunfold:workspace-state", node:"remote", path:"/admin"}, "*");</script>`,
       });
+    });
+    await page.goto(origin + "?controls");
+    const controls = page.locator("[data-loading-controls]");
+    await controls.waitFor();
+    const measurements = await controls
+      .locator("button")
+      .evaluateAll((buttons) =>
+        buttons.map((button) => {
+          const svg = button.querySelector("svg");
+          const circle = svg.querySelector("circle");
+          const text = button.querySelector("span");
+          const icon = svg.getBoundingClientRect();
+          const label = text.getBoundingClientRect();
+          return {
+            stroke: getComputedStyle(circle).stroke,
+            text: getComputedStyle(text).color,
+            strokeWidth: getComputedStyle(circle).strokeWidth,
+            paintedSamples: Array.from({ length: 24 }, (_, i) =>
+              circle.isPointInStroke(
+                circle.getPointAtLength((circle.getTotalLength() * i) / 24),
+              ),
+            ).filter(Boolean).length,
+            centerOffset:
+              icon.y + icon.height / 2 - (label.y + label.height / 2),
+            square: icon.width === icon.height && icon.width > 0,
+          };
+        }),
+      );
+    assert.equal(measurements.length, 4);
+    assert.equal(new Set(measurements.map((sample) => sample.text)).size, 4);
+    for (const sample of measurements) {
+      assert.equal(sample.stroke, sample.text);
+      assert.equal(sample.strokeWidth, "1.5px");
+      assert.ok(
+        sample.paintedSamples >= 11 && sample.paintedSamples <= 22,
+        "visible gap in the arc",
+      );
+      assert.ok(Math.abs(sample.centerOffset) <= 0.5 && sample.square);
+    }
+    const progress = page.locator("[data-progress] svg");
+    assert.equal(await progress.locator("circle").count(), 2);
+    const percentageArc = await progress
+      .locator(".ui-loading-ring-line")
+      .evaluate((line) => ({
+        offset: getComputedStyle(line).strokeDashoffset,
+        animation: getComputedStyle(line).animationName,
+      }));
+    assert.deepEqual(percentageArc, { offset: "60px", animation: "none" });
+    await controls.screenshot({
+      path: join(tmpdir(), `everunfold-loading-controls-${width}.png`),
     });
     await page.goto(origin);
     await page.addStyleTag({

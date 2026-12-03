@@ -17,7 +17,9 @@ export function LoadingRing({
 }) {
   const baseClass =
     size === undefined ? "ui-loading-ring" : "ui-loading-spinner";
-  const radius = size === undefined ? 18 : 16;
+  const diameter = size ?? 40;
+  const center = diameter / 2;
+  const radius = center - (size === undefined ? 2 : 1.5);
   return (
     <svg
       className={className ? baseClass + " " + className : baseClass}
@@ -26,18 +28,24 @@ export function LoadingRing({
       height={size}
       data-active={active}
       data-determinate={progress !== undefined}
-      viewBox="0 0 40 40"
+      viewBox={`0 0 ${diameter} ${diameter}`}
       fill="none"
+      stroke="currentColor"
       aria-hidden="true"
       focusable="false"
     >
       {progress !== undefined && (
-        <circle className="ui-loading-ring-track" cx="20" cy="20" r={radius} />
+        <circle
+          className="ui-loading-ring-track"
+          cx={center}
+          cy={center}
+          r={radius}
+        />
       )}
       <circle
         className="ui-loading-ring-line"
-        cx="20"
-        cy="20"
+        cx={center}
+        cy={center}
         r={radius}
         pathLength="100"
         style={
