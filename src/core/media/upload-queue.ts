@@ -1,4 +1,5 @@
 import { randomUUID } from "@/core/browser/crypto";
+import type { UploadStepLabel } from "@/core/contracts/settings";
 import type { UploadProgress } from "../http/upload-transport";
 import { RequestError } from "../http/request";
 import {
@@ -23,6 +24,7 @@ export interface UploadEntry<T> {
   workflowMessage?: string;
   transferred?: boolean;
   steps?: readonly UploadWorkflowStep[];
+  plannedSteps?: readonly UploadStepLabel[];
   result?: T;
 }
 interface Job<P> {
@@ -101,20 +103,27 @@ export function uploadStages(
     ];
   return [
     transfer,
-    ...(entry.steps?.length
-      ? entry.steps
-      : ([
-          {
-            id: "store",
-            label: "存入媒体库",
-            status: processing,
-          },
-          {
-            id: "link",
-            label: "生成资源链接",
-            status: entry.state === "done" ? "succeeded" : "pending",
-          },
-        ] satisfies DisplayUploadStep[])),
+    ...(entry.steps ??
+      ([
+        {
+          id: "store",
+          label: "存入媒体库",
+          status: processing,
+        },
+        ...(entry.plannedSteps ?? []).map(({ id, label }) => ({
+          id,
+          label,
+          status:
+            status === "failed" || status === "skipped"
+              ? ("skipped" as const)
+              : ("pending" as const),
+        })),
+        {
+          id: "link",
+          label: "生成资源链接",
+          status: entry.state === "done" ? "succeeded" : "pending",
+        },
+      ] satisfies DisplayUploadStep[])),
   ];
 }
 /** Shared by every upload surface. Stable payloads survive retries; individual failures are isolated. */

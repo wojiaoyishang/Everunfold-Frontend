@@ -105,7 +105,7 @@ export function useAvatarLibrary() {
       }),
     [baseUrl, csrfToken, rules],
   );
-  const uploads = useUploadEntries(queue);
+  const uploads = useUploadEntries(queue, catalog?.plugin_steps);
   return {
     catalog,
     error,

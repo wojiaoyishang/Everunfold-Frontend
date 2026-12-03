@@ -31,6 +31,7 @@ const {
       const link = { id: "link", label: "生成资源链接", status: "succeeded" };
       const mirror = { id: "mirror", label: "媒体同步", status: "running", completed: 1, total: 2 };
       function Fixture() {
+        const transfer = useRef(null);
         const released = useRef(false);
         const [selected, select] = useState("");
         const [queue] = useState(() => new UploadQueue({
@@ -38,6 +39,7 @@ const {
           prepare: async (file) => ({ upload_id: crypto.randomUUID(), name: file.name }),
           send: ({ name, upload_id }, signal, onProgress, tracking) =>
             awaitUploadWorkflow(upload_id, async () => {
+              if (name === "origin.png") await new Promise(resolve => { transfer.current = resolve; });
               onProgress({ loaded: 1, total: 1, complete: true });
               if (name === "origin.png") return {
                 upload_id, status: "ready", steps: [store, link], item: { id: upload_id },
@@ -64,12 +66,13 @@ const {
           completed: () => {},
           rejected: "上传失败",
         }));
-        const entries = useUploadEntries(queue);
+        const entries = useUploadEntries(queue, [mirror]);
         return (
           <main className="admin-root" data-surface="admin" data-admin-motion="system"
             style={{ minHeight: "100dvh", maxWidth: 960, margin: "auto", padding: 16 }}>
             <input type="file" aria-label="添加测试文件"
               onChange={(event) => queue.add(Array.from(event.currentTarget.files), "block")} />
+            <button onClick={() => transfer.current?.()}>完成字节传输</button>
             <button onClick={() => { released.current = true; }}>确认接收</button>
             <output>{selected}</output>
             {location.search === "?editor" ? (
@@ -95,6 +98,9 @@ try {
     await page.goto(base);
     await upload(page, "origin.png");
     const row = page.locator(".admin-upload-entry");
+    const preview = row.getByRole("listitem").filter({ hasText: "媒体同步" });
+    await preview.getByText("待开始", { exact: true }).waitFor();
+    await page.getByRole("button", { name: "完成字节传输" }).click();
     await row.getByText("上传完成", { exact: true }).waitFor();
     assert.deepEqual(
       await row

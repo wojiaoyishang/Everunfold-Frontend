@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo } from "react";
+import { useMediaUploadLimits } from "@/core/media/upload-limits";
 import { useUploadEntries } from "@/core/media/use-upload-entries";
 import { useAdminRequest } from "@/core/admin/account-context";
 import type { DraftBlock } from "@/core/contracts/content-admin";
@@ -51,7 +52,8 @@ export function useInlineImageUploads({
       );
     });
   }, [queue, onTransform, onMedia]);
-  const entries = useUploadEntries(queue);
+  const options = useMediaUploadLimits();
+  const entries = useUploadEntries(queue, options?.plugin_steps);
   const remove = (id: string, blockId: string) => {
     queue.cancel(id);
     onTransform(blockId, (block) => replaceUploadMarker(block.content, id, ""));

@@ -6,6 +6,7 @@ import { useAdminAccount, useAdminRequest } from "@/core/admin/account-context";
 import {
   readMediaUploadLimits,
   type MediaUploadLimits,
+  type MediaUploadOptions,
 } from "@/core/contracts/settings";
 import { InvalidUpload } from "./upload-queue";
 
@@ -19,7 +20,8 @@ export const defaultUploadLimits = {
 } satisfies Required<MediaUploadLimits>;
 
 export type UploadLimits = typeof defaultUploadLimits;
-const pending = new Map<string, Promise<UploadLimits>>();
+type UploadOptions = UploadLimits & Pick<MediaUploadOptions, "plugin_steps">;
+const pending = new Map<string, Promise<UploadOptions>>();
 
 function loadLimits(baseUrl: string) {
   const existing = pending.get(baseUrl);
@@ -36,7 +38,7 @@ export function useMediaUploadLimits() {
   const allowed = can(useAdminAccount(), "media:upload");
   const [state, setState] = useState<{
     baseUrl: string;
-    value: UploadLimits;
+    value: UploadOptions;
   }>();
   useEffect(() => {
     if (!allowed) return;

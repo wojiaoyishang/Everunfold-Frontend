@@ -94,7 +94,7 @@ export function useAssetLibrary<T, P>(
       }),
     [adapter, baseUrl, csrfToken],
   );
-  const uploads = useUploadEntries(queue);
+  const uploads = useUploadEntries(queue, limits?.plugin_steps);
   return {
     ...catalog,
     limits,
