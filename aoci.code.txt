@@ -11,7 +11,7 @@ AGENTS.md[SG8S]: F:定义前端宿主、后台与主题、插件 SDK、契约消
 README.md[SG6T]: F:介绍前端公开阅读、编辑工作台、主题插件、部署及开发入口 | R:code:deploy/README.md,code:docker/README.md,code:docs/README.md,code:docs/handoff/STATUS.md | A:- | S:后端暂离线时只可使用已同步且完整有效的公开快照，登录、评论等实时操作不走离线副本
 backend-node.example.toml[FC5T]: F:演示独立配置的活动后端档案、来源 UUID、浏览器 API 与服务端连接 | R:code:config.example.toml,code:deploy/README.md | A:active,profiles | S:发布地址与服务端目的地址各有独立用途；双向令牌字段仅保存对环境的引用
 config.example.toml[FC6T]: F:示例说明独立前端的节点身份、后端连接、快照、设置、主题和插件配置 | R:code:backend-node.example.toml,code:src/core/config/files.ts,code:src/core/config/schema.ts | A:- | S:样例不自动加载。发布地址不从请求推断；未绑定来源世代不启用接收。媒体接收复用配对，不需要插件专用监听
-contracts.lock.json[FV8S]: F:锁定前端请求客户端、类型和校验器消费的后端契约版本与来源 | R:code:tools/pinned-contract.mjs,code:tools/prepare-contracts.mjs,code:tools/sync-contract.mjs | A:version,contracts | S:设置契约锁定 1.78.0，允许主题首页摘要保存独立的媒体字体。固定来源提交与内容摘要。
+contracts.lock.json[FV8S]: F:锁定前端请求客户端、类型和校验器消费的后端契约版本与来源 | R:code:tools/pinned-contract.mjs,code:tools/prepare-contracts.mjs,code:tools/sync-contract.mjs | A:version,contracts | S:真实阅读行为使用 reader-metrics 0.4.0 与独立后端提交。设置契约为 1.78.0。锁定模式同时要求来源提交和内容摘要一致。
 eslint.config.mjs[FQ6T]: F:配置 Next、TypeScript、Prettier ESLint 与共享控件使用约束 | R:code:AGENTS.md,code:package.json | A:- | S:页面、主题及插件 UI 拒绝绕过共享原生控件封装，运行/生成目录不检查
 next.config.ts[FV7T]: F:配置 Next.js 首屏元数据、构建 Worker 和开发资源来源 | R:code:package.json,code:src/proxy.ts | A:nextConfig | S:Worker 数须正整数；不强制重定向旧尾斜杠，开发来源显式允许
 package.json[FV8S]: F:声明锁定运行工具链、依赖和宿主、契约、插件构建检查流程 | R:code:package-lock.json,code:tools/plugins/run.mts,code:tools/prepare-contracts.mjs | A:scripts,engines | S:主体准备与独立插件构建有独立入口；CI 检查含宿主和插件类型，依赖脚本不能视为生产验收
@@ -344,7 +344,7 @@ plugin-data-protocol.md[SE8T]: F:规定插件异步资源刷新、浏览器失�
 protocol.md[SG9S]: F:规定前后端契约发布锁定、开发验收、隔离验证以及媒体上传的逐文件状态交接 | R:code:AGENTS.md,code:contracts.lock.json,code:docs/handoff/STATUS.md,code:docs/decisions/0205-upload-workflow-receipts.md | A:- | S:先发布后端模型与契约再生成前端客户端；上传按匹配 ID 等待 ready 与资源，不能因网络超时重发已受理任务。
 public-reading.md[SB6T]: F:记录首期公开阅读启动、手工检查及迁移导出历史 | R:code:docs/development/cache-management.md,code:docs/decisions/0002-public-reading.md | A:- | S:受管快照由正式发布激活，不删除状态文件回退；历史导出不替代可靠撤回
 reader-images.md[SU6T]: F:说明共享图片查看器、每内容开关及沙箱接入 | R:code:docs/decisions/0112-shared-reader-image-viewer.md,code:docs/development/pages.md | A:- | S:保留图片按钮自身操作；宿主校验来源和渲染身份，失败仍可从原位重试
-reader-requests.md[SN6T]: F:指导动态请求组件注册、扩展插槽及隔离联调 | R:code:docs/architecture/public-dynamic-data.md,code:docs/decisions/0014-page-registered-reader-requests.md | A:- | S:离页或注销后的结果无效；早期演示不是登录或真实指标，一次成功不证明同步
+reader-requests.md[SN6T]: F:指导注册动态请求和验证真实浏览量、账号及离线恢复 | R:code:docs/architecture/public-dynamic-data.md,code:docs/decisions/0014-page-registered-reader-requests.md,code:src/themes/argon/components/reader-data.tsx | A:- | S:离页或注销后的结果无效。读取和登记的重试策略分别管理，账号独立于公开快照和聚合状态。
 settings.md[SC8S]: F:说明站点和主题设置各自的入口、共享保存条、修订与节点投递 | R:code:docs/development/general-settings.md,code:docs/development/theme-settings.md,code:src/core/admin/general-settings/save.tsx | A:- | S:设置契约 1.73.0 让各主题独立保存相应的展示字段，未设字段沿用升级前的值。持久保存与目标节点已应用须分别确认。
 shortcode-authoring.md[SE7S]: F:说明短代码参数、声明或定制插入表单及渲染约定 | R:code:docs/architecture/shortcodes.md,code:docs/development/frontend-plugins.md | A:- | S:编辑器交回完整调用后宿主校验；保存原始调用，循环或超限安全回退
 task-progress.md[SW7T]: F:规定任务进度、读游标、恢复连接及邮件报文 | R:code:docs/development/mail.md,code:docs/decisions/0093-unified-task-progress-and-smtp-transcripts.md | A:- | S:未知总量不伪造百分比；独立进度非业务提交，租约挡旧执行且报文脱敏
@@ -363,7 +363,7 @@ render.py[XV5S]: F:将手册 JSON 中的步骤与分支生成可审阅 SVG | R:c
 
 ===/<repository>/docs/handoff/===
 AGENTS.md[SG7T]: F:保留跨仓协作规范、接手顺序与交付边界 | R:code:AGENTS.md,code:docs/handoff/STATUS.md,code:docs/development/protocol.md | A:- | S:根协作入口为本仓执行入口，后端规则不代表前端实现；不能用历史交接扩大当前授权
-STATUS.md[SG7L]: F:汇总前端交付证据，覆盖媒体设置、慢速传输、主题顶栏和插件交互 | R:code:docs/development/node-plugin-management.md,code:docs/development/theme-settings.md,code:tools/verify-admin-mobile-navigation.mjs | A:- | S:记录 Argon 和 Paper 使用共用字体设置，首页摘要、正文和全站字号缩放分别布置。
+STATUS.md[SG7L]: F:汇总前端交付证据，覆盖媒体设置、慢速传输、主题顶栏和插件交互 | R:code:docs/development/node-plugin-management.md,code:docs/development/theme-settings.md,code:tools/verify-admin-mobile-navigation.mjs | A:- | S:记录云端面板退役演示及继续读取真实浏览量。Argon 和 Paper 共用字体设置，首页摘要与正文分别设置。
 accounts-verification.md[SQ6T]: F:记录账号、个人头像、API Key 及缓存授权的阶段验证 | R:code:docs/development/accounts.md,code:docs/development/api-key-applications.md | A:- | S:记录当期实测，不能外推未跑浏览器和容量组合
 admin-cloud-manual-verification.md[SQ5T]: F:记录标签词云、后台导航和手动调度的真实验证 | R:code:docs/development/runtime-tasks.md,code:docs/architecture/admin-navigation.md | A:- | S:词云只读跳转；并发任务入队证据来自隔离进程，未重复后端全套
 admin-glossary-menu-verification.md[SQ5T]: F:记录术语管理导航权限筛选修复及其定向检查 | R:code:docs/development/glossary.md,code:docs/architecture/admin-navigation.md | A:- | S:菜单可见性单独核验权限，不等同公开术语或后台写授权
@@ -436,7 +436,7 @@ notification-html-template-verification.md[SQ6T]: F:记录通知 HTML 模板、�
 notification-policy-user-picker-verification.md[SQ5T]: F:记录用户选择器、事件快速导航及防重复刷新验证 | R:code:docs/development/notifications.md,code:docs/decisions/0118-account-user-picker-and-policy-navigation.md | A:- | S:无目录权限用稳定 ID 手填；渲染不能清空搜索或重发相同请求
 notifications-verification.md[SQ6T]: F:记录通知路由、模板、平台、投递和 Inbox 的阶段验收 | R:code:docs/development/notifications.md,code:docs/decisions/0113-notification-events-platforms-and-templates.md | A:- | S:隔离库核对幂等、邮件抑制和过期租约；未实际外发邮件
 operations-search-verification.md[SQ7T]: F:记录评论运营、索引投影、公开离线和管理隔离的真实验收 | R:code:docs/development/operations-and-search.md | A:- | S:评论提交不等于公开；暖缓存与无缓存停机行为各自独立验收
-optimization-todo.md[SQ6T]: F:记录媒体上传、移动导航、主题行为及插件交互优化的完成条件与验证入口 | R:code:docs/handoff/STATUS.md,code:docs/development/node-plugin-management.md,code:docs/development/theme-settings.md | A:- | S:首页摘要与正文的字体入口在主题共用区域，界面需显示独立标签与用途。
+optimization-todo.md[SQ6T]: F:记录媒体上传、移动导航、主题行为及插件交互优化的完成条件与验证入口 | R:code:docs/handoff/STATUS.md,code:docs/development/node-plugin-management.md,code:docs/development/theme-settings.md | A:- | S:移除演示身份入口并更新真实浏览量契约。首页摘要和正文字体在共用区域分别标明用途。
 original-site-ui-audit.md[SQ5T]: F:记录原站交互的只读观察、差距和后续验证建议 | R:code:docs/handoff/frontend-fidelity-verification.md,code:docs/decisions/0004-reference-fidelity.md | A:- | S:不复述实例内容；观察 DOM、读源码不证明所有线上分支或实际手感
 page-comments-verification.md[SQ7T]: F:记录页面评论 SDK、受限读者回执、宿主插槽和发布行为验收 | R:code:docs/development/page-comments.md,code:docs/decisions/0096-managed-page-comments-and-plugin-sdk.md | A:- | S:凭据目标和代次绑定；预览不发互动，关闭提交仍保留历史评论
 page-languages-preview-verification.md[SQ7T]: F:记录自定义页语言组、资源菜单关联与实时预览的多进程检查 | R:code:docs/development/pages.md,code:docs/decisions/0074-page-languages-linked-navigation-and-live-preview.md | A:- | S:草稿改址不会影响应用菜单，重复写用原回执；后续应用才更新公开地址
@@ -1007,8 +1007,8 @@ presentation-v0.2-schema.ts[LV5T]: F:暴露已锁定的发布展示模型 JSON S
 presentation.ts[LB6T]: F:导出后端发布的展示数据类型，不引入独立客户端 | R:code:contracts.lock.json,code:src/core/contracts/presentation-v0.2-schema.ts | A:- | S:-
 public-v0.1-schema.ts[LV6T]: F:暴露后端公开快照发布版 JSON Schema 供节点读取时校验 | R:code:contracts.lock.json,code:src/core/content/validation.ts | A:- | S:-
 public.ts[LD7T]: F:暴露权威公开快照类型供前端构造只读投影 | R:code:contracts.lock.json,code:src/core/content/types.ts | A:- | S:只有类型入口，不据此调用私有请求
-reader-preview-v0.1-schema.ts[LV5T]: F:暴露已锁定的读者预览契约 JSON Schema | R:code:contracts.lock.json,code:src/core/contracts/reader-preview.ts | A:- | S:-
-reader-preview.ts[LB6T]: F:桥接后端发布的读者预览客户端和类型 | R:code:contracts.lock.json,code:src/core/contracts/reader-preview-v0.1-schema.ts | A:- | S:-
+reader-metrics-v0.1-schema.ts[LN4T]: F:从前端契约边界重新导出后端发布的真实浏览量 JSON Schema | R:code:contracts.lock.json,code:tools/sync-contract.mjs | A:default | S:-
+reader-metrics.ts[LN6T]: F:发布从锁定契约生成的真实阅读量类型和浏览器客户端 | R:code:contracts.lock.json,code:tools/sync-contract.mjs,code:src/core/reader/store.ts | A:ReaderMetricsContract,readArticleMetrics,recordArticleView | S:操作的入参与响应由后端 Schema 约束，浏览器请求省略凭据。
 settings-v1-schema.ts[LV6T]: F:暴露后端发布的设置 JSON Schema | R:code:contracts.lock.json,code:src/core/contracts/settings.ts | A:- | S:-
 settings.ts[LC7T]: F:导出站点设置客户端与类型并提供现有插件信息类型别名 | R:code:contracts.lock.json,code:src/server/settings/current.ts | A:InstalledPlugin | S:别名与生成 FrontendPluginInfo 保持同一类型
 
@@ -1087,7 +1087,7 @@ upload-transport.ts[IN7T]: F:为二进制上传提供带进度的浏览器传输
 admin-languages.tsx[AL6T]: F:为已授权后台加载并更新语言目录上下文 | R:code:src/core/i18n/provider.tsx,code:src/core/i18n/catalog.ts | A:AdminLanguageCatalog | S:切换或卸载取消旧请求，初始化目录不等于已确认运行配置
 catalog.ts[CL7T]: F:规范站点内容语言目录、缺省地区旗帜与活动语种 | R:code:src/core/contracts/language-regions.ts,code:src/core/i18n/locale.ts | A:normalizeCatalog,activeLanguage,normalizedFlag | S:内置目录仅为初始化或离线回退，运行选择来自站点设置
 choices.ts[CL6T]: F:将 Unicode 旗帜和地区数据映射为可搜索的旗帜与预设语言选项 | R:code:src/core/i18n/data/flags.json,code:src/core/i18n/catalog.ts | A:flagChoices,presetLanguages,customLanguage | S:能本地化时用 Intl 地区名，未知保留源名称；自定义语言先规范代码
-en.json[FL5L]: F:提供媒体类型及上限、上传失败处理、主题和插件操作的英语文案 | R:code:src/core/i18n/messages.ts,code:src/themes/argon/admin/settings/plugins.tsx,code:src/themes/argon/admin/settings/theme-display.tsx | A:- | S:区分动态首页摘要、正文的字体名称及各自空选项，并为全站字号比例提供独立文案。
+en.json[FL5L]: F:提供云端账号与同步、媒体类型及上限、上传失败处理、主题和插件操作的英语文案 | R:code:src/core/i18n/messages.ts,code:src/themes/argon/admin/settings/plugins.tsx,code:src/themes/argon/admin/settings/theme-display.tsx,code:src/themes/argon/components/backend-status.tsx | A:- | S:区分动态首页摘要、正文的字体名称及各自空选项，并为全站字号比例提供独立文案。
 locale.ts[CL8T]: F:区分内容语言与程序界面语言，并规范已知本地页面路径 | R:code:src/core/i18n/catalog.ts,code:src/core/http/request.ts | A:localeOf,messageLocale,localePath,localizeHref | S:仅重写允许的本地内置路径并保留查询锚点；浏览器内容语种和界面语种分别读取
 messages.ts[CL7T]: F:按作用域和真实语言读取稀疏覆盖并插值程序文案 | R:code:src/core/i18n/locale.ts,code:src/core/i18n/en.json | A:translate | S:覆写优先于内置字典，未提供变量保留占位；用户内容不作翻译键
 provider.tsx[AL8S]: F:向客户端子树提供语言目录与界面语言上下文并恢复私人语言偏好 | R:code:src/core/i18n/catalog.ts,code:src/core/i18n/locale.ts,code:src/core/i18n/messages.ts | A:LocaleProvider,useLocale,useT,RegisteredPageLocale,UiText | S:公共首屏语言随 URL，Cookie 偏好只在浏览器水合后恢复；程序文案与内容语言分开
@@ -1214,8 +1214,8 @@ use-live-leave.ts[AU7T]: F:在草稿未保存时拦截离开并恢复导航 | R:
 use-preview-receipt.ts[AN6T]: F:在渲染后确认当前投影回执 | R:code:src/core/preview/bridge.ts | A:usePreviewReceipt | S:只确认最新渲染，不用排队中的旧修订
 
 ===/<repository>/src/core/reader/===
-state.ts[DU6T]: F:定义读者状态、阶段和页面能力进度 | R:code:src/core/contracts/reader-preview.ts,code:src/core/reader/store.ts | A:readerPhase,readerProgress,failureReason | S:进度是已结算能力而非传输字节估计，失败不伪造
-store.ts[DU9M]: F:按公开壳聚合身份、指标和页面请求的读取状态 | R:code:src/core/reader/state.ts,code:src/core/reader/tasks.ts | A:ReaderStore | S:单挂载单所有者，身份与指标不序列化进快照；验证、权限与限流不自动重试
+state.ts[DU6T]: F:定义真实阅读量和当前页动态能力的状态、阶段及进度 | R:code:src/core/contracts/reader-metrics.ts,code:src/core/reader/store.ts | A:readerPhase,readerProgress,failureReason,ReaderSnapshot,Metric | S:进度统计已结算的动态请求，失败计入结算且会区分部分失败与全部不可用。
+store.ts[DU9M]: F:按公开壳管理当前页面的动态请求、真实浏览量批量读取及离线恢复 | R:code:src/core/reader/state.ts,code:src/core/reader/tasks.ts,code:src/core/contracts/reader-metrics.ts | A:ReaderStore | S:单个壳实例独立拥有指标和请求状态，不将结果序列化进快照。验证、权限与限流不自动重试。同一 ID 释放再登记受独立代次保护。
 tasks.ts[AN7T]: F:登记页级动态请求并统一取消、完成与清理 | R:code:src/core/reader/store.ts,code:src/core/reader/state.ts | A:RequestTasks | S:状态面不知道业务字段，卸载清理，迟到结果不落地
 
 ===/<repository>/src/core/rendering/===
@@ -1890,7 +1890,7 @@ article.tsx[AU7T]: F:组装公开文章或页面的阅读模板、正文目录�
 authored-style.tsx[AU5T]: F:注入作者样式 | R:code:src/core/rendering/authored-css.ts | A:authoredStyle | S:限定作用域
 backend-account.tsx[AI6T]: F:在读者界面依据当前私有会话呈现账号入口、用户头像与可用操作 | R:code:src/themes/argon/components/backend-status.tsx,code:src/themes/argon/components/ui/account-avatar.tsx | A:BackendAccount | S:头像按账号来源解析，登录信息不从公开快照取得。
 backend-status-avatar.tsx[AU5T]: F:预加载后台状态头像 | R:code:src/themes/argon/components/backend-status.tsx | A:BackendStatusAvatar | S:按账号与 URL 缓存
-backend-status.tsx[AU7M]: F:在读者顶部面板汇总后端连接、动态加载和登录账号入口，协调头像就绪表现 | R:code:src/themes/argon/components/backend-account.tsx,code:src/themes/argon/components/ui/account-avatar.tsx | A:BackendStatus | S:账号头像加载与其他资源结果分别处理；读者面板的会话态不写入站点公开副本。
+backend-status.tsx[AU7M]: F:在公开顶栏展示真实账号和当前页动态请求，提供同步重新检查 | R:code:src/themes/argon/components/backend-account.tsx,code:src/themes/argon/components/reader-data.tsx,code:src/core/auth/use-public-account.ts | A:BackendStatus | S:头像和会话与页面请求分别读取。重新检查读取动态能力，失败时保留已加载页面。账号入口在面板退场后导航。
 background-video.tsx[AU6S]: F:提供背景视频与播放偏好 | R:code:src/core/browser/playback-preference.ts | A:BackgroundVideoProvider,useBackgroundPlayback | S:显式选择优先于系统动效
 captcha-field.module.css[FU4M]: F:验证码字段样式 | R:code:src/themes/argon/components/captcha-field.tsx | A:- | S:模块样式
 captcha-field.tsx[AU6S]: F:渲染验证码字段 | R:code:src/core/captcha/use-captcha.ts | A:CaptchaField | S:无挑战不渲染
@@ -1942,8 +1942,7 @@ protected-article.tsx[AU7S]: F:按访问回执与验证码规则解锁文章，�
 protected-card-access.tsx[AU7S]: F:验证已记住的文章阅读回执，按授权结果显示锁和公开或解锁摘要 | R:code:src/core/content/remembered-article.ts,code:src/core/contracts/content-access.ts,code:src/core/shortcodes/public-excerpt.ts | A:ProtectedCardAccess,ProtectedCardLock,ProtectedCardExcerpt | S:解锁摘要中的缺模板原生调用也使用当前节点和语言投影。空串表示已解锁但无摘要，空值保留公开回退。
 public-date.tsx[AU5T]: F:按偏好渲染公开日期 | R:code:src/core/browser/relative-time.ts | A:PublicDate | S:未来时刻不算负
 reaction-button.tsx[AU5T]: F:渲染预览反应按钮 | R:code:src/themes/argon/components/feed.tsx | A:ReactionButton | S:仅预览，同一标签共享
-reader-data.tsx[AU9M]: F:提供公开阅读数据、页请求与指标 | R:code:src/core/reader/store.ts | A:ReaderDataProvider,useReaderData,usePageRequest,ViewMetric | S:单挂载单所有者，身份与指标不序列化进快照
-reader-preview.tsx[AU5T]: F:登记读者预览演示能力 | R:code:src/themes/argon/components/reader-data.tsx | A:ReaderPreviewRegistration | S:演示不计入生产
+reader-data.tsx[AU9M]: F:提供公开阅读数据、页面请求登记与可见浏览量组件 | R:code:src/core/reader/store.ts,code:src/core/contracts/reader-metrics.ts,code:src/themes/argon/components/route-state.tsx | A:ReaderDataProvider,useReaderData,usePageRequest,ViewMetric,useReaderScope | S:同个访问的 Effect 被重新执行时复用写入回执。指标进入可视范围附近才登记读取，报告值与该次访问的写入确认取较大值。
 reading-access-form.tsx[AI6T]: F:按文章或页面的当前要求组合密码与可选验证码，提交解锁操作 | R:code:src/themes/argon/components/protected-article.tsx,code:src/themes/argon/pages/protected-page.tsx | A:ReadingAccessForm | S:无验证码控制器时只校验必填密码；存在控制器时等待 ready。失败保留密码，仅刷新现有挑战。
 reading-body.tsx[AU7T]: F:为文章与说说选用组件文档或静态标记正文并统一挂接媒体查看器 | R:code:src/themes/argon/builder/content.tsx,code:src/themes/argon/components/content-markup-static.tsx,code:src/themes/argon/components/article-media.tsx | A:ReadingBody | S:公开正文的 HTML 和组件分支共用阅读字体范围，功能资源和受控增强沿用实际正文上下文。
 reading-lock.module.css[FU4T]: F:阅读锁样式 | R:code:src/themes/argon/components/reading-lock.tsx | A:- | S:模块样式
@@ -2146,7 +2145,7 @@ comments.css[FU4M]: F:排版文章评论区、评论项和操作入口 | R:code:
 confirm-dialog.css[FU4M]: F:定义共享确认弹层的版式、按钮和打开关闭状态 | R:code:src/themes/argon/components/ui/confirm-dialog.tsx,code:src/themes/argon/styles/ui-controls.css | A:- | S:提交中的指示使用共享弧线样式。
 controls.css[FU4M]: F:控件样式 | R:code:src/themes/argon/components/ui/primitives.tsx | A:- | S:主题样式
 discovery.css[FU4M]: F:发现样式 | R:code:src/themes/argon/components/taxonomy-index.tsx | A:- | S:主题样式
-dynamic-data.css[FU4M]: F:动态数据样式 | R:code:src/themes/argon/components/reader-data.tsx | A:- | S:主题样式
+dynamic-data.css[FU4M]: F:布置公共顶栏的云端账号、动态读取状态和文章元信息浏览量 | R:code:src/themes/argon/components/backend-status.tsx,code:src/themes/argon/components/reader-data.tsx | A:- | S:指标加载前收起实际占位，进入后与同行元信息共同过渡。减少动态偏好禁用装饰过渡。
 emotion-picker.css[FU4T]: F:表情选择样式 | R:code:src/themes/argon/components/comments/emotion-picker.tsx | A:- | S:主题样式
 feedback.css[FU4T]: F:定义通用反馈的视觉状态及可被共享等待控件引用的旋转关键帧 | R:code:src/themes/argon/components/ui/feedback.tsx,code:src/themes/argon/styles/ui-controls.css | A:- | S:-
 glossary.css[FU4L]: F:术语样式 | R:code:src/themes/argon/components/glossary-tooltips.tsx | A:- | S:主题样式
@@ -2191,7 +2190,7 @@ register-pages.mts[FV5T]: F:按当前前端节点已应用的启用选择构建�
 server.mts[OV7S]: F:装配前端主 HTTP 服务、插件独立监听、工作区转发和内部同步 | R:code:src/server/http-access.ts,code:src/server/http.ts,code:src/server/plugins/routes.ts,code:tools/frontend-cluster.ts | A:- | S:主监听在分流前采集一次访问，单独监听的插件服务也记录请求。工作区 Upgrade 单独转发，内部请求不送入 Next。
 settings-contract-client.mjs[LV6S]: F:根据后端契约的操作声明生成具备请求构造、数据验证与表单写入类型的前端客户端 | R:code:src/core/contracts/contract-validator.ts,code:src/core/contracts/settings.ts | A:generateSettingsClient | S:端点和写入权限头从操作元数据生成。客户端使用统一的 JSON Schema 校验器，保证小数步长校验与设置投递一致。
 settings-receiver.mts[FV5T]: F:兼容接收入口共享端口 | R:code:src/server/settings/runtime.ts | A:- | S:共享 HOST 与 PORT
-sync-contract.mjs[MV8L]: F:检出并校验指定后端契约，生成前端类型和运行客户端并维护提交锁定 | R:code:contracts.lock.json,code:tools/pinned-contract.mjs,code:tools/settings-contract-client.mjs | A:- | S:普通同步要求文件内容与后端 HEAD 一致。锁定模式核对提交和散列；开放设置客户端复用公共校验器，使小数步长处理与本地快照一致。
+sync-contract.mjs[MV8L]: F:检出并校验后端契约，生成前端类型和运行客户端并维护提交锁定 | R:code:contracts.lock.json,code:tools/pinned-contract.mjs,code:tools/settings-contract-client.mjs,code:src/core/contracts/reader-metrics.ts | A:- | S:普通同步要求文件内容与后端 HEAD 一致。锁定模式核对提交和散列。阅读指标客户端仅从声明的真实查询和写入生成，请求省略凭据。
 theme-assets.mjs[FV4T]: F:从主题源码派生公开资源 | R:code:src/themes/argon/assets.ts | A:- | S:拒绝越界或链接路径，生成副本不提交
 trigger-sync.mjs[ON7M]: F:触发前端节点同步并诊断 | R:code:src/server/content/store.ts | A:- | S:日志留在实例数据挂载，探针只读不带凭据
 update-unicode-flags.mjs[FL5T]: F:从 Unicode 数据更新旗帜清单 | R:code:src/core/i18n/data/flags.json | A:- | S:数据不完整即失败，运行时不下载
@@ -2212,7 +2211,7 @@ verify-plugin-runtime.mjs[TQ6S]: F:验证已构建宿主中的浏览器包后装
 verify-plugin-sdk.mjs[TE7S]: F:以浏览器夹具验证 v3 插件包的按需请求、SDK 加载与组件身份 | R:code:tools/fixtures/browser.mjs,code:src/core/plugins/runtime/provider.tsx,code:src/sdk/protocol.ts | A:- | S:停用用例须零请求，纯声明包不加载组件运行桥；有浏览器入口时校验 SDK 2 的组件映射。
 verify-production.mjs[TQ7S]: F:在临时工作区验证前端生产构建、独立插件、错误页和选定的真实运行入口及 CDN | R:code:tools/verify-admin-runtime.mjs,code:tools/verify-reader-runtime.mjs,code:tools/verify-cdn-runtime.mjs | A:- | S:清理仅限校验过的本工具临时目录，项目源码和常规构建产物不作为测试输出覆盖。
 verify-public-http.mjs[TQ6M]: F:验证公开 HTTP 页面与内容 | R:code:src/proxy.ts | A:- | S:演示行不虚增计数
-verify-reader-runtime.mjs[TQ8L]: F:验证读者运行时与预览就绪 | R:code:src/themes/argon/components/shell.tsx | A:verifyReaderRuntime | S:预览须变为就绪
+verify-reader-runtime.mjs[TQ8L]: F:在隔离后端和前端实例测试真实阅读量、缓存命中、撤回和离线浏览 | R:code:src/themes/argon/components/shell.tsx,code:src/core/contracts/reader-metrics.ts | A:verifyReaderRuntime | S:使用临时副本构建，控制独立后端进程验证 warm/cold 行为，保留原开发环境和公开缓存。
 verify-remote-loading.mjs[TU7S]: F:在浏览器中复现远程节点延迟与失败并检查等待环、重试、焦点及状态点位置 | R:code:tools/fixtures/browser.mjs,code:src/themes/argon/admin/layout/remote-workspace.tsx,code:src/themes/argon/admin/layout/node-switcher.tsx | A:- | S:分别检查完整动效的转动与扫动，以及减少动态下仍可见的静态图形。使用字体度量探针测量状态点的实际对齐。
 verify-remote-plugin-actions.mjs[TE8L]: F:跨真实沙箱边界验证节点插件的双向启停确认、阻拦、配置和通知反馈 | R:code:src/core/admin/workspace-plugin-actions.ts,code:src/themes/argon/admin/settings/remote-plugin-action.tsx,code:src/core/plugins/use-plugin-change.ts | A:- | S:入口复核最新构建及同名后端依赖；取消或被阻拦不会写入，启停全流程不请求使用统计。在窄屏与桌面检查焦点返回。
 verify-settings-drafts.mjs[TC7M]: F:浏览器验证验证码设置权限与冲突重试、邮件草稿异步读写和设置页离开确认 | R:code:src/core/settings/use-settings-draft.ts,code:src/themes/argon/admin/settings/captcha.tsx,code:src/themes/argon/account/unsaved.tsx | A:- | S:主动延迟写入和节点读取以检查迟到响应；确认站内查询参数跳转后仍保留下次卸载保护，确认跨站离开不应再产生原生弹窗。
