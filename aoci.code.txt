@@ -363,7 +363,7 @@ render.py[XV5S]: F:将手册 JSON 中的步骤与分支生成可审阅 SVG | R:c
 
 ===/<repository>/docs/handoff/===
 AGENTS.md[SG7T]: F:保留跨仓协作规范、接手顺序与交付边界 | R:code:AGENTS.md,code:docs/handoff/STATUS.md,code:docs/development/protocol.md | A:- | S:根协作入口为本仓执行入口，后端规则不代表前端实现；不能用历史交接扩大当前授权
-STATUS.md[SG7L]: F:记录前端完成的管理功能、验证所用浏览器夹具和各阶段部署范围 | R:code:tools/verify-remote-loading.mjs,code:tools/verify-git-blog-rules.mjs,code:docs/handoff/optimization-todo.md | A:- | S:列出仓库规则与草稿冲突查看入口，区分窄屏和桌面运行的加载图标、远程等待及重试验收。
+STATUS.md[SG7L]: F:记录前端功能交付、浏览器复验的范围及部署前提 | R:code:tools/verify-git-blog-rules.mjs,code:tools/verify-remote-loading.mjs,code:docs/handoff/optimization-todo.md | A:- | S:仓库规则覆盖真实插件发行包在桌面和窄屏的明暗模式、凭据保留与写入超时；远程等待另有独立夹具。
 accounts-verification.md[SQ6T]: F:记录账号、个人头像、API Key 及缓存授权的阶段验证 | R:code:docs/development/accounts.md,code:docs/development/api-key-applications.md | A:- | S:记录当期实测，不能外推未跑浏览器和容量组合
 admin-cloud-manual-verification.md[SQ5T]: F:记录标签词云、后台导航和手动调度的真实验证 | R:code:docs/development/runtime-tasks.md,code:docs/architecture/admin-navigation.md | A:- | S:词云只读跳转；并发任务入队证据来自隔离进程，未重复后端全套
 admin-glossary-menu-verification.md[SQ5T]: F:记录术语管理导航权限筛选修复及其定向检查 | R:code:docs/development/glossary.md,code:docs/architecture/admin-navigation.md | A:- | S:菜单可见性单独核验权限，不等同公开术语或后台写授权
@@ -1410,12 +1410,12 @@ proxy.ts[EN8S]: F:按快照与路径分流公开、后台与内部请求 | R:cod
 ===/<repository>/src/sdk/===
 admin-source-editor.tsx[LI4T]: F:懒加载后台源码编辑器 | R:code:src/sdk/client.ts | A:AdminSourceEditor | S:动态导入，不把编辑器打进公共包
 captcha.ts[LI4T]: F:声明验证码组件属性 | R:code:src/sdk/index.ts | A:CaptchaWidgetProps | S:服务端持有验证与密钥
-client.ts[LE8T]: F:为浏览器插件公开宿主控件、数据与设置 API，保留既有站点设置导出 | R:code:src/sdk/protocol.ts,code:src/sdk/site-settings.tsx,code:src/themes/argon/admin/settings/settings-save-bar.tsx | A:SettingsSaveBar,useGeneralSaveSource,CdnSettingsPage,SenderSettings | S:浏览器 SDK 导出按插件归属解析公开资源的函数与钩子。
+client.ts[LE8S]: F:向浏览器插件公开宿主交互控件、后台设置面板、数据接口与插件上下文 | R:code:src/sdk/protocol.ts,code:src/sdk/site-settings.tsx,code:src/themes/argon/admin/settings/settings-section-card.tsx | A:SettingsSectionCard,SettingsToggle,AdminActionButton,SettingsSaveBar,useGeneralSaveSource,assetUrl | S:后台插件可直接使用原生设置卡片、开关及语义操作按钮，独立编译插件的宿主需同时提供这些导出。
 external.d.ts[FE4T]: F:为外部模块补充类型声明 | R:code:src/sdk/index.ts | A:- | S:仅类型，不运行时加载
 index.ts[LE7S]: F:导出独立插件共享声明入口、稳定类型及通用设置和资源解析的契约 | R:code:src/core/plugins/types.ts,code:src/core/admin/general-settings/catalog.ts,code:src/core/contracts/settings.ts | A:definePlugin,GeneralSettingsContribution,GeneralPage,GeneralComponent,ResourceUrlHook | S:共享 SDK 可在可信的插件编译或模板代码中解析资源引用。
 media-picker.tsx[AU5T]: F:包装媒体选择对话框 | R:code:src/core/media/media-library.ts | A:MediaPickerDialog | S:加载不授予媒体权限
 plugin-assets.d.ts[FE4T]: F:为插件静态资源声明 URL 模块类型 | R:code:src/sdk/client.ts | A:- | S:仅类型声明，不运行时加载
-protocol.ts[LV7S]: F:维护浏览器 SDK、专用设置子路径与 React 的运行时导出清单和桥接键 | R:code:src/sdk/client.ts,code:src/sdk/site-settings.tsx,code:tools/plugins/build.mjs | A:SDK_CLIENT_EXPORTS,SDK_SITE_SETTINGS_EXPORTS,REACT_EXPORTS,SDK_RUNTIME_KEY | S:浏览器 SDK 导出列表包含公开资源解析函数与钩子。
+protocol.ts[LV7S]: F:固定浏览器插件、站点设置子路径及 React 所需的运行时导出清单与桥接标识 | R:code:src/sdk/client.ts,code:src/sdk/site-settings.tsx,code:tools/plugins/build.mjs,code:src/core/plugins/runtime/provider.tsx | A:SDK_CLIENT_EXPORTS,SDK_SITE_SETTINGS_EXPORTS,REACT_EXPORTS,SDK_RUNTIME_KEY | S:编译器和宿主运行时共享同一导出清单，宿主会检查实际模块提供所有声明的成员。
 server.ts[LE7T]: F:定义服务端插件注册、路由分型及读取运行配置和持久节点策略的接口 | R:code:src/server/plugins/routes.ts,code:src/server/settings/receiver.ts | A:defineServerPlugin,PluginHttpRoute,ServerPluginContext | S:Node 上下文公开自身发布包目录、已启用同端插件目录及资源 URL 解析。
 site-settings.tsx[LI4T]: F:懒加载 CDN 与发送端设置页 | R:code:src/sdk/client.ts | A:CdnSettingsPage,SenderSettings | S:动态导入，不在首包
 
@@ -2209,7 +2209,7 @@ verify-cdn-runtime.mjs[TN7M]: F:以隔离的生产前端和回环副本验证公
 verify-cdn-settings.mjs[TC6S]: F:在桌面与窄屏 Chromium 验证 CDN 设置的撤销、提交、失败重试、脚本确认和保存栏回执 | R:code:tools/fixtures/browser.mjs,code:src/themes/argon/admin/settings/cdn-global.tsx,code:src/core/admin/general-settings/save.tsx | A:- | S:统一保存栏只展示传入的版本与节点状态；独立表单按 Enter，宿主页按 Ctrl+S。首次写入模拟 503 后必须保留原草稿，重试携带原版本。
 verify-content-markup.mjs[TU6M]: F:用 Chromium 检查两种正文入口的高亮、公式、可聚焦表格及术语请求 | R:code:tools/fixtures/browser.mjs,code:src/themes/argon/hooks/use-deferred-glossary.ts | A:- | S:控制空闲回调以分开观察停用、同一修订重新启用、仅脚注与卸载后的请求数。
 verify-frontend-workers.mts[TQ7M]: F:在生产构建上验证多前端 Worker 的快照、同步、指标、代理地址和访问日志 | R:code:tools/frontend-cluster.ts,code:tools/server.mts,code:src/server/http-access.ts | A:- | S:核对工作区资源的正常、预检和拒绝访问各记一次；租约与查询必须脱敏，已清理快照不能因旧修订恢复。
-verify-git-blog-rules.mjs[TU6T]: F:用桌面和窄屏浏览器验证新增、编辑仓库规则，保留凭据并查看同步结果 | R:code:tools/fixtures/browser.mjs,code:src/plugins/git-blog-sync/rules.tsx,code:src/plugins/git-blog-sync/rule-editor.tsx | A:- | S:拦截插件接口，检查启用需要密钥、保存传修订与 CSRF，未改的密钥既不回填也不重发。
+verify-git-blog-rules.mjs[TU7M]: F:独立构建仓库同步插件并经宿主运行时加载，用真实浏览器验证规则列表、编辑及写入异常反馈 | R:code:tools/plugins/build.mjs,code:tools/fixtures/browser.mjs,code:src/plugins/git-blog-sync/api.ts,code:src/plugins/git-blog-sync/rule-editor.tsx | A:- | S:检查 JS 和 CSS 发行产物实际加载、明暗主题下的控件尺寸与键盘焦点；写入超时不视为成功，未改凭据不回传。
 verify-glossary-editor.mjs[TB7M]: F:用桌面和窄屏 Chromium 验证术语草稿离开、键盘排序、上传、只读权限及触发保存 | R:code:src/themes/argon/admin/glossary/page.tsx,code:src/core/glossary/term-draft.ts,code:src/themes/argon/admin/content/inline-upload-toasts.tsx | A:- | S:模拟服务端已经提交但浏览器丢失回执，并另行返回 422。断言未知结果复用完全相同载荷、已成功项不重发、校验失败项允许改后再交。
 verify-login-guard.mjs[TI6T]: F:用独立浏览器夹具验证访问策略中的登录防护编辑、保存、读取及解除封禁 | R:code:tools/fixtures/browser.mjs,code:src/themes/argon/admin/users/access-settings.tsx,code:src/themes/argon/admin/users/login-guard.tsx | A:- | S:通过伪造后端响应检查策略保存后才列出被封 IP，解除后重新载入空列表。
 verify-media-sync.mjs[TQ8L]: F:使用桌面及窄屏夹具验证媒体镜像接收配置、补扫和全量同步反馈 | R:code:tools/fixtures/browser.mjs,code:src/themes/argon/admin/settings/mirror-sender.tsx,code:src/core/admin/use-media-mirror.ts | A:- | S:用受控的新旧契约与注册状态检查入队、接收确认、失败和跳过，不连接部署节点。
@@ -2277,9 +2277,9 @@ resolver.ts[IE7T]: F:将节点上已启用插件的资源钩子与 CDN 设置组
 route.ts[EE6T]: F:将前端插件稳定资源路径交给文件响应器 | R:code:src/server/plugins/public-assets.ts | A:GET,HEAD | S:-
 
 ===/<repository>/src/plugins/git-blog-sync/===
-api.ts[IN7S]: F:封装仓库规则的读取与写入、立即同步和草稿映射查询，并向管理页解释状态 | R:code:src/plugins/git-blog-sync/rules.tsx,code:src/plugins/git-blog-sync/rule-editor.tsx | A:listRules,saveRule,removeRule,triggerSync,listFiles,syncState | S:使用管理会话请求当前后端，写入带 CSRF，删除携带修订号，服务端仅回传凭据是否存在。
+api.ts[IN7S]: F:通过当前后端管理会话读写仓库规则、排队同步并查询草稿对应关系 | R:code:src/plugins/git-blog-sync/rule-editor.tsx,code:src/plugins/git-blog-sync/rules.tsx | A:listRules,saveRule,removeRule,triggerSync,listFiles,syncState | S:写入携带 CSRF 及相应修订；读取超时可重试，写入超时或网络中断提示重新读取确认结果，取消请求保留中止语义。
 components.tsx[IE5T]: F:将仓库同步的插件组件名绑定到规则列表页面 | R:code:src/plugins/git-blog-sync/plugin.ts,code:src/plugins/git-blog-sync/rules.tsx | A:default | S:-
 plugin.ts[EE6T]: F:声明仓库文章同步管理插件，在启用时登记规则组件和菜单入口 | R:code:src/plugins/git-blog-sync/components.tsx,code:src/sdk/index.ts | A:default | S:管理入口要求 settings:write，页面渲染交给插件组件映射。
-rule-editor.tsx[AU7M]: F:管理单条仓库规则的草稿、匹配路径和凭据，展示源文件与文章草稿的对应结果 | R:code:src/plugins/git-blog-sync/api.ts,code:src/plugins/git-blog-sync/rules.tsx,code:src/sdk/client.ts | A:RuleEditor | S:已有密钥不回填，换来源后不能沿用原凭据；保存携带修订，有本地改动的文件标明冲突并提供草稿入口。
-rules.module.css[FU4S]: F:为仓库同步列表、双列编辑字段、文件结果和操作按钮提供响应式布局 | R:code:src/plugins/git-blog-sync/rules.tsx,code:src/plugins/git-blog-sync/rule-editor.tsx | A:- | S:窄屏压缩列表列数，长仓库名和文件路径可以换行。
-rules.tsx[AU7M]: F:组织仓库规则列表、条件搜索、立即同步、确认删除和单条编辑间的切换 | R:code:src/plugins/git-blog-sync/api.ts,code:src/plugins/git-blog-sync/rule-editor.tsx,code:src/sdk/client.ts | A:SyncRules | S:暂停或已排队的规则禁用立即同步，删除需确认，规则移除保留其既有草稿与媒体。
+rule-editor.tsx[AU7M]: F:用后台设置卡片编辑仓库来源、文件匹配和凭据，展示同步草稿及冲突 | R:code:src/plugins/git-blog-sync/api.ts,code:src/sdk/client.ts,code:src/plugins/git-blog-sync/rules.module.css | A:RuleEditor | S:输入、开关和保存栏随宿主密度和明暗主题；已配置凭据不回填，改变来源后需重新提供，保存附带修订。
+rules.module.css[FU4T]: F:排列规则编辑页的返回入口、标题、分栏按钮及结果行中可换行的路径 | R:code:src/plugins/git-blog-sync/rules.tsx,code:src/plugins/git-blog-sync/rule-editor.tsx | A:- | S:字段、控件和面板的外观由宿主后台统一提供。
+rules.tsx[AU7M]: F:用后台草稿列表与搜索工具栏组织仓库规则、范围筛选、编辑、排队及确认删除 | R:code:src/plugins/git-blog-sync/api.ts,code:src/plugins/git-blog-sync/rule-editor.tsx,code:src/sdk/client.ts | A:SyncRules | S:切换后端重建规则列表，列表轮询排队中的任务，停用或已排队不能重复触发；删除规则保留已有草稿和媒体。
