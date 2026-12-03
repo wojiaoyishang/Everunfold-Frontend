@@ -1,5 +1,6 @@
 "use client";
 import { useId, useState } from "react";
+import { useT } from "@/core/i18n/provider";
 import type { FontAsset } from "@/core/contracts/settings";
 import { Select } from "../../components/ui/select";
 import { Modal } from "../../components/ui/modal";
@@ -11,15 +12,22 @@ export function FontField({
   onChange,
   fonts,
   label = "默认字体",
+  defaultLabel = "默认字体",
+  id,
+  "aria-describedby": describedBy,
   className,
 }: {
   value: string;
   onChange: (id: string, font?: FontAsset) => void;
   fonts: FontAsset[];
   label?: string;
+  defaultLabel?: string;
+  id?: string;
+  "aria-describedby"?: string;
   className?: string;
 }) {
-  const id = useId();
+  const name = useId();
+  const t = useT();
   const [open, setOpen] = useState(false),
     [closing, setClosing] = useState(false),
     [picked, setPicked] = useState<FontAsset | null>(null),
@@ -29,7 +37,7 @@ export function FontField({
       ? [picked, ...fonts]
       : fonts;
   const options = [
-    { value: "", label: "默认字体" },
+    { value: "", label: t(defaultLabel) },
     ...choices.map((font) => ({
       value: font.id,
       label: `${font.info.family} · ${font.info.format.toUpperCase()}`,
@@ -42,7 +50,9 @@ export function FontField({
   return (
     <>
       <Select
-        name={id}
+        id={id}
+        name={name}
+        aria-describedby={describedBy}
         label={label}
         className={className}
         options={options}

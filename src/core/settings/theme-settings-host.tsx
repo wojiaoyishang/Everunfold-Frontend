@@ -75,6 +75,7 @@ export function ThemeSettingsHost(props: ThemeSettingsProps) {
           <ThemeDisplaySettings
             theme={profile}
             writable={writable}
+            staticHome={Boolean(draft?.site.reading?.home_page_id)}
             update={(patch) =>
               setDraft((current) =>
                 current ? updateThemeProfile(current, theme, patch) : current,
@@ -87,13 +88,13 @@ export function ThemeSettingsHost(props: ThemeSettingsProps) {
       {profile && (
         <SettingsSection
           id="settings-font-scale"
-          title="字体缩放"
-          description="默认缩放适用于所有前台文字，访客可以在阅读设置中调整。"
+          title="全站字号缩放"
+          description="按比例调整所有前台文字的大小，访客可以在阅读设置中调整。"
         >
           <label className="admin-settings-field">
             <span>
               <span id="default-font-scale-label">
-                <UiText text="默认字体缩放" />
+                <UiText text="默认字号比例" />
               </span>{" "}
               <output>{profile.font_scale_percent}%</output>
             </span>

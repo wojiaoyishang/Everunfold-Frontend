@@ -33,17 +33,71 @@ export function ThemeDisplaySettings({
   theme,
   update,
   writable,
+  staticHome,
 }: {
   theme: RuntimeThemePreferences;
   update: (patch: Partial<ThemePreferences>) => void;
   writable: boolean;
+  staticHome: boolean;
 }) {
   const footerId = useId();
+  const fontsId = useId();
   const t = useT();
   const { typography } = theme;
   const fonts = useFontLibrary();
   return (
     <>
+      <SettingsSection id="settings-fonts" title="字体设置">
+        <div className="admin-settings-two-col">
+          <div className="admin-settings-field">
+            <label htmlFor={fontsId + "-excerpt"}>
+              <UiText text="首页摘要字体" />
+            </label>
+            <FontField
+              id={fontsId + "-excerpt"}
+              aria-describedby={fontsId + "-excerpt-hint"}
+              label="首页摘要字体"
+              defaultLabel="使用主题摘要字体"
+              value={theme.feed.excerpt_font?.font_media_id ?? ""}
+              fonts={fonts.items}
+              onChange={(font_media_id) =>
+                update({
+                  feed: {
+                    ...theme.feed,
+                    excerpt_font: font_media_id ? { font_media_id } : null,
+                  },
+                })
+              }
+            />
+            <small id={fontsId + "-excerpt-hint"}>
+              <UiText text="仅用于动态首页的文章卡片摘要。" />
+              {staticHome && (
+                <>
+                  {" "}
+                  <UiText text="当前使用静态首页，切回动态首页后生效。" />
+                </>
+              )}
+            </small>
+          </div>
+          <div className="admin-settings-field">
+            <label htmlFor={fontsId + "-body"}>
+              <UiText text="正文默认字体" />
+            </label>
+            <FontField
+              id={fontsId + "-body"}
+              aria-describedby={fontsId + "-body-hint"}
+              label="正文默认字体"
+              defaultLabel="使用主题正文字体"
+              value={theme.font_media_id}
+              fonts={fonts.items}
+              onChange={(font_media_id) => update({ font_media_id })}
+            />
+            <small id={fontsId + "-body-hint"}>
+              <UiText text="用于文章、说说的正文和后台正文编辑区。单独指定过字体的文字优先使用所选字体。" />
+            </small>
+          </div>
+        </div>
+      </SettingsSection>
       <SettingsSection id="settings-theme-header-height" title="顶部导航栏">
         <div className="admin-settings-two-col">
           {headerHeightFields.map(([key, label]) => (
@@ -70,17 +124,6 @@ export function ThemeDisplaySettings({
         </div>
       </SettingsSection>
       <SettingsSection id="settings-theme-typography" title="正文排版">
-        <div className="admin-settings-field">
-          <FontField
-            label="正文默认字体"
-            value={theme.font_media_id}
-            fonts={fonts.items}
-            onChange={(font_media_id) => update({ font_media_id })}
-          />
-          <small>
-            <UiText text="用于文章、说说的正文和后台正文编辑区。单独指定过字体的文字优先使用所选字体。" />
-          </small>
-        </div>
         <div className="admin-settings-two-col">
           {typographyFields.map(([key, label, limits]) => (
             <div className="admin-settings-field" key={key}>

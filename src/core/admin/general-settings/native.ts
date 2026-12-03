@@ -17,6 +17,7 @@ export const nativeSections: Record<string, Record<string, string>> = {
   "core.settings.theme": {
     "settings-theme-header-height": "顶部导航栏",
     "settings-theme-typography": "正文排版",
+    "settings-fonts": "字体设置",
     "settings-theme-display": "格言与公告",
     "settings-footer": "页脚",
     "settings-node-display": "节点展示",
