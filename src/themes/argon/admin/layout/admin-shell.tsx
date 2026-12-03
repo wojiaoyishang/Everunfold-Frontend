@@ -314,6 +314,7 @@ function AdminShellContent({
                         <RouteLink
                           key={page.id}
                           href={page.href}
+                          workspaceMenu
                           aria-current={
                             page.id === navigation.current?.id
                               ? "page"

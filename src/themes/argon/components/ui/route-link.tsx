@@ -4,6 +4,7 @@ import { UiText } from "@/core/i18n/provider";
 import { LoadingRing } from "./loading-ring";
 import Link, { useLinkStatus } from "next/link";
 import { useRef, type ComponentProps } from "react";
+import { nodeSwitchGuard } from "@/core/admin/node-switch-guard";
 import { isManagementLink } from "@/core/auth/routes";
 import {
   navigateDocument,
@@ -28,11 +29,15 @@ export function RouteLink({
   className = "",
   prefetch = false,
   showPending = false,
+  workspaceMenu = false,
   children,
   onClick,
   onNavigate,
   ...props
-}: ComponentProps<typeof Link> & { showPending?: boolean }) {
+}: ComponentProps<typeof Link> & {
+  showPending?: boolean;
+  workspaceMenu?: boolean;
+}) {
   const documentNavigation = useDocumentNavigation();
   const clickedHref = useRef<string | null>(null);
   return (
@@ -55,6 +60,17 @@ export function RouteLink({
         if (cancelled || !clickedHref.current) return;
         const target = new URL(clickedHref.current);
         const opaque = requiresDocumentNavigation();
+        // Only registered menu links in the paired workspace can navigate in place.
+        if (
+          opaque &&
+          workspaceMenu &&
+          document.documentElement.dataset.nodeWorkspace &&
+          target.origin === location.origin &&
+          /^\/admin(?:\/|$)/.test(target.pathname)
+        ) {
+          const guard = nodeSwitchGuard();
+          if (!guard.dirty && !guard.busy) return;
+        }
         if (
           opaque ||
           isManagementLink(target.pathname) !==

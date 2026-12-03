@@ -21,7 +21,7 @@
   window.__ewAsset = asset;
   function asset(value) {
     if (typeof value !== "string") return value;
-    const url = new URL(value, here);
+    const url = new URL(value, location.href);
     if (url.origin !== entry || !staticPath.test(url.pathname)) return value;
     return (
       entry +
@@ -34,13 +34,14 @@
     );
   }
   const framed = (value) => {
-    const url = new URL(value, here);
+    const url = new URL(value, location.href);
     if (url.origin === entry) url.searchParams.set("__ew_frame", channel);
     return url.href;
   };
   function relay(value) {
-    const u = new URL(value, here);
+    const u = new URL(value, location.href);
     if (u.origin !== entry) throw new Error("External workspace destination");
+    if (u.searchParams.has("__ew_frame")) u.searchParams.delete("__ew_frame");
     return (
       entry +
       root +
@@ -58,7 +59,7 @@
   }
   window.fetch = async (input, init) => {
     const r = new Request(
-      input instanceof Request ? input : new URL(input, here),
+      input instanceof Request ? input : new URL(input, location.href),
       init,
     );
     if (new URL(r.url).origin !== entry) return request(r);
@@ -82,7 +83,7 @@
     sendXHR = XMLHttpRequest.prototype.send;
   const owned = new WeakSet();
   XMLHttpRequest.prototype.open = function (method, url, ...args) {
-    if (new URL(url, here).origin === entry) {
+    if (new URL(url, location.href).origin === entry) {
       owned.add(this);
       url = relay(url);
     } else owned.delete(this);
@@ -98,7 +99,7 @@
   const Socket = window.WebSocket;
   window.WebSocket = class extends Socket {
     constructor(url, protocols) {
-      const u = new URL(url, here);
+      const u = new URL(url, location.href);
       if (
         u.host === here.host &&
         /^\/ws\/v1\/collab\/[a-f0-9-]{36}$/i.test(u.pathname)
@@ -253,7 +254,7 @@
       });
   }
   function routeDoc(p, replace = false) {
-    const u = new URL(p, here);
+    const u = new URL(p, location.href);
     if (u.origin !== entry) return false;
     if (replace) location.replace(framed(u));
     else location.assign(framed(u));
@@ -269,7 +270,8 @@
       ...rest,
     );
     if (!child) return null;
-    if (blank || new URL(url, here).origin === entry) children.add(child);
+    if (blank || new URL(url, location.href).origin === entry)
+      children.add(child);
     if (!blank) return child;
     // Preview actions reserve a window in the click gesture and navigate after saving.
     return {
@@ -297,7 +299,8 @@
         Array.from(document.querySelectorAll("iframe")).some(
           (f) =>
             f.contentWindow === e.source &&
-            new URL(f.src, here).searchParams.get("__ew_frame") === channel,
+            new URL(f.src, location.href).searchParams.get("__ew_frame") ===
+              channel,
         ))
     ) {
       const childPort = e.ports[0];
@@ -366,7 +369,7 @@
     }
     window.navigation?.addEventListener("navigate", (e) => {
       if (!e.cancelable || e.hashChange || e.destination.sameDocument) return;
-      const u = new URL(e.destination.url, here);
+      const u = new URL(e.destination.url, location.href);
       if (u.origin === entry && !u.searchParams.has("__ew_frame")) {
         e.preventDefault();
         routeDoc(u, e.navigationType === "replace");
@@ -381,7 +384,7 @@
         e.button !== 0
       )
         return;
-      const u = new URL(a.href, here);
+      const u = new URL(a.href, location.href);
       if (u.origin !== entry || u.pathname.startsWith(root)) return;
       if (a.getAttribute("href")?.startsWith("#")) return;
       e.preventDefault();
@@ -397,7 +400,7 @@
         f.method === "get"
       ) {
         e.preventDefault();
-        const u = new URL(f.action, here);
+        const u = new URL(f.action, location.href);
         u.search = new URLSearchParams(new FormData(f));
         routeDoc(u);
       }

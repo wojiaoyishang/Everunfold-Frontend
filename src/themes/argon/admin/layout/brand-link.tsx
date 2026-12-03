@@ -18,6 +18,7 @@ export function AdminBrandLink({
   return (
     <RouteLink
       href="/admin"
+      workspaceMenu
       className="admin-brand"
       aria-label={t("{site} 工作台", { site: name })}
       title={name}

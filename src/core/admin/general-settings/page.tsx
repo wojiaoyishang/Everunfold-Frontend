@@ -331,6 +331,7 @@ export function GeneralSectionContents({
   );
 }
 const DirectoryStatus = createContext({ failure: false, retry: () => {} });
+export const useGeneralDirectoryStatus = () => useContext(DirectoryStatus);
 export function GeneralDirectoryProvider({
   children,
 }: {
@@ -364,7 +365,15 @@ export function GeneralDirectoryProvider({
   const current = catalog?.node_id === node ? catalog : undefined;
   return (
     <DirectoryContext value={current}>
-      <DirectoryStatus value={{ failure, retry: () => setRetry((n) => n + 1) }}>
+      <DirectoryStatus
+        value={{
+          failure,
+          retry: () => {
+            setFailure(false);
+            setRetry((n) => n + 1);
+          },
+        }}
+      >
         {children}
       </DirectoryStatus>
     </DirectoryContext>

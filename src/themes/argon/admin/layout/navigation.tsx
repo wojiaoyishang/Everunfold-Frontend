@@ -1,6 +1,13 @@
 "use client";
 
 import { useId, useState } from "react";
+import { useManagedNode } from "@/core/admin/managed-node";
+import {
+  useGeneralDirectoryStatus,
+  useGeneralSettingsCatalog,
+} from "@/core/admin/general-settings/page";
+import { useAdminPluginRuntime } from "@/core/plugins/runtime/context";
+import { SettingsSkeleton } from "../components/loading-state";
 import { UiText, useT } from "@/core/i18n/provider";
 import type { WorkspaceNavigation } from "@/core/admin/navigation";
 import type {
@@ -61,6 +68,10 @@ export function AdminNavigation({
   onExpand?: () => void;
 }) {
   const { groups, current, tabs } = navigation;
+  const remote = useManagedNode()?.pinned;
+  const plugins = useAdminPluginRuntime();
+  const directory = useGeneralSettingsCatalog();
+  const { failure, retry } = useGeneralDirectoryStatus();
   const t = useT();
   const id = useId();
   const [expansion, setExpansion] = useState<{
@@ -78,6 +89,7 @@ export function AdminNavigation({
       key={item.id}
       href={item.href}
       showPending
+      workspaceMenu
       aria-current={active ? "page" : undefined}
       aria-label={t(item.label)}
       title={t(item.label)}
@@ -93,6 +105,27 @@ export function AdminNavigation({
       </span>
     </RouteLink>
   );
+  if (remote && (!plugins.catalog || !directory)) {
+    const failed =
+      (!plugins.catalog && !plugins.loading) || (!directory && failure);
+    return failed ? (
+      <div className="admin-navigation" role="status">
+        <UiText text="无法读取远程菜单" />
+        <Button
+          className="admin-button"
+          onClick={() => {
+            if (!directory) retry();
+            if (!plugins.catalog)
+              window.dispatchEvent(new Event("everunfold:workspace-updated"));
+          }}
+        >
+          重新读取
+        </Button>
+      </div>
+    ) : (
+      <SettingsSkeleton compact label="正在读取远程菜单" />
+    );
+  }
   return (
     <nav className="admin-navigation" aria-label={t("后台导航")}>
       {groups.map((group) => (

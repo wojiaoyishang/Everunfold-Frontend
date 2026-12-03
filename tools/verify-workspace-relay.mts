@@ -24,6 +24,25 @@ const bootstrap = await readFile(
   new URL("../public/workspace-frame.js", import.meta.url),
 );
 const paths: string[] = [];
+const menuPath = "/admin/plugins/fixture.remote/remote-panel";
+let pluginEnabled = true;
+let directoryFails = false;
+let releaseDirectory!: () => void;
+const directoryGate = new Promise<void>((resolve) => {
+  releaseDirectory = resolve;
+});
+const menuPlugin = {
+  id: "fixture.remote",
+  version: "1.0.0",
+  protocol: "plugin-package-3",
+  sdk: 2,
+  directory: "diag",
+  surface: "admin",
+  title: "Remote menu fixture",
+  entries: { shared: "shared.mjs", browser: "browser.mjs" },
+  components: ["fixture.remote.panel"],
+  build: "fixture-build",
+};
 const draftId = "00000000-0000-4000-8000-000000000002";
 let createdDraft: DraftDetail | null = null;
 const production = process.argv.includes("--production");
@@ -82,6 +101,42 @@ const backend = http.createServer(async (req, res) => {
       req.headers["x-workspace-session"] !== session
     )
       return res.writeHead(401).end();
+    if (path === "/__plugins/admin/catalog") {
+      return res.setHeader("content-type", "application/json").end(
+        JSON.stringify({
+          protocol: "plugin-catalog-2",
+          revision: pluginEnabled ? "enabled" : "disabled",
+          development: false,
+          plugins: [menuPlugin],
+          disabled: pluginEnabled ? [] : [menuPlugin.id],
+          errors: [],
+        }),
+      );
+    }
+    if (path === "/__plugins/admin/assets/diag/shared.mjs")
+      return res.setHeader("content-type", "text/javascript").end(`
+        export default {id:"fixture.remote", version:"1.0.0",surface:"admin",
+          setup({components, adminPages}) {
+            components.register("fixture.remote.panel");
+            adminPages.register({id:"remote-panel",label:"远端专属菜单",component:"fixture.remote.panel",permission:"settings:read"});
+          }
+        };`);
+    if (path === "/__plugins/admin/assets/diag/browser.mjs")
+      return res
+        .setHeader("content-type", "text/javascript")
+        .end(
+          'export default {"fixture.remote.panel": () => "远端专属页面内容"};',
+        );
+    if (path === "/v1/admin/frontend-nodes/web-main/general-settings") {
+      await directoryGate;
+      if (directoryFails) return res.writeHead(503).end();
+      return ok(res, {
+        node_id: "web-main",
+        source_epoch: draftId,
+        pages: [],
+        sources: {},
+      });
+    }
     if (path === "/v1/admin/session")
       return ok(res, {
         authenticated: true,
@@ -272,6 +327,12 @@ try {
     await page
       .locator('body[data-ready="web-main"]')
       .waitFor({ timeout: 10000 });
+    const sidebar = frame.locator(".admin-sidebar");
+    await sidebar.getByText("正在读取远程菜单").waitFor({ state: "attached" });
+    assert.equal(await sidebar.locator("a.admin-nav-link").count(), 0);
+    releaseDirectory();
+    const remoteMenu = sidebar.getByRole("link", { name: "远端专属菜单" });
+    await remoteMenu.waitFor();
     const switcher = frame.locator(
       ".admin-header-actions > :first-child #admin-managed-node",
     );
@@ -301,6 +362,57 @@ try {
     const child = page.frames()[1];
     const channel = new URL(child.url()).searchParams.get("__ew_frame");
     assert.ok(channel);
+    const documentRequests: string[] = [];
+    page.on("request", (req) => {
+      if (req.resourceType() === "document")
+        documentRequests.push(new URL(req.url()).pathname);
+    });
+    await sidebar.evaluate((el) =>
+      el.setAttribute("data-mount-test", "original"),
+    );
+    await remoteMenu.focus();
+    await remoteMenu.press("Enter");
+    const content = frame
+      .locator("main")
+      .filter({ hasText: "远端专属页面内容" });
+    await content.waitFor();
+    const media = frame
+      .locator(".admin-breadcrumb-current")
+      .filter({ hasText: "媒体" });
+    await child.evaluate(() => history.back());
+    await media.waitFor();
+    await child.evaluate(() => history.forward());
+    await content.waitFor();
+    assert.equal(new URL(child.url()).searchParams.get("__ew_frame"), channel);
+    assert.equal(await sidebar.getAttribute("data-mount-test"), "original");
+    assert.deepEqual(documentRequests, []);
+    directoryFails = true;
+    await child.evaluate(() => location.reload());
+    await sidebar.getByText("无法读取远程菜单").waitFor();
+    assert.equal(await sidebar.locator("a.admin-nav-link").count(), 0);
+    directoryFails = false;
+    await sidebar.getByRole("button", { name: "重新读取" }).click();
+    await remoteMenu.waitFor();
+    await content.waitFor();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await frame.getByRole("button", { name: "打开后台导航" }).click();
+    const mobileMenu = frame.getByRole("dialog", { name: "后台导航" });
+    const beforeMobile = documentRequests.length;
+    await mobileMenu.getByRole("link", { name: "媒体库", exact: true }).click();
+    await media.waitFor({ state: "attached" });
+    await mobileMenu.waitFor({ state: "hidden" });
+    assert.equal(documentRequests.length, beforeMobile);
+    pluginEnabled = false;
+    await child.evaluate(() =>
+      window.dispatchEvent(new Event("everunfold:workspace-updated")),
+    );
+    await sidebar
+      .locator(`a[href="${menuPath}"]`)
+      .waitFor({ state: "detached" });
+    await page.setViewportSize({ width: 1280, height: 844 });
+    console.log(
+      "PASS: remote-only plugin menu, stable shell, history, reload and retry, mobile navigation and plugin removal.",
+    );
     const blockUrl = new URL("/admin/content/article/new", base);
     blockUrl.searchParams.set("__ew_frame", channel);
     await child.goto(blockUrl.href);
