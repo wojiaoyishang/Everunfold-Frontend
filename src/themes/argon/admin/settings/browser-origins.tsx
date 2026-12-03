@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useAdminAccount, useAdminRequest } from "@/core/admin/account-context";
 import { accountFailure, useAccountAction } from "@/core/accounts/use-action";
 import {
@@ -9,9 +9,13 @@ import {
 } from "@/core/contracts/settings";
 import { RequestError } from "@/core/http/request";
 import { UiText } from "@/core/i18n/provider";
+import { Icon } from "../../components/icon";
 import { Modal } from "../../components/ui/modal";
 import { Button, TextArea } from "../../components/ui/primitives";
 import { SettingsSection } from "./shared";
+import styles from "./browser-origins.module.css";
+
+const savedMessage = "跨域设置已生效。";
 
 function OriginsDialog({ onClose }: { onClose: () => void }) {
   const { baseUrl, csrfToken } = useAdminRequest();
@@ -19,7 +23,9 @@ function OriginsDialog({ onClose }: { onClose: () => void }) {
   const [text, setText] = useState("");
   const [reload, setReload] = useState(0);
   const [error, setError] = useState("");
+  const [closing, setClosing] = useState(false);
   const id = useId();
+  const input = useRef<HTMLTextAreaElement>(null);
   const action = useAccountAction((cause) =>
     cause instanceof RequestError && cause.status === 409
       ? "跨域设置已被他人修改，请重新读取后再保存。"
@@ -51,6 +57,7 @@ function OriginsDialog({ onClose }: { onClose: () => void }) {
       .filter(Boolean);
     if (lines.length > 64) {
       setError("最多可以添加 64 个来源。");
+      input.current?.focus();
       return;
     }
     for (const line of lines) {
@@ -62,6 +69,7 @@ function OriginsDialog({ onClose }: { onClose: () => void }) {
         setError(
           "每行填写一个 HTTP 或 HTTPS 来源，仅包含协议、域名和可选端口。",
         );
+        input.current?.focus();
         return;
       }
     }
@@ -80,56 +88,66 @@ function OriginsDialog({ onClose }: { onClose: () => void }) {
         setState(data);
         setText((data.allowed_origins ?? []).join("\n"));
       }
-    }, "跨域设置已生效。");
+    }, savedMessage);
   }
   return (
     <Modal
       title="可信浏览器来源"
+      className={styles.dialog}
+      closing={closing}
       onClose={() => {
-        if (!action.busy) onClose();
+        if (!action.busy) setClosing(true);
       }}
+      onExited={onClose}
       closeLabel="关闭"
     >
-      <div className="admin-settings-form">
+      <div className={styles.body}>
         {state ? (
           <>
-            <p>
+            <p className={styles.notice}>
+              <Icon name="shield" />
               <UiText text="这些来源可以在浏览器中使用用户的登录会话调用 API，仍须具备相应权限。只添加你信任的完整站点来源。" />
             </p>
             {(state.deployment_origins.length > 0 ||
               state.node_origins.length > 0) && (
-              <dl>
+              <dl className={styles.sources}>
                 {(
                   [
-                    ["部署配置", state.deployment_origins],
-                    ["已启用并配对的节点", state.node_origins],
+                    ["server", "部署配置", state.deployment_origins],
+                    ["link", "已启用并配对的节点", state.node_origins],
                   ] as const
-                ).map(([label, values]) =>
+                ).map(([icon, label, values]) =>
                   values.length > 0 ? (
-                    <div key={label}>
+                    <div className={styles.source} key={label}>
                       <dt>
+                        <Icon name={icon} />
                         <UiText text={label} />
                       </dt>
                       <dd>
-                        {values.map((origin) => (
-                          <div key={origin}>
-                            <code>{origin}</code>
-                          </div>
-                        ))}
+                        <ul>
+                          {values.map((origin) => (
+                            <li key={origin}>
+                              <code>{origin}</code>
+                            </li>
+                          ))}
+                        </ul>
                       </dd>
                     </div>
                   ) : null,
                 )}
               </dl>
             )}
-            <div className="admin-settings-field">
+            <div className={styles.field}>
               <label htmlFor={id}>
                 <UiText text="额外允许的来源" />
               </label>
               <TextArea
+                ref={input}
                 id={id}
                 rows={4}
-                disabled={action.busy || workspace}
+                readOnly={workspace || action.busy}
+                spellCheck={false}
+                autoCapitalize="off"
                 value={text}
                 onChange={(event) => {
                   setText(event.currentTarget.value);
@@ -137,7 +155,8 @@ function OriginsDialog({ onClose }: { onClose: () => void }) {
                   action.setMessage("");
                 }}
                 placeholder="https://blog.example.com"
-                aria-describedby={id + "-help"}
+                aria-invalid={!!error}
+                aria-describedby={`${id}-help${error ? ` ${id}-error` : ""}`}
               />
               <small id={id + "-help"}>
                 <UiText
@@ -152,22 +171,25 @@ function OriginsDialog({ onClose }: { onClose: () => void }) {
           </>
         ) : (
           !error && (
-            <p role="status">
+            <p className={styles.loading} role="status">
               <UiText text="正在读取跨域设置…" />
             </p>
           )
         )}
-        {error && (
-          <p role="alert">
-            <UiText text={error} />
+      </div>
+      <footer className={styles.footer}>
+        {(error || action.message) && (
+          <p
+            id={`${id}-error`}
+            className={styles.feedback}
+            role={
+              action.message === savedMessage && !error ? "status" : "alert"
+            }
+          >
+            <UiText text={error || action.message} />
           </p>
         )}
-        {action.message && (
-          <p role="status">
-            <UiText text={action.message} />
-          </p>
-        )}
-        <div className="admin-row-actions">
+        <div className={styles.actions}>
           <Button
             className="admin-button"
             disabled={action.busy}
@@ -178,6 +200,7 @@ function OriginsDialog({ onClose }: { onClose: () => void }) {
               setReload((n) => n + 1);
             }}
           >
+            <Icon name="refresh" />
             <UiText text="重新读取" />
           </Button>
           {state && !workspace && (
@@ -188,11 +211,12 @@ function OriginsDialog({ onClose }: { onClose: () => void }) {
               }
               onClick={save}
             >
+              <Icon name="check" />
               <UiText text="保存跨域设置" />
             </Button>
           )}
         </div>
-      </div>
+      </footer>
     </Modal>
   );
 }
