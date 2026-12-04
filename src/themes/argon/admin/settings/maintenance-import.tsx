@@ -2,6 +2,7 @@
 import { AdminPagination } from "../components/admin-pagination";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { uploadInProgress } from "@/core/media/upload-queue";
 import { useUploadEntries } from "@/core/media/use-upload-entries";
 import { useAdminRequest } from "@/core/admin/account-context";
 import {
@@ -138,8 +139,6 @@ function ImportPreview({ preview }: { preview: MaintenancePreview }) {
   );
 }
 
-const activeStates = new Set(["queued", "uploading", "saving"]);
-
 export function MaintenanceImport({
   onImported,
 }: {
@@ -217,7 +216,7 @@ export function MaintenanceImport({
           label="选择数据包"
           display={<UiText text="选择数据包" />}
           disabled={
-            confirm || entries.some((entry) => activeStates.has(entry.state))
+            confirm || entries.some((entry) => uploadInProgress(entry.state))
           }
           onFiles={(files) => {
             if (files.length !== 1) {

@@ -1,7 +1,9 @@
 import http, { type IncomingMessage, type ServerResponse } from "node:http";
 import https from "node:https";
 import type { Duplex } from "node:stream";
-import { markHTTPFailure } from "./http-access";
+import { mediaUploadIdleMs } from "../core/media/upload-timing";
+import { clearRequestBodyDeadline } from "./http";
+import { markHTTPFailure, observeWorkspaceUpload } from "./http-access";
 
 const prefix = "/__workspace/";
 const token = /^[\w-]{43}$/;
@@ -128,7 +130,7 @@ export function workspaceRelay(backend: string, bootstrap: Buffer) {
         res.setHeader("access-control-allow-origin", "null");
         res.setHeader(
           "access-control-expose-headers",
-          "content-type,content-disposition,location,etag,x-action-redirect",
+          "content-type,content-disposition,location,etag,x-action-redirect,x-request-id",
         );
         if (req.method === "OPTIONS" && !open) {
           res
@@ -157,10 +159,25 @@ export function workspaceRelay(backend: string, bootstrap: Buffer) {
       for (const key of allowed)
         if (req.headers[key] !== undefined) headers[key] = req.headers[key];
       if (origin) headers.origin = origin;
+      const mediaRoute =
+        url.pathname === prefix + "request/v1/admin/media/upload" &&
+        token.test(String(req.headers["x-workspace-session"] ?? ""));
+      const upload =
+        mediaRoute &&
+        req.method === "POST" &&
+        req.headers["content-type"]?.split(";", 1)[0].trim().toLowerCase() ===
+          "application/octet-stream";
+      // The data observer must not start consuming bytes before pipe has attached.
+      if (upload) req.pause();
+      const progress =
+        upload || (mediaRoute && req.method === "GET")
+          ? observeWorkspaceUpload(req, res, url.searchParams.get("upload_id"))
+          : undefined;
       const outgoing = wire.request(
         upstream,
         { path: mount + path, method: req.method, headers },
         (reply) => {
+          stopIncompleteUpload();
           const safe = {
             ...reply.headers,
             ...privateHeaders,
@@ -175,6 +192,7 @@ export function workspaceRelay(backend: string, bootstrap: Buffer) {
             "access-control-allow-credentials",
           ])
             delete (safe as http.OutgoingHttpHeaders)[key];
+          if (progress && opaque) delete safe["access-control-expose-headers"];
           // Never let fetch follow an upstream redirect outside the authenticated relay.
           if (reply.headers.location) {
             const next = origin
@@ -209,13 +227,52 @@ export function workspaceRelay(backend: string, bootstrap: Buffer) {
             .pipe(res);
         },
       );
-      outgoing.setTimeout(30000, () => outgoing.destroy());
+      function stopIncompleteUpload() {
+        if (!upload || req.complete) return;
+        req.unpipe(outgoing);
+        req.pause();
+        // Flush the upstream error to the browser before closing its incomplete request.
+        if (!res.headersSent) res.setHeader("connection", "close");
+      }
+      if (upload) {
+        // Send the lease immediately so the backend can reject an expired grant before reading bytes.
+        // The listener's absolute requestTimeout still bounds the entire incoming body.
+        clearRequestBodyDeadline(req);
+        outgoing.flushHeaders();
+      }
+      outgoing.setTimeout(upload ? mediaUploadIdleMs : 30000, () => {
+        if (upload) {
+          stopIncompleteUpload();
+          const receiving = progress?.upload_phase === "receiving";
+          markHTTPFailure(
+            res,
+            receiving
+              ? "workspace_upload_receive_timeout"
+              : "workspace_upload_receipt_timeout",
+          );
+          if (!res.headersSent)
+            res
+              .writeHead(receiving ? 408 : 504, {
+                ...privateHeaders,
+                connection: "close",
+              })
+              .end();
+          else res.destroy();
+        }
+        outgoing.destroy();
+      });
       outgoing.on("error", (error) => {
+        if (res.writableEnded || res.destroyed) return;
+        stopIncompleteUpload();
         markHTTPFailure(res, "workspace_upstream_unavailable", error);
         if (!res.headersSent) res.writeHead(502, privateHeaders).end();
         else res.destroy();
       });
-      res.on("close", () => outgoing.destroy());
+      req.once("error", () => outgoing.destroy());
+      res.once("close", () => {
+        outgoing.destroy();
+        if (upload && !req.complete) req.destroy();
+      });
       req.pipe(outgoing);
       return true;
     },

@@ -123,9 +123,14 @@ async function sendJSON<T>(
   };
   let timer = setTimeout(expire, timeoutMs);
   let uploaded = 0;
+  let requestId: string | undefined;
+  let sent = false;
+  let lastProgress: number | undefined;
   function progress(value: UploadProgress) {
     // Keep an active transfer alive, then allow a full response interval after the last byte.
     if (value.complete || value.loaded > uploaded) {
+      lastProgress = Date.now();
+      sent ||= Boolean(value.complete);
       uploaded = Math.max(uploaded, value.loaded);
       clearTimeout(timer);
       timer = setTimeout(expire, timeoutMs);
@@ -177,6 +182,7 @@ async function sendJSON<T>(
             binary ?? (body === undefined ? undefined : JSON.stringify(body)),
           signal: controller.signal,
         });
+        requestId = response.headers.get("x-request-id") ?? undefined;
         if (!response.ok) {
           let code: number | undefined;
           let publicMessage: string | undefined;
@@ -216,7 +222,7 @@ async function sendJSON<T>(
               status: error.status,
               code: error.code,
               reason: error.publicMessage ?? error.message,
-              requestId: response.headers.get("x-request-id") ?? undefined,
+              requestId,
               stack: error.stack,
             });
           }
@@ -242,10 +248,38 @@ async function sendJSON<T>(
       })(),
     ]);
   } catch (error) {
-    if (error instanceof RequestError) throw error;
-    if (controller.signal.aborted)
-      throw new RequestError(timedOut ? "timeout" : "cancelled");
-    throw new RequestError("network");
+    const failure =
+      error instanceof RequestError
+        ? error
+        : new RequestError(
+            controller.signal.aborted
+              ? timedOut
+                ? "timeout"
+                : "cancelled"
+              : "network",
+          );
+    if (typeof window !== "undefined" && "upload_id" in query) {
+      console.warn("[Everunfold] 上传请求未完成", {
+        event: "upload_request_failed",
+        upload_id: query.upload_id,
+        request_id: requestId,
+        method,
+        path: url.pathname,
+        phase: !binary
+          ? "receipt_query"
+          : sent
+            ? "awaiting_receipt"
+            : "transfer",
+        declared_bytes: binary?.size,
+        browser_sent_bytes: lastProgress !== undefined ? uploaded : undefined,
+        last_progress_ms_ago:
+          lastProgress !== undefined ? Date.now() - lastProgress : undefined,
+        reason: failure.kind,
+        status: failure.status,
+        code: failure.code,
+      });
+    }
+    throw failure;
   } finally {
     clearTimeout(timer);
     signal?.removeEventListener("abort", abort);

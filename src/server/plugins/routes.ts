@@ -12,7 +12,7 @@ import type { NodePluginPolicy } from "@/core/contracts/settings";
 import { assetUrl } from "@/core/plugins/asset-urls";
 import { readPluginManifests } from "./packages";
 import { runtimeLog } from "../runtime-log";
-import { allowPairedBody } from "../http";
+import { clearRequestBodyDeadline } from "../http";
 import { markHTTPFailure } from "../http-access";
 import { FileSettingsStore } from "../settings/store";
 
@@ -524,7 +524,7 @@ export async function loadPluginHttpRoutes(
         }
       }
       try {
-        if (listener === "paired") allowPairedBody(request);
+        if (listener === "paired") clearRequestBodyDeadline(request);
         await found.route.definition.handler({
           request,
           response,

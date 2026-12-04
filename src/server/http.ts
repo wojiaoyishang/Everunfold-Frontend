@@ -16,9 +16,9 @@ export function limitRequestBody(
     if (!request.complete) request.destroy();
   }, milliseconds);
   bodyDeadlines.set(request, timer.unref());
-  request.once("close", () => allowPairedBody(request));
+  request.once("close", () => clearRequestBodyDeadline(request));
 }
-export function allowPairedBody(request: IncomingMessage) {
+export function clearRequestBodyDeadline(request: IncomingMessage) {
   clearTimeout(bodyDeadlines.get(request));
   bodyDeadlines.delete(request);
 }

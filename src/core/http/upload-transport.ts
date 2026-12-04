@@ -52,10 +52,19 @@ export function uploadTransport(
           reject(new TypeError("Upload response unavailable"));
           return;
         }
+        const headers = new Headers();
+        for (const line of xhr.getAllResponseHeaders().split(/\r?\n/)) {
+          const separator = line.indexOf(":");
+          if (separator > 0)
+            headers.append(
+              line.slice(0, separator),
+              line.slice(separator + 1).trim(),
+            );
+        }
         resolve(
           new Response(xhr.responseText, {
             status: xhr.status,
-            headers: { "Content-Type": "application/json" },
+            headers,
           }),
         );
       };

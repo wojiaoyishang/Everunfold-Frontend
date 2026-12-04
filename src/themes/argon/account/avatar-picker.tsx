@@ -8,6 +8,7 @@ import { removeAccountAvatar } from "@/core/contracts/accounts";
 import { accountFailure } from "@/core/accounts/use-action";
 import { useToastAction } from "../components/ui/toast/feedback";
 import { UiText, useT } from "@/core/i18n/provider";
+import { uploadInProgress } from "@/core/media/upload-queue";
 import { formatBytes } from "@/core/media/image-editor";
 import { Modal } from "../components/ui/modal";
 import { Button } from "../components/ui/primitives";
@@ -39,7 +40,7 @@ export function AvatarPicker({
   const [confirmClose, setConfirmClose] = useState(false);
   const t = useT();
   const uploading = library.uploads.some((item) =>
-    ["queued", "uploading", "saving"].includes(item.state),
+    uploadInProgress(item.state),
   );
   const select = (avatar: AvatarItem) => {
     setSelection(avatar);

@@ -1,4 +1,5 @@
 "use client";
+import { mediaUploadIdleMs } from "./upload-timing";
 import { checkUploadSize } from "./upload-limits";
 import { useMemo } from "react";
 import { randomUUID } from "@/core/browser/crypto";
@@ -35,7 +36,7 @@ export function uploadMediaResource(
       (
         await startMediaUpload(base, { ...metadata, defer: true }, file, csrf, {
           ...options,
-          timeoutMs: 120000,
+          timeoutMs: mediaUploadIdleMs,
         })
       ).data,
     async () =>

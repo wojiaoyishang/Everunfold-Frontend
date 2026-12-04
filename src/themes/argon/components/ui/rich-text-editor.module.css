@@ -164,6 +164,7 @@
 }
 .canvas img[data-upload-state="uploading"],
 .canvas img[data-upload-state="saving"],
+.canvas img[data-upload-state="confirming"],
 .canvas img[data-upload-state="queued"] {
   animation: editor-upload-pulse 1.4s ease-in-out infinite;
 }

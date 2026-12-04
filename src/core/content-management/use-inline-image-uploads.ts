@@ -75,7 +75,7 @@ export function useInlineImageUploads({
       for (const item of entries)
         if (
           item.context === blockId &&
-          ["failed", "cancelled"].includes(item.state)
+          ["failed", "unconfirmed", "cancelled"].includes(item.state)
         )
           remove(item.id, blockId);
       queue.clearFinished(

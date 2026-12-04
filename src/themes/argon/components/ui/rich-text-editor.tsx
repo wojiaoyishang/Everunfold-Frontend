@@ -1,5 +1,5 @@
 "use client";
-import { UiText } from "@/core/i18n/provider";
+import { UiText, useT } from "@/core/i18n/provider";
 
 import {
   useEffect,
@@ -32,7 +32,11 @@ import { inspectContentFeatures } from "@/core/rendering/features/content-featur
 import { renderMarkdownSource } from "@/core/rendering/content";
 import { ContentResources } from "../content-resources";
 import { referencedFontFaces } from "@/core/fonts/media";
-import type { UploadEntry } from "@/core/media/upload-queue";
+import {
+  uploadInProgress,
+  type UploadEntry,
+  type UploadState,
+} from "@/core/media/upload-queue";
 import type { MediaItem } from "@/core/contracts/settings";
 import { UPLOAD_SCHEME } from "@/core/editor/upload-placeholders";
 import type { MediaURL } from "@/core/contracts/content-admin";
@@ -111,6 +115,17 @@ interface RichTextEditorProps {
   template?: boolean;
 }
 
+const uploadAltText: Record<UploadState, string> = {
+  queued: "等待上传",
+  uploading: "正在上传",
+  confirming: "等待服务器确认",
+  saving: "等待上传处理",
+  unconfirmed: "暂时无法确认上传结果",
+  done: "上传完成",
+  failed: "图片上传失败",
+  cancelled: "图片上传已停止",
+};
+
 function hasLiveEditor(editor: Editor | null): editor is Editor {
   // A destroyed engine can outlive its view in React's current render snapshot.
   // Check the manager as well before touching commands, schema or plugin state.
@@ -136,6 +151,7 @@ export function RichTextEditor({
   hideStatusBar,
   template = false,
 }: RichTextEditorProps) {
+  const t = useT();
   const readSource =
     format === "markdown" ? markdownRichSource : htmlRichSource;
   const mapSelection =
@@ -399,16 +415,8 @@ export function RichTextEditor({
           );
           const state = entry?.state ?? "cancelled";
           img.dataset.uploadState = state;
-          img.setAttribute(
-            "aria-busy",
-            String(["queued", "uploading", "saving"].includes(state)),
-          );
-          img.alt =
-            (state === "failed"
-              ? "上传失败 "
-              : state === "cancelled"
-                ? "上传已中断 "
-                : "正在上传 ") + (entry?.name ?? "");
+          img.setAttribute("aria-busy", String(uploadInProgress(state)));
+          img.alt = `${t(uploadAltText[state])} ${entry?.name ?? ""}`.trim();
         }
         const id = virtual.replace("site://media/", "");
         const url = latest.current.media[id]?.original;
@@ -469,7 +477,7 @@ export function RichTextEditor({
     return () => {
       editor.off("transaction", render);
     };
-  }, [editor, media, uploadEntries, template]);
+  }, [editor, media, uploadEntries, template, t]);
   useImperativeHandle(
     editorRef,
     () => ({

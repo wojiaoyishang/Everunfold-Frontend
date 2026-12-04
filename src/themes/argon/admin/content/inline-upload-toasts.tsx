@@ -65,19 +65,23 @@ export function InlineUploadToasts({
               : entry.result?.reused
                 ? "图片已复用"
                 : "图片已插入"
-            : entry.state === "saving"
-              ? entry.workflowMessage ||
-                step?.label ||
-                (entry.steps ? "等待上传处理" : "正在存入媒体库")
-              : entry.state === "queued"
-                ? "等待上传图片"
-                : entry.state === "failed"
-                  ? "图片上传失败"
-                  : entry.state === "cancelled"
-                    ? entry.transferred
-                      ? "已停止等待，可继续查询"
-                      : "图片上传已停止"
-                    : "正在上传图片",
+            : entry.state === "confirming"
+              ? "等待服务器确认"
+              : entry.state === "unconfirmed"
+                ? "暂时无法确认上传结果"
+                : entry.state === "saving"
+                  ? entry.workflowMessage ||
+                    step?.label ||
+                    (entry.steps ? "等待上传处理" : "等待服务器确认")
+                  : entry.state === "queued"
+                    ? "等待上传图片"
+                    : entry.state === "failed"
+                      ? "图片上传失败"
+                      : entry.state === "cancelled"
+                        ? entry.transferred
+                          ? "已停止等待，可继续查询"
+                          : "图片上传已停止"
+                        : "正在上传图片",
         ),
         description,
         tone: active
@@ -86,14 +90,20 @@ export function InlineUploadToasts({
             ? warning
               ? "info"
               : "success"
-            : "error",
+            : entry.state === "unconfirmed"
+              ? "info"
+              : "error",
         progress: active ? entry.percent : undefined,
         duration: done ? (warning ? 9000 : 3500) : 0,
         dismissible: done,
         actions: active
           ? [
               {
-                label: t(entry.transferred ? "停止等待" : "停止"),
+                label: t(
+                  entry.transferred || entry.state === "confirming"
+                    ? "停止等待"
+                    : "停止",
+                ),
                 onClick: () => uploads.queue.cancel(entry.id),
               },
             ]

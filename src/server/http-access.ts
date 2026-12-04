@@ -10,6 +10,47 @@ const failures = new WeakMap<
   { error_code: string; cause_code?: string }
 >();
 
+interface UploadTransfer {
+  upload_id: string | null;
+  declared_bytes: number | null;
+  received_bytes: number;
+  last_progress_ms: number | null;
+  upload_phase: "receiving" | "receipt";
+}
+
+const uploads = new WeakMap<ServerResponse, UploadTransfer>();
+
+/** Track only an upload's transfer metadata; query strings can contain private filenames. */
+export function observeWorkspaceUpload(
+  request: IncomingMessage,
+  response: ServerResponse,
+  uploadId: string | null,
+) {
+  const length = Number(request.headers["content-length"]);
+  const progress: UploadTransfer = {
+    upload_id:
+      uploadId && /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(uploadId)
+        ? uploadId
+        : null,
+    declared_bytes: Number.isSafeInteger(length) && length >= 0 ? length : null,
+    received_bytes: 0,
+    last_progress_ms: null,
+    upload_phase: request.method === "GET" ? "receipt" : "receiving",
+  };
+  uploads.set(response, progress);
+  if (request.method === "POST") {
+    const started = performance.now();
+    request.on("data", (chunk: Buffer) => {
+      progress.received_bytes += chunk.length;
+      progress.last_progress_ms = Math.round(performance.now() - started);
+    });
+    request.once("end", () => {
+      progress.upload_phase = "receipt";
+    });
+  }
+  return progress;
+}
+
 /** Record a server-owned reason without inspecting response bytes or exception messages. */
 export function markHTTPFailure(
   response: ServerResponse,
@@ -275,6 +316,8 @@ export function frontendHTTPAccess({
               .replace(/^(\/__workspace\/assets\/)[^/]+/, "$1[redacted]")
               .slice(0, 2048)
           : null;
+      if (url === "/__workspace/request/v1/admin/media/upload")
+        response.setHeader("x-request-id", requestId);
       const origin = observation(request);
       const method = request.method;
       response.once("close", () => {
@@ -282,6 +325,8 @@ export function frontendHTTPAccess({
         const status = response.headersSent ? response.statusCode : null;
         const outcome = response.writableFinished ? "completed" : "aborted";
         const failure = failures.get(response);
+        const upload = uploads.get(response);
+        const upstreamId = upload && response.getHeader("x-request-id");
         const level =
           status !== null && status >= 500
             ? "error"
@@ -302,6 +347,12 @@ export function frontendHTTPAccess({
             method,
             status,
             outcome,
+            ...upload,
+            ...(typeof upstreamId === "string" &&
+            upstreamId !== requestId &&
+            /^[a-f\d]{32}$/i.test(upstreamId)
+              ? { upstream_request_id: upstreamId }
+              : {}),
             ...failure,
             duration_ms:
               Math.round((performance.now() - started) * 1000) / 1000,

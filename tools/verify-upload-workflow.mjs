@@ -20,6 +20,7 @@ const {
       import { createRoot } from "react-dom/client";
       import { UploadQueue } from "./src/core/media/upload-queue";
       import { awaitUploadWorkflow } from "./src/core/media/upload-workflow";
+      import { uploadMediaResource } from "./src/core/media/media-library";
       import { useUploadEntries } from "./src/core/media/use-upload-entries";
       import { UploadQueueView } from "./src/themes/argon/components/ui/upload-queue";
       import { InlineUploadToasts } from "./src/themes/argon/admin/content/inline-upload-toasts";
@@ -36,9 +37,13 @@ const {
         const [selected, select] = useState("");
         const [queue] = useState(() => new UploadQueue({
           workflow: true,
-          prepare: async (file) => ({ upload_id: crypto.randomUUID(), name: file.name }),
-          send: ({ name, upload_id }, signal, onProgress, tracking) =>
-            awaitUploadWorkflow(upload_id, async () => {
+          prepare: async (file) => ({ upload_id: crypto.randomUUID(), file }),
+          send: ({ file, upload_id }, signal, onProgress, tracking) => {
+            const name = file.name;
+            if (name === "receipt.png") return uploadMediaResource(location.origin,
+              { file, metadata: { filename: name, upload_id } }, "fixture",
+              { signal, onUploadProgress: onProgress, ...tracking });
+            return awaitUploadWorkflow(upload_id, async () => {
               if (name === "origin.png") await new Promise(resolve => { transfer.current = resolve; });
               onProgress({ loaded: 1, total: 1, complete: true });
               if (name === "origin.png") return {
@@ -62,7 +67,8 @@ const {
               return {
                 upload_id, status: "ready", steps: [store, sync, link], item: { id: upload_id },
               };
-            }, { signal, ...tracking }, 30),
+            }, { signal, ...tracking }, 30);
+          },
           completed: () => {},
           rejected: "上传失败",
         }));
@@ -120,6 +126,56 @@ try {
     assert.ok(size.x + size.width <= select.x);
     await row.getByRole("button", { name: "选择" }).press("Enter");
     assert.match(await page.locator("output").textContent(), /^[\da-f-]{36}$/);
+    await page.getByRole("button", { name: "清除已结束" }).click();
+
+    const requests = [];
+    const allowReceipt = Promise.withResolvers();
+    await page.route("**/v1/admin/media/upload?*", async (route) => {
+      const request = route.request();
+      const id = new URL(request.url()).searchParams.get("upload_id");
+      requests.push([request.method(), id]);
+      if (request.method() === "POST") return route.abort("connectionreset");
+      await allowReceipt.promise;
+      return route.fulfill({
+        json: {
+          success: true,
+          code: 200,
+          msg: "",
+          data: {
+            upload_id: id,
+            status: "ready",
+            steps: [{ id: "store", label: "存入媒体库", status: "succeeded" }],
+            item: {
+              id: `media:${id}`,
+              label: "receipt.png",
+              url: `${base}/media/receipt.png`,
+              mime: "image/png",
+              size: 131072,
+              created_at: "2026-12-04T00:00:00Z",
+              kind: "image",
+            },
+          },
+        },
+      });
+    });
+    const receiptQuery = page.waitForRequest(
+      (request) =>
+        request.method() === "GET" &&
+        new URL(request.url()).pathname === "/v1/admin/media/upload",
+    );
+    await upload(page, "receipt.png");
+    try {
+      await receiptQuery;
+      await row.getByText("等待服务器确认", { exact: true }).waitFor();
+      assert.equal(await row.getByText("失败", { exact: true }).count(), 0);
+    } finally {
+      allowReceipt.resolve();
+    }
+    await row.getByText("上传完成", { exact: true }).waitFor();
+    assert.deepEqual(requests, [
+      ["POST", requests[0][1]],
+      ["GET", requests[0][1]],
+    ]);
     await page.getByRole("button", { name: "清除已结束" }).click();
 
     await upload(page, "long-" + "filename".repeat(22) + ".png");

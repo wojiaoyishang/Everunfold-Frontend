@@ -10,7 +10,14 @@ import {
 } from "./upload-workflow";
 export class InvalidUpload extends Error {}
 export type UploadState =
-  "queued" | "uploading" | "saving" | "done" | "failed" | "cancelled";
+  | "queued"
+  | "uploading"
+  | "confirming"
+  | "saving"
+  | "unconfirmed"
+  | "done"
+  | "failed"
+  | "cancelled";
 export interface UploadEntry<T> {
   id: string;
   name: string;
@@ -49,7 +56,7 @@ interface Handler<T, P> {
 }
 
 export function uploadInProgress(state: UploadState) {
-  return state === "queued" || state === "uploading" || state === "saving";
+  return ["queued", "uploading", "confirming", "saving"].includes(state);
 }
 
 export function currentUploadStep(steps?: readonly UploadWorkflowStep[]) {
@@ -108,15 +115,13 @@ export function uploadStages(
         {
           id: "store",
           label: "存入媒体库",
-          status: processing,
+          status: entry.state === "done" ? "succeeded" : "pending",
         },
         ...(entry.plannedSteps ?? []).map(({ id, label }) => ({
           id,
           label,
           status:
-            status === "failed" || status === "skipped"
-              ? ("skipped" as const)
-              : ("pending" as const),
+            status === "skipped" ? ("skipped" as const) : ("pending" as const),
         })),
         {
           id: "link",
@@ -181,7 +186,7 @@ export class UploadQueue<T, P> {
     const job = this.jobs.get(id);
     if (
       !item ||
-      !["failed", "cancelled"].includes(item.state) ||
+      !["failed", "unconfirmed", "cancelled"].includes(item.state) ||
       item.retryable === false ||
       !job
     )
@@ -207,8 +212,7 @@ export class UploadQueue<T, P> {
     const selected = ids ? new Set(ids) : null;
     const finished = this.entries.filter(
       (item) =>
-        ["done", "failed", "cancelled"].includes(item.state) &&
-        (!selected || selected.has(item.id)),
+        !uploadInProgress(item.state) && (!selected || selected.has(item.id)),
     );
     finished.forEach((item) => this.jobs.delete(item.id));
     this.entries = this.entries.filter(
@@ -259,15 +263,23 @@ export class UploadQueue<T, P> {
         (value) => {
           if (!controller.signal.aborted)
             this.patch(id, {
-              state: value.complete ? "saving" : "uploading",
+              state: value.complete
+                ? this.handler.workflow
+                  ? "confirming"
+                  : "saving"
+                : "uploading",
               percent: value.total
                 ? Math.min(100, Math.floor((value.loaded / value.total) * 100))
                 : null,
-              ...(value.complete ? { transferred: true } : {}),
+              transferred: Boolean(value.complete),
             });
         },
         {
           workflowRetry,
+          onCheckingReceipt: () => {
+            if (!controller.signal.aborted)
+              this.patch(id, { state: "confirming", percent: null });
+          },
           onWorkflowProgress: (steps, workflowMessage) => {
             if (controller.signal.aborted) return;
             job.receiptSeen = true;
@@ -325,7 +337,8 @@ export class UploadQueue<T, P> {
             message = "上传服务暂时不可用，请稍后重试。";
         }
         this.patch(id, {
-          state: "failed",
+          state:
+            error instanceof UploadStatusUnavailable ? "unconfirmed" : "failed",
           percent: null,
           retryable: !rejected,
           error: message,

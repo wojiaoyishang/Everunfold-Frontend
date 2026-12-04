@@ -65,9 +65,7 @@ export function UploadQueueView<T extends object>({
             {complete} / {items.length}
           </small>
         </span>
-        {items.some((item) =>
-          ["done", "failed", "cancelled"].includes(item.state),
-        ) && (
+        {items.some((item) => !uploadInProgress(item.state)) && (
           <Button
             className="admin-upload-text-button"
             onClick={onClear ?? (() => queue.clearFinished())}
@@ -82,7 +80,8 @@ export function UploadQueueView<T extends object>({
             ? selectionState?.(item.result)
             : undefined;
           const active = uploadInProgress(item.state);
-          const stopWaiting = item.workflow && item.transferred;
+          const stopWaiting =
+            item.workflow && (item.state === "confirming" || item.transferred);
           const step = currentUploadStep(item.steps);
           const stages = uploadStages(item, processingStepLabel);
           const hasWarning = stages.some((stage) => stage.status === "warning");
@@ -98,24 +97,26 @@ export function UploadQueueView<T extends object>({
                       : "已上传"))
               : item.state === "queued"
                 ? "等待上传"
-                : item.state === "saving"
-                  ? item.workflowMessage ||
-                    step?.message ||
-                    step?.label ||
-                    (item.steps
-                      ? "等待上传处理"
-                      : item.workflow
-                        ? "正在存入媒体库"
-                        : processingLabel)
-                  : item.state === "failed"
-                    ? item.error
-                    : item.state === "cancelled"
-                      ? stopWaiting
-                        ? "已停止等待，可继续查询"
-                        : "已停止，可重试"
-                      : item.percent === null
-                        ? "正在上传"
-                        : `${item.percent}%`;
+                : item.state === "confirming"
+                  ? "等待服务器确认"
+                  : item.state === "saving"
+                    ? item.workflowMessage ||
+                      step?.message ||
+                      step?.label ||
+                      (item.steps
+                        ? "等待上传处理"
+                        : item.workflow
+                          ? "等待服务器确认"
+                          : processingLabel)
+                    : item.state === "failed" || item.state === "unconfirmed"
+                      ? item.error
+                      : item.state === "cancelled"
+                        ? stopWaiting
+                          ? "已停止等待，可继续查询"
+                          : "已停止，可重试"
+                        : item.percent === null
+                          ? "正在上传"
+                          : `${item.percent}%`;
           return (
             <div
               key={item.id}

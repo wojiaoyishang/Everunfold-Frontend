@@ -32,6 +32,9 @@ class FakeXHR {
   sent = 0;
   aborted = 0;
   open() {}
+  getAllResponseHeaders() {
+    return "Content-Type: application/json\r\nX-Request-ID: request-one\r\nRetry-After: 12\r\n";
+  }
   setRequestHeader(key: string, value: string) {
     this.headers.set(key, value);
   }
@@ -68,7 +71,10 @@ test("XHR reports real progress, carries credentials/CSRF and waits for server c
   xhr.upload.onload?.();
   assert.equal(events.at(-1)?.complete, true);
   xhr.onload?.();
-  assert.equal((await promise).status, 200);
+  const response = await promise;
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("x-request-id"), "request-one");
+  assert.equal(response.headers.get("retry-after"), "12");
   assert.equal(xhr.sent, 1);
 });
 test("missing upload progress support uses one fetch request and indeterminate feedback", async () => {
@@ -587,7 +593,8 @@ test("after an accepted upload, interrupted polling can resume without reuploadi
     rejected: "bad",
   });
   queue.add([new File(["a"], "a.png")], "image");
-  while (queue.snapshot()[0].state !== "failed") await afterQueueUpdate(queue);
+  while (queue.snapshot()[0].state !== "unconfirmed")
+    await afterQueueUpdate(queue);
   const failed = queue.snapshot()[0];
   assert.match(failed.error!, /请重试查询/);
   assert.equal(failed.result, undefined);
@@ -674,12 +681,18 @@ test("retry discovers a receipt before deciding whether to transfer again", asyn
     return { ...ready, steps: [...ready.steps] };
   };
   const notFound = async () => {
-    throw new RequestError("http", 404);
+    throw new RequestError("http", 404, 40432);
   };
   assert.equal(
-    await awaitUploadWorkflow("file-one", start, notFound, {
-      workflowRetry: "check",
-    }),
+    await awaitUploadWorkflow(
+      "file-one",
+      start,
+      notFound,
+      {
+        workflowRetry: "check",
+      },
+      0,
+    ),
     "confirmed",
   );
   await assert.rejects(
@@ -689,6 +702,208 @@ test("retry discovers a receipt before deciding whether to transfer again", asyn
     UploadStatusUnavailable,
   );
   assert.equal(writes, 1);
+});
+
+test("lost POST responses reconcile a delayed receipt and leave store pending until confirmed", async () => {
+  const complete = untilReleased();
+  const checking = untilReleased();
+  const finish = untilReleased();
+  const ready = untilReleased();
+  const events: string[] = [];
+  const queue = new UploadQueue({
+    workflow: true,
+    prepare: async () => "same-upload",
+    send: (upload_id: string, signal, progress, tracking) =>
+      awaitUploadWorkflow(
+        upload_id,
+        async () => {
+          events.push("POST");
+          progress({ loaded: 1, total: 1, complete: true });
+          complete.release();
+          await checking.waiting;
+          throw new RequestError("http", 400); // An interrupted body can be a bare edge 400.
+        },
+        async () => {
+          events.push("GET");
+          if (events.length === 2) throw new RequestError("http", 404, 40432);
+          await finish.waiting;
+          return {
+            upload_id,
+            status: "ready",
+            steps: [mediaStored, mediaLink],
+            item: "one image",
+          };
+        },
+        { signal, ...tracking },
+        0,
+      ),
+    completed: () => ready.release(),
+    rejected: "bad",
+  });
+  queue.add([new File(["1"], "uploaded.jpg")], "image");
+  await complete.waiting;
+  assert.equal(queue.snapshot()[0].state, "confirming");
+  assert.deepEqual(
+    uploadStages(queue.snapshot()[0]).map((step) => step.status),
+    ["succeeded", "pending", "pending"],
+  );
+  checking.release();
+  finish.release();
+  await ready.waiting;
+  assert.deepEqual(events, ["POST", "GET", "GET"]);
+  assert.equal(queue.snapshot()[0].result, "one image");
+});
+
+test("only three authoritative missing receipts permit a single automatic replay", async () => {
+  const missing = new RequestError("http", 404, 40432);
+  for (const failure of [
+    new RequestError("network"),
+    new RequestError("timeout"),
+    new RequestError("invalid"),
+    ...[408, 499, 502].map((code) => new RequestError("http", code)),
+  ]) {
+    const events: string[] = [];
+    await assert.rejects(
+      awaitUploadWorkflow(
+        "same-upload",
+        async () => {
+          events.push("POST");
+          throw failure;
+        },
+        async () => {
+          events.push("GET");
+          throw missing;
+        },
+        {},
+        0,
+      ),
+      UploadStatusUnavailable,
+    );
+    assert.deepEqual(events, [
+      "POST",
+      "GET",
+      "GET",
+      "GET",
+      "POST",
+      "GET",
+      "GET",
+      "GET",
+    ]);
+  }
+});
+
+test("the media adapter replays the original bytes and ID after an interrupted transfer", async () => {
+  const upload_id = "6bd44bb5-5f17-4be9-be1c-a0719a7ef2c2";
+  const file = new File(["sample bytes"], "sample.jpg");
+  const item = {
+    id: "media:" + upload_id,
+    label: file.name,
+    url: "/media/sample.jpg",
+    mime: "image/jpeg",
+    size: file.size,
+    created_at: "2026-12-04T00:00:00Z",
+    kind: "image",
+  };
+  const events: string[] = [];
+  const { uploadMediaResource } = await import("@/core/media/media-library");
+  const result = await uploadMediaResource(
+    "https://fixture.invalid",
+    { metadata: { upload_id, filename: file.name }, file },
+    "proof",
+    {
+      fetcher: async (url, options) => {
+        assert.equal(
+          new URL(String(url)).searchParams.get("upload_id"),
+          upload_id,
+        );
+        events.push(options!.method!);
+        if (options?.method === "GET")
+          return Response.json(
+            { success: false, code: 40432, msg: "missing" },
+            { status: 404 },
+          );
+        assert.equal(options?.body, file);
+        if (events.length === 1) throw new TypeError("disconnected");
+        return Response.json({
+          success: true,
+          code: 200,
+          msg: "",
+          data: {
+            upload_id,
+            status: "ready",
+            steps: [mediaStored, mediaLink],
+            item,
+          },
+        });
+      },
+    },
+  );
+  assert.deepEqual(events, ["POST", "GET", "GET", "GET", "POST"]);
+  assert.equal(result.id, item.id);
+});
+
+test("loss of the status service or an edge 404 keeps the queue unconfirmed without replay", async () => {
+  for (const failure of [
+    new RequestError("network"),
+    new RequestError("http", 404),
+  ]) {
+    let writes = 0;
+    const unavailable = untilReleased();
+    const queue = new UploadQueue({
+      workflow: true,
+      prepare: async () => "same-upload",
+      send: (upload_id: string, signal, progress, tracking) =>
+        awaitUploadWorkflow(
+          upload_id,
+          async () => {
+            writes++;
+            progress({ loaded: 1, total: 1, complete: true });
+            throw new RequestError("network");
+          },
+          async () => {
+            throw failure;
+          },
+          { signal, ...tracking },
+          0,
+        ),
+      completed: () => assert.fail("no confirmed result"),
+      rejected: "bad",
+    });
+    queue.subscribe(() => {
+      if (queue.snapshot()[0]?.state === "unconfirmed") unavailable.release();
+    });
+    queue.add([new File(["a"], "one.jpg")], "image");
+    await unavailable.waiting;
+    assert.equal(writes, 1);
+    assert.equal(queue.snapshot()[0].retryable, true);
+    assert.deepEqual(
+      uploadStages(queue.snapshot()[0]).map((step) => step.status),
+      ["succeeded", "pending", "pending"],
+    );
+  }
+});
+
+test("definitive upload rejections and cancellation never trigger recovery", async () => {
+  for (const failure of [
+    new RequestError("cancelled"),
+    new RequestError("http", 400, 40021),
+    ...[401, 403, 409, 413, 415, 422, 429].map(
+      (code) => new RequestError("http", code),
+    ),
+  ]) {
+    await assert.rejects(
+      awaitUploadWorkflow(
+        "same-upload",
+        async () => {
+          throw failure;
+        },
+        async () => assert.fail("unexpected receipt lookup"),
+        {},
+        0,
+      ),
+      (error) => error === failure,
+    );
+  }
 });
 
 test("generated media and avatar clients negotiate and query the same file receipt", async () => {

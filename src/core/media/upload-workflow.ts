@@ -11,6 +11,7 @@ export interface UploadWorkflowTracking {
     steps: readonly UploadWorkflowStep[],
     message?: string,
   ): void;
+  onCheckingReceipt?(): void;
   workflowRetry?: "check" | "resume";
 }
 export type WorkflowRequestOptions = RequestOptions & UploadWorkflowTracking;
@@ -35,48 +36,76 @@ const pollDelay = (ms: number, signal?: AbortSignal) =>
     else signal?.addEventListener("abort", abort, { once: true });
   });
 
-/** Poll one upload receipt. Only an explicit retry may start a new transfer. */
+function uncertainResponse(error: RequestError) {
+  return (
+    ["network", "timeout", "invalid"].includes(error.kind) ||
+    [408, 499].includes(error.status ?? 0) ||
+    (error.status === 400 && error.code == null) ||
+    (error.status ?? 0) >= 500
+  );
+}
+
+/** Reconcile an interrupted request before replaying its original bytes and ID at most once. */
 export async function awaitUploadWorkflow<T>(
   uploadId: string,
   start: () => Promise<WorkflowStatus<T>>,
   read: () => Promise<WorkflowStatus<T>>,
-  { signal, onWorkflowProgress, workflowRetry }: WorkflowRequestOptions = {},
+  {
+    signal,
+    onWorkflowProgress,
+    onCheckingReceipt,
+    workflowRetry,
+  }: WorkflowRequestOptions = {},
   pollInterval = 1200,
 ): Promise<T> {
   const readStatus = async (discovery: boolean) => {
+    let missing = 0;
     for (let attempt = 0; ; attempt++) {
+      signal?.throwIfAborted();
       try {
-        signal?.throwIfAborted();
         return await read();
       } catch (failure) {
         if (signal?.aborted) throw failure;
-        if (failure instanceof RequestError) {
-          if (discovery && failure.status === 404) return null;
-          if ([401, 403].includes(failure.status ?? 0)) throw failure;
-          if (
-            attempt < 2 &&
-            (["network", "timeout"].includes(failure.kind) ||
-              (failure.status ?? 0) >= 500)
-          ) {
-            await pollDelay(pollInterval * (attempt + 1), signal);
-            continue;
-          }
+        if (!(failure instanceof RequestError)) throw unavailable();
+        if ([401, 403].includes(failure.status ?? 0)) throw failure;
+
+        // An edge 404 cannot establish that the backend has no receipt.
+        if (discovery && failure.status === 404 && failure.code === 40432) {
+          if (++missing === 3) return null;
+        } else if (!uncertainResponse(failure)) {
+          throw unavailable();
         }
-        throw unavailable();
+        if (attempt === 2) throw unavailable();
+        await pollDelay(pollInterval * (attempt + 1), signal);
       }
     }
   };
-  const existing = workflowRetry
+
+  if (workflowRetry === "check") onCheckingReceipt?.();
+  let status = workflowRetry
     ? await readStatus(workflowRetry === "check")
     : null;
-  signal?.throwIfAborted();
-  let status: WorkflowStatus<T>;
-  try {
-    status = existing ?? (await start());
-  } catch (failure) {
-    if (failure instanceof RequestError && failure.kind === "invalid")
-      throw new UploadStatusUnavailable("未收到上传回执，请确认后端已升级。");
-    throw failure;
+  for (let attempt = 0; !status; attempt++) {
+    signal?.throwIfAborted();
+    try {
+      status = await start();
+    } catch (failure) {
+      if (
+        signal?.aborted ||
+        !(failure instanceof RequestError) ||
+        !uncertainResponse(failure)
+      )
+        throw failure;
+      onCheckingReceipt?.();
+      status = await readStatus(true);
+      if (!status && attempt === 1) throw unavailable();
+      if (!status && typeof window !== "undefined") {
+        console.info("[Everunfold] 上传未取得回执，正在重传", {
+          event: "upload_replay",
+          upload_id: uploadId,
+        });
+      }
+    }
   }
   let previousReport = "";
   for (;;) {
