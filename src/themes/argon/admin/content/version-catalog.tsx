@@ -1,4 +1,5 @@
 "use client";
+import { adminDateTime } from "@/core/date-time";
 import { AdminLoadingState } from "@/themes/argon/admin/components/loading-state";
 import { UiText } from "@/core/i18n/provider";
 
@@ -22,7 +23,7 @@ export const mergeStates = {
   expired: "占用已到期",
   discarded: "已删除",
 };
-const date = (value: string) => new Date(value).toLocaleString("zh-CN");
+
 const actionLabels = {
   create: "创建草稿",
   save: "保存版本",
@@ -122,7 +123,7 @@ export function VersionCatalog({
                     item.action}
                 </span>
                 <small>
-                  {item.actor} · {date(item.created_at)}
+                  {item.actor} · {adminDateTime(item.created_at)}
                 </small>
                 {(item.parents.length > 0 || item.branch_id) && (
                   <small>
@@ -181,7 +182,9 @@ export function VersionCatalog({
                 <span>
                   {item.payload.fields.title || <UiText text="未命名文章" />}
                 </span>
-                <small>{date(new Date(item.updatedAt).toISOString())}</small>
+                <small>
+                  {adminDateTime(new Date(item.updatedAt).toISOString())}
+                </small>
                 <small>
                   {item.submitted ? (
                     <UiText text="已送出副本，本机仍保留" />
@@ -227,7 +230,7 @@ export function VersionCatalog({
               >
                 <strong>{item.note || <UiText text="草稿分支" />}</strong>
                 <small>
-                  {item.actor} · {date(item.created_at)}
+                  {item.actor} · {adminDateTime(item.created_at)}
                 </small>
                 <small>
                   {item.merged_revision ? (
@@ -284,7 +287,7 @@ export function VersionCatalog({
                   {item.result_revision ? ` · V${item.result_revision}` : ""}
                 </strong>
                 <small>
-                  {item.actor} · {date(item.created_at)}
+                  {item.actor} · {adminDateTime(item.created_at)}
                 </small>
                 <small>
                   {item.unresolved ? (

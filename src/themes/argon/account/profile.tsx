@@ -1,4 +1,5 @@
 "use client";
+import { adminDateTime } from "@/core/date-time";
 import { useState } from "react";
 import type { AccountProfile, ProfileFields } from "@/core/contracts/accounts";
 import { saveAccountProfile } from "@/core/contracts/accounts";
@@ -114,7 +115,7 @@ export function AccountProfileEditor({
         )}
         <div className="account-profile-since">
           <UiText text="加入于" />{" "}
-          {new Date(profile.created_at).toLocaleDateString(locale.uiLocale)}
+          {adminDateTime(profile.created_at, { dateOnly: true })}
         </div>
       </aside>
       <div className="account-profile-content">

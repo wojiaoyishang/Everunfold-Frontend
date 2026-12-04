@@ -1,4 +1,5 @@
 "use client";
+import { adminDateTime } from "@/core/date-time";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   useTaskProgress,
@@ -43,9 +44,7 @@ const connections: Record<string, string> = {
   stopped: "本次监控已结束",
 };
 const logTime = (value: string | undefined) =>
-  value
-    ? new Date(value).toLocaleTimeString("en-GB", { hour12: false })
-    : "--:--:--";
+  value ? adminDateTime(value, { timeOnly: true, seconds: true }) : "--:--:--";
 export function ConnectedTaskProgress({
   identity,
 }: {

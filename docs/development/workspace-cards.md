@@ -2,9 +2,15 @@
 
 版本：workspace-cards-1，2026-11-17。
 
+默认布局把可访问的六类待办汇总到一行可换行的导航中，旁边是撰写文章和媒体库入口。最近编辑和发布排期位于访问统计之前。已保存的自定义布局继续使用原有的卡片顺序、宽度和可见性。
+
 工作台右上“自定义布局”进入草稿编辑。拖动手柄或上下箭头排序；底栏调整宽度；右上叉号移除，添加窗口重新放回。点击“完成布局”才存入当前账号，取消丢弃本次调整。恢复默认也是草稿操作，仍需完成保存。两个标签同时编辑时后保存者收到冲突，刷新后重新修改。
 
 时段选项影响访问趋势、热门榜和审计列表，累计榜保持总量。日报以 UTC 自然日聚合，操作时间按浏览器时区展示。新增统计从迁移日起积累，历史累计量不等于历史日报总和。
+
+## 从待办进入列表
+
+待审核评论打开 `/admin/comments?status=pending`，搜索、筛选和页码可以通过地址重现。未发布草稿、定时发布、发布失败、译文待核对都打开 `/admin/content`，参数 `status` 分别为 `draft`、`scheduled`、`failed`、`translations_to_review`。这些列表合并各内容类型，每个语言版本单独计算，点击标题会依据账号权限进入编辑或预览。同步待重试打开 `/admin/settings/nodes?status=failed`，列出当前版本投递失败的节点、资源、尝试次数和原因。
 
 ## 注册插件卡片
 
@@ -36,7 +42,7 @@ import type { WorkspaceCardProps } from "@everunfold/plugin-sdk";
 import { AdminLoadingState, RouteLink } from "@everunfold/plugin-sdk/client";
 function Summary({ data }: WorkspaceCardProps) {
   if (!data) return <AdminLoadingState compact />;
-  return <RouteLink href="/admin/content/article">草稿：{data.drafts}</RouteLink>;
+  return <RouteLink href="/admin/content?status=draft">草稿：{data.drafts}</RouteLink>;
 }
 export default { "example.tools.summary": Summary };
 ```

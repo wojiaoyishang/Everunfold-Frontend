@@ -1,4 +1,7 @@
 "use client";
+import { adminDateTime } from "@/core/date-time";
+import { listQueryHref } from "@/core/navigation/list-query";
+import { useDocumentAwareRouter } from "@/core/navigation/document-mode";
 import { useId, useMemo, useState } from "react";
 import { UiText, useT } from "@/core/i18n/provider";
 import { AdminPagination } from "../components/admin-pagination";
@@ -35,14 +38,27 @@ import {
 } from "./presentation";
 import styles from "./style.module.css";
 
-export function CommentsPage() {
+export function CommentsPage({
+  status: value,
+  search,
+  page,
+}: {
+  status: string;
+  search: string;
+  page: number;
+}) {
+  const router = useDocumentAwareRouter();
+  const update = (changes: Record<string, string | number | null>) =>
+    router.push(listQueryHref(window.location.href, changes), {
+      scroll: false,
+    });
+  const status = Object.hasOwn(commentStatuses, value)
+    ? (value as ModerationItem["status"])
+    : null;
   const t = useT();
   const user = useAdminAccount();
   const { baseUrl, csrfToken } = useAdminRequest();
-  const [status, setStatus] = useState<CommentQuery["status"]>(null);
-  const [text, setText] = useState("");
-  const [search, setSearch] = useState("");
-  const [page, setPage] = useState(1);
+  const [text, setText] = useState(search);
   const [selected, setSelected] = useState<string[]>([]);
   const [command, setCommand] = useState<{
     action: CommentAction;
@@ -69,8 +85,7 @@ export function CommentsPage() {
     void state.refresh();
   };
   const changeStatus = (value: CommentQuery["status"]) => {
-    setStatus(value);
-    setPage(1);
+    update({ status: value ?? null, page: 1 });
     setSelected([]);
   };
   const ask = (kind: CommentAction, rows: ModerationItem[]) => {
@@ -132,8 +147,7 @@ export function CommentsPage() {
             className={styles.search}
             onSubmit={(event) => {
               event.preventDefault();
-              setSearch(text.trim());
-              setPage(1);
+              update({ search: text.trim(), page: 1 });
               setSelected([]);
             }}
           >
@@ -223,7 +237,7 @@ export function CommentsPage() {
                     <UiText text={commentStatuses[item.status].label} />
                   </span>
                   <time dateTime={item.created_at}>
-                    {new Date(item.created_at).toLocaleString()}
+                    {adminDateTime(item.created_at)}
                   </time>
                 </div>
                 {item.reply_to && (
@@ -307,7 +321,7 @@ export function CommentsPage() {
             pages={Math.max(1, Math.ceil((state.data?.total ?? 0) / 20))}
             disabled={locked}
             onChange={(next) => {
-              setPage(next);
+              update({ page: next });
               setSelected([]);
             }}
           />

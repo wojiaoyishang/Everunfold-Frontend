@@ -1,4 +1,10 @@
 "use client";
+import { adminDateTime } from "@/core/date-time";
+import {
+  isWorkspaceQueue,
+  queueLinks,
+  shortcutLinks,
+} from "@/core/workspace/registry";
 import { useState } from "react";
 import { UiText, useT } from "@/core/i18n/provider";
 import type { WorkspaceCardProps } from "@/core/workspace/types";
@@ -20,14 +26,6 @@ const auditLabels: Record<string, string> = {
   "backend-plugins": "更新后端插件",
   "frontend-plugins": "修改前端插件设置",
 };
-const queues = {
-  pending_comments: "/admin/comments",
-  drafts: "/admin/content/article",
-  scheduled: "/admin/content/article",
-  failed_schedules: "/admin/content/article",
-  translations_to_review: "/admin/content/article",
-  failed_deliveries: "/admin/settings/nodes",
-} as const;
 export function CoreWorkspaceCard({
   component,
   data,
@@ -35,11 +33,10 @@ export function CoreWorkspaceCard({
   days,
   refreshing,
 }: WorkspaceCardProps & { component: string }) {
-  if (component in queues) {
-    const key = component as keyof typeof queues;
+  if (isWorkspaceQueue(component)) {
     return (
-      <RouteLink className={styles.metric} href={queues[key]}>
-        <strong>{data?.[key] ?? "—"}</strong>
+      <RouteLink className={styles.metric} href={queueLinks[component]}>
+        <strong>{data?.[component] ?? "—"}</strong>
         <Icon name="arrow" />
       </RouteLink>
     );
@@ -49,9 +46,7 @@ export function CoreWorkspaceCard({
       <RouteLink
         showPending
         className={styles.shortcut}
-        href={
-          component === "write" ? "/admin/content/article/new" : "/admin/media"
-        }
+        href={shortcutLinks[component]}
       >
         <Icon name={component === "write" ? "edit" : "image"} />
         <UiText text={component === "write" ? "撰写文章" : "媒体库"} />
@@ -69,7 +64,7 @@ export function CoreWorkspaceCard({
               {item.title || <UiText text="无标题" />}
             </RouteLink>
             <time dateTime={item.scheduled_for ?? item.updated_at}>
-              {new Date(item.scheduled_for ?? item.updated_at).toLocaleString()}
+              {adminDateTime(item.scheduled_for ?? item.updated_at)}
             </time>
             {item.error && (
               <span role="status">
@@ -110,7 +105,7 @@ export function CoreWorkspaceCard({
                 <br />
                 <UiText text="统计开始" />{" "}
                 <time dateTime={analytics.started_at}>
-                  {new Date(analytics.started_at).toLocaleString()}
+                  {adminDateTime(analytics.started_at)}
                 </time>
               </>
             )}
@@ -178,7 +173,7 @@ function AuditList({
                 <UiText text={auditLabels[item.action] ?? item.action} />
               </span>
               <time dateTime={item.created_at}>
-                {new Date(item.created_at).toLocaleString()}
+                {adminDateTime(item.created_at)}
               </time>
             </li>
           ))}

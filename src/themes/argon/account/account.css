@@ -737,6 +737,29 @@
   > .ui-avatar {
   transition: none;
 }
+.account-permission-group {
+  min-width: 0;
+  padding: 0;
+  margin: 16px 0;
+  border: 0;
+}
+.account-permission-group > legend {
+  color: var(--admin-muted);
+  font-weight: 600;
+}
+.account-grant-details {
+  margin-block: 16px;
+}
+.account-grant-details > summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding-block: 8px;
+}
+.account-grant-details > summary small {
+  margin-inline-start: 12px;
+  font-weight: 400;
+  color: var(--admin-muted);
+}
 .account-permissions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

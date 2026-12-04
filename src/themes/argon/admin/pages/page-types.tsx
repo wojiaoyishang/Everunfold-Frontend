@@ -19,13 +19,22 @@ export function ManagedPageTypes({ choose = false }: { choose?: boolean }) {
   return (
     <>
       <AdminPageHeading
-        title={choose ? "选择页面类型" : "页面类型"}
+        title={choose ? "选择页面类型" : "页面类型与模板"}
         action={
           <div className={styles.typeActions}>
             <RouteLink href="/admin/pages" className="admin-button">
               <Icon name="arrow-left" />
               <UiText text="返回页面列表" />
             </RouteLink>
+            {!choose && write && (
+              <RouteLink
+                href="/admin/pages/templates/new"
+                className="admin-button"
+              >
+                <Icon name="plus" />
+                <UiText text="创建自定义页面模板" />
+              </RouteLink>
+            )}
           </div>
         }
       />
@@ -38,7 +47,12 @@ export function ManagedPageTypes({ choose = false }: { choose?: boolean }) {
         </div>
       )}
       {!loading && !error && (
-        <div className={styles.typeGrid}>
+        <div className={choose ? styles.typeChooser : styles.typeGrid}>
+          {!items.length && (
+            <p>
+              <UiText text="暂无可用的页面类型。" />
+            </p>
+          )}
           {items.map((type) => (
             <article key={type.id} className={styles.typeCard}>
               <header>
@@ -103,20 +117,12 @@ export function ManagedPageTypes({ choose = false }: { choose?: boolean }) {
                     <UiText text="实现未就绪" />
                   </span>
                 )}
-                {type.template_id && (
+                {!choose && type.template_id && (
                   <RouteLink
                     href={`/admin/pages/templates/${type.template_id}`}
                     className="admin-button"
                   >
                     <UiText text={write ? "编辑模板" : "查看模板"} />
-                  </RouteLink>
-                )}
-                {!choose && write && type.source === "custom" && (
-                  <RouteLink
-                    href="/admin/pages/templates/new"
-                    className="admin-button"
-                  >
-                    <UiText text="创建模板" />
                   </RouteLink>
                 )}
                 {write && type.available && (

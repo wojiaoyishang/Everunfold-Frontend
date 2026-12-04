@@ -1,4 +1,5 @@
 "use client";
+import { adminDateTime } from "@/core/date-time";
 
 import { useEffect, useState } from "react";
 import { useAccountAction } from "@/core/accounts/use-action";
@@ -9,7 +10,7 @@ import {
   revokeInvitation,
   type InvitationItem,
 } from "@/core/contracts/accounts";
-import { UiText, useLocale } from "@/core/i18n/provider";
+import { UiText } from "@/core/i18n/provider";
 import { SecretReveal } from "../../account/secret-reveal";
 import { ConfirmDialog } from "../../components/ui/confirm-dialog";
 import { Button, Form, TextField } from "../../components/ui/primitives";
@@ -19,7 +20,6 @@ import { SettingsSection } from "../settings/shared";
 
 export function RegistrationInvitations() {
   const { baseUrl, csrfToken } = useAdminRequest();
-  const { uiLocale } = useLocale();
   const action = useAccountAction();
   const [items, setItems] = useState<InvitationItem[] | null>(null);
   const [days, setDays] = useState("7");
@@ -46,10 +46,6 @@ export function RegistrationInvitations() {
       });
     return () => controller.abort();
   }, [baseUrl, reload]);
-  const date = new Intl.DateTimeFormat(uiLocale, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
   return (
     <SettingsSection
       id="access-invitations"
@@ -207,7 +203,7 @@ export function RegistrationInvitations() {
                 </span>
                 {item.expires_at ? (
                   <time dateTime={item.expires_at}>
-                    {date.format(new Date(item.expires_at))}
+                    {adminDateTime(item.expires_at)}
                   </time>
                 ) : (
                   <span>

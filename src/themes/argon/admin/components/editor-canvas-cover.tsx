@@ -20,9 +20,11 @@ export function EditorCanvasCover({
 
 export function OpenLiveEditorButton({
   disabled,
+  needsSave = false,
   onClick,
 }: {
   disabled: boolean;
+  needsSave?: boolean;
   onClick: () => void;
 }) {
   return (
@@ -32,7 +34,7 @@ export function OpenLiveEditorButton({
       onClick={onClick}
     >
       <Icon name="sidebar" />
-      <UiText text="前往实时预览" />
+      <UiText text={needsSave ? "保存草稿并打开实时编辑" : "打开实时编辑"} />
     </Button>
   );
 }

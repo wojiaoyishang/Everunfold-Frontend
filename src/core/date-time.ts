@@ -23,9 +23,36 @@ export function localInstant(day: Date, hour: number, minute: number): string {
 export function dateValue(value?: string | null): Date | null {
   return value && Number.isFinite(Date.parse(value)) ? new Date(value) : null;
 }
-export function dateLabel(value: string): string {
-  const date = dateValue(value);
-  if (!date) return value;
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}/${pad(date.getMonth() + 1)}/${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+interface AdminDateOptions {
+  dateOnly?: boolean;
+  timeOnly?: boolean;
+  seconds?: boolean;
+  zone?: boolean;
 }
+
+/** Private-console dates use the browser's local clock. Numeric inputs are epoch milliseconds. */
+export function adminDateTime(
+  value: string | number | null | undefined,
+  options: AdminDateOptions = {},
+): string {
+  if (value == null || value === "") return "—";
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return "—";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const day = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  if (options.dateOnly) return day;
+  let time = `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  if (options.seconds) time += `:${pad(date.getSeconds())}`;
+  if (options.zone) {
+    const offset = -date.getTimezoneOffset();
+    const minutes = Math.abs(offset);
+    time +=
+      offset === 0
+        ? " UTC"
+        : ` UTC${offset < 0 ? "-" : "+"}${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
+  }
+  return options.timeOnly ? time : `${day} ${time}`;
+}
+
+export const dateLabel = (value: string) =>
+  dateValue(value) ? adminDateTime(value) : value;

@@ -27,7 +27,7 @@ import {
   DeploymentSettings,
   type DeploymentSummary,
 } from "./deployment-settings";
-import { MaintenanceSections } from "./maintenance";
+import { MaintenanceHealthSection, MaintenanceSections } from "./maintenance";
 import styles from "./cache.module.css";
 
 type CacheResource = CacheDiskResource["resource"];
@@ -81,7 +81,7 @@ function SiteDeliverySection({
     <SettingsSection
       id="settings-delivery"
       title="站点与主题发布"
-      group="节点状态"
+      group="观察"
       description="各节点已应用的版本与后端期望版本。"
     >
       {rows?.length ? (
@@ -139,6 +139,7 @@ export function NodeStatusPage({ runtime }: { runtime: DeploymentSummary }) {
   const editable = can(account, "settings:write");
   const localNode = runtime.nodeId;
   const cache = useCacheManagement(localNode);
+  const [scope, setScope] = useState<CacheRebuild["scope"]>("all");
   const [confirmation, setConfirmation] = useState<{
     action: CacheAction;
     node: string;
@@ -185,7 +186,7 @@ export function NodeStatusPage({ runtime }: { runtime: DeploymentSummary }) {
             className={`admin-button ${styles.maintenanceJump}`}
             href="#maintenance-health"
           >
-            <UiText text="站点维护" />
+            <UiText text="站点健康" />
           </SettingsSectionLink>
         }
       />
@@ -193,7 +194,7 @@ export function NodeStatusPage({ runtime }: { runtime: DeploymentSummary }) {
       <SettingsSection
         id="cache-node"
         title="节点缓存"
-        group="节点状态"
+        group="观察"
         description="本机版本来自节点磁盘，确认版本来自后端投递回执。"
       >
         {cache.nodes?.length ? (
@@ -326,92 +327,104 @@ export function NodeStatusPage({ runtime }: { runtime: DeploymentSummary }) {
                         {sync ? <UiText text={syncLabels[sync.state]} /> : "—"}
                       </dd>
                     </dl>
-                    {(editable || name === "cache-policy") && (
-                      <div className="admin-settings-inline-actions">
-                        {editable && (
-                          <Button
-                            className="admin-button"
-                            disabled={!canRebuild || cache.busy}
-                            onClick={(event) => open(name, event.currentTarget)}
-                          >
-                            <UiText text="重新同步" />
-                          </Button>
-                        )}
-                        {name === "cache-policy" && (
-                          <SettingsSectionLink
-                            className="admin-settings-link"
-                            href="#settings-nodes"
-                          >
-                            <UiText
-                              text={editable ? "编辑节点策略" : "查看节点策略"}
-                            />
-                          </SettingsSectionLink>
-                        )}
-                      </div>
+                    {name === "cache-policy" && (
+                      <SettingsSectionLink
+                        className="admin-settings-link"
+                        href="#settings-nodes"
+                      >
+                        <UiText
+                          text={editable ? "编辑节点策略" : "查看节点策略"}
+                        />
+                      </SettingsSectionLink>
                     )}
                   </article>
                 );
               })}
             </div>
-            {editable && (
-              <div className="admin-settings-inline-actions">
-                <Button
-                  className="admin-button"
-                  disabled={!canRebuild || cache.busy}
-                  onClick={(event) => open("all", event.currentTarget)}
-                >
-                  <UiText text="重新同步全部" />
-                </Button>
-                <Button
-                  className="admin-button"
-                  disabled={!canPrune || cache.busy}
-                  onClick={(event) => open("prune", event.currentTarget)}
-                >
-                  <UiText text="清理旧版本" />
-                </Button>
-                <Button
-                  className="admin-button"
-                  disabled={state.receiver !== "ready" || cache.busy}
-                  onClick={(event) => open("clear", event.currentTarget)}
-                >
-                  <Icon name="trash" />
-                  <UiText text="清空缓存" />
-                </Button>
-              </div>
-            )}
           </>
-        )}
-        {cache.result && (
-          <p className="admin-settings-message" role="status">
-            {cache.result.type === "queued" ? (
-              <UiText text="已提交重新同步。" />
-            ) : cache.result.type === "cleared" ? (
-              <UiText
-                text="已清空节点缓存，删除 {count} 个文件。可在同步状态中查看恢复进度。"
-                values={{ count: cache.result.files }}
-              />
-            ) : cache.result.files === 0 ? (
-              <UiText text="没有需要清理的旧文件。" />
-            ) : (
-              <UiText
-                text="已清理 {count} 个文件，共 {size}。"
-                values={{
-                  count: cache.result.files,
-                  size: bytes(cache.result.bytes),
-                }}
-              />
-            )}
-          </p>
         )}
       </SettingsSection>
       <QueryCacheSection />
+      <DeploymentSettings runtime={runtime} />
+      <MaintenanceHealthSection />
+      {editable && state && (
+        <SettingsSection
+          id="cache-actions"
+          title="节点缓存维护"
+          group="维护操作"
+          action={<span className={styles.policyNode}>{cache.node}</span>}
+        >
+          <div className="admin-settings-inline-actions">
+            <Select
+              name="cache-sync-scope"
+              label="同步内容"
+              value={scope}
+              options={[
+                { value: "all", label: t("全部副本") },
+                ...resourceNames.map((name) => ({
+                  value: name,
+                  label: t(resources[name]),
+                })),
+              ]}
+              disabled={!canRebuild || cache.busy}
+              onValueChange={(value) =>
+                setScope(value as CacheRebuild["scope"])
+              }
+            />
+            <Button
+              className="admin-button"
+              disabled={!canRebuild || cache.busy}
+              onClick={(event) => open(scope, event.currentTarget)}
+            >
+              <UiText text="重新同步" />
+            </Button>
+            <Button
+              className="admin-button"
+              disabled={!canPrune || cache.busy}
+              onClick={(event) => open("prune", event.currentTarget)}
+            >
+              <UiText text="清理旧版本" />
+            </Button>
+            <Button
+              className="admin-button"
+              disabled={state.receiver !== "ready" || cache.busy}
+              onClick={(event) => open("clear", event.currentTarget)}
+            >
+              <Icon name="trash" />
+              <UiText text="清空缓存" />
+            </Button>
+          </div>
+
+          {cache.result && (
+            <p className="admin-settings-message" role="status">
+              {cache.result.type === "queued" ? (
+                <UiText text="已提交重新同步。" />
+              ) : cache.result.type === "cleared" ? (
+                <UiText
+                  text="已清空节点缓存，删除 {count} 个文件。可在同步状态中查看恢复进度。"
+                  values={{ count: cache.result.files }}
+                />
+              ) : cache.result.files === 0 ? (
+                <UiText text="没有需要清理的旧文件。" />
+              ) : (
+                <UiText
+                  text="已清理 {count} 个文件，共 {size}。"
+                  values={{
+                    count: cache.result.files,
+                    size: bytes(cache.result.bytes),
+                  }}
+                />
+              )}
+            </p>
+          )}
+        </SettingsSection>
+      )}
       <CachePolicySection
         node={cache.node}
         policy={cache.policy}
         editable={editable}
         busy={cache.busy}
       />
-      <DeploymentSettings runtime={runtime} />
       <MaintenanceSections />
       <ConfirmDialog
         open={action !== undefined}

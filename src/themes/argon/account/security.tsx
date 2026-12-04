@@ -1,4 +1,5 @@
 "use client";
+import { adminDateTime } from "@/core/date-time";
 import { useEffect, useState } from "react";
 import type { AccountProfile, SessionList } from "@/core/contracts/accounts";
 import type { AuthSessionState } from "@/core/contracts/auth";
@@ -10,7 +11,7 @@ import {
 import { useAdminRequest } from "@/core/admin/account-context";
 import { accountFailure } from "@/core/accounts/use-action";
 import { useToastAction } from "../components/ui/toast/feedback";
-import { UiText, useLocale } from "@/core/i18n/provider";
+import { UiText } from "@/core/i18n/provider";
 import { Button, Form } from "../components/ui/primitives";
 import { Checkbox } from "../components/ui/checkbox";
 import { ConfirmDialog } from "../components/ui/confirm-dialog";
@@ -26,7 +27,6 @@ export function AccountSecurity({
   onChanged: (session: AuthSessionState) => void;
 }) {
   const { baseUrl, csrfToken } = useAdminRequest();
-  const { uiLocale: locale } = useLocale();
   const action = useToastAction(),
     sessionsAction = useToastAction(accountFailure, true);
   const [current, setCurrent] = useState(""),
@@ -181,9 +181,8 @@ export function AccountSecurity({
                 <UiText text={session.current ? "当前会话" : "其他会话"} />
               </strong>
               <p>
-                {new Date(session.created_at).toLocaleString(locale)} ·{" "}
-                <UiText text="到期" />{" "}
-                {new Date(session.expires_at).toLocaleString(locale)}
+                {adminDateTime(session.created_at)} · <UiText text="到期" />{" "}
+                {adminDateTime(session.expires_at)}
               </p>
             </div>
             {!session.current && (

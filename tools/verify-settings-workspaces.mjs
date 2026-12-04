@@ -1,0 +1,339 @@
+import assert from "node:assert/strict";
+import { openBrowserFixture } from "./fixtures/browser.mjs";
+
+const { browser, origin, close } = await openBrowserFixture(`
+  import {createRoot} from "react-dom/client";
+  import {AppRouterContext} from "next/dist/shared/lib/app-router-context.shared-runtime";
+  import {AdminAccountContext,AdminRequestContext} from "./src/core/admin/account-context";
+  import {ManagedNodeProvider} from "./src/core/admin/managed-node";
+  import {defaultAdminPreferences} from "./src/core/admin/preferences";
+  import {SettingsEditorProvider} from "./src/core/settings/editor";
+  import {ThemeSettingsHost} from "./src/core/settings/theme-settings-host";
+  import {GeneralSaveFrame} from "./src/core/admin/general-settings/save";
+  import {NotificationPolicyPage} from "./src/themes/argon/admin/notifications/policy";
+  import "./src/app/globals.css";import "./src/themes/argon/shared.css";import "./src/themes/argon/admin/admin.css";
+  const params = new URLSearchParams(location.search);
+  const role = params.has("member") ? {role:"user",permissions:{"settings:read":"all","settings:write":"all"}} : {role:"admin"};
+  const theme = <ManagedNodeProvider local="web-main" storageKey="fixture" preferences={defaultAdminPreferences}>
+    <SettingsEditorProvider><ThemeSettingsHost instanceTheme="paper"/></SettingsEditorProvider>
+  </ManagedNodeProvider>;
+  createRoot(document.getElementById("root")).render(<AppRouterContext.Provider value={{}}>
+    <AdminRequestContext value={{baseUrl:location.origin,csrfToken:"test"}}><AdminAccountContext value={{id:"u",...role}}>
+      <main className="admin-root admin-main" data-surface="admin"><GeneralSaveFrame>
+        {params.has("policy") ? <NotificationPolicyPage/> : theme}
+      </GeneralSaveFrame></main>
+    </AdminAccountContext></AdminRequestContext>
+  </AppRouterContext.Provider>);
+`);
+const epoch = "6525f7ff-b61e-47e4-b735-8e6fdba63444";
+const ok = (route, data) =>
+  route.fulfill({ json: { success: true, code: 200, msg: "ok", data } });
+async function themeChecks(page) {
+  let site = {
+    source_epoch: epoch,
+    revision: 4,
+    delivery: [],
+    value: {
+      site: { name: "Site", description: "", author: "User" },
+      theme: {},
+      extensions: { theme: "" },
+    },
+  };
+  let node = {
+    node_id: "web-main",
+    source_epoch: epoch,
+    revision: 7,
+    value: {},
+    delivery: {
+      node_id: "web-main",
+      enabled: true,
+      desired_revision: 7,
+      applied_revision: 7,
+      status: "applied",
+      applied_at: null,
+      error: null,
+    },
+  };
+  const writes = [];
+  await page.route("**/v1/admin/extensions", (r) => ok(r, { nodes: [] }));
+  await page.route("**/v1/admin/frontend-nodes/presence", (r) =>
+    ok(r, [
+      {
+        node_id: "web-main",
+        base_url: origin,
+        state: "online",
+        checked_at: new Date().toISOString(),
+      },
+    ]),
+  );
+  await page.route("**/v1/admin/frontend-nodes", (r) =>
+    ok(r, { nodes: [node] }),
+  );
+  await page.route(
+    "**/v1/admin/frontend-nodes/web-main/site-overrides",
+    (r) => {
+      const body = r.request().postDataJSON();
+      assert.equal(body.theme_id, "paper");
+      assert.equal(body.expected_revision, 7);
+      assert.equal(body.overrides.author_tagline, "Node draft");
+      node = {
+        ...node,
+        revision: 8,
+        value: { theme_overrides: { paper: body.overrides } },
+      };
+      writes.push("node");
+      return ok(r, node);
+    },
+  );
+  await page.route("**/v1/admin/settings", (r) => {
+    if (r.request().method() === "PATCH") {
+      const body = r.request().postDataJSON();
+      assert.equal(body.expected_revision, 4);
+      assert.equal(
+        body.value.theme_options.paper.typography.mobile_line_height,
+        1.9,
+      );
+      site = { ...site, revision: 5, value: body.value };
+      writes.push("site");
+    }
+    return ok(r, site);
+  });
+  await page.goto(origin);
+  const groups = page.getByRole("group", { name: "主题设置分区" });
+  await page.getByText("应用到所有已启用的前端节点").waitFor();
+  assert.equal(
+    await groups
+      .getByRole("button", { name: "已安装主题" })
+      .getAttribute("aria-pressed"),
+    "true",
+  );
+  assert.equal(
+    await page.locator("#settings-theme-typography").isVisible(),
+    false,
+  );
+  const search = page.getByRole("combobox", { name: "搜索设置" });
+  await search.fill("移动端正文行距");
+  await page.getByRole("option", { name: /移动端正文行距/ }).waitFor();
+  await search.press("Enter");
+  const lineHeight = page.locator("#theme-reading-mobile_line_height");
+  await page.waitForFunction(
+    () => document.activeElement?.id === "theme-reading-mobile_line_height",
+  );
+  assert.equal(
+    await groups
+      .getByRole("button", { name: "阅读排版" })
+      .getAttribute("aria-pressed"),
+    "true",
+  );
+  await lineHeight.fill("1.9");
+  await groups.getByRole("button", { name: "站点部件" }).click();
+  const nodeSection = page.locator("#settings-node-display");
+  await nodeSection
+    .getByRole("switch", { name: "作者格言 · 使用节点值" })
+    .click();
+  await nodeSection
+    .getByRole("textbox", { name: "作者格言" })
+    .fill("Node draft");
+  await groups.getByRole("button", { name: "高级行为" }).click();
+  await page.getByRole("heading", { name: "滚轮惯性" }).waitFor();
+  const bar = page.locator(".admin-settings-savebar");
+  assert.match(await bar.innerText(), /全站设置 · paper/);
+  assert.match(await bar.innerText(), /保存到 web-main · paper/);
+  await bar.getByRole("button", { name: "保存更改" }).click();
+  await page.waitForFunction(() =>
+    document
+      .querySelector(".admin-settings-savebar")
+      .textContent.includes("版本 5"),
+  );
+  assert.deepEqual(writes.sort(), ["node", "site"]);
+  await page.goto(origin + "/#settings-paper");
+  await page.getByRole("heading", { name: "Paper 纸张" }).waitFor();
+  assert.equal(
+    await groups
+      .getByRole("button", { name: "站点部件" })
+      .getAttribute("aria-pressed"),
+    "true",
+  );
+}
+const events = [
+  {
+    id: "security.email_verification",
+    title: "验证邮箱",
+    description: "账号验证",
+    delivery_mode: "security_required",
+    recipient_mode: "subject",
+    email_only: true,
+  },
+  {
+    id: "comment.reply_published",
+    title: "评论回复",
+    description: "收到回复",
+    delivery_mode: "notification",
+    recipient_mode: "subject",
+    email_only: true,
+  },
+  {
+    id: "task.failed",
+    title: "任务失败",
+    description: "后台任务失败",
+    delivery_mode: "notification",
+    recipient_mode: "configurable",
+  },
+].map((event) => ({ ...event, variables: [] }));
+async function policyChecks(page) {
+  const profileId = "00000000-0000-4000-8000-000000000099";
+  const routes = events.map((event, i) => ({
+    id: "00000000-0000-4000-8000-00000000000" + i,
+    event_type: event.id,
+    recipient_type: i === 2 ? "role" : "subject",
+    recipient_value: i === 2 ? "admin" : "subject",
+    platform_id: "email",
+    mail_profile_id: i === 2 ? profileId : null,
+    template_key: "default",
+    enabled: true,
+  }));
+  let state = {
+    revision: 2,
+    events,
+    routes,
+    platforms: [
+      {
+        id: "email",
+        title: "邮件",
+        description: "",
+        kind: "direct",
+        builtin: true,
+        available: true,
+        delivery_semantics: "retry-safe",
+      },
+    ],
+    deliveries: [],
+    templates: [],
+    locales: ["zh-CN"],
+    site_variables: {},
+    email_variables: [],
+    mail_brand: {},
+  };
+  let attempts = 0;
+  await page.route("**/v1/admin/settings/mail", (r) =>
+    ok(r, {
+      revision: 1,
+      profiles: [
+        {
+          id: profileId,
+          name: "运维邮箱",
+          is_default: false,
+          enabled: true,
+          value: {},
+          password_configured: true,
+        },
+      ],
+    }),
+  );
+  await page.route("**/v1/admin/notifications/state", (r) => ok(r, state));
+  await page.route("**/v1/admin/notifications/routes", (r) => {
+    const body = r.request().postDataJSON();
+    assert.equal(body.expected_revision, 2);
+    assert.equal(body.routes.length, 3);
+    for (const route of body.routes)
+      assert.equal(route.enabled, route.event_type === events[0].id);
+    attempts++;
+    if (attempts === 1)
+      return r.fulfill({
+        status: 409,
+        json: { success: false, code: 409, msg: "conflict" },
+      });
+    state = {
+      ...state,
+      revision: 3,
+      routes: body.routes.map((route, i) => ({
+        ...route,
+        id: "00000000-0000-4000-8000-00000000000" + i,
+      })),
+    };
+    return ok(r, state);
+  });
+  await page.goto(
+    origin + "/?policy&member#notification-event-security-email-verification",
+  );
+  await page.getByRole("heading", { name: "验证邮箱" }).waitFor();
+  assert.ok(
+    await page.getByRole("combobox", { name: "发信配置" }).isDisabled(),
+  );
+  assert.equal(await page.getByRole("switch").count(), 0);
+  await page.getByRole("link", { name: "返回事件列表" }).click();
+  assert.match(
+    await page
+      .getByRole("row")
+      .filter({ has: page.getByRole("link", { name: "验证邮箱" }) })
+      .innerText(),
+    /流程必需/,
+  );
+  const search = page.getByRole("searchbox", { name: "搜索事件" });
+  await page
+    .getByRole("cell", { name: "指定 · 运维邮箱", exact: false })
+    .waitFor();
+  await search.fill("账号安全");
+  assert.equal(await page.getByRole("table").getByRole("link").count(), 1);
+  await search.fill("评论");
+  await page.getByRole("link", { name: "评论回复" }).press("Enter");
+  await page.getByRole("switch", { name: "启用通知规则" }).click();
+  await page.getByRole("link", { name: "返回事件列表" }).click();
+  assert.equal(await search.inputValue(), "评论");
+  assert.equal(
+    await page.evaluate(() => document.activeElement?.textContent),
+    "评论回复",
+  );
+  await search.fill("失败");
+  await page.getByRole("link", { name: "任务失败" }).click();
+  await page.getByRole("switch", { name: "启用通知规则" }).click();
+  await page.goBack();
+  await search.waitFor();
+  assert.equal(await search.inputValue(), "失败");
+  await page.goForward();
+  await page.getByRole("heading", { name: "任务失败" }).waitFor();
+  assert.equal(
+    await page
+      .getByRole("switch", { name: "启用通知规则" })
+      .getAttribute("aria-checked"),
+    "false",
+  );
+  const save = page.getByRole("button", { name: "保存更改" });
+  await save.click();
+  await page.getByText(/策略已在其他窗口修改/).waitFor();
+  await save.click();
+  await page.getByText("通知策略已保存。").waitFor();
+  assert.equal(attempts, 2);
+}
+try {
+  for (const width of [1280, 390]) {
+    for (const check of [themeChecks, policyChecks]) {
+      const page = await browser.newPage({
+        viewport: { width, height: 800 },
+        reducedMotion: "reduce",
+      });
+      const errors = [];
+      page.on("pageerror", (error) => errors.push(error.message));
+      page.setDefaultTimeout(5500);
+      try {
+        await check(page);
+        assert.deepEqual(errors, []);
+        assert.ok(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth,
+          ),
+        );
+      } catch (e) {
+        console.error(
+          errors,
+          (await page.locator("body").innerText()).slice(0, 1600),
+        );
+        throw e;
+      }
+      await page.close();
+      console.log(width + "px " + check.name + " passed");
+    }
+  }
+} finally {
+  await close();
+}

@@ -22,6 +22,22 @@ export function can(
   );
 }
 
+/** Editing a translation group requires write access to every language version. */
+export function canEditDraft(
+  user: AuthUser,
+  item: {
+    owner_id?: string | null;
+    translations?: { owner_id?: string | null }[];
+  },
+) {
+  return (
+    can(user, "content:write", item.owner_id ?? null) &&
+    (item.translations ?? []).every((member) =>
+      can(user, "content:write", member.owner_id ?? null),
+    )
+  );
+}
+
 export function adminRoutePermission(path: string): string | null {
   if (path === "/admin") return null;
   if (path === "/admin/taxonomies") return "content:read";

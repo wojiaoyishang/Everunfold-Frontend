@@ -1,5 +1,8 @@
 "use client";
-import { useGeneralSaveSource } from "@/core/admin/general-settings/save";
+import {
+  GeneralSaveDelivery,
+  useGeneralSaveSource,
+} from "@/core/admin/general-settings/save";
 
 import { useEffect, useState } from "react";
 import { useManagedNode } from "@/core/admin/managed-node";
@@ -145,6 +148,14 @@ function NodeFieldsEditor({
         node,
       })}
     >
+      {hosted && dirty && (
+        <GeneralSaveDelivery>
+          <span>
+            {t("保存到 {node}", { node })} ·{" "}
+            {changed.map(([theme]) => theme).join(", ")}
+          </span>
+        </GeneralSaveDelivery>
+      )}
       {failed ? (
         <p role="alert">
           <UiText text="无法读取节点配置" />

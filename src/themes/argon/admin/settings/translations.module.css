@@ -168,8 +168,7 @@
   background: color-mix(in srgb, var(--admin-subtle) 38%, var(--admin-canvas));
 }
 .progressHeading,
-.progressLegend,
-.progressLegend > span {
+.progressLegend {
   display: flex;
   align-items: center;
 }
@@ -203,31 +202,14 @@
 .progressTrack > span:not([data-empty]) {
   min-width: 2px;
 }
-.progressTrack > span[data-kind="translated"],
-.progressLegend [data-kind="translated"] i {
-  background: var(--admin-positive);
-}
-.progressTrack > span[data-kind="fallback"],
-.progressLegend [data-kind="fallback"] i {
+.progressTrack > span[data-kind="translated"] {
   background: var(--admin-accent);
-}
-.progressTrack > span[data-kind="missing"],
-.progressLegend [data-kind="missing"] i {
-  background: color-mix(in srgb, var(--admin-muted) 34%, var(--admin-border));
 }
 .progressLegend {
   flex-wrap: wrap;
   gap: 7px 16px;
   color: var(--admin-muted);
   font-size: 10px;
-}
-.progressLegend > span {
-  gap: 5px;
-}
-.progressLegend i {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
 }
 .progressLegend b {
   color: var(--admin-text);

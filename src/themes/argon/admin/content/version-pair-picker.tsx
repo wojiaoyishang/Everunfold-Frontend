@@ -1,11 +1,11 @@
 "use client";
+import { adminDateTime } from "@/core/date-time";
 import { UiText } from "@/core/i18n/provider";
 
 import { Button } from "../../components/ui/primitives";
 import { Select } from "../../components/ui/select";
 import styles from "./versions.module.css";
 
-const date = (value: string) => new Date(value).toLocaleString("zh-CN");
 type RevisionLabel = { revision: number; note?: string | null };
 type RevisionDetail = {
   version: RevisionLabel & { actor?: string | null; created_at: string };
@@ -73,7 +73,7 @@ export function VersionPairPicker({
       />
       <small>
         {detail ? (
-          [detail.version.actor, date(detail.version.created_at)]
+          [detail.version.actor, adminDateTime(detail.version.created_at)]
             .filter(Boolean)
             .join(" · ")
         ) : value === "head" ? (

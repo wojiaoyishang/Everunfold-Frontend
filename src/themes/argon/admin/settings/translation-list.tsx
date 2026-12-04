@@ -9,12 +9,13 @@ import styles from "./translations.module.css";
 
 export type ScopeFilter = TranslationCatalogEntry["scope"] | "all";
 export type TranslationStatus =
-  "all" | "custom" | "missing" | "fallback" | "stale";
+  "all" | "custom" | "default" | "missing" | "fallback" | "stale";
 
 export type TranslationRow = {
   item: TranslationCatalogEntry;
   current: string;
-  state: "custom" | "fallback" | "missing";
+  state: Exclude<TranslationStatus, "all" | "stale">;
+  stale: boolean;
 };
 
 export function TranslationToolbar({
@@ -84,8 +85,9 @@ export function TranslationToolbar({
           options={[
             { value: "all", label: "全部" },
             { value: "custom", label: "已自定义" },
-            { value: "missing", label: "未翻译" },
-            { value: "fallback", label: "使用回退" },
+            { value: "missing", label: "缺译" },
+            { value: "default", label: "沿用默认" },
+            { value: "fallback", label: "跨语言回退" },
             { value: "stale", label: "原文已变化" },
           ]}
           onValueChange={(value) => onStatus(value as TranslationStatus)}
@@ -110,79 +112,54 @@ export function TranslationToolbar({
   );
 }
 
+const statusLabels = {
+  custom: "站点覆盖",
+  default: "沿用默认",
+  fallback: "跨语言回退",
+  missing: "缺译",
+} satisfies Record<TranslationRow["state"], string>;
+
 export function TranslationProgress({
-  translated,
+  custom,
+  default: builtIn,
   fallback,
   missing,
-}: {
-  translated: number;
-  fallback: number;
-  missing: number;
-}) {
+}: Record<TranslationRow["state"], number>) {
   const t = useT();
-  const total = translated + fallback + missing;
-  const percent = (value: number) => (total ? (value / total) * 100 : 0);
-  const translatedPercent = percent(translated);
-  const fallbackPercent = percent(fallback);
-  const missingPercent = Math.max(0, 100 - translatedPercent - fallbackPercent);
-  const percentLabel = (value: number) =>
-    value > 0 && value < 0.1 ? "<0.1" : String(Math.round(value * 10) / 10);
+  const total = custom + builtIn + fallback + missing;
+  const percent = total ? (custom / total) * 100 : 0;
   return (
     <div className={styles.progressPanel}>
       <div className={styles.progressHeading}>
         <strong>
-          <UiText text="翻译进度" />
+          <UiText text="站点覆盖" /> {custom} / {total}
         </strong>
         <span>
-          {percentLabel(translatedPercent)}% · {total}
+          <UiText text="缺译" /> {missing}
         </span>
       </div>
-      <div
-        className={styles.progressTrack}
-        role="progressbar"
-        aria-label={t(
-          "已翻译 {translated}%，默认翻译 {fallback}%，未翻译 {missing}%",
-          {
-            translated: translatedPercent,
-            fallback: fallbackPercent,
-            missing: missingPercent,
-          },
-        )}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={translatedPercent}
-      >
-        <span
-          data-kind="translated"
-          data-empty={translated === 0 || undefined}
-          style={{ width: `${translatedPercent}%` }}
-        />
-        <span
-          data-kind="fallback"
-          data-empty={fallback === 0 || undefined}
-          style={{ width: `${fallbackPercent}%` }}
-        />
-        <span
-          data-kind="missing"
-          data-empty={missing === 0 || undefined}
-          style={{ width: `${missingPercent}%` }}
-        />
-      </div>
+      {total > 0 && (
+        <div
+          className={styles.progressTrack}
+          role="progressbar"
+          aria-label={t("站点覆盖")}
+          aria-valuemin={0}
+          aria-valuemax={total}
+          aria-valuenow={custom}
+        >
+          <span
+            data-kind="translated"
+            data-empty={!custom || undefined}
+            style={{ width: `${percent}%` }}
+          />
+        </div>
+      )}
       <div className={styles.progressLegend}>
-        <span data-kind="translated">
-          <i />
-          <UiText text="已翻译" />
-          <b>{translated}</b>
+        <span>
+          <UiText text="沿用默认" /> <b>{builtIn}</b>
         </span>
-        <span data-kind="fallback">
-          <i />
-          <UiText text="默认翻译" />
-          <b>{fallback}</b>
-        </span>
-        <span data-kind="missing">
-          <i />
-          <UiText text="未翻译" />
-          <b>{missing}</b>
+        <span>
+          <UiText text="跨语言回退" /> <b>{fallback}</b>
         </span>
       </div>
     </div>
@@ -215,7 +192,7 @@ export function TranslationTable({
         </span>
       </div>
       <div className={styles.rows}>
-        {rows.map(({ item, current, state }) => {
+        {rows.map(({ item, current, state, stale }) => {
           const active =
             item.key === activeItem?.key && item.scope === activeItem.scope;
           return (
@@ -240,24 +217,26 @@ export function TranslationTable({
                   className={styles.translationValue}
                   data-empty={current ? undefined : true}
                 >
-                  {current || t("暂无译文")}
+                  {state === "default" && current === item.source
+                    ? ""
+                    : current || t("暂无译文")}
                 </span>
                 <small>
                   <Icon
                     name={
                       state === "custom"
                         ? "check"
-                        : state === "fallback"
-                          ? "chevron"
-                          : "edit"
+                        : state === "missing"
+                          ? "edit"
+                          : "chevron"
                     }
                   />
-                  {state === "custom" ? (
-                    <UiText text="已自定义" />
-                  ) : state === "fallback" ? (
-                    <UiText text="基础文本" />
-                  ) : (
-                    <UiText text="未翻译" />
+                  <UiText text={statusLabels[state]} />
+                  {stale && (
+                    <>
+                      {" "}
+                      · <UiText text="原文已变化" />
+                    </>
                   )}
                 </small>
               </span>

@@ -26,7 +26,7 @@ import { DraftListRow } from "./draft-list-row";
 import styles from "./draft-list.module.css";
 import { Select } from "../../components/ui/select";
 import { useAdminAccount } from "@/core/admin/account-context";
-import { can } from "@/core/accounts/permissions";
+import { can, canEditDraft } from "@/core/accounts/permissions";
 
 export function DraftList({ type }: { type: ContentTypeDefinition }) {
   const catalog = useDraftCatalog(type);
@@ -51,9 +51,7 @@ export function DraftList({ type }: { type: ContentTypeDefinition }) {
   if (selection.signature !== signature) setSelection({ signature, ids: [] });
   const selected = selection.signature === signature ? selection.ids : [];
   const selectable =
-    data?.items.filter((item) =>
-      can(user, "content:write", item.owner_id ?? null),
-    ) ?? [];
+    data?.items.filter((item) => canEditDraft(user, item)) ?? [];
   const select = (ids: string[]) => setSelection({ signature, ids });
   const [batch, setBatch] = useState<{
     rows: DraftListItem[];
@@ -178,34 +176,38 @@ export function DraftList({ type }: { type: ContentTypeDefinition }) {
               />
               <UiText text="选择本页" />
             </label>
-            <span>
-              <UiText
-                text="已选 {count} 组"
-                values={{ count: selected.length }}
-              />
-            </span>
-            {!trash && (
-              <AdminActionButton
-                icon="edit"
-                tone="accent"
-                disabled={
-                  !selected.length || catalog.loading || !catalog.compatible
-                }
-                onClick={() => openBatch("edit")}
-              >
-                <UiText text="批量编辑" />
-              </AdminActionButton>
+            {selected.length > 0 && (
+              <>
+                <span>
+                  <UiText
+                    text="已选 {count} 组"
+                    values={{ count: selected.length }}
+                  />
+                </span>
+                {!trash && (
+                  <AdminActionButton
+                    icon="edit"
+                    tone="accent"
+                    disabled={
+                      !selected.length || catalog.loading || !catalog.compatible
+                    }
+                    onClick={() => openBatch("edit")}
+                  >
+                    <UiText text="批量编辑" />
+                  </AdminActionButton>
+                )}
+                <AdminActionButton
+                  icon={trash ? "undo" : "trash"}
+                  tone={trash ? "neutral" : "danger"}
+                  disabled={
+                    !selected.length || catalog.loading || !catalog.compatible
+                  }
+                  onClick={() => openBatch(trash ? "restore" : "trash")}
+                >
+                  <UiText text={trash ? "恢复草稿" : "移至回收站"} />
+                </AdminActionButton>
+              </>
             )}
-            <AdminActionButton
-              icon={trash ? "undo" : "trash"}
-              tone={trash ? "neutral" : "danger"}
-              disabled={
-                !selected.length || catalog.loading || !catalog.compatible
-              }
-              onClick={() => openBatch(trash ? "restore" : "trash")}
-            >
-              <UiText text={trash ? "恢复草稿" : "移至回收站"} />
-            </AdminActionButton>
           </div>
         )}
         {catalog.error && (

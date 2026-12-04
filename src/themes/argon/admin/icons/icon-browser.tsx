@@ -4,11 +4,13 @@ import {
   LibraryPagination,
 } from "../components/asset-library-controls";
 import { FileDropZone } from "../../components/ui/file-drop-zone";
-import { UiText } from "@/core/i18n/provider";
+import { UiText, useT } from "@/core/i18n/provider";
 
 import { useState } from "react";
 import { useIconLibrary } from "@/core/media/icon-library";
 import { builtinIconNames, Icon } from "../../components/icon";
+import { iconCatalog, iconCategories } from "./icon-catalog";
+import { Select } from "../../components/ui/select";
 import { LibraryIcon } from "../../components/library-icon";
 import { Button, TextField } from "../../components/ui/primitives";
 import { UploadQueueView } from "../../components/ui/upload-queue";
@@ -20,70 +22,6 @@ export interface IconChoice {
   label: string;
   url?: string;
 }
-const labels: Record<string, string> = {
-  crop: "裁剪",
-  rotate: "旋转",
-  "flip-horizontal": "水平翻转",
-  "flip-vertical": "垂直翻转",
-  undo: "撤销",
-  redo: "重做",
-  list: "列表",
-  home: "首页",
-  archive: "归档",
-  trash: "垃圾桶",
-  leaf: "叶片",
-  book: "书本",
-  glossary: "术语表",
-  folder: "文件夹",
-  tag: "标签",
-  link: "链接",
-  star: "星星",
-  bell: "铃铛",
-  flask: "实验",
-  grid: "网格",
-  image: "图片",
-  upload: "上传",
-  sidebar: "侧栏",
-  lock: "锁定",
-  logout: "退出",
-  "eye-off": "隐藏",
-  cloud: "云端",
-  "cloud-check": "已同步",
-  "cloud-off": "离线",
-  refresh: "刷新",
-  external: "外部链接",
-  copy: "复制",
-  check: "确认",
-  plus: "添加",
-  minus: "减少",
-  heart: "喜欢",
-  reply: "回复",
-  smile: "表情",
-  send: "发送",
-  eye: "查看",
-  edit: "编辑",
-  play: "播放",
-  pause: "暂停",
-  settings: "设置",
-  chevron: "向右",
-  "chevron-left": "向左",
-  expand: "展开",
-  search: "搜索",
-  menu: "菜单",
-  close: "关闭",
-  sun: "太阳",
-  moon: "月亮",
-  calendar: "日期",
-  comment: "评论",
-  clock: "时间",
-  user: "用户",
-  arrow: "右箭头",
-  "arrow-left": "左箭头",
-  up: "上箭头",
-  down: "下箭头",
-  pin: "置顶",
-  campfire: "篝火",
-};
 /** Identical browsing and upload experience in the library route and menu picker. */
 export function IconBrowser({
   value,
@@ -92,16 +30,21 @@ export function IconBrowser({
   value?: string;
   onSelect?: (icon: IconChoice) => void;
 }) {
-  const library = useIconLibrary();
+  const t = useT();
   const user = useAdminAccount();
   const [source, setSource] = useState<"builtin" | "uploaded">("builtin");
+  const library = useIconLibrary(source === "uploaded");
+  const [builtinQuery, setBuiltinQuery] = useState("");
+  const [category, setCategory] = useState("");
+  const query = source === "builtin" ? builtinQuery : library.query;
   const [selected, setSelected] = useState<IconChoice | null>(null);
   const builtin = builtinIconNames
-    .map((id) => ({ id, label: labels[id] ?? id }))
-    .filter((item) =>
-      `${item.id} ${item.label}`
+    .filter((id) => !category || iconCatalog[id][1] === category)
+    .map((id) => ({ id, label: t(iconCatalog[id][0]) }))
+    .filter(({ id, label }) =>
+      `${id} ${iconCatalog[id][0]} ${label}`
         .toLowerCase()
-        .includes(library.query.toLowerCase()),
+        .includes(builtinQuery.trim().toLowerCase()),
     );
   const items: IconChoice[] = source === "builtin" ? builtin : library.items;
   const choose = (icon: IconChoice) => {
@@ -122,9 +65,25 @@ export function IconBrowser({
           type="search"
           aria-label="搜索图标"
           placeholder="搜索名称或标识…"
-          value={library.query}
-          onChange={(event) => library.setQuery(event.target.value)}
+          value={query}
+          onChange={(event) =>
+            (source === "builtin" ? setBuiltinQuery : library.setQuery)(
+              event.target.value,
+            )
+          }
         />
+        {source === "builtin" && (
+          <Select
+            label="图标分类"
+            name="icon-category"
+            value={category}
+            onValueChange={setCategory}
+            options={[
+              { value: "", label: t("全部分类") },
+              ...iconCategories.map((value) => ({ value, label: t(value) })),
+            ]}
+          />
+        )}
         <div className="admin-upload-actions">
           <FilePicker
             disabled={!can(user, "media:upload")}
@@ -161,14 +120,18 @@ export function IconBrowser({
             aria-pressed={source === key}
             onClick={() => setSource(key)}
           >
-            {label}
-            <span>
-              {key === "builtin" ? builtinIconNames.length : library.total}
-            </span>
+            <UiText text={label} />
+            {key === "builtin" ? (
+              <span>{builtinIconNames.length}</span>
+            ) : source === "uploaded" && !library.loading && !library.error ? (
+              <span>{library.total}</span>
+            ) : null}
           </Button>
         ))}
       </div>
-      <LibraryFeedback error={library.error} onRetry={library.refresh} />
+      {source === "uploaded" && (
+        <LibraryFeedback error={library.error} onRetry={library.refresh} />
+      )}
       <UploadQueueView
         items={library.uploads}
         queue={library.queue}
@@ -184,12 +147,13 @@ export function IconBrowser({
             key={icon.id}
             className="admin-icon-tile"
             title={icon.label}
-            aria-label={`选择图标 ${icon.label}`}
+            aria-label={t("选择图标 {name}", { name: icon.label })}
             aria-pressed={(value ?? selected?.id) === icon.id}
             onClick={() => choose(icon)}
           >
             <LibraryIcon name={icon.id} url={icon.url} />
             <span>{icon.label}</span>
+            {source === "builtin" && <small>{icon.id}</small>}
             {(value ?? selected?.id) === icon.id && (
               <Icon name="check" className="admin-icon-selected" />
             )}
@@ -200,7 +164,7 @@ export function IconBrowser({
         <p className="admin-library-empty">
           {library.loading && source === "uploaded" ? (
             <UiText text="正在读取图标…" />
-          ) : library.query ? (
+          ) : query || (source === "builtin" && category) ? (
             <UiText text="没有匹配的图标" />
           ) : (
             <UiText text="上传一个图标，即可在菜单中使用" />

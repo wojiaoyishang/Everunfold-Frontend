@@ -1,6 +1,8 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAdminRequest } from "@/core/admin/account-context";
+import { queryDrafts } from "@/core/contracts/content-admin";
+import type { ContentQueueStatus } from "@/core/workspace/registry";
 import { accountFailure } from "@/core/accounts/use-action";
 import {
   queryComments,
@@ -72,4 +74,19 @@ export function useWorkspaceAnalytics(days: 7 | 30 | 90) {
     [baseUrl, csrfToken, days],
   );
   return useOperationalQuery<WorkspaceAnalytics>(load);
+}
+
+export function useContentQueue(status: ContentQueueStatus, page: number) {
+  const { baseUrl, csrfToken } = useAdminRequest();
+  const load = useCallback(
+    (signal: AbortSignal) =>
+      queryDrafts(
+        baseUrl,
+        { type_id: null, grouped: false, status, page, page_size: 20 },
+        csrfToken,
+        { signal },
+      ),
+    [baseUrl, csrfToken, status, page],
+  );
+  return useOperationalQuery(load);
 }

@@ -194,38 +194,45 @@ function TranslationWorkspace({
     item.defaults?.["zh-CN"] ??
     item.defaults?.en ??
     "";
-  const progress = catalog.reduce(
-    (counts, item) => {
-      if (overrideFor(item)) counts.translated += 1;
-      else if (defaultFor(item)) counts.fallback += 1;
-      else counts.missing += 1;
+  const entries = catalog.map((item) => {
+    const override = overrideFor(item);
+    const base = defaultFor(item);
+    const state: TranslationRow["state"] = override
+      ? "custom"
+      : item.defaults?.[viewLocale]
+        ? "default"
+        : base
+          ? "fallback"
+          : "missing";
+    return {
+      item,
+      override,
+      base,
+      state,
+      stale: Boolean(override && override.source !== item.source),
+    };
+  });
+  const progress = entries.reduce(
+    (counts, entry) => {
+      counts[entry.state] += 1;
       return counts;
     },
-    { translated: 0, fallback: 0, missing: 0 },
+    { custom: 0, default: 0, fallback: 0, missing: 0 },
   );
   const needle = search.normalize("NFKC").trim().toLocaleLowerCase();
-  const filtered = catalog.filter((item) => {
-    const override = overrideFor(item);
-    const nativeDefault = item.defaults?.[viewLocale];
-    const fallback = defaultFor(item);
-    const matchesStatus =
-      status === "all"
-        ? true
-        : status === "custom"
-          ? Boolean(override)
-          : status === "missing"
-            ? !nativeDefault && !override
-            : status === "fallback"
-              ? !nativeDefault && Boolean(fallback)
-              : Boolean(override && override.source !== item.source);
-    if (!matchesStatus) return false;
-    if (!needle) return true;
-    return [item.key, item.source, nativeDefault, override?.value, item.owner]
-      .filter((value): value is string => Boolean(value))
-      .some((value) =>
-        value.normalize("NFKC").toLocaleLowerCase().includes(needle),
-      );
-  });
+  const priority = { missing: 0, fallback: 1, custom: 2, default: 3 };
+  const filtered = entries
+    .filter(({ item, override, base, state, stale }) => {
+      if (status !== "all" && !(status === "stale" ? stale : status === state))
+        return false;
+      if (!needle) return true;
+      return [item.key, item.source, base, override?.value, item.owner]
+        .filter((value): value is string => Boolean(value))
+        .some((value) =>
+          value.normalize("NFKC").toLocaleLowerCase().includes(needle),
+        );
+    })
+    .sort((a, b) => priority[a.state] - priority[b.state]);
   const pageSize = 40;
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, pageCount - 1);
@@ -237,14 +244,14 @@ function TranslationWorkspace({
     drafts[draftIdentity(item.scope, viewLocale, item.key)] ??
     overrideFor(item)?.value ??
     "";
-  const translationRows: TranslationRow[] = rows.map((item) => {
-    const fallback = defaultFor(item);
-    return {
+  const translationRows: TranslationRow[] = rows.map(
+    ({ item, base, state, stale }) => ({
       item,
-      current: draftFor(item).trim() || fallback,
-      state: overrideFor(item) ? "custom" : fallback ? "fallback" : "missing",
-    };
-  });
+      current: draftFor(item).trim() || base,
+      state,
+      stale,
+    }),
+  );
   const setDraft = (item: Item, value: string) => {
     setValidationError("");
     setTransferError("");
@@ -382,7 +389,7 @@ function TranslationWorkspace({
   const detailDraft = detailId ? drafts[detailId] : undefined;
   const detailIndex = detailItem
     ? filtered.findIndex(
-        (item) =>
+        ({ item }) =>
           item.scope === detailItem.scope && item.key === detailItem.key,
       )
     : -1;
@@ -395,7 +402,7 @@ function TranslationWorkspace({
     window.history.pushState(null, "", `${pathname}?${params.toString()}`);
   };
   const openAdjacent = (offset: number) => {
-    const nextItem = filtered[detailIndex + offset];
+    const nextItem = filtered[detailIndex + offset]?.item;
     if (detail && nextItem) openDetail(nextItem);
   };
   const changeLocale = (value: string) => {

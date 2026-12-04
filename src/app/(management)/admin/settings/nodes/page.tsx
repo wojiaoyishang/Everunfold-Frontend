@@ -1,3 +1,4 @@
+import { DeliveryQueue } from "@/themes/argon/admin/workspace/queues";
 import path from "node:path";
 import {
   projectRoot,
@@ -25,7 +26,10 @@ function displayDirectory(
   return `./${segments.join("/")}/`;
 }
 
-export default async function Page() {
+export default async function Page({
+  searchParams,
+}: PageProps<"/admin/settings/nodes">) {
+  if ((await searchParams).status === "failed") return <DeliveryQueue />;
   const config = readPageConfiguration();
   const root = projectRoot();
   const { frontendNodeId, settings, cache } = config;

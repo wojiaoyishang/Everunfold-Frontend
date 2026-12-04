@@ -23,8 +23,11 @@ function indexSettings(root: HTMLElement): Entry[] {
       !target ||
       !name ||
       seen.has(target) ||
-      !target.getClientRects().length ||
-      target.closest("[inert],[hidden],dialog")
+      (!target.getClientRects().length &&
+        !target.closest("[data-workspace-hidden]")) ||
+      target.closest(
+        "[inert],[hidden]:not([data-workspace-hidden]),dialog,input[type=hidden]",
+      )
     )
       return;
     seen.add(target);
@@ -85,7 +88,7 @@ export function SettingsSearch({
   onNavigate,
 }: {
   content: RefObject<HTMLElement | null>;
-  onNavigate: () => void;
+  onNavigate: (target: HTMLElement) => void;
 }) {
   const t = useT();
   const id = useId();
@@ -145,8 +148,8 @@ export function SettingsSearch({
     if (!entry) return;
     setOpen(false);
     setQuery("");
-    onNavigate();
     const target = entry.target;
+    onNavigate(target);
     // Read-only settings still have a focusable section for keyboard visitors.
     const focus = target.matches(":disabled")
       ? target.closest<HTMLElement>("[data-settings-section]")

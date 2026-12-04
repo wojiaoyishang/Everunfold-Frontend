@@ -226,9 +226,11 @@ export function TaxonomiesPage() {
           </div>
         )}
         <footer className={styles.footer}>
-          <span>
-            {catalog.data?.total ?? 0} <UiText text="项" />
-          </span>
+          {!catalog.loading && !catalog.error && catalog.data && (
+            <span>
+              {catalog.data.total} <UiText text="项" />
+            </span>
+          )}
           {!cloudView && (
             <AdminPagination
               page={page}

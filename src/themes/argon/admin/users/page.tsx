@@ -1,4 +1,5 @@
 "use client";
+import { adminDateTime } from "@/core/date-time";
 import { AdminLoadingState } from "@/themes/argon/admin/components/loading-state";
 import { AdminPagination } from "../components/admin-pagination";
 import { useEffect, useState } from "react";
@@ -6,7 +7,7 @@ import { readAccountUsers } from "@/core/contracts/accounts";
 import type { AccountUserList } from "@/core/contracts/accounts";
 import { useAdminAccount, useAdminRequest } from "@/core/admin/account-context";
 import { accountFailure } from "@/core/accounts/use-action";
-import { UiText, useLocale } from "@/core/i18n/provider";
+import { UiText } from "@/core/i18n/provider";
 import { Button } from "../../components/ui/primitives";
 import { Select } from "../../components/ui/select";
 import { RouteLink } from "../../components/ui/route-link";
@@ -18,8 +19,7 @@ import { ManagedPasswordReset } from "./password-reset";
 
 export function UsersPage() {
   const actor = useAdminAccount(),
-    { baseUrl } = useAdminRequest(),
-    { uiLocale: locale } = useLocale();
+    { baseUrl } = useAdminRequest();
   const [query, setQuery] = useState(""),
     [state, setState] = useState("all"),
     [page, setPage] = useState(1),
@@ -181,7 +181,7 @@ export function UsersPage() {
               )}
             </div>
             <time className="account-user-date" dateTime={user.created_at}>
-              {new Date(user.created_at).toLocaleDateString(locale)}
+              {adminDateTime(user.created_at, { dateOnly: true })}
             </time>
             {actor.role === "admin" || user.role !== "admin" ? (
               <div className="account-user-actions">

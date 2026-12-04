@@ -1,4 +1,5 @@
 "use client";
+import { adminDateTime } from "@/core/date-time";
 
 import { useEffect, useState } from "react";
 import { useAdminRequest } from "@/core/admin/account-context";
@@ -9,7 +10,7 @@ import {
   type LoginBanList,
   type LoginGuardPolicy,
 } from "@/core/contracts/accounts";
-import { UiText, useLocale } from "@/core/i18n/provider";
+import { UiText } from "@/core/i18n/provider";
 import { Button, TextField } from "../../components/ui/primitives";
 import { SettingsSection, SettingsToggle } from "../settings/shared";
 
@@ -82,7 +83,6 @@ export function LoginGuardSettings({
 
 function LoginBanListPanel() {
   const { baseUrl, csrfToken } = useAdminRequest();
-  const { uiLocale } = useLocale();
   const { busy, run, message } = useAccountAction();
   const [result, setResult] = useState<{
     key: string;
@@ -153,9 +153,7 @@ function LoginBanListPanel() {
                 <code>{address}</code>
                 <span>
                   <UiText text="到期时间" />{" "}
-                  <time dateTime={expires_at}>
-                    {new Date(expires_at).toLocaleString(uiLocale)}
-                  </time>
+                  <time dateTime={expires_at}>{adminDateTime(expires_at)}</time>
                 </span>
                 <Button
                   className="admin-button"

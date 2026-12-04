@@ -20,3 +20,16 @@
   color: var(--admin-accent);
   background: var(--admin-subtle);
 }
+
+.menu:popover-open {
+  display: grid;
+  gap: 2px;
+  padding: 6px;
+}
+
+.menu > :global(.admin-button) {
+  width: 100%;
+  justify-content: flex-start;
+  min-height: 36px;
+  text-align: start;
+}

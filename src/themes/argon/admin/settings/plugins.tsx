@@ -1,4 +1,5 @@
 "use client";
+import { adminDateTime } from "@/core/date-time";
 import { useNodeSwitchGuard } from "@/core/admin/node-switch-guard";
 import { useLayoutEffect, useRef, useState } from "react";
 import { useAdminAccount, useAdminRequest } from "@/core/admin/account-context";
@@ -326,7 +327,7 @@ export function PluginsSettingsPage() {
                     })
                   : t("尚未登记")}
                 {n.reported_at &&
-                  " · " + new Date(n.reported_at).toLocaleString()}
+                  " · " + adminDateTime(n.reported_at, { zone: true })}
                 {!n.enabled && " · " + t("节点已停用")}
               </p>
             ))}

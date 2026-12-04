@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   calendarDays,
   localInstant,
+  adminDateTime,
   dateLabel,
   sameDay,
 } from "../src/core/date-time";
@@ -83,7 +84,7 @@ test("calendar covers complete Monday-first weeks including leap days", () => {
   );
   assert.equal(
     dateLabel(localInstant(new Date(2026, 10, 1), 14, 35)),
-    "2026/11/01 14:35",
+    "2026-11-01 14:35",
   );
 });
 test("category trees preserve hierarchy and tag sizes reflect real frequency", () => {
@@ -172,4 +173,28 @@ test("protected reads use no-store POST and never send credentials or passwords 
       },
     },
   );
+});
+
+test("admin clocks use one local format with an explicit offset for multi-node timestamps", () => {
+  const instant = new Date(2026, 10, 1, 14, 35, 7);
+  const offset = -instant.getTimezoneOffset();
+  const minutes = Math.abs(offset);
+  const zone =
+    offset === 0
+      ? "UTC"
+      : `UTC${offset < 0 ? "-" : "+"}${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+  assert.equal(adminDateTime(instant.toISOString()), "2026-11-01 14:35");
+  assert.equal(
+    adminDateTime(instant.getTime(), { dateOnly: true }),
+    "2026-11-01",
+  );
+  assert.equal(
+    adminDateTime(instant.getTime(), {
+      timeOnly: true,
+      seconds: true,
+      zone: true,
+    }),
+    "14:35:07 " + zone,
+  );
+  assert.equal(adminDateTime("invalid"), "—");
 });

@@ -422,6 +422,27 @@ try {
       if (url.searchParams.has("_rsc") || req.headers().rsc === "1")
         flightRequests.push(url.pathname);
     });
+    const newStatus = frame.getByText("尚未创建草稿", { exact: true });
+    await newStatus.waitFor();
+    await frame.getByRole("button", { name: "预览", exact: true }).click();
+    await frame
+      .getByRole("button", { name: "预览当前正文", exact: true })
+      .click();
+    const backToEdit = frame.getByRole("button", {
+      name: "返回编辑",
+      exact: true,
+    });
+    await backToEdit.waitFor();
+    assert.equal(
+      createdDraft,
+      null,
+      "viewing the unsaved body must not create a draft",
+    );
+    assert.ok(
+      !paths.some((path) => path.endsWith("/v1/admin/content/publication")),
+      "a new draft must not read the site publication state",
+    );
+    await backToEdit.click();
     const mode = frame.getByRole("combobox", { name: "编辑方式" });
     await mode.click();
     await frame.getByRole("option", { name: "组件模式" }).click();

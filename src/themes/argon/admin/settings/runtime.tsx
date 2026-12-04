@@ -1,4 +1,5 @@
 "use client";
+import { adminDateTime } from "@/core/date-time";
 import { AdminLoadingState } from "@/themes/argon/admin/components/loading-state";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -34,11 +35,10 @@ const labels: Record<string, string> = {
   connected: "已连接",
 };
 const date = (value: string | number | null | undefined) =>
-  value
-    ? new Date(
-        typeof value === "number" ? value * 1000 : value,
-      ).toLocaleString()
-    : "—";
+  adminDateTime(typeof value === "number" ? value * 1000 : value, {
+    zone: true,
+    seconds: true,
+  });
 const RuntimeTaskProgress = memo(function RuntimeTaskProgress({
   id,
 }: {
@@ -130,7 +130,7 @@ export function RuntimePage() {
               onClick={() => setManualOpen(true)}
             >
               <Icon name="play" />
-              <UiText text="手动触发" />
+              <UiText text="打开手动运行" />
             </Button>
           )}
           <Button className="admin-button" onClick={() => void refresh()}>

@@ -38,11 +38,6 @@
   gap: 8px;
 }
 
-.eventGrid {
-  display: grid;
-  gap: 16px;
-}
-
 .eventCard {
   overflow: hidden;
   border: 1px solid var(--admin-border);
@@ -88,15 +83,6 @@
   color: var(--admin-muted);
   font-size: 12px;
   line-height: 1.7;
-}
-
-.eventCode {
-  color: var(--admin-accent);
-  font:
-    600 10px/1.5 ui-monospace,
-    SFMono-Regular,
-    Consolas,
-    monospace;
 }
 
 .routes {
@@ -1276,4 +1262,161 @@
   border-color: var(--admin-accent);
   color: var(--admin-accent);
   background: var(--admin-accent-soft);
+}
+
+.eventDirectory,
+.eventDetail {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.eventDetail {
+  justify-items: start;
+}
+.eventDetail > section {
+  width: 100%;
+}
+.eventDirectory:focus,
+.eventDetail:focus {
+  outline: none;
+}
+.eventFilters {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.eventFilters > :first-child {
+  flex: 2 1 230px;
+  max-width: 480px;
+}
+.eventFilters > :last-child {
+  flex: 1 1 140px;
+  max-width: 220px;
+}
+.eventList {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--admin-canvas);
+}
+.eventList th,
+.eventList td {
+  padding: 12px 14px;
+  text-align: start;
+  border-bottom: 1px solid var(--admin-border);
+  overflow-wrap: anywhere;
+}
+.eventList thead {
+  color: var(--admin-muted);
+  font-size: 12px;
+}
+.eventList tbody th {
+  font-weight: 600;
+}
+.eventList th a {
+  color: var(--admin-accent);
+}
+.eventList th small {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--admin-muted);
+}
+.eventTechnical {
+  padding: 12px 20px;
+  border-top: 1px solid var(--admin-border);
+  color: var(--admin-muted);
+}
+.eventTechnical summary {
+  cursor: pointer;
+}
+.eventTechnical code {
+  display: block;
+  margin-top: 6px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 700px) {
+  .eventList,
+  .eventList tbody,
+  .eventList tbody tr {
+    display: grid;
+    min-width: 0;
+  }
+  .eventList {
+    background: transparent;
+  }
+  .eventList thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .eventList tbody {
+    gap: 10px;
+  }
+  .eventList tbody tr {
+    padding: 14px;
+    gap: 6px;
+    border: 1px solid var(--admin-border);
+    background: var(--admin-canvas);
+    border-radius: 8px;
+  }
+  .eventList th,
+  .eventList td {
+    padding: 0;
+    border: 0;
+  }
+  .eventList th a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+  }
+  .eventList td {
+    display: grid;
+    grid-template-columns: minmax(60px, 5rem) minmax(0, 1fr);
+    gap: 6px;
+  }
+  .eventList td::before {
+    content: attr(data-label);
+    color: var(--admin-muted);
+  }
+  .eventFilters > :last-child {
+    max-width: none;
+  }
+}
+
+.eventList tbody tr:has(a) {
+  position: relative;
+}
+.eventList tbody tr:has(a:hover),
+.eventList tbody tr:has(a:focus-visible) {
+  background: var(--admin-subtle);
+}
+.eventList th a {
+  position: static;
+}
+.eventList th a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.eventGroup th {
+  font-size: 12px;
+  color: var(--admin-muted);
+  background: var(--admin-subtle);
+}
+@media (max-width: 700px) {
+  .eventList {
+    gap: 20px;
+  }
+  .eventList tbody tr.eventGroup {
+    background: none;
+    border: none;
+    padding: 0;
+  }
+  .eventGroup th {
+    background: none;
+  }
 }

@@ -1,3 +1,5 @@
+import { deliveryErrorLabel } from "@/core/nodes/delivery";
+import { adminDateTime } from "@/core/date-time";
 import type { ReactNode } from "react";
 import type { MonitorStatus, NodeStatus } from "@/core/contracts/settings";
 import type { LocalNode } from "@/core/nodes/local";
@@ -32,16 +34,8 @@ const labels: Record<string, string> = {
   wrong_source: "数据来源不匹配",
   missing: "副本缺失",
 };
-const errorLabels: Record<string, string> = {
-  node_not_configured: "节点配置不完整",
-  delivery_unavailable: "无法连接接收器",
-  invalid_receipt: "接收回执不匹配",
-  source_epoch_changed: "数据来源已变更",
-  receiver_http_409: "接收器拒绝应用",
-  delivery_failed: "投递失败",
-};
 const stamp = (value: string | null | undefined) =>
-  value ? new Date(value).toLocaleString() : "—";
+  value ? adminDateTime(value, { zone: true }) : "—";
 
 export function NodeStatusLabel({ value }: { value: string | undefined }) {
   const positive = ["online", "recent", "applied", "reachable"].includes(
@@ -109,8 +103,7 @@ function ResourceCards({
             ) : null}
             {history?.error && (
               <p>
-                {errorLabels[history.error] ??
-                  history.error.replace(/^receiver_http_/, "接收器 HTTP ")}
+                {deliveryErrorLabel(history.error)}
                 {" · "}
                 {history.attempts}/{history.attempt_limit} 次尝试
               </p>

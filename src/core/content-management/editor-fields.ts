@@ -1,3 +1,4 @@
+import { adminDateTime } from "../date-time";
 import type { DraftBlock } from "@/core/contracts/content-admin";
 import type { MediaItem } from "@/core/contracts/settings";
 import { siteMediaReference } from "@/core/media/references";
@@ -70,7 +71,5 @@ export function formatEditorDate(value?: string | null): string {
   if (!value) return "";
   if (!/^\d{4}-\d{2}-\d{2}T/.test(value) || !Number.isFinite(Date.parse(value)))
     return value;
-  const date = new Date(value);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  return adminDateTime(value);
 }

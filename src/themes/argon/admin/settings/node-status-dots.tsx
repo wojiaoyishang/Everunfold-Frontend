@@ -1,4 +1,5 @@
 "use client";
+import { adminDateTime } from "@/core/date-time";
 import { useEffect, useId, useRef, useState } from "react";
 import { useManagedNode } from "@/core/admin/managed-node";
 import type { DeliveryState, NodePresence } from "@/core/contracts/settings";
@@ -164,7 +165,7 @@ export function DeliveryDots({ rows }: { rows: DeliveryState[] }) {
         detail: [
           t("目标版本") + " " + n.desired_revision,
           t("已应用版本") + " " + (n.applied_revision ?? "—"),
-          n.applied_at && new Date(n.applied_at).toLocaleString(),
+          n.applied_at && adminDateTime(n.applied_at, { zone: true }),
           n.error,
         ]
           .filter(Boolean)

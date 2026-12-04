@@ -12,6 +12,11 @@ import {
 import { flushSync } from "react-dom";
 import { Icon } from "../../components/icon";
 import { Button, TextLink } from "../../components/ui/primitives";
+import {
+  groupForSection,
+  SettingsWorkspace,
+  type SettingsGroup,
+} from "./section-workspace";
 import { SettingsSearch } from "./settings-search";
 import styles from "./section-navigation.module.css";
 import { adminScrollBehavior } from "@/core/admin/scroll";
@@ -72,16 +77,23 @@ export function SettingsLayout({
   children,
   fullWidth = false,
   searchable = false,
+  workspaces,
 }: {
   children: ReactNode;
   fullWidth?: boolean;
   searchable?: boolean;
+  workspaces?: readonly SettingsGroup[];
 }) {
   const t = useT();
   const content = useRef<HTMLDivElement>(null);
   const searchBar = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const [sections, setSections] = useState<SectionLink[]>([]);
+  const [workspace, setWorkspace] = useState(workspaces?.[0]?.title ?? "");
+  const activeWorkspace = workspaces && {
+    groups: workspaces,
+    active: workspace,
+  };
   const [active, setActive] = useState("");
   const [expanded, setExpanded] = useState(false);
   const listId = useId();
@@ -95,9 +107,18 @@ export function SettingsLayout({
     let settleUntil = 0;
     const read = () => {
       frame = 0;
-      const nodes = [
+      const allNodes = [
         ...page.querySelectorAll<HTMLElement>("[data-settings-section][id]"),
       ];
+      const hashTarget = location.hash
+        ? allNodes.find((node) => "#" + node.id === location.hash)
+        : undefined;
+      if (!restored && hashTarget?.hidden && workspaces) {
+        const group = groupForSection(workspaces, hashTarget.id);
+        if (group) setWorkspace(group.title);
+        return;
+      }
+      const nodes = allNodes.filter((node) => !node.hidden);
       const links = nodes.map((node) => ({
         id: node.id,
         title: node.dataset.settingsSection ?? "",
@@ -114,9 +135,6 @@ export function SettingsLayout({
           ? previous
           : links,
       );
-      const hashTarget = location.hash
-        ? nodes.find((node) => "#" + node.id === location.hash)
-        : undefined;
       const boundary =
         (header?.getBoundingClientRect().bottom ?? 56) +
         (searchBar.current?.offsetHeight ?? 0) +
@@ -165,7 +183,16 @@ export function SettingsLayout({
       settleUntil = 0;
     };
     const mutations = new MutationObserver(schedule);
-    mutations.observe(page, { subtree: true, childList: true });
+    mutations.observe(page, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ["hidden"],
+    });
+    const restoreHash = () => {
+      restored = false;
+      schedule();
+    };
     const resize = new ResizeObserver((changes) => {
       if (
         header &&
@@ -183,7 +210,7 @@ export function SettingsLayout({
     if (header) resize.observe(header);
     window.addEventListener("scroll", schedule, { passive: true });
     window.addEventListener("resize", schedule);
-    window.addEventListener("hashchange", schedule);
+    window.addEventListener("hashchange", restoreHash);
     window.addEventListener("wheel", stopSettling, { passive: true });
     window.addEventListener("touchstart", stopSettling, { passive: true });
     window.addEventListener("pointerdown", stopSettling, { passive: true });
@@ -195,13 +222,13 @@ export function SettingsLayout({
       resize.disconnect();
       window.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", schedule);
-      window.removeEventListener("hashchange", schedule);
+      window.removeEventListener("hashchange", restoreHash);
       window.removeEventListener("wheel", stopSettling);
       window.removeEventListener("touchstart", stopSettling);
       window.removeEventListener("pointerdown", stopSettling);
       window.removeEventListener("keydown", stopSettling);
     };
-  }, []);
+  }, [workspaces]);
   const groups = groupSections(sections);
   return (
     <div
@@ -214,10 +241,57 @@ export function SettingsLayout({
         <div ref={searchBar} className={styles.searchBar}>
           <SettingsSearch
             content={content}
-            onNavigate={() => {
-              if (expanded) flushSync(() => setExpanded(false));
+            onNavigate={(target) => {
+              const section = target.closest<HTMLElement>(
+                "[data-settings-section]",
+              );
+              const group =
+                section &&
+                workspaces &&
+                groupForSection(workspaces, section.id);
+              flushSync(() => {
+                if (group) setWorkspace(group.title);
+                if (expanded) setExpanded(false);
+              });
+              if (section)
+                history.replaceState(history.state, "", "#" + section.id);
             }}
           />
+          {workspaces && (
+            <div
+              className={styles.workspaces}
+              role="group"
+              aria-label={t("主题设置分区")}
+            >
+              {workspaces.map((item) => (
+                <Button
+                  key={item.title}
+                  aria-pressed={workspace === item.title}
+                  onClick={() => {
+                    setWorkspace(item.title);
+                    setExpanded(false);
+                    const first = Array.from(
+                      content.current?.querySelectorAll<HTMLElement>(
+                        "[data-settings-section][id]",
+                      ) ?? [],
+                    ).find(
+                      (el) =>
+                        groupForSection(workspaces, el.id)?.title ===
+                        item.title,
+                    );
+                    if (first)
+                      history.replaceState(history.state, "", "#" + first.id);
+                    root.current?.scrollIntoView({
+                      block: "start",
+                      behavior: "instant",
+                    });
+                  }}
+                >
+                  <UiText text={item.title} />
+                </Button>
+              ))}
+            </div>
+          )}
         </div>
       )}
       {!fullWidth && sections.length > 1 && (
@@ -289,7 +363,9 @@ export function SettingsLayout({
         </nav>
       )}
       <div ref={content} className={styles.main}>
-        {children}
+        <SettingsWorkspace value={activeWorkspace ?? null}>
+          {children}
+        </SettingsWorkspace>
       </div>
     </div>
   );

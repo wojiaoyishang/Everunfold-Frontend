@@ -1,4 +1,5 @@
 "use client";
+import { adminDateTime } from "@/core/date-time";
 
 import { useRef, useState } from "react";
 import { useAdminRequest } from "@/core/admin/account-context";
@@ -7,7 +8,7 @@ import {
   reviewAccountEmail,
   type AccountProfile,
 } from "@/core/contracts/accounts";
-import { UiText, useLocale, useT } from "@/core/i18n/provider";
+import { UiText, useT } from "@/core/i18n/provider";
 import { AccountField } from "../../account/fields";
 import { Button } from "../../components/ui/primitives";
 import { ConfirmDialog } from "../../components/ui/confirm-dialog";
@@ -22,7 +23,6 @@ export function ManagedEmailReview({
   onReviewed: (profile: AccountProfile) => void;
 }) {
   const { baseUrl, csrfToken } = useAdminRequest();
-  const { uiLocale } = useLocale();
   const t = useT();
   const operation = useAccountAction();
   const trigger = useRef<HTMLButtonElement>(null);
@@ -48,7 +48,7 @@ export function ManagedEmailReview({
         </span>{" "}
         {profile.email_verification_at && (
           <time dateTime={profile.email_verification_at}>
-            {new Date(profile.email_verification_at).toLocaleString(uiLocale)}
+            {adminDateTime(profile.email_verification_at)}
           </time>
         )}
       </div>

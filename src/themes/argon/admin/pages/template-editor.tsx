@@ -244,7 +244,9 @@ export function PageTemplateEditor({ id }: { id?: string }) {
             onClick={() => void openLive()}
           >
             <Icon name="sidebar" />
-            <UiText text="实时编辑" />
+            <UiText
+              text={dirty || !saved ? "保存草稿并打开实时编辑" : "打开实时编辑"}
+            />
           </Button>
           <EmbeddedEditorActions
             primary={

@@ -9,6 +9,7 @@ import { livePreviewPath } from "@/core/preview/routes";
 
 export function FrontendPreviewButton({
   needsSave,
+  onActivate,
   disabled,
   prepare,
   mode = "preview",
@@ -16,6 +17,7 @@ export function FrontendPreviewButton({
   mode?: "preview" | "live";
   needsSave: boolean;
   disabled: boolean;
+  onActivate?: () => void;
   prepare: () => Promise<DraftDetail | null>;
 }) {
   const toast = useToast();
@@ -30,6 +32,7 @@ export function FrontendPreviewButton({
   }, []);
   const open = async () => {
     if (opening.current) return;
+    onActivate?.();
     // Reserve the tab in the click gesture; only navigate after a confirmed draft save.
     const popup = window.open("about:blank", "_blank");
     if (!popup) {
@@ -74,13 +77,13 @@ export function FrontendPreviewButton({
         pending
           ? "正在准备预览"
           : mode === "live"
-            ? "实时预览"
+            ? "打开实时编辑"
             : needsSave
-              ? "保存并预览"
-              : "前台预览"
+              ? "保存草稿并预览"
+              : "预览已保存版本"
       }
       description={
-        mode === "live" ? "在独立窗口中查看页面并编辑" : "在新窗口查看前台预览"
+        mode === "live" ? "在独立窗口打开已保存版本并编辑" : undefined
       }
       disabled={disabled || pending}
       aria-busy={pending}

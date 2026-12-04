@@ -23,6 +23,12 @@ import { Icon } from "../../components/icon";
 import { AdminPageHeading } from "../components/page-heading";
 import { UnsavedAccountChanges } from "../../account/unsaved";
 import { SettingsLayout } from "../settings/section-navigation";
+import {
+  PolicyEventDirectory,
+  eventGroup,
+  fixedRecipient,
+  inheritedMailIdentity,
+} from "./event-directory";
 import styles from "./notifications.module.css";
 
 const permissionLabels: Record<string, string> = {
@@ -52,13 +58,6 @@ function routeDraft(route: NotificationRouteView, index: number): RouteDraft {
   };
 }
 
-function eventGroup(event: NotificationEventView) {
-  if (event.plugin_id) return "插件事件";
-  if (event.id.startsWith("security.")) return "账号安全";
-  if (event.id.startsWith("account.")) return "用户通知";
-  return "通知事件";
-}
-
 function EventRoutes({
   event,
   routes,
@@ -81,10 +80,12 @@ function EventRoutes({
   onChange: (routes: RouteDraft[]) => void;
 }) {
   const t = useT();
-  const fixed = event.recipient_mode !== "configurable";
+  const fixed =
+    !!event.recipient_mode && event.recipient_mode !== "configurable";
   const accountEvent = !event.plugin_id && event.id.startsWith("account.");
   const required = event.delivery_mode === "security_required";
-  const managed = event.delivery_mode !== "notification";
+  const managed =
+    !!event.delivery_mode && event.delivery_mode !== "notification";
   const platformChoices = platforms.filter(
     (platform) =>
       (!event.email_only || platform.value === "email") &&
@@ -97,18 +98,9 @@ function EventRoutes({
       !routes.some((route) => route.platform_id === platform.value),
   );
   const canAdd = !managed && (!fixed || !!unusedPlatform);
-  const inheritedMail =
-    event.delivery_mode === "security_optional"
-      ? "沿用找回密码验证码的发信配置"
-      : managed
-        ? "继承访问与安全的发信配置"
-        : "默认配置";
+  const inheritedMail = inheritedMailIdentity(event);
   const reply = event.id === "comment.reply_published";
-  const recipient = reply
-    ? "原评论作者"
-    : event.recipient_mode === "subject"
-      ? "执行目标主体"
-      : "管理员";
+  const recipient = fixedRecipient(event);
   const update = (key: string, patch: Partial<RouteDraft>) =>
     onChange(
       routes.map((route) =>
@@ -116,16 +108,9 @@ function EventRoutes({
       ),
     );
   return (
-    <section
-      id={`notification-event-${event.id.replace(/[^a-z0-9]+/gi, "-")}`}
-      className={styles.eventCard}
-      data-settings-section={event.title}
-      data-settings-group={eventGroup(event)}
-      tabIndex={-1}
-    >
+    <section className={styles.eventCard}>
       <header className={styles.eventHeading}>
         <div>
-          <span className={styles.eventCode}>{event.id}</span>
           <h2>
             <UiText text={event.title} />
           </h2>
@@ -362,6 +347,12 @@ function EventRoutes({
           </div>
         ))}
       </div>
+      <details className={styles.eventTechnical}>
+        <summary>
+          <UiText text="技术信息" />
+        </summary>
+        <code>{event.id}</code>
+      </details>
     </section>
   );
 }
@@ -442,7 +433,7 @@ export function NotificationPolicyPage() {
     },
   });
   return (
-    <SettingsLayout>
+    <SettingsLayout fullWidth>
       <UnsavedAccountChanges dirty={dirty} busy={editor.busy} />
       <AdminPageHeading
         title="通知策略"
@@ -482,8 +473,13 @@ export function NotificationPolicyPage() {
             </div>
           )}
           <GeneralNativeSection section="notifications-policy-rules">
-            <div className={styles.eventGrid}>
-              {editor.state.events.map((event) => (
+            <PolicyEventDirectory
+              events={editor.state.events}
+              routes={drafts}
+              platforms={platformOptions}
+              mailProfiles={mailProfiles}
+              permissionLabels={permissionLabels}
+              renderDetail={(event) => (
                 <EventRoutes
                   key={event.id}
                   event={event}
@@ -505,8 +501,8 @@ export function NotificationPolicyPage() {
                     change([...others, ...eventRoutes]);
                   }}
                 />
-              ))}
-            </div>
+              )}
+            />
           </GeneralNativeSection>
           {!hosted && (
             <div className={styles.savebar}>
@@ -534,7 +530,7 @@ export function NotificationPolicyPage() {
                 </Button>
                 <Button
                   className="admin-button admin-button-primary"
-                  disabled={!editable || !dirty || editor.busy}
+                  disabled={!editable || !dirty || editor.busy || invalid}
                   onClick={() => void save()}
                 >
                   <Icon name="save" busy={editor.busy} />

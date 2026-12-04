@@ -416,9 +416,11 @@ function GlossaryEditor() {
               </h2>
             </div>
             <div className={styles.catalogActions}>
-              <span className="admin-badge">
-                {catalog?.total ?? 0} <UiText text="项" />
-              </span>
+              {catalog && !loading && !catalogError && (
+                <span className="admin-badge">
+                  {catalog.total} <UiText text="项" />
+                </span>
+              )}
               <Button
                 className="admin-icon-button"
                 aria-label="刷新术语目录"

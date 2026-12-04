@@ -1,4 +1,5 @@
 "use client";
+import { adminDateTime } from "@/core/date-time";
 import { AdminPagination } from "../components/admin-pagination";
 import { useEffect, useState } from "react";
 import type {
@@ -9,13 +10,12 @@ import type {
 import { readUserApiKeys, revokeUserApiKey } from "@/core/contracts/accounts";
 import { useAdminRequest } from "@/core/admin/account-context";
 import { accountFailure, useAccountAction } from "@/core/accounts/use-action";
-import { UiText, useLocale } from "@/core/i18n/provider";
+import { UiText } from "@/core/i18n/provider";
 import { Button } from "../../components/ui/primitives";
 import { ConfirmDialog } from "../../components/ui/confirm-dialog";
 
 export function ManagedUserSecurity({ user }: { user: AccountProfile }) {
-  const { baseUrl, csrfToken } = useAdminRequest(),
-    { uiLocale: locale } = useLocale();
+  const { baseUrl, csrfToken } = useAdminRequest();
   const revoke = useAccountAction();
   const [keys, setKeys] = useState<KeyList | null>(null),
     [error, setError] = useState(""),
@@ -73,7 +73,7 @@ export function ManagedUserSecurity({ user }: { user: AccountProfile }) {
                 {key.masked} · {key.application_name}
               </p>
               <p>
-                {new Date(key.expires_at).toLocaleString(locale)} ·{" "}
+                {adminDateTime(key.expires_at)} ·{" "}
                 <UiText
                   text={
                     key.status === "active"

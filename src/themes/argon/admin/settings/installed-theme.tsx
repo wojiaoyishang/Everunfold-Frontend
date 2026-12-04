@@ -111,6 +111,9 @@ export function InstalledThemeSection() {
         </p>
       )}
       <div className={styles.apply}>
+        <span>
+          <UiText text="应用到所有已启用的前端节点" />
+        </span>
         {currentName && (
           <span>
             <UiText

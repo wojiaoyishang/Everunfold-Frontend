@@ -1,4 +1,5 @@
 "use client";
+import { adminDateTime } from "@/core/date-time";
 import { useEffect, useState } from "react";
 import type { KeyList, KeyOptions, KeyState } from "@/core/contracts/accounts";
 import {
@@ -10,7 +11,7 @@ import {
 import { useAdminRequest } from "@/core/admin/account-context";
 import { accountFailure } from "@/core/accounts/use-action";
 import { useToastAction } from "../components/ui/toast/feedback";
-import { UiText, useLocale } from "@/core/i18n/provider";
+import { UiText } from "@/core/i18n/provider";
 import { Button, Form } from "../components/ui/primitives";
 import { Select } from "../components/ui/select";
 import { DateTimeField } from "../components/ui/date-time-field";
@@ -32,7 +33,6 @@ export function AccountKeys({
   forcedPassword?: boolean;
 }) {
   const { baseUrl, csrfToken } = useAdminRequest();
-  const { uiLocale: locale } = useLocale();
   const [options, setOptions] = useState<KeyOptions | null>(null),
     [list, setList] = useState<KeyList | null>(null);
   const [error, setError] = useState(""),
@@ -242,13 +242,12 @@ export function AccountKeys({
                 ))}
               </div>
               <p>
-                <UiText text="到期" />{" "}
-                {new Date(key.expires_at).toLocaleString(locale)}
+                <UiText text="到期" /> {adminDateTime(key.expires_at)}
                 {key.last_used_at && (
                   <>
                     {" "}
                     · <UiText text="最近使用" />{" "}
-                    {new Date(key.last_used_at).toLocaleString(locale)}
+                    {adminDateTime(key.last_used_at)}
                   </>
                 )}
               </p>

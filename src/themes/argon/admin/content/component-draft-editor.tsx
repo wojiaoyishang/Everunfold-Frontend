@@ -52,6 +52,7 @@ import { ScrollHeaderActions } from "../layout/scroll-header-actions";
 import { usePageAction } from "../pages/feedback";
 import { EditorLanguages } from "./editor-languages";
 import { EditorInspector } from "../components/editor-inspector";
+import { ContentEditorStatus } from "./content-editor-status";
 import { DraftExcerptField } from "./draft-excerpt-field";
 import { EditorPanels } from "./editor-panels";
 import { EditorTitle } from "./editor-title";
@@ -467,11 +468,13 @@ export function ComponentDraftEditor({
               <EditorCanvasCover>
                 <OpenLiveEditorButton
                   disabled={!writable || action.busy}
+                  needsSave={dirty || !detail}
                   onClick={() => void openLive()}
                 />
               </EditorCanvasCover>
             </section>
           )}
+          <ContentEditorStatus detail={detail} />
         </>
       )}
       <ConfirmDialog

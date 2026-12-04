@@ -1,7 +1,11 @@
+import { listPage, listQueryHref } from "../src/core/navigation/list-query";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createPluginRegistry } from "../src/core/plugins/create-registry";
 import {
+  isContentQueueStatus,
+  isWorkspaceQueue,
+  queueLinks,
   defaultWorkspaceLayout,
   workspaceCards,
 } from "../src/core/workspace/registry";
@@ -91,4 +95,40 @@ test("wheel enhancement preserves continuous device input and resets acceleratio
   assert.equal(wheelAcceleration(300, true), 1);
   assert.ok(wheelAcceleration(50, true) > 1);
   assert.ok(wheelAcceleration(1, true) < 2);
+});
+
+test("default board prioritizes recent work and every queue links to its own filter", () => {
+  const ids = defaultWorkspaceLayout(workspaceCards).map(({ id }) => id);
+  assert.ok(ids.indexOf("core.recent") < ids.indexOf("core.views"));
+  for (const [key, href] of Object.entries(queueLinks)) {
+    const target = new URL(href, "https://node.test");
+    assert.ok(isWorkspaceQueue(key));
+    if (key === "pending_comments") {
+      assert.equal(target.pathname, "/admin/comments");
+      assert.equal(target.searchParams.get("status"), "pending");
+    } else if (key === "failed_deliveries") {
+      assert.equal(target.pathname, "/admin/settings/nodes");
+      assert.equal(target.searchParams.get("status"), "failed");
+    } else {
+      assert.equal(target.pathname, "/admin/content");
+      assert.ok(isContentQueueStatus(target.searchParams.get("status")));
+    }
+  }
+  assert.equal(new Set(Object.values(queueLinks)).size, 6);
+  assert.equal(isContentQueueStatus("toString"), false);
+  assert.equal(isContentQueueStatus(["failed"]), false);
+});
+
+test("moderation and queue links preserve the frame lease and reset the page when filtering", () => {
+  const href =
+    "https://node.test/admin/comments?__ew_frame=lease&status=pending&page=3#filter";
+  assert.equal(
+    listQueryHref(href, { page: 1, status: null, search: "翻译 #2" }),
+    "/admin/comments?__ew_frame=lease&search=%E7%BF%BB%E8%AF%91+%232#filter",
+  );
+  assert.deepEqual(
+    [undefined, ["2"], "0", "-1", "1.5", "100001", "Infinity"].map(listPage),
+    Array(7).fill(1),
+  );
+  assert.equal(listPage("23"), 23);
 });

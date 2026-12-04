@@ -4,6 +4,7 @@ import {
   adminRoutePermission,
   can,
   canAccessAdmin,
+  canEditDraft,
 } from "../src/core/accounts/permissions";
 import {
   isManagementRoute,
@@ -44,6 +45,17 @@ test("private account and user-management destinations have explicit safe login 
   ])
     assert.equal(loginReturnPath(path), "/");
   assert.equal(loginDestination("/admin", true, true), "/account");
+});
+
+test("own-scoped editors can read but cannot edit a group with another author", () => {
+  const item = {
+    owner_id: user.id,
+    translations: [{ owner_id: user.id }, { owner_id: "another-author" }],
+  };
+  assert.equal(canEditDraft(user, item), false);
+  assert.equal(canEditDraft({ ...user, role: "admin" }, item), true);
+  assert.equal(canEditDraft(user, { owner_id: user.id }), true);
+  assert.equal(canEditDraft(user, { owner_id: null }), false);
 });
 
 test("scoped editor capabilities neither imply media access nor authorize other owners", () => {

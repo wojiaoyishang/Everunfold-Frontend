@@ -32,7 +32,7 @@ const readTimeout = 30000;
 const healthFailure = () => "暂时无法读取站点健康状态。";
 const historyFailure = () => "暂时无法读取导入记录。";
 
-function MaintenanceHealthSection() {
+export function MaintenanceHealthSection() {
   const { baseUrl } = useAdminRequest();
   const [health, setHealth] = useState<MaintenanceHealth | null>(null);
   const action = useAccountAction(healthFailure);
@@ -92,7 +92,7 @@ function MaintenanceHealthSection() {
     <SettingsSection
       id="maintenance-health"
       title="站点健康"
-      group="站点维护"
+      group="观察"
       action={
         <div className={styles.actions}>
           <Button
@@ -224,7 +224,7 @@ function MaintenanceData() {
       <SettingsSection
         id="maintenance-history"
         title="导入记录"
-        group="站点维护"
+        group="维护操作"
         action={
           <Button
             className="admin-button"
@@ -271,13 +271,12 @@ export function MaintenanceSections() {
   const parent = useManagedNode()?.parentOrigin;
   return (
     <>
-      <MaintenanceHealthSection />
       {role === "admin" &&
         (parent ? (
           <SettingsSection
             id="maintenance-data"
             title="数据维护"
-            group="站点维护"
+            group="维护操作"
           >
             <RouteLink
               className="admin-button"

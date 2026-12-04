@@ -1,4 +1,5 @@
 "use client";
+import { adminDateTime } from "@/core/date-time";
 import { useEffect, useState } from "react";
 import { useManagedNode } from "@/core/admin/managed-node";
 import { can } from "@/core/accounts/permissions";
@@ -81,7 +82,7 @@ export function NodeSwitcher() {
               option.label,
               state,
               node?.connection_ip,
-              node && new Date(node.checked_at).toLocaleString(),
+              node && adminDateTime(node.checked_at, { zone: true }),
             ]
               .filter(Boolean)
               .join(" · ")}

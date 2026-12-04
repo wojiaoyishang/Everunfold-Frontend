@@ -1,4 +1,5 @@
 "use client";
+import { adminDateTime } from "@/core/date-time";
 import { UiText, useT } from "@/core/i18n/provider";
 
 import type {
@@ -14,17 +15,7 @@ import { MediaPreview } from "../media/media-preview";
 import styles from "./draft-list.module.css";
 import { TranslationMenu } from "./translation-menu";
 import { useAdminAccount } from "@/core/admin/account-context";
-import { can } from "@/core/accounts/permissions";
-
-const dateLabel = (value: string) =>
-  new Intl.DateTimeFormat("zh-CN", {
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "Asia/Shanghai",
-  }).format(new Date(value));
+import { canEditDraft } from "@/core/accounts/permissions";
 
 function Terms({ label, values }: { label: string; values: string[] }) {
   return (
@@ -58,11 +49,7 @@ export function DraftListRow({
 }) {
   const t = useT();
   const icon = type.icon === "leaf" ? "leaf" : "book";
-  const editable = can(
-    useAdminAccount(),
-    "content:write",
-    item.owner_id ?? null,
-  );
+  const editable = canEditDraft(useAdminAccount(), item);
   const destination = `/admin/content/${type.id}/${item.id}/${editable ? "edit" : "preview"}`;
   const cover = resourceUrl(item.cover_url);
   const date =
@@ -186,7 +173,7 @@ export function DraftListRow({
         <span>
           <UiText text={status} />
         </span>
-        <time dateTime={date}>{dateLabel(date)}</time>
+        <time dateTime={date}>{adminDateTime(date)}</time>
       </div>
       <div role="cell" className={styles.actions}>
         {!trash && (

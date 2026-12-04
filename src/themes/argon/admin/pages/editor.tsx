@@ -35,6 +35,7 @@ import { ScrollHeaderActions } from "../layout/scroll-header-actions";
 import { EmbeddedEditorActions } from "../components/embedded-editor-actions";
 import {
   EditorSecondaryAction,
+  EditorPreviewMenu,
   PreviewAction,
 } from "../components/preview-action";
 import { OpenLiveEditorButton } from "../components/editor-canvas-cover";
@@ -558,21 +559,35 @@ export function ManagedPageEditor({
               <UiText text="移到回收站" />
             </Button>
           )}
-          <PreviewAction
-            icon="sidebar"
-            label="实时预览"
-            disabled={!ready || !write || action.busy || Boolean(optionsError)}
-            onClick={() => void openLive()}
-          />
-          <PreviewAction
-            icon="external"
-            label="前台预览"
-            disabled={!ready || Boolean(optionsError)}
-            onClick={() => {
-              if (!preview.openWindow())
-                action.notify("预览窗口被浏览器拦截，请允许弹出窗口后重试。");
-            }}
-          />
+          <EditorPreviewMenu disabled={!ready || Boolean(optionsError)}>
+            {(close) => (
+              <>
+                <PreviewAction
+                  icon="external"
+                  label="整页预览"
+                  description="预览当前输入，不保存草稿"
+                  onClick={() => {
+                    close();
+                    if (!preview.openWindow())
+                      action.notify(
+                        "预览窗口被浏览器拦截，请允许弹出窗口后重试。",
+                      );
+                  }}
+                />
+                <PreviewAction
+                  icon="sidebar"
+                  label={
+                    dirty || !saved ? "保存草稿并打开实时编辑" : "打开实时编辑"
+                  }
+                  disabled={!write || action.busy}
+                  onClick={() => {
+                    close();
+                    void openLive();
+                  }}
+                />
+              </>
+            )}
+          </EditorPreviewMenu>
           {ready && write && !saved?.archived && (
             <EmbeddedEditorActions primary={publishAction ?? saveAction}>
               {publishAction && saveAction}
@@ -725,6 +740,7 @@ export function ManagedPageEditor({
                       componentMode ? (
                         <OpenLiveEditorButton
                           disabled={disabled}
+                          needsSave={dirty || !saved}
                           onClick={() => void openLive()}
                         />
                       ) : templateId ? (

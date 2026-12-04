@@ -34,7 +34,7 @@ export function ContentSync({
   return (
     <section
       className={styles.root}
-      aria-label="前台同步状态"
+      aria-label="全站公开内容同步"
       data-state={failed ? "failed" : applied ? "applied" : "idle"}
       data-pending={pending}
     >
@@ -58,7 +58,7 @@ export function ContentSync({
             (applied ? (
               <UiText text="已发布内容已应用到前台。" />
             ) : (
-              <UiText text="内容已保存在后端，同步完成后会更新前台。" />
+              <UiText text="此状态反映全站已发布内容的节点同步。" />
             ))}
         </p>
       </div>

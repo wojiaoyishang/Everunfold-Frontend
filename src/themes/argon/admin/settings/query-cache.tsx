@@ -1,4 +1,5 @@
 "use client";
+import { adminDateTime } from "@/core/date-time";
 import { AdminLoadingState } from "@/themes/argon/admin/components/loading-state";
 
 import { useId, useState } from "react";
@@ -63,10 +64,6 @@ function MetricChart({
   const id = useId();
   const { uiLocale } = useLocale();
   const number = new Intl.NumberFormat(uiLocale, { maximumFractionDigits: 1 });
-  const time = new Intl.DateTimeFormat(uiLocale, {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
   const peak = Math.max(
     1,
     ...series.flatMap(({ key }) => points.map((point) => point[key] ?? 0)),
@@ -149,7 +146,7 @@ function MetricChart({
             points.at(-1),
           ].map((point, index) => (
             <span key={index}>
-              {point ? time.format(new Date(point.at)) : "—"}
+              {point ? adminDateTime(point.at, { timeOnly: true }) : "—"}
             </span>
           ))}
         </div>
@@ -180,11 +177,6 @@ export function QueryCacheSection() {
     maximumFractionDigits: 1,
   });
   const decimal = new Intl.NumberFormat(uiLocale, { maximumFractionDigits: 1 });
-  const time = new Intl.DateTimeFormat(uiLocale, {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  });
   const metric = (key: keyof Stats, value: number | null) => {
     if (value == null) return "—";
     if (key === "hit_rate") return fraction.format(value);
@@ -196,8 +188,8 @@ export function QueryCacheSection() {
     <SettingsSection
       id="query-cache"
       title="后端查询缓存"
-      group="节点状态"
-      description="站点统计、分类标签与公开内容列表的 Redis 和 SQL 指标。"
+      group="观察"
+      description="站点统计、分类标签与公开内容列表的 Redis 和 SQL 指标，图表按本地时间显示。"
     >
       <div className={styles.report} aria-busy={loading}>
         <div className={styles.toolbar}>
@@ -208,7 +200,10 @@ export function QueryCacheSection() {
                   <UiText text={cacheStates[report.cache_status]} />
                 </span>
                 <time dateTime={report.checked_at}>
-                  {time.format(new Date(report.checked_at))}
+                  {adminDateTime(report.checked_at, {
+                    seconds: true,
+                    zone: true,
+                  })}
                 </time>
               </>
             )}
@@ -275,7 +270,7 @@ export function QueryCacheSection() {
             </dl>
             <div className={styles.trendHeader}>
               <h3>
-                <UiText text="查询趋势" />
+                <UiText text="查询趋势（本地时间）" />
               </h3>
               <Select
                 name="query-cache-business"

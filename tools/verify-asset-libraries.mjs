@@ -7,6 +7,8 @@ const {
   close,
 } = await openBrowserFixture(
   `
+    import {useState} from "react";
+    import {MediaPreview} from "@/themes/argon/admin/media/media-preview";
     import {createRoot} from "react-dom/client";
     import {AdminAccountContext,AdminRequestContext} from "@/core/admin/account-context";
     import {FontLibraryPage} from "@/themes/argon/admin/fonts/page";
@@ -16,11 +18,15 @@ const {
     import "./src/themes/argon/shared.css";
     import "./src/themes/argon/admin/admin.css";
     const library = location.search.slice(1);
+    function ReplacePreview() {
+      const [url, setUrl] = useState("/missing-preview");
+      return <><MediaPreview kind="image" label="图像样本" url={url} /><button onClick={() => setUrl("/replacement-preview")}>更换预览</button></>;
+    }
     createRoot(document.querySelector("#root")).render(
       <AdminAccountContext.Provider value={{id:"fixture",role:"admin"}}>
         <AdminRequestContext.Provider value={{baseUrl:location.origin,csrfToken:"fixture"}}>
           <main className="admin-root" data-surface="admin">
-            {library === "icons" ? <IconBrowser /> : library === "fonts" ? <FontLibraryPage /> : <MediaBrowser />}
+            {library === "replace" ? <ReplacePreview/> : library === "icons" ? <IconBrowser /> : library === "fonts" ? <FontLibraryPage /> : <MediaBrowser />}
           </main>
         </AdminRequestContext.Provider>
       </AdminAccountContext.Provider>);
@@ -134,8 +140,20 @@ try {
           });
     });
     await page.goto(base + "/?" + library);
-    if (library === "icons")
+    if (library === "icons") {
+      const search = page.getByRole("searchbox", { name: "搜索图标" });
+      await search.fill("下载");
+      await page.getByRole("button", { name: "选择图标 下载" }).waitFor();
+      await search.fill("download");
+      await page.getByRole("combobox", { name: "图标分类" }).click();
+      await page.getByRole("option", { name: "系统与状态" }).click();
+      await page.getByText("没有匹配的图标").waitFor();
+      // Allow the shared library's original query debounce to expire.
+      await page.waitForTimeout(300);
+      assert.deepEqual(requests, [], "built-in searches are local");
       await page.getByRole("button", { name: /我的上传/ }).click();
+      assert.equal(await search.inputValue(), "");
+    }
     await page.getByRole("button", { name: "重试", exact: true }).click();
     const pagination = page.getByRole("navigation", { name: "分页" });
     await pagination
@@ -197,6 +215,26 @@ try {
         ": retries, server page size, and recovery from a removed last page",
     );
   }
+  const preview = await browser.newPage();
+  await preview.route(base + "/replacement-preview", (route) =>
+    route.fulfill({
+      contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2"><rect width="2" height="2" fill="green"/></svg>',
+    }),
+  );
+  await preview.goto(base + "/?replace");
+  await preview.getByText("预览加载失败").waitFor();
+  await preview.getByRole("button", { name: "更换预览" }).click();
+  const image = preview.getByRole("img", { name: "图像样本" });
+  await image.waitFor();
+  assert.equal(
+    await image.evaluate(async (img) => {
+      await img.decode();
+      return img.naturalWidth;
+    }),
+    2,
+  );
+  await preview.close();
 } finally {
   await close();
 }

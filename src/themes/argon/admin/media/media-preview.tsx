@@ -5,21 +5,27 @@ import { useRef, useState, type ReactNode } from "react";
 import { Button } from "../../components/ui/primitives";
 import { Icon } from "../../components/icon";
 /** Shared thumbnail/player. Media originals are never injected as HTML. */
-export function MediaPreview({
-  url,
-  kind,
-  label,
-  playable = false,
-  deleted = false,
-  fallback,
-}: {
+interface MediaPreviewProps {
   url: string;
   kind: "image" | "video" | "file";
   deleted?: boolean;
   label: string;
   playable?: boolean;
   fallback?: ReactNode;
-}) {
+}
+
+export function MediaPreview(props: MediaPreviewProps) {
+  return <Preview key={props.url} {...props} />;
+}
+
+function Preview({
+  url,
+  kind,
+  label,
+  playable = false,
+  deleted = false,
+  fallback,
+}: MediaPreviewProps) {
   const video = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -65,7 +71,7 @@ export function MediaPreview({
         (fallback ?? (
           <span className="admin-media-preview-missing">
             <Icon name="image" />
-            {safe ? <UiText text="暂时无法预览" /> : <UiText text="预览" />}
+            <UiText text={safe ? "预览加载失败" : "暂无预览地址"} />
           </span>
         ))
       )}

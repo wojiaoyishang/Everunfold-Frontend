@@ -1,6 +1,7 @@
 "use client";
+import { adminDateTime } from "@/core/date-time";
 
-import { UiText, useLocale } from "@/core/i18n/provider";
+import { UiText } from "@/core/i18n/provider";
 
 export function CacheCheckTimes({
   checkedAt,
@@ -11,12 +12,6 @@ export function CacheCheckTimes({
   lastSyncCheckAt?: string | null;
   nextSyncCheckAt?: string | null;
 }) {
-  const { uiLocale } = useLocale();
-  // 这些时间由客户端状态请求提供，在浏览器时区显示。
-  const clock = new Intl.DateTimeFormat(uiLocale, {
-    dateStyle: "medium",
-    timeStyle: "long",
-  });
   const checks = [
     ["检查时间", checkedAt],
     ["上次同步检查", lastSyncCheckAt],
@@ -31,7 +26,9 @@ export function CacheCheckTimes({
         </dt>
         <dd>
           {Number.isFinite(instant) ? (
-            <time dateTime={value ?? undefined}>{clock.format(instant)}</time>
+            <time dateTime={value ?? undefined}>
+              {adminDateTime(instant, { seconds: true, zone: true })}
+            </time>
           ) : (
             "—"
           )}

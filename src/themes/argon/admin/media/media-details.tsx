@@ -1,4 +1,5 @@
 "use client";
+import { adminDateTime } from "@/core/date-time";
 import { AdminLoadingState } from "@/themes/argon/admin/components/loading-state";
 import { UiText } from "@/core/i18n/provider";
 
@@ -248,9 +249,7 @@ export function MediaDetailsDialog({
                   <dt>
                     <UiText text="上传时间" />
                   </dt>
-                  <dd>
-                    {new Date(info.created_at).toLocaleDateString("zh-CN")}
-                  </dd>
+                  <dd>{adminDateTime(info.created_at, { dateOnly: true })}</dd>
                 </div>
                 {detail && (
                   <div>

@@ -30,6 +30,7 @@ export function useAssetLibrary<T, P>(
   adapter: LibraryAdapter<T, P>,
   kind = "all",
   itemsPerPage?: number,
+  queryEnabled = true,
 ) {
   const { baseUrl, csrfToken } = useAdminRequest();
   const limits = useMediaUploadLimits();
@@ -52,6 +53,7 @@ export function useAssetLibrary<T, P>(
   const [queryError, setQueryError] = useState("");
   const [refresh, setRefresh] = useState(0);
   useEffect(() => {
+    if (!queryEnabled) return;
     const abort = new AbortController();
     const timer = setTimeout(async () => {
       setLoading(true);
@@ -94,7 +96,17 @@ export function useAssetLibrary<T, P>(
       clearTimeout(timer);
       abort.abort();
     };
-  }, [adapter, baseUrl, csrfToken, query, batch, kind, refresh, itemsPerPage]);
+  }, [
+    adapter,
+    baseUrl,
+    csrfToken,
+    query,
+    batch,
+    kind,
+    refresh,
+    itemsPerPage,
+    queryEnabled,
+  ]);
   const queue = useMemo(
     () =>
       new UploadQueue<T, P>({

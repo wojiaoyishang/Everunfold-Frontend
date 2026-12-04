@@ -1,6 +1,7 @@
 "use client";
+import { adminDateTime } from "@/core/date-time";
 
-import { UiText, useLocale } from "@/core/i18n/provider";
+import { UiText } from "@/core/i18n/provider";
 import type { DraftDetail } from "@/core/contracts/content-admin";
 import { Button } from "../../components/ui/primitives";
 import { Select } from "../../components/ui/select";
@@ -25,7 +26,6 @@ export function PublicationSchedule({
   onCancel,
   disabled,
 }: PublicationScheduleProps & { detail: DraftDetail | null }) {
-  const { uiLocale } = useLocale();
   return (
     <div className={styles.scheduleFields}>
       {detail?.scheduled_for && (
@@ -36,10 +36,7 @@ export function PublicationSchedule({
               <UiText text="已安排定时发布" />
             </strong>
             <time dateTime={detail.scheduled_for}>
-              {new Intl.DateTimeFormat(uiLocale, {
-                dateStyle: "medium",
-                timeStyle: "short",
-              }).format(new Date(detail.scheduled_for))}
+              {adminDateTime(detail.scheduled_for, { zone: true })}
             </time>
             <small>
               <UiText text="发布版本" /> V{detail.scheduled_revision}

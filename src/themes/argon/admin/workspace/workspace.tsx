@@ -12,6 +12,9 @@ import {
 import {
   workspaceCards,
   defaultWorkspaceLayout,
+  isWorkspaceQueue,
+  queueLinks,
+  shortcutLinks,
 } from "@/core/workspace/registry";
 import type {
   WorkspaceCardDefinition,
@@ -33,6 +36,7 @@ import { UnsavedAccountChanges } from "../../account/unsaved";
 import { AdminPageHeading } from "../components/page-heading";
 import { AdminLoadingState } from "../components/loading-state";
 import { CoreWorkspaceCard } from "./cards";
+import { RouteLink } from "../../components/ui/route-link";
 import { WorkspaceTile, EndSlot } from "./tile";
 import styles from "./workspace.module.css";
 
@@ -60,13 +64,39 @@ export function Workspace() {
     [closing, setClosing] = useState(false),
     [dragging, setDragging] = useState(false),
     [error, setError] = useState("");
-  const placements =
-    draft ?? summary.data?.layout?.cards ?? defaultWorkspaceLayout(definitions);
+  const defaults = defaultWorkspaceLayout(definitions);
+  const placements = draft ?? summary.data?.layout?.cards ?? defaults;
   const visible = placements.flatMap((item) => {
     const definition = definitions.find((card) => card.id === item.id);
     return definition ? [{ ...item, definition }] : [];
   });
   const editing = draft !== null;
+  // Saved placements keep their widths and ordering, including plugin cards.
+  const compact =
+    !editing &&
+    placements.length === defaults.length &&
+    placements.every(
+      (item, index) =>
+        item.id === defaults[index].id && item.width === defaults[index].width,
+    );
+  const tasks = compact
+    ? visible.filter(
+        ({ definition }) =>
+          !definition.pluginId && isWorkspaceQueue(definition.component),
+      )
+    : [];
+  const shortcuts = compact
+    ? visible.filter(
+        ({ definition }) =>
+          !definition.pluginId &&
+          Object.hasOwn(shortcutLinks, definition.component),
+      )
+    : [];
+  const tiles = compact
+    ? visible.filter(
+        (item) => !tasks.includes(item) && !shortcuts.includes(item),
+      )
+    : visible;
   const move = (id: string, offset: number) => {
     const index = visible.findIndex((item) => item.id === id),
       target = visible[index + offset];
@@ -217,6 +247,54 @@ export function Workspace() {
               <UiText text="拖动卡片手柄调整位置，选择宽度，完成后保存。" />
             </p>
           )}
+          {(tasks.length > 0 || shortcuts.length > 0) && (
+            <div className={styles.overview}>
+              {tasks.length > 0 && (
+                <section className={styles.tasks}>
+                  <h2>
+                    <UiText text="待办事项" />
+                  </h2>
+                  <div className={styles.taskLinks}>
+                    {tasks.map(({ id, definition: { component, label } }) => {
+                      if (!isWorkspaceQueue(component)) return null;
+                      const count = summary.data?.[component];
+                      return (
+                        <RouteLink
+                          key={id}
+                          href={queueLinks[component]}
+                          data-active={
+                            (count != null && count > 0) || undefined
+                          }
+                        >
+                          <UiText text={label} />
+                          <strong>{count ?? "—"}</strong>
+                        </RouteLink>
+                      );
+                    })}
+                  </div>
+                </section>
+              )}
+              {shortcuts.length > 0 && (
+                <nav className={styles.shortcuts} aria-label={t("快捷操作")}>
+                  {shortcuts.map(
+                    ({ id, definition: { component, label, icon } }) => (
+                      <RouteLink
+                        key={id}
+                        showPending
+                        className="admin-button"
+                        href={
+                          shortcutLinks[component as keyof typeof shortcutLinks]
+                        }
+                      >
+                        <Icon name={icon ?? "arrow"} />
+                        <UiText text={label} />
+                      </RouteLink>
+                    ),
+                  )}
+                </nav>
+              )}
+            </div>
+          )}
           <DragAndDrop
             nested
             disabled={!editing || saving}
@@ -238,7 +316,7 @@ export function Workspace() {
               data-editing={editing || undefined}
               aria-busy={refreshing}
             >
-              {visible.map((item, index) => (
+              {tiles.map((item, index) => (
                 <WorkspaceTile
                   key={item.id}
                   placement={item}

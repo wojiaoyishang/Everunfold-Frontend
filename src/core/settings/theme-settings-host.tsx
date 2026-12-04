@@ -20,11 +20,13 @@ import {
   SettingsFrame,
   SettingsSection,
 } from "@/themes/argon/admin/settings/shared";
+import { themeSettingsGroups } from "@/themes/argon/admin/settings/section-workspace";
 import { InstalledThemeSection } from "@/themes/argon/admin/settings/installed-theme";
 import { NodeThemeFields } from "@/themes/argon/admin/settings/node-theme-fields";
 import { ThemeDisplaySettings } from "@/themes/argon/admin/settings/theme-display";
 import { WheelScrollFields } from "@/themes/argon/components/wheel-scroll-fields";
 import { RangeField } from "@/themes/argon/components/ui/range-field";
+import { useManagedNode } from "@/core/admin/managed-node";
 import { useAdminAccount } from "@/core/admin/account-context";
 import { can } from "@/core/accounts/permissions";
 import { UiText } from "@/core/i18n/provider";
@@ -51,24 +53,52 @@ const panels = new Map<
 
 function ThemeUnavailable({ id }: { id: string }) {
   return (
-    <section className="admin-settings-section">
+    <SettingsSection
+      id="settings-theme-unavailable"
+      title="当前主题没有可用设置面板"
+    >
       <Icon name="cloud-off" />
-      <h2>
-        <UiText text="当前主题没有可用设置面板" />
-      </h2>
       <p>{id}</p>
-    </section>
+    </SettingsSection>
   );
 }
 
 export function ThemeSettingsHost(props: ThemeSettingsProps) {
-  const { draft, setDraft } = useSettingsEditor();
+  const node = useManagedNode()?.selected;
+  const { draft, setDraft, saved } = useSettingsEditor();
   const writable = can(useAdminAccount(), "settings:write");
   const theme = activeThemeId(draft, props.instanceTheme);
   const profile = themeProfile(draft, theme);
   const Panel = panels.get(theme);
+  const savedOptions = saved?.value.theme_options ?? {};
+  const draftOptions = draft?.theme_options ?? {};
+  const changedThemes = [
+    ...new Set([...Object.keys(savedOptions), ...Object.keys(draftOptions)]),
+  ].filter(
+    (id) =>
+      JSON.stringify(savedOptions[id]) !== JSON.stringify(draftOptions[id]),
+  );
+
   return (
-    <SettingsFrame title="主题设置" searchable>
+    <SettingsFrame
+      title="主题设置"
+      searchable
+      workspaces={themeSettingsGroups}
+      scope={
+        <>
+          <UiText text="正在编辑主题 {theme}" values={{ theme }} />
+          {node && <> · {node}</>}
+        </>
+      }
+      saveScope={
+        <>
+          <UiText text="全站设置" />
+          {changedThemes.length > 0 && (
+            <> · {changedThemes.join(", ")}</>
+          )} · <UiText text="同步到所有已启用节点" />
+        </>
+      }
+    >
       <InstalledThemeSection />
       {profile && (
         <>

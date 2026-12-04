@@ -1,4 +1,5 @@
 "use client";
+import { adminDateTime } from "@/core/date-time";
 import { AdminLoadingState } from "@/themes/argon/admin/components/loading-state";
 
 import { useMemo, useState } from "react";
@@ -63,7 +64,7 @@ function DeliveryRow({
     <div className={styles.deliveryRow}>
       <div>
         <strong>{delivery.event_type}</strong>
-        <small>{new Date(delivery.created_at).toLocaleString()}</small>
+        <small>{adminDateTime(delivery.created_at)}</small>
       </div>
       <div>
         <strong>

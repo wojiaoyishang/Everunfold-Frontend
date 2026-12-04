@@ -1,4 +1,5 @@
 "use client";
+import { adminDateTime } from "@/core/date-time";
 import {
   createContext,
   createElement,
@@ -522,7 +523,7 @@ function Receiver({ node, state, mirror }: ReceiverProps) {
         <Metric label="最近确认">
           {node.queue.last_success_at ? (
             <time dateTime={node.queue.last_success_at}>
-              {new Date(node.queue.last_success_at).toLocaleString()}
+              {adminDateTime(node.queue.last_success_at, { zone: true })}
             </time>
           ) : (
             t("暂无回执")

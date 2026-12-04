@@ -1,6 +1,7 @@
 "use client";
 import {
   GeneralNativePanel,
+  GeneralExtraSections,
   GeneralSectionContents,
   SettingControl,
   useGeneralComponent,
@@ -27,6 +28,7 @@ import {
 import { Switch } from "../../components/ui/switch";
 import { Icon } from "../../components/icon";
 import { AdminPageHeading } from "../components/page-heading";
+import type { SettingsGroup } from "./section-workspace";
 import { SettingsLayout } from "./section-navigation";
 import { useAdminAccount } from "@/core/admin/account-context";
 import { can } from "@/core/accounts/permissions";
@@ -196,24 +198,34 @@ export function SettingsFrame({
   description,
   fullWidth,
   searchable,
+  workspaces,
+  scope,
+  saveScope,
   children,
 }: {
   title: string;
   description?: string;
   fullWidth?: boolean;
   searchable?: boolean;
+  workspaces?: readonly SettingsGroup[];
+  scope?: ReactNode;
+  saveScope?: ReactNode;
   children: ReactNode;
 }) {
   const editor = useSettingsEditor();
   const editable = can(useAdminAccount(), "settings:write");
   return (
-    <SettingsLayout fullWidth={fullWidth} searchable={searchable}>
+    <SettingsLayout
+      fullWidth={fullWidth}
+      searchable={searchable}
+      workspaces={workspaces}
+    >
       <AdminPageHeading
         title={title}
         description={description}
         action={
           <span className="admin-muted">
-            <UiText text="全站设置" />
+            {scope ?? <UiText text="全站设置" />}
           </span>
         }
       />
@@ -264,16 +276,20 @@ export function SettingsFrame({
             busy={editor.busy}
             checking={editor.checkingPlugins}
             status={
-              <UiText
-                text="已读取版本 {revision}"
-                values={{ revision: editor.saved?.revision ?? "" }}
-              />
+              <>
+                {saveScope && editor.dirty && <>{saveScope} · </>}
+                <UiText
+                  text="已读取版本 {revision}"
+                  values={{ revision: editor.saved?.revision ?? "" }}
+                />
+              </>
             }
             delivery={<DeliveryDots rows={editor.saved?.delivery ?? []} />}
             onReset={editor.reset}
           />
         </Form>
       )}
+      <GeneralExtraSections insideFrame />
     </SettingsLayout>
   );
 }

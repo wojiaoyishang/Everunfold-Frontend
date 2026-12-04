@@ -1,4 +1,5 @@
 "use client";
+import { adminDateTime } from "@/core/date-time";
 
 import { useRef, useState } from "react";
 import { can } from "@/core/accounts/permissions";
@@ -92,7 +93,7 @@ function CacheControls({
                 </div>
                 {node.acknowledged_at && (
                   <time dateTime={node.acknowledged_at}>
-                    {new Date(node.acknowledged_at).toLocaleString()}
+                    {adminDateTime(node.acknowledged_at, { zone: true })}
                   </time>
                 )}
               </li>

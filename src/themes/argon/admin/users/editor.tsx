@@ -33,7 +33,7 @@ import {
 import { UnsavedAccountChanges } from "../../account/unsaved";
 import type { PermissionValues } from "../../account/permissions";
 import { AdminPageHeading } from "../components/page-heading";
-import { UserGrants } from "./grants";
+import { UserGrantDetails } from "./grants";
 import { ManagedUserSecurity } from "./security";
 import { ManagedPasswordReset } from "./password-reset";
 import { useToastAction } from "../../components/ui/toast/feedback";
@@ -48,6 +48,7 @@ export function UserEditor({ id }: { id?: string }) {
   const action = useToastAction();
   const presetReload = useAccountAction();
   const [presets, setPresets] = useState<UserPreset[]>([]);
+  const [comparedPreset, setComparedPreset] = useState<UserPreset | null>();
   const [preset, setPreset] = useState<UserPreset | null | undefined>(
     undefined,
   );
@@ -84,6 +85,7 @@ export function UserEditor({ id }: { id?: string }) {
         setCatalog(permissions.data);
         setPresets(templates.data.items);
         setPreset(undefined);
+        setComparedPreset(undefined);
         setAvatars(images?.data ?? null);
         if (user) {
           setSaved(user.data);
@@ -170,6 +172,7 @@ export function UserEditor({ id }: { id?: string }) {
             setFields(profileFields(response.data));
             setGrants(response.data.grants);
             setPreset(undefined);
+            setComparedPreset(undefined);
             if (id === actor.id && authorizationChanged)
               router.replace("/login?next=%2Faccount");
           }
@@ -337,6 +340,7 @@ export function UserEditor({ id }: { id?: string }) {
                     onValueChange={(value) => {
                       setRole(value as "admin" | "user");
                       setPreset(null);
+                      setComparedPreset(null);
                     }}
                   />
                 </div>
@@ -365,6 +369,7 @@ export function UserEditor({ id }: { id?: string }) {
                     selected={preset}
                     onSelect={(value) => {
                       setPreset(value);
+                      setComparedPreset(value);
                       if (value) setGrants(structuredClone(value.grants ?? {}));
                       else if (value === undefined)
                         setGrants(saved?.grants ?? {});
@@ -383,7 +388,21 @@ export function UserEditor({ id }: { id?: string }) {
                       <UiText text={presetReload.message} />
                     </p>
                   )}
-                  <UserGrants
+                  <UserGrantDetails
+                    baseline={
+                      comparedPreset
+                        ? {
+                            name: comparedPreset.name,
+                            grants: comparedPreset.grants ?? {},
+                          }
+                        : comparedPreset === undefined &&
+                            saved?.permission_preset
+                          ? {
+                              name: saved.permission_preset.name,
+                              grants: saved.grants,
+                            }
+                          : null
+                    }
                     catalog={catalog}
                     value={grants}
                     onChange={(value) => {

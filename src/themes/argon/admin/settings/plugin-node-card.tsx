@@ -1,4 +1,5 @@
 "use client";
+import { adminDateTime } from "@/core/date-time";
 import { useId, useState } from "react";
 import type {
   ExtensionCatalog,
@@ -330,7 +331,7 @@ export function PluginNodeCard({
                             n.reported_at &&
                             t("最近上报") +
                               " " +
-                              new Date(n.reported_at).toLocaleString(),
+                              adminDateTime(n.reported_at, { zone: true }),
                         ]
                           .filter(Boolean)
                           .join(" · ")}

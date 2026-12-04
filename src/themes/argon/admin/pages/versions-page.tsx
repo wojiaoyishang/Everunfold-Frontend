@@ -1,4 +1,5 @@
 "use client";
+import { adminDateTime } from "@/core/date-time";
 
 import { useEffect, useState } from "react";
 import { useDocumentAwareRouter } from "@/core/navigation/document-mode";
@@ -270,10 +271,7 @@ export function PageVersionsPage({
                         {item.from_revision && ` · V${item.from_revision}`}
                       </span>
                       <small>
-                        {[
-                          item.actor,
-                          new Date(item.created_at).toLocaleString(),
-                        ]
+                        {[item.actor, adminDateTime(item.created_at)]
                           .filter(Boolean)
                           .join(" · ")}
                       </small>

@@ -1,4 +1,5 @@
 "use client";
+import { adminDateTime } from "@/core/date-time";
 import {
   GeneralLabel,
   GeneralNativeSection,
@@ -20,7 +21,7 @@ import {
 } from "@/core/contracts/accounts";
 import { useAdminRequest } from "@/core/admin/account-context";
 import { useAccountAction } from "@/core/accounts/use-action";
-import { UiText, useLocale } from "@/core/i18n/provider";
+import { UiText } from "@/core/i18n/provider";
 import { Button, Form, TextField } from "../../components/ui/primitives";
 import { Select } from "../../components/ui/select";
 import { Switch } from "../../components/ui/switch";
@@ -81,8 +82,7 @@ export function ApplicationEditor({
   onDirty: (value: boolean) => void;
   onReveal: (entries: { label: string; value: string }[]) => void;
 }) {
-  const { baseUrl, csrfToken } = useAdminRequest(),
-    { uiLocale: locale } = useLocale();
+  const { baseUrl, csrfToken } = useAdminRequest();
   const [baseline, setBaseline] = useState(app),
     [value, setValue] = useState(() => fields(app));
   const [appId, setAppId] = useState(app?.id ?? ""),
@@ -501,8 +501,8 @@ export function ApplicationEditor({
                       />
                     </strong>
                     <p>
-                      {new Date(event.created_at).toLocaleString(locale)} ·{" "}
-                      {event.attempts} <UiText text="次尝试" />
+                      {adminDateTime(event.created_at)} · {event.attempts}{" "}
+                      <UiText text="次尝试" />
                     </p>
                     {event.last_error && (
                       <small>

@@ -486,8 +486,61 @@ async function sandboxDraftNavigation() {
   }
 }
 
+async function checkCoverageAndFilters() {
+  const defaults = [{ "zh-CN": "本语言默认值" }, { en: "Fallback text" }, {}];
+  const entries = defaults.map((value, i) => ({
+    ...catalog[i],
+    defaults: value,
+  }));
+  const { page, errors } = await setup(() => ({
+    data: { revision: 1, backend_catalog: entries, overrides: [] },
+  }));
+  try {
+    await page.getByRole("combobox", { name: "翻译范围" }).click();
+    await page.getByRole("option", { name: /API/ }).click();
+    const bar = page.getByRole("progressbar", { name: "站点覆盖" });
+    assert.equal(await bar.getAttribute("aria-valuenow"), "0");
+    assert.equal(await bar.getAttribute("aria-valuemax"), "3");
+    assert.equal(
+      await bar
+        .locator("span")
+        .evaluate((fill) => fill.getBoundingClientRect().width),
+      0,
+    );
+    await page.getByRole("combobox", { name: "翻译状态" }).click();
+    await page.getByRole("option", { name: "缺译", exact: true }).click();
+    await page
+      .getByRole("button", { name: "编辑翻译：test.2", exact: true })
+      .waitFor();
+    assert.equal(
+      await page
+        .getByRole("button", { name: "编辑翻译：test.1", exact: true })
+        .count(),
+      0,
+    );
+    await page.getByRole("combobox", { name: "翻译状态" }).click();
+    await page.getByRole("option", { name: "跨语言回退", exact: true }).click();
+    await page
+      .getByRole("button", { name: "编辑翻译：test.1", exact: true })
+      .waitFor();
+    assert.equal(
+      await page
+        .getByRole("button", { name: "编辑翻译：test.2", exact: true })
+        .count(),
+      0,
+    );
+    assert.deepEqual(errors, []);
+  } finally {
+    await page.close();
+  }
+}
+
 try {
   const cases = [
+    [
+      "zero site coverage and distinct missing/fallback filters",
+      checkCoverageAndFilters,
+    ],
     [
       "opaque frame keeps unpublished edits across detail history",
       sandboxDraftNavigation,

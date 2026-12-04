@@ -1,4 +1,5 @@
 "use client";
+import { adminDateTime } from "@/core/date-time";
 import { AdminLoadingState } from "../components/loading-state";
 
 import { UiText, useT } from "@/core/i18n/provider";
@@ -121,9 +122,7 @@ export function NotificationCenter({
                       <span>
                         <UiText text={item.text} />
                       </span>
-                      <small>
-                        {new Date(item.created_at).toLocaleString()}
-                      </small>
+                      <small>{adminDateTime(item.created_at)}</small>
                     </span>
                   </>
                 );

@@ -35,12 +35,12 @@ import styles from "./editor-workspace.module.css";
 import editorColumns from "../components/editor-columns.module.css";
 import { contentEditors } from "./editor-registry";
 import { DraftPreview } from "./draft-preview";
-import { ContentSync } from "./content-sync";
+import { ContentEditorStatus } from "./content-editor-status";
 import { afterDialogMotion } from "../../hooks/dialog-motion";
 import { CollaborationBar } from "./collaboration-bar";
 import { InlineUploadToasts } from "./inline-upload-toasts";
 import { FrontendPreviewButton } from "./frontend-preview-button";
-import { PreviewAction } from "../components/preview-action";
+import { EditorPreviewMenu, PreviewAction } from "../components/preview-action";
 import { EditorModeField } from "../components/editor-mode-field";
 import { useSceneShortcuts } from "../../hooks/use-scene-shortcuts";
 import { CodePreferencesProvider } from "../../components/code-preferences";
@@ -199,6 +199,11 @@ export function DraftEditor({
   };
   const save = async (action: DraftSaveAction = "save") =>
     Boolean(await persist(action));
+  const canSaveDraft = can(
+    account,
+    "content:write",
+    editor.detail?.owner_id ?? account?.id ?? null,
+  );
   const saveDisabled =
     editor.awaitingSources ||
     uploading ||
@@ -318,36 +323,62 @@ export function DraftEditor({
           </Button>
           <div className={styles.headerActions}>
             <ScrollHeaderActions className={styles.previewActions}>
-              <PreviewAction
-                icon={mode === "preview" ? "edit" : "eye"}
-                label={mode === "preview" ? "返回编辑" : "正文预览"}
-                aria-pressed={mode === "preview"}
-                aria-controls="draft-editor-view"
-                disabled={editor.loading || dragging || uploading}
-                onClick={() => {
-                  setSection("body");
-                  setMode(mode === "edit" ? "preview" : "edit");
-                }}
-              />
-              <FrontendPreviewButton
-                needsSave={editor.dirty || !editor.detail}
-                disabled={Boolean(saveDisabled || editor.uncertain)}
-                prepare={() =>
-                  !editor.dirty && editor.detail
-                    ? Promise.resolve(editor.detail)
-                    : persist("save")
-                }
-              />
-              <FrontendPreviewButton
-                mode="live"
-                needsSave={editor.dirty || !editor.detail}
-                disabled={Boolean(saveDisabled || editor.uncertain)}
-                prepare={() =>
-                  !editor.dirty && editor.detail
-                    ? Promise.resolve(editor.detail)
-                    : persist("save")
-                }
-              />
+              {mode === "preview" ? (
+                <PreviewAction
+                  icon="edit"
+                  label="返回编辑"
+                  aria-controls="draft-editor-view"
+                  onClick={() => setMode("edit")}
+                />
+              ) : (
+                <EditorPreviewMenu disabled={editor.loading || leaving}>
+                  {(close) => (
+                    <>
+                      <PreviewAction
+                        icon="eye"
+                        label="预览当前正文"
+                        description="预览当前输入，不保存草稿"
+                        aria-controls="draft-editor-view"
+                        disabled={
+                          dragging || uploading || Boolean(id && !editor.detail)
+                        }
+                        onClick={() => {
+                          close();
+                          setSection("body");
+                          setMode("preview");
+                        }}
+                      />
+                      {editor.detail && (
+                        <FrontendPreviewButton
+                          needsSave={false}
+                          disabled={editor.busy}
+                          prepare={async () => editor.detail}
+                          onActivate={close}
+                        />
+                      )}
+                      {canSaveDraft && (!editor.detail || editor.dirty) && (
+                        <FrontendPreviewButton
+                          needsSave
+                          disabled={Boolean(saveDisabled || editor.uncertain)}
+                          prepare={() => persist("save")}
+                          onActivate={close}
+                        />
+                      )}
+                      {editor.detail && canSaveDraft && (
+                        <FrontendPreviewButton
+                          mode="live"
+                          needsSave={false}
+                          disabled={Boolean(
+                            saveDisabled || editor.dirty || editor.uncertain,
+                          )}
+                          prepare={async () => editor.detail}
+                          onActivate={close}
+                        />
+                      )}
+                    </>
+                  )}
+                </EditorPreviewMenu>
+              )}
               {editor.detail?.published_revision &&
                 editor.detail.public_path && (
                   <RouteLink
@@ -704,12 +735,9 @@ export function DraftEditor({
           </div>
         </BlockComposer>
         <div data-live-part="settings">
-          <ContentSync
-            refreshKey={
-              (editor.detail?.revision ?? 0) *
-              (editor.detail?.scheduled_for ? -1 : 1)
-            }
-          />
+          {(!id || editor.detail) && (
+            <ContentEditorStatus detail={editor.detail} />
+          )}
         </div>
       </div>
     </CodePreferencesProvider>

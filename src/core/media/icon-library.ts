@@ -29,6 +29,6 @@ const adapter: LibraryAdapter<IconAsset, MediaUploadPayload> = {
   unavailable: "上传图标暂时无法读取，内置图标仍可选择。",
   rejected: "文件未通过图标校验，请检查格式和大小后重新选择。",
 };
-export function useIconLibrary() {
-  return useAssetLibrary(adapter);
+export function useIconLibrary(queryEnabled: boolean) {
+  return useAssetLibrary(adapter, "all", undefined, queryEnabled);
 }

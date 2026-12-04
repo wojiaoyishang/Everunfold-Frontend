@@ -392,6 +392,14 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.admin-icon-tile > small {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--admin-muted);
+  font-size: 11px;
+}
 .admin-icon-tile .admin-icon-selected {
   position: absolute;
   width: 12px;

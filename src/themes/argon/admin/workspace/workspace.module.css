@@ -490,3 +490,85 @@
     padding: 14px 18px;
   }
 }
+
+.overview {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px 24px;
+  padding: 18px 22px;
+  margin-bottom: var(--workspace-gap);
+  border: 1px solid var(--admin-border);
+  border-radius: 12px;
+  background: var(--admin-surface);
+}
+.tasks {
+  flex: 1 1 640px;
+  min-width: 0;
+}
+.tasks h2 {
+  margin: 0 0 4px;
+  font-size: 15px;
+}
+.taskLinks,
+.shortcuts,
+.queueMeta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.taskLinks a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  font-size: 14px;
+  color: var(--admin-muted);
+  text-decoration: none;
+}
+.taskLinks strong {
+  font-variant-numeric: tabular-nums;
+}
+.taskLinks a[data-active],
+.taskLinks a:hover,
+.taskLinks a:focus-visible {
+  color: var(--admin-accent);
+}
+.taskLinks a:hover,
+.taskLinks a:focus-visible {
+  text-decoration: underline;
+}
+.shortcuts {
+  gap: 8px;
+}
+.queuePanel {
+  padding: 20px 24px;
+  border: 1px solid var(--admin-border);
+  border-radius: 12px;
+  background: var(--admin-surface);
+}
+.queuePanel nav,
+.queuePanel > a {
+  margin-top: 18px;
+}
+.queueSummary,
+.queueMeta {
+  margin: 0;
+  color: var(--admin-muted);
+  font-size: 13px;
+}
+.queueTitle {
+  font-weight: 600;
+  width: fit-content;
+  max-width: 100%;
+}
+@media (max-width: 700px) {
+  .overview,
+  .queuePanel {
+    padding: 16px;
+  }
+  .taskLinks a {
+    min-height: 44px;
+  }
+}

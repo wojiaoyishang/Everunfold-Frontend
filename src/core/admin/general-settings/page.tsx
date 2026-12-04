@@ -37,7 +37,11 @@ import {
 } from "@/themes/argon/admin/components/loading-state";
 import { AdminPageHeading } from "@/themes/argon/admin/components/page-heading";
 import { SettingsSectionCard } from "@/themes/argon/admin/settings/settings-section-card";
-import { GeneralSaveFrame, useGeneralSaveSource } from "./save";
+import {
+  GeneralSaveDelivery,
+  GeneralSaveFrame,
+  useGeneralSaveSource,
+} from "./save";
 import { builtinSettingsTemplates, pluginTemplates } from "./templates";
 import { nativeSections } from "./native";
 
@@ -164,17 +168,32 @@ function Source({
     return () => store?.register(source.fields);
   }, [store, source.fields, binding]);
   return (
-    error && (
-      <div role="alert" className="admin-settings-message">
-        <UiText text={error} />{" "}
-        <Button
-          className="admin-button"
-          onClick={() => setReload((r) => r + 1)}
-        >
-          <UiText text="重新读取" />
-        </Button>
-      </div>
-    )
+    <>
+      {dirty &&
+        (page === "core.settings.theme" || page === "core.settings.site") && (
+          <GeneralSaveDelivery>
+            <span>
+              {side === "backend" ? (
+                <UiText text="后端插件" />
+              ) : (
+                <UiText text="保存到 {node}" values={{ node }} />
+              )}{" "}
+              · {owner}
+            </span>
+          </GeneralSaveDelivery>
+        )}
+      {error && (
+        <div role="alert" className="admin-settings-message">
+          <UiText text={error} />{" "}
+          <Button
+            className="admin-button"
+            onClick={() => setReload((r) => r + 1)}
+          >
+            <UiText text="重新读取" />
+          </Button>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -428,6 +447,34 @@ export function GeneralNativePanel({
     children
   );
 }
+/** Searchable native settings frames include contributed fields in their local directory. */
+export function GeneralExtraSections({
+  insideFrame = false,
+}: {
+  insideFrame?: boolean;
+}) {
+  const page = useGeneralPage();
+  const id = page?.menu.meta.page_id ?? "";
+  const replacedBody = useSettingControl(
+    useGeneralComponent("host." + id + ".body"),
+  );
+  const inline =
+    !replacedBody &&
+    (id === "core.settings.theme" || id === "core.settings.site");
+  if (inline !== insideFrame) return null;
+  return page?.sections
+    ?.filter(
+      (s) =>
+        !nativeSections[id]?.[s.id] &&
+        page.components?.some((c) => c.section === s.id && genericOutlet(c)),
+    )
+    .map((s) => (
+      <SettingsSectionCard key={s.id} id={s.id} title={s.label}>
+        <GeneralOutlet section={s.id} />
+      </SettingsSectionCard>
+    ));
+}
+
 export function GeneralPageHost({
   pageId,
   children,
@@ -460,19 +507,7 @@ export function GeneralPageHost({
           </Button>
         </div>
       )}
-      {page?.sections
-        ?.filter(
-          (s) =>
-            !nativeSections[pageId]?.[s.id] &&
-            page.components?.some(
-              (c) => c.section === s.id && genericOutlet(c),
-            ),
-        )
-        .map((s) => (
-          <SettingsSectionCard key={s.id} id={s.id} title={s.label}>
-            <GeneralOutlet section={s.id} />
-          </SettingsSectionCard>
-        ))}
+      <GeneralExtraSections />
     </>
   );
   return (

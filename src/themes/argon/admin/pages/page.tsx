@@ -20,7 +20,7 @@ import styles from "./pages.module.css";
 import { PageEnabledControl } from "./enabled-control";
 import { PageLanguageMenu } from "./language-menu";
 import { usePluginRuntime } from "@/core/plugins/runtime/context";
-import { usePageAction, usePageErrorToast } from "./feedback";
+import { usePageAction } from "./feedback";
 
 export function ManagedPagesDirectory({
   initialType = "",
@@ -43,7 +43,6 @@ export function ManagedPagesDirectory({
   const restore = target?.archived === true;
   const canRemove = can(actor, "pages:write") && can(actor, "pages:publish");
   const action = usePageAction();
-  usePageErrorToast(error);
   const { catalog } = usePluginRuntime();
   useEffect(() => {
     const controller = new AbortController();
@@ -81,26 +80,15 @@ export function ManagedPagesDirectory({
       <AdminPageHeading
         title="页面"
         action={
-          <div className={styles.typeActions}>
-            {can(actor, "pages:write") && (
-              <>
-                <RouteLink
-                  href="/admin/pages/templates/new"
-                  className="admin-button"
-                >
-                  <Icon name="code" />
-                  <UiText text="创建自定义页面模板" />
-                </RouteLink>
-                <RouteLink
-                  href="/admin/pages/new"
-                  className="admin-button admin-button-primary"
-                >
-                  <Icon name="plus" />
-                  <UiText text="新建页面" />
-                </RouteLink>
-              </>
-            )}
-          </div>
+          can(actor, "pages:write") && (
+            <RouteLink
+              href="/admin/pages/new"
+              className="admin-button admin-button-primary"
+            >
+              <Icon name="plus" />
+              <UiText text="新建页面" />
+            </RouteLink>
+          )
         }
       />
       <section className="account-card">
@@ -142,7 +130,7 @@ export function ManagedPagesDirectory({
             }}
           />
           <RouteLink href="/admin/pages/types" className="admin-button">
-            <UiText text="页面类型" />
+            <UiText text="页面类型与模板" />
           </RouteLink>
           <div className={styles.search}>
             <TextField
@@ -260,28 +248,45 @@ export function ManagedPagesDirectory({
             <UiText text={query ? "没有找到匹配的页面。" : "暂无页面。"} />
           </p>
         )}
-        <footer className={styles.directoryFooter}>
-          <AdminPageSize
-            size={pageSize}
-            onChange={(size) => {
-              if (size === pageSize) return;
-              setPageSize(size);
-              setPage(1);
-            }}
-          >
-            <span role="status">
-              <UiText text="{count} 个页面" values={{ count: rows.length }} />
-            </span>
-          </AdminPageSize>
-          {pages > 1 && (
-            <AdminPagination
-              page={currentPage}
-              pages={pages}
-              disabled={loading}
-              onChange={setPage}
-            />
-          )}
-        </footer>
+        {!loading && error && (
+          <div className={styles.empty} role="alert">
+            <span>{error}</span>{" "}
+            <Button
+              className="admin-button"
+              onClick={() => {
+                setError("");
+                setLoading(true);
+                setRefresh((value) => value + 1);
+              }}
+            >
+              <UiText text="重试" />
+            </Button>
+          </div>
+        )}
+        {!loading && !error && (
+          <footer className={styles.directoryFooter}>
+            <AdminPageSize
+              size={pageSize}
+              onChange={(size) => {
+                if (size === pageSize) return;
+                setPageSize(size);
+                setPage(1);
+              }}
+            >
+              <span role="status">
+                <UiText text="{count} 个页面" values={{ count: rows.length }} />
+              </span>
+            </AdminPageSize>
+            {pages > 1 && (
+              <AdminPagination
+                page={currentPage}
+                pages={pages}
+                disabled={loading}
+                onChange={setPage}
+              />
+            )}
+          </footer>
+        )}
       </section>
       <ConfirmDialog
         open={Boolean(target)}
