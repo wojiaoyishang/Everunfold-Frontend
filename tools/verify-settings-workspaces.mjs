@@ -15,7 +15,7 @@ const { browser, origin, close } = await openBrowserFixture(`
   const params = new URLSearchParams(location.search);
   const role = params.has("member") ? {role:"user",permissions:{"settings:read":"all","settings:write":"all"}} : {role:"admin"};
   const theme = <ManagedNodeProvider local="web-main" storageKey="fixture" preferences={defaultAdminPreferences}>
-    <SettingsEditorProvider><ThemeSettingsHost instanceTheme="paper"/></SettingsEditorProvider>
+    <SettingsEditorProvider><ThemeSettingsHost instanceTheme={params.has("argon") ? "argon" : "paper"}/></SettingsEditorProvider>
   </ManagedNodeProvider>;
   createRoot(document.getElementById("root")).render(<AppRouterContext.Provider value={{}}>
     <AdminRequestContext value={{baseUrl:location.origin,csrfToken:"test"}}><AdminAccountContext value={{id:"u",...role}}>
@@ -55,7 +55,35 @@ async function themeChecks(page) {
     },
   };
   const writes = [];
-  await page.route("**/v1/admin/extensions", (r) => ok(r, { nodes: [] }));
+  await page.route("**/content-features/code-v2.css", (route) =>
+    route.fulfill({
+      path: "public/content-features/code-v2.css",
+      contentType: "text/css",
+    }),
+  );
+  await page.route("**/v1/admin/extensions", (r) =>
+    ok(r, {
+      nodes: [
+        {
+          node_id: "web-main",
+          enabled: true,
+          reported_at: null,
+          inventory: {
+            themes: [
+              { id: "argon", title: "Argon", version: "1.1.0" },
+              {
+                id: "paper",
+                title: "Paper",
+                version: "2.0.1",
+                parent: "argon",
+              },
+            ],
+            pages: { pages: [] },
+          },
+        },
+      ],
+    }),
+  );
   await page.route("**/v1/admin/frontend-nodes/presence", (r) =>
     ok(r, [
       {
@@ -99,17 +127,36 @@ async function themeChecks(page) {
     return ok(r, site);
   });
   await page.goto(origin);
-  const groups = page.getByRole("group", { name: "主题设置分区" });
+  const groups = page.getByRole("navigation", { name: "主题设置分区" });
+  const region = (name) => groups.getByRole("link", { name, exact: true });
+  const selected = (name) =>
+    groups
+      .locator('a[aria-current="location"]')
+      .filter({ hasText: name })
+      .waitFor();
   await page.getByText("应用到所有已启用的前端节点").waitFor();
+  await selected("已安装主题");
+  assert.equal(await groups.getByRole("link").count(), 4);
   assert.equal(
-    await groups
-      .getByRole("button", { name: "已安装主题" })
-      .getAttribute("aria-pressed"),
-    "true",
+    await region("阅读排版").getAttribute("href"),
+    "#settings-fonts",
   );
   assert.equal(
     await page.locator("#settings-theme-typography").isVisible(),
-    false,
+    true,
+  );
+  assert.equal(await page.locator("#settings-wheel-scroll").isVisible(), true);
+  await page.getByRole("heading", { name: "Paper 纸张" }).waitFor();
+  if (process.env.THEME_NAV_SCREENSHOT && page.viewportSize().width === 1280) {
+    await page.screenshot({ path: process.env.THEME_NAV_SCREENSHOT });
+  }
+  await region("阅读排版").focus();
+  await region("阅读排版").press("Enter");
+  await selected("阅读排版");
+  assert.equal(new URL(page.url()).hash, "#settings-fonts");
+  assert.equal(
+    await page.evaluate(() => document.activeElement?.id),
+    "settings-fonts",
   );
   const search = page.getByRole("combobox", { name: "搜索设置" });
   await search.fill("移动端正文行距");
@@ -119,14 +166,10 @@ async function themeChecks(page) {
   await page.waitForFunction(
     () => document.activeElement?.id === "theme-reading-mobile_line_height",
   );
-  assert.equal(
-    await groups
-      .getByRole("button", { name: "阅读排版" })
-      .getAttribute("aria-pressed"),
-    "true",
-  );
+  await selected("阅读排版");
   await lineHeight.fill("1.9");
-  await groups.getByRole("button", { name: "站点部件" }).click();
+  await region("站点部件").click();
+  await selected("站点部件");
   const nodeSection = page.locator("#settings-node-display");
   await nodeSection
     .getByRole("switch", { name: "作者格言 · 使用节点值" })
@@ -134,7 +177,15 @@ async function themeChecks(page) {
   await nodeSection
     .getByRole("textbox", { name: "作者格言" })
     .fill("Node draft");
-  await groups.getByRole("button", { name: "高级行为" }).click();
+  await region("高级行为").click();
+  await selected("高级行为");
+  assert.equal(await lineHeight.inputValue(), "1.9");
+  await page.evaluate(() =>
+    document
+      .getElementById("settings-fonts")
+      .scrollIntoView({ behavior: "instant" }),
+  );
+  await selected("阅读排版");
   await page.getByRole("heading", { name: "滚轮惯性" }).waitFor();
   const bar = page.locator(".admin-settings-savebar");
   assert.match(await bar.innerText(), /全站设置 · paper/);
@@ -148,12 +199,28 @@ async function themeChecks(page) {
   assert.deepEqual(writes.sort(), ["node", "site"]);
   await page.goto(origin + "/#settings-paper");
   await page.getByRole("heading", { name: "Paper 纸张" }).waitFor();
-  assert.equal(
-    await groups
-      .getByRole("button", { name: "站点部件" })
-      .getAttribute("aria-pressed"),
-    "true",
-  );
+  await selected("站点部件");
+  await page.goto(origin + "/?argon#settings-code");
+  await page.locator("#settings-code").waitFor();
+  await selected("阅读排版");
+  const docRegions = await page
+    .locator("[data-settings-section][id]")
+    .evaluateAll((cards) =>
+      cards
+        .map(
+          (el) =>
+            el.closest("[data-settings-region]")?.dataset.settingsRegion ??
+            "高级行为",
+        )
+        .filter((group, i, all) => i === 0 || group !== all[i - 1]),
+    );
+  assert.deepEqual(docRegions, [
+    "已安装主题",
+    "阅读排版",
+    "站点部件",
+    "高级行为",
+  ]);
+  assert.equal(await page.locator("#settings-article").isVisible(), true);
 }
 const events = [
   {
@@ -306,7 +373,7 @@ async function policyChecks(page) {
   assert.equal(attempts, 2);
 }
 try {
-  for (const width of [1280, 390]) {
+  for (const width of [1280, 390, 320]) {
     for (const check of [themeChecks, policyChecks]) {
       const page = await browser.newPage({
         viewport: { width, height: 800 },

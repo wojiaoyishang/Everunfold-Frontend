@@ -1,4 +1,5 @@
 import { pluginAdminRoute } from "@/core/plugins/admin-routes";
+import { normalizeAdminPathname } from "./pathname";
 
 /** Trusted page metadata. A registry entry never grants permission. */
 const pageIcons = [
@@ -245,8 +246,11 @@ export function createAdminRegistry(
     navigation,
     hasGroup: (id: string) => groupMap.has(id),
     page: (id: string): AdminPageRegistration | undefined => pageMap.get(id),
-    resolve: (pathname: string): AdminPageRegistration | undefined =>
-      routeMap.get(pathname.replace(/\/$/, "")) ??
-      pages.find((page) => page.matchesChild?.(pathname.replace(/\/$/, ""))),
+    resolve: (pathname: string): AdminPageRegistration | undefined => {
+      const path = normalizeAdminPathname(pathname);
+      return (
+        routeMap.get(path) ?? pages.find((page) => page.matchesChild?.(path))
+      );
+    },
   });
 }

@@ -88,12 +88,14 @@ export function NodeSwitcher() {
               .join(" · ")}
           >
             <span className={styles.line}>
-              <i
-                aria-hidden="true"
-                className={styles.dot}
-                data-state={error ? "stale" : (node?.state ?? "unknown")}
-              />
-              <strong className={styles.name}>{option.label}</strong>
+              <strong className={styles.name}>
+                <span
+                  aria-hidden="true"
+                  className={styles.dot}
+                  data-state={error ? "stale" : (node?.state ?? "unknown")}
+                />
+                {option.label}
+              </strong>
               {!compact && <small className={styles.state}>{state}</small>}
             </span>
             {!compact && (node?.connection_ip || isLocal) && (

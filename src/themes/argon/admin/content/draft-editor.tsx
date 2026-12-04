@@ -18,6 +18,7 @@ import {
 import { useEditorNavigation } from "@/core/content-management/use-editor-navigation";
 import { ConfirmDialog } from "../../components/ui/confirm-dialog";
 import { Button } from "../../components/ui/primitives";
+import { AdminStatusPanel } from "../components/route-state";
 import { RouteLink } from "../../components/ui/route-link";
 import { useAdminAccount } from "@/core/admin/account-context";
 import { can } from "@/core/accounts/permissions";
@@ -244,20 +245,18 @@ export function DraftEditor({
     !can(account, "content:write", editor.detail.owner_id ?? null)
   )
     return (
-      <section className="admin-panel">
-        <h1>
-          <UiText text="没有编辑此内容的权限" />
-        </h1>
-        <p>
-          <UiText text="你可以查看这篇内容，但没有编辑权限。" />
-        </p>
-        <RouteLink
-          className="admin-button"
-          href={`/admin/content/${type.id}/${editor.detail.id}/preview`}
-        >
-          <UiText text="前台预览" />
-        </RouteLink>
-      </section>
+      <AdminStatusPanel
+        title="没有编辑此内容的权限"
+        description="你可以查看这篇内容，但没有编辑权限。"
+        actions={
+          <RouteLink
+            className="admin-button"
+            href={`/admin/content/${type.id}/${editor.detail.id}/preview`}
+          >
+            <UiText text="前台预览" />
+          </RouteLink>
+        }
+      />
     );
   if (editor.detail?.edit_mode === "components")
     return (

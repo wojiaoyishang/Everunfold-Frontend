@@ -98,6 +98,16 @@ test("password recovery preserves only a safe return destination", () => {
   assert.equal(loginFlowHref("/login/recover", undefined), "/login/recover");
 });
 
+test("the node console login return preserves either trailing slash spelling", () => {
+  for (const path of ["/admin/_nodes", "/admin/_nodes/"]) {
+    const target = path + "?tab=status#main";
+    assert.equal(loginReturnPath(target), target);
+    assert.equal(loginDestination(target, true), target);
+    assert.equal(loginDestination(target, false), "/");
+  }
+  assert.equal(loginReturnPath("/admin/_nodes/local/"), "/");
+});
+
 test("comment login returns to the local reader without accepting internal paths", () => {
   assert.equal(
     loginDestination("/posts/example?lang=en#comments", false),

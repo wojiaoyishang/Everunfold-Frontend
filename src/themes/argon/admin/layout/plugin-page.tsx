@@ -12,6 +12,7 @@ import { useAdminPluginRuntime } from "@/core/plugins/runtime/context";
 import { OptionalPluginBoundary } from "@/core/plugins/runtime/optional-component";
 import { UiText } from "@/core/i18n/provider";
 import { RouteLink } from "../../components/ui/route-link";
+import { AdminStatusPanel, AdminAccessDenied } from "../components/route-state";
 import { AdminPageHeading } from "../components/page-heading";
 
 export function AdminPluginPage({ pluginId, pageId }: PluginAdminPageProps) {
@@ -60,28 +61,22 @@ export function AdminPluginPage({ pluginId, pageId }: PluginAdminPageProps) {
   if (loading) return <AdminLoadingState label="正在加载工作区内容" />;
   if (!registration)
     return (
-      <section className="admin-panel">
-        <AdminPageHeading title="此节点未提供该插件页面" />
-        <p>
-          {managed?.selected} · {pluginId}
-        </p>
-        <RouteLink href="/admin/settings/plugins" className="admin-button">
-          <UiText text="插件管理" />
-        </RouteLink>
-      </section>
+      <AdminStatusPanel
+        title="此节点未提供该插件页面"
+        description={
+          <bdi>{[managed?.selected, pluginId].filter(Boolean).join(" · ")}</bdi>
+        }
+        actions={
+          <RouteLink href="/admin/settings/plugins" className="admin-button">
+            <UiText text="插件管理" />
+          </RouteLink>
+        }
+      />
     );
   if (!can(user, registration.permission, null))
-    return (
-      <section className="admin-panel">
-        <AdminPageHeading title="没有访问此页面的权限" />
-      </section>
-    );
+    return <AdminAccessDenied parentOrigin={managed?.parentOrigin} />;
   if (!Page)
-    return (
-      <p className="admin-panel" role="alert">
-        <UiText text="此节点上的插件页面未能加载。" />
-      </p>
-    );
+    return <AdminStatusPanel title="此节点上的插件页面未能加载。" alert />;
   const build = catalog?.plugins.find(
     (plugin) => plugin.id === pluginId,
   )?.build;
@@ -96,9 +91,7 @@ export function AdminPluginPage({ pluginId, pageId }: PluginAdminPageProps) {
           ) : undefined
         }
         fallback={
-          <p className="admin-panel" role="alert">
-            <UiText text="此插件页面不可用" />
-          </p>
+          <AdminStatusPanel title="此插件页面不可用" heading="h2" alert />
         }
       >
         {createElement(Page, { pluginId, pageId })}

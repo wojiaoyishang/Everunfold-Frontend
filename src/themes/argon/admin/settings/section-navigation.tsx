@@ -12,16 +12,16 @@ import {
 import { flushSync } from "react-dom";
 import { Icon } from "../../components/icon";
 import { Button, TextLink } from "../../components/ui/primitives";
-import {
-  groupForSection,
-  SettingsWorkspace,
-  type SettingsGroup,
-} from "./section-workspace";
 import { SettingsSearch } from "./settings-search";
 import styles from "./section-navigation.module.css";
 import { adminScrollBehavior } from "@/core/admin/scroll";
 
-type SectionLink = { id: string; title: string; group?: string };
+type SectionLink = {
+  id: string;
+  title: string;
+  group?: string;
+  region?: string;
+};
 type SectionGroup = { title?: string; items: SectionLink[] };
 
 function groupSections(sections: SectionLink[]): SectionGroup[] {
@@ -77,23 +77,18 @@ export function SettingsLayout({
   children,
   fullWidth = false,
   searchable = false,
-  workspaces,
+  regionNavigation = false,
 }: {
   children: ReactNode;
   fullWidth?: boolean;
   searchable?: boolean;
-  workspaces?: readonly SettingsGroup[];
+  regionNavigation?: boolean;
 }) {
   const t = useT();
   const content = useRef<HTMLDivElement>(null);
   const searchBar = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const [sections, setSections] = useState<SectionLink[]>([]);
-  const [workspace, setWorkspace] = useState(workspaces?.[0]?.title ?? "");
-  const activeWorkspace = workspaces && {
-    groups: workspaces,
-    active: workspace,
-  };
   const [active, setActive] = useState("");
   const [expanded, setExpanded] = useState(false);
   const listId = useId();
@@ -107,22 +102,20 @@ export function SettingsLayout({
     let settleUntil = 0;
     const read = () => {
       frame = 0;
-      const allNodes = [
-        ...page.querySelectorAll<HTMLElement>("[data-settings-section][id]"),
-      ];
-      const hashTarget = location.hash
-        ? allNodes.find((node) => "#" + node.id === location.hash)
-        : undefined;
-      if (!restored && hashTarget?.hidden && workspaces) {
-        const group = groupForSection(workspaces, hashTarget.id);
-        if (group) setWorkspace(group.title);
-        return;
-      }
-      const nodes = allNodes.filter((node) => !node.hidden);
+      const nodes = Array.from(
+        content.current?.querySelectorAll<HTMLElement>(
+          "[data-settings-section][id]",
+        ) ?? [],
+      ).filter((element) => element.getClientRects().length > 0);
+      const hashTarget = nodes.find((node) => "#" + node.id === location.hash);
       const links = nodes.map((node) => ({
         id: node.id,
         title: node.dataset.settingsSection ?? "",
         group: node.dataset.settingsGroup || undefined,
+        region: regionNavigation
+          ? (node.closest<HTMLElement>("[data-settings-region]")?.dataset
+              .settingsRegion ?? "高级行为")
+          : undefined,
       }));
       setSections((previous) =>
         previous.length === links.length &&
@@ -130,15 +123,16 @@ export function SettingsLayout({
           (item, index) =>
             item.id === links[index].id &&
             item.title === links[index].title &&
-            item.group === links[index].group,
+            item.group === links[index].group &&
+            item.region === links[index].region,
         )
           ? previous
           : links,
       );
       const boundary =
-        (header?.getBoundingClientRect().bottom ?? 56) +
-        (searchBar.current?.offsetHeight ?? 0) +
-        24;
+        (searchBar.current?.getBoundingClientRect().bottom ??
+          header?.getBoundingClientRect().bottom ??
+          56) + 24;
       if (!restored && nodes.length && (!location.hash || hashTarget)) {
         restored = true;
         hashTarget?.scrollIntoView({ block: "start", behavior: "instant" });
@@ -204,9 +198,15 @@ export function SettingsLayout({
           header.getBoundingClientRect().height + "px",
         );
       }
+      if (searchBar.current)
+        page.style.setProperty(
+          "--settings-search-height",
+          searchBar.current.offsetHeight + "px",
+        );
       schedule();
     });
     resize.observe(page);
+    if (searchBar.current) resize.observe(searchBar.current);
     if (header) resize.observe(header);
     window.addEventListener("scroll", schedule, { passive: true });
     window.addEventListener("resize", schedule);
@@ -228,8 +228,20 @@ export function SettingsLayout({
       window.removeEventListener("pointerdown", stopSettling);
       window.removeEventListener("keydown", stopSettling);
     };
-  }, [workspaces]);
+  }, [regionNavigation]);
   const groups = groupSections(sections);
+  const regionLinks = new Map<string, string>();
+  for (const section of sections) {
+    if (section.region && !regionLinks.has(section.region))
+      regionLinks.set(section.region, "#" + section.id);
+  }
+  const currentRegion = sections.find(
+    (section) => section.id === active,
+  )?.region;
+  function collapseDirectory() {
+    // The mobile directory occupies document space. Collapse before measuring the target.
+    if (expanded) flushSync(() => setExpanded(false));
+  }
   return (
     <div
       ref={root}
@@ -245,52 +257,26 @@ export function SettingsLayout({
               const section = target.closest<HTMLElement>(
                 "[data-settings-section]",
               );
-              const group =
-                section &&
-                workspaces &&
-                groupForSection(workspaces, section.id);
-              flushSync(() => {
-                if (group) setWorkspace(group.title);
-                if (expanded) setExpanded(false);
-              });
+              collapseDirectory();
               if (section)
                 history.replaceState(history.state, "", "#" + section.id);
             }}
           />
-          {workspaces && (
-            <div
-              className={styles.workspaces}
-              role="group"
-              aria-label={t("主题设置分区")}
-            >
-              {workspaces.map((item) => (
-                <Button
-                  key={item.title}
-                  aria-pressed={workspace === item.title}
-                  onClick={() => {
-                    setWorkspace(item.title);
-                    setExpanded(false);
-                    const first = Array.from(
-                      content.current?.querySelectorAll<HTMLElement>(
-                        "[data-settings-section][id]",
-                      ) ?? [],
-                    ).find(
-                      (el) =>
-                        groupForSection(workspaces, el.id)?.title ===
-                        item.title,
-                    );
-                    if (first)
-                      history.replaceState(history.state, "", "#" + first.id);
-                    root.current?.scrollIntoView({
-                      block: "start",
-                      behavior: "instant",
-                    });
-                  }}
+          {regionLinks.size > 0 && (
+            <nav className={styles.regionLinks} aria-label={t("主题设置分区")}>
+              {Array.from(regionLinks, ([title, href]) => (
+                <SettingsSectionLink
+                  key={title}
+                  href={href}
+                  aria-current={
+                    currentRegion === title ? "location" : undefined
+                  }
+                  onNavigate={collapseDirectory}
                 >
-                  <UiText text={item.title} />
-                </Button>
+                  <UiText text={title} />
+                </SettingsSectionLink>
               ))}
-            </div>
+            </nav>
           )}
         </div>
       )}
@@ -345,10 +331,7 @@ export function SettingsLayout({
                     <SettingsSectionLink
                       key={section.id}
                       href={`#${section.id}`}
-                      onNavigate={() => {
-                        // Measure the section after the in-flow mobile directory has folded.
-                        if (expanded) flushSync(() => setExpanded(false));
-                      }}
+                      onNavigate={collapseDirectory}
                       aria-current={
                         active === section.id ? "location" : undefined
                       }
@@ -363,9 +346,7 @@ export function SettingsLayout({
         </nav>
       )}
       <div ref={content} className={styles.main}>
-        <SettingsWorkspace value={activeWorkspace ?? null}>
-          {children}
-        </SettingsWorkspace>
+        {children}
       </div>
     </div>
   );

@@ -26,6 +26,7 @@ const bootstrap = await readFile(
 const paths: string[] = [];
 const menuPath = "/admin/plugins/fixture.remote/remote-panel";
 let pluginEnabled = true;
+let fixtureReadOnly = false;
 let directoryFails = false;
 let releaseDirectory!: () => void;
 const directoryGate = new Promise<void>((resolve) => {
@@ -145,8 +146,8 @@ const backend = http.createServer(async (req, res) => {
           id: "00000000-0000-0000-0000-000000000001",
           username: "tester",
           display_name: "Relay Fixture",
-          role: "admin",
-          permissions: {},
+          role: fixtureReadOnly ? "user" : "admin",
+          permissions: fixtureReadOnly ? { "content:read": "all" } : {},
           must_change_password: false,
           preferred_locale: "zh-CN",
           avatar_url: "",
@@ -482,6 +483,58 @@ try {
     );
     console.log(
       "PASS: production admin authenticated and navigated in an opaque workspace; editor push and replace preserved the channel and back returned to block mode without Flight.",
+    );
+    const openAdminPath = async (path: string) => {
+      const url = new URL(path, base);
+      url.searchParams.set("__ew_frame", channel);
+      await child.goto(url.href);
+      assert.equal(new URL(child.url()).pathname, url.pathname);
+    };
+    await openAdminPath("/admin/");
+    await frame.getByRole("heading", { name: "工作台", exact: true }).waitFor();
+    await openAdminPath(`/admin/content/ARTICLE/${draftId}/edit`);
+    await frame
+      .getByRole("heading", { name: "地址未找到", exact: true })
+      .waitFor();
+    await frame
+      .getByRole("link", { name: "返回工作台", exact: true })
+      .waitFor();
+    fixtureReadOnly = true;
+    await openAdminPath("/admin/");
+    await frame.getByRole("heading", { name: "工作台", exact: true }).waitFor();
+    for (const [path, width] of [
+      ["/admin/comments/", 1280],
+      ["/admin/content/article/new/", 390],
+    ] as const) {
+      await page.setViewportSize({ width, height: 844 });
+      await openAdminPath(path);
+      const denied = frame.getByRole("heading", {
+        name: "没有访问此页面的权限",
+        exact: true,
+      });
+      await denied.waitFor();
+      const layout = await denied.evaluate((heading) => {
+        const card = heading.closest("section")!;
+        const box = card.getBoundingClientRect();
+        return {
+          padded:
+            Number.parseFloat(getComputedStyle(card).paddingInlineStart) >= 16,
+          fits: box.left >= 0 && box.right <= innerWidth,
+          hasHelp: Boolean(card.querySelector("p")),
+          hasAction: Array.from(card.querySelectorAll("a")).some(
+            (link) => new URL(link.href).pathname === "/account",
+          ),
+        };
+      });
+      assert.deepEqual(layout, {
+        padded: true,
+        fits: true,
+        hasHelp: true,
+        hasAction: true,
+      });
+    }
+    console.log(
+      "PASS: trailing-slash documents preserve authorized access and deny restricted destinations in the remote workspace.",
     );
   } else {
     await frame

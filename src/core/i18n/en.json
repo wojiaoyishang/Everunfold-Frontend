@@ -1504,6 +1504,7 @@
   " 个匹配": " matches",
   "未找到匹配内容": "No matches",
   "在当前区块中查找 · Enter 下一项，Shift+Enter 上一项": "Find in current block · Enter next, Shift+Enter previous",
+  "请检查后台地址，或返回工作台。": "Check the admin address or return to the dashboard.",
   "地址未找到": "Address not found",
   "暂时无法访问": "Temporarily unavailable",
   "读取失败": "Unable to load",

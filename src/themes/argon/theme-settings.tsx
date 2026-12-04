@@ -46,17 +46,14 @@ const articleToggles: readonly [keyof ArticleDisplayPreferences, string][] = [
   ["toc_numbered", "目录显示序号"],
 ];
 
-export default function ArgonThemeSettings({
-  taxonomies,
-  instanceTheme,
-}: ThemeSettingsProps) {
+function useArgonSettings(instanceTheme?: string) {
   const { draft, setDraft } = useSettingsEditor();
   const themeId = activeThemeId(draft, instanceTheme);
   const theme = themeProfile(draft, themeId);
-  if (!draft || !theme) return null;
+
   const update = (value: Partial<ThemePreferences>) =>
     setDraft((current) => {
-      if (!current) return current;
+      if (!current || !theme) return current;
       const normalized = { ...value };
       if (!("background_url" in value))
         normalized.background_url = argonAssetUrl(theme.background_url);
@@ -66,9 +63,64 @@ export default function ArgonThemeSettings({
         );
       return updateThemeProfile(current, themeId, normalized);
     });
+  return { draft, setDraft, theme, update };
+}
+
+export function ReadingSettings({ instanceTheme }: ThemeSettingsProps) {
+  const { theme, update } = useArgonSettings(instanceTheme);
+  if (!theme) return null;
   const article = theme.article;
   const updateArticle = (patch: Partial<ArticleDisplayPreferences>) =>
     update({ article: { ...article, ...patch } });
+  return (
+    <>
+      <SettingsSection
+        id="settings-article"
+        title="文章阅读"
+        description="控制文章页的信息和阅读工具；缺失数据不会显示假占位。"
+      >
+        {articleToggles.map(([key, label]) => (
+          <SettingsToggle
+            key={key}
+            label={label}
+            value={article[key] as boolean}
+            onChange={(value) => updateArticle({ [key]: value })}
+          />
+        ))}
+        <label className="admin-field">
+          <span>
+            <UiText text="推荐文章数量" />
+          </span>
+          <Select
+            programOptions
+            name="related-count"
+            label="推荐文章数量"
+            value={String(article.related_count)}
+            options={Array.from({ length: 7 }, (_, index) => ({
+              value: String(index),
+              label: String(index),
+            }))}
+            onValueChange={(related_count) =>
+              updateArticle({ related_count: Number(related_count) })
+            }
+          />
+        </label>
+        <ArticlePresentationSettings value={article} onChange={updateArticle} />
+      </SettingsSection>
+      <CodeSettingsSection
+        value={theme.code}
+        onChange={(code) => update({ code })}
+      />
+    </>
+  );
+}
+
+export default function ArgonThemeSettings({
+  taxonomies,
+  instanceTheme,
+}: ThemeSettingsProps) {
+  const { draft, setDraft, theme, update } = useArgonSettings(instanceTheme);
+  if (!draft || !theme) return null;
   return (
     <>
       <SettingsSection
@@ -252,43 +304,6 @@ export default function ArgonThemeSettings({
         taxonomies={taxonomies}
         staticHome={Boolean(draft.site.reading?.home_page_id)}
         onChange={(feed) => update({ feed })}
-      />
-      <SettingsSection
-        id="settings-article"
-        title="文章阅读"
-        description="控制文章页的信息和阅读工具；缺失数据不会显示假占位。"
-      >
-        {articleToggles.map(([key, label]) => (
-          <SettingsToggle
-            key={key}
-            label={label}
-            value={article[key] as boolean}
-            onChange={(value) => updateArticle({ [key]: value })}
-          />
-        ))}
-        <label className="admin-field">
-          <span>
-            <UiText text="推荐文章数量" />
-          </span>
-          <Select
-            programOptions
-            name="related-count"
-            label="推荐文章数量"
-            value={String(article.related_count)}
-            options={Array.from({ length: 7 }, (_, index) => ({
-              value: String(index),
-              label: String(index),
-            }))}
-            onValueChange={(related_count) =>
-              updateArticle({ related_count: Number(related_count) })
-            }
-          />
-        </label>
-        <ArticlePresentationSettings value={article} onChange={updateArticle} />
-      </SettingsSection>
-      <CodeSettingsSection
-        value={theme.code}
-        onChange={(code) => update({ code })}
       />
       <SettingsSection
         id="settings-background"

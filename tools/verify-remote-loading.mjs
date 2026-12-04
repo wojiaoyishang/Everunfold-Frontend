@@ -6,6 +6,28 @@ import { tmpdir } from "node:os";
 import { openBrowserFixture } from "./fixtures/browser.mjs";
 
 const peerIP = "2001:0db8:1234:5678:90ab:cdef:ffff:0018";
+
+async function assertNodeDotAlignment(control, font = "inherit") {
+  const offset = await control.evaluate((el, font) => {
+    const dot = el.querySelector("strong [data-state]");
+    const name = el.querySelector("strong");
+    name.style.fontFamily = font;
+    const xHeight = document.createElement("span");
+    xHeight.style.cssText =
+      "display:inline-block;width:0;height:1ex;vertical-align:baseline";
+    name.append(xHeight);
+    const text = xHeight.getBoundingClientRect();
+    const circle = dot.getBoundingClientRect();
+    xHeight.remove();
+    name.style.removeProperty("font-family");
+    return circle.y + circle.height / 2 - (text.y + text.height / 2);
+  }, font);
+  assert.ok(
+    Math.abs(offset) <= 0.75,
+    `node text alignment (${font}): ${offset}`,
+  );
+}
+
 const { browser, origin, close } = await openBrowserFixture(`
       import {createRoot} from "react-dom/client";
       import {AppRouterContext} from "next/dist/shared/lib/app-router-context.shared-runtime";
@@ -171,10 +193,11 @@ try {
     );
     const chooser = page.getByRole("combobox", { name: /管理节点/ });
     const presence = page.getByRole("option", { name: /^remote/ });
-    await chooser.locator('i[data-state="unknown"]').waitFor();
+    await chooser.locator('[data-state="unknown"]').waitFor();
+    await assertNodeDotAlignment(chooser);
     const initialBox = await chooser.boundingBox();
     firstPresence.resolve();
-    await chooser.locator('i[data-state="online"]').waitFor();
+    await chooser.locator('[data-state="online"]').waitFor();
     assert.deepEqual(
       await chooser.boundingBox(),
       initialBox,
@@ -215,18 +238,8 @@ try {
     );
     assert.match(await options.first().innerText(), /本机/);
     for (const control of [chooser, presence]) {
-      for (const font of ["inherit", "serif", '"Node metric fixture"']) {
-        const offset = await control.evaluate((el, font) => {
-          const dot = el.querySelector("i");
-          const name = el.querySelector("strong");
-          name.style.fontFamily = font;
-          const text = name.getBoundingClientRect();
-          const circle = dot.getBoundingClientRect();
-          name.style.removeProperty("font-family");
-          return circle.y + circle.height / 2 - (text.y + text.height / 2);
-        }, font);
-        assert.ok(Math.abs(offset) <= 0.75, `node row alignment (${font})`);
-      }
+      for (const font of ["inherit", "serif", '"Node metric fixture"'])
+        await assertNodeDotAlignment(control, font);
     }
     await chooser.press("Escape");
     assert.equal(
@@ -246,6 +259,7 @@ try {
     await page.waitForFunction(
       () => document.activeElement?.id === "admin-managed-node",
     );
+    await assertNodeDotAlignment(chooser);
     const indicator = page
       .getByRole("status")
       .filter({ hasText: "等待远程服务器响应……" })

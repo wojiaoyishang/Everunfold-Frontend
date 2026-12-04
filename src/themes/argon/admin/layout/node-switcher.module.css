@@ -70,8 +70,12 @@
   word-break: break-all;
 }
 .dot {
-  flex: 0 0 7px;
-  height: 7px;
+  display: inline-block;
+  inline-size: 7px;
+  block-size: 7px;
+  margin-inline-end: 7px;
+  /* Align to the node name's x-height, including when the admin font changes. */
+  vertical-align: middle;
   border-radius: 50%;
   background: var(--admin-muted);
 }

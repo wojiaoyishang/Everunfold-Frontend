@@ -23,11 +23,8 @@ function indexSettings(root: HTMLElement): Entry[] {
       !target ||
       !name ||
       seen.has(target) ||
-      (!target.getClientRects().length &&
-        !target.closest("[data-workspace-hidden]")) ||
-      target.closest(
-        "[inert],[hidden]:not([data-workspace-hidden]),dialog,input[type=hidden]",
-      )
+      !target.getClientRects().length ||
+      target.closest("[inert],[hidden],dialog,input[type=hidden]")
     )
       return;
     seen.add(target);

@@ -1,6 +1,5 @@
 "use client";
-import { useContext, type ReactNode } from "react";
-import { SettingsWorkspace, groupForSection } from "./section-workspace";
+import type { ReactNode } from "react";
 import { UiText } from "@/core/i18n/provider";
 
 export interface SettingsSectionProps {
@@ -20,18 +19,12 @@ export function SettingsSectionCard({
   action,
   children,
 }: SettingsSectionProps) {
-  const workspace = useContext(SettingsWorkspace);
-  const inactive =
-    workspace &&
-    groupForSection(workspace.groups, id)?.title !== workspace.active;
   return (
     <section
       id={id}
       className="admin-settings-section"
       data-settings-section={title}
       data-settings-group={group}
-      hidden={Boolean(inactive)}
-      data-workspace-hidden={inactive || undefined}
       tabIndex={-1}
     >
       <div className="admin-settings-section-heading">

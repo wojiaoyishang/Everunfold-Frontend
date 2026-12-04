@@ -28,7 +28,6 @@ import {
 import { Switch } from "../../components/ui/switch";
 import { Icon } from "../../components/icon";
 import { AdminPageHeading } from "../components/page-heading";
-import type { SettingsGroup } from "./section-workspace";
 import { SettingsLayout } from "./section-navigation";
 import { useAdminAccount } from "@/core/admin/account-context";
 import { can } from "@/core/accounts/permissions";
@@ -198,7 +197,7 @@ export function SettingsFrame({
   description,
   fullWidth,
   searchable,
-  workspaces,
+  regionNavigation,
   scope,
   saveScope,
   children,
@@ -207,7 +206,7 @@ export function SettingsFrame({
   description?: string;
   fullWidth?: boolean;
   searchable?: boolean;
-  workspaces?: readonly SettingsGroup[];
+  regionNavigation?: boolean;
   scope?: ReactNode;
   saveScope?: ReactNode;
   children: ReactNode;
@@ -218,7 +217,7 @@ export function SettingsFrame({
     <SettingsLayout
       fullWidth={fullWidth}
       searchable={searchable}
-      workspaces={workspaces}
+      regionNavigation={regionNavigation}
     >
       <AdminPageHeading
         title={title}

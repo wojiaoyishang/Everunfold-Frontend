@@ -209,15 +209,20 @@
   background: var(--admin-subtle);
 }
 .layout[data-searchable="true"] [data-settings-section] {
-  scroll-margin-top: 62px;
+  scroll-margin-top: var(--settings-search-height, 62px);
 }
 @media (min-width: 1200px) {
   .layout:global(.admin-settings-page)[data-searchable="true"] {
     grid-template-areas: "search search" "content navigation";
   }
   .layout[data-searchable="true"] .navigation {
-    top: calc(var(--settings-sticky-top) + 62px);
-    max-height: calc(100dvh - var(--settings-sticky-top) - 80px);
+    top: calc(
+      var(--settings-sticky-top) + var(--settings-search-height, 62px) + 8px
+    );
+    max-height: calc(
+      100dvh - var(--settings-sticky-top) -
+        var(--settings-search-height, 62px) - 24px
+    );
   }
 }
 @media (max-width: 1199.98px) {
@@ -226,38 +231,31 @@
   }
 }
 
-.layout [data-workspace-hidden] {
-  display: none;
-}
-.workspaces {
+.regionLinks {
   display: flex;
   flex-wrap: wrap;
-  gap: 2px;
-  margin-block: 6px 2px;
-  border-bottom: 1px solid var(--admin-border);
+  align-items: center;
+  column-gap: 18px;
+  padding-inline: 4px;
 }
-.workspaces button {
-  padding: 8px 12px;
-  min-height: 40px;
+.regionLinks :global(.ui-link) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  font-size: 13px;
   color: var(--admin-muted);
-  border-bottom: 2px solid transparent;
 }
-.workspaces button[aria-pressed="true"] {
+.regionLinks :global(.ui-link):hover,
+.regionLinks :global(.ui-link)[aria-current="location"] {
   color: var(--admin-accent);
-  border-color: currentColor;
-}
-.workspaces button:hover {
-  background: var(--admin-subtle);
-}
-.layout:has(.workspaces) [data-settings-section] {
-  scroll-margin-top: 115px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 @media (max-width: 480px) {
-  .workspaces {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .regionLinks {
+    column-gap: 14px;
   }
-  .layout:has(.workspaces) [data-settings-section] {
-    scroll-margin-top: 157px;
+  .regionLinks :global(.ui-link) {
+    min-height: 40px;
   }
 }

@@ -19,12 +19,19 @@ import {
   loginDestination,
   loginReturnPath,
 } from "../src/core/auth/routes";
+import { adminRoutePermission } from "../src/core/accounts/permissions";
+import { normalizeAdminPathname } from "../src/core/admin/pathname";
 
 test("registered admin destinations bypass public snapshots and survive a safe login return", () => {
   for (const item of adminNavigation) {
     assert.equal(isManagementRoute(item.href), true);
     assert.equal(isManagementRoute(`${item.href}/`), true);
     assert.equal(adminDestination(`${item.href}/`)?.id, item.id);
+    assert.equal(
+      adminRoutePermission(`${item.href}/`),
+      adminRoutePermission(item.href),
+      item.href,
+    );
     const target = `${item.href}?view=all#main`;
     assert.equal(loginDestination(target, true), target);
     assert.equal(loginDestination(target, false), "/");
@@ -39,6 +46,7 @@ test("registered admin destinations bypass public snapshots and survive a safe l
   ]) {
     assert.equal(isManagementRoute(path), true);
     assert.equal(loginReturnPath(path), path);
+    assert.equal(adminRoutePermission(`${path}/`), adminRoutePermission(path));
   }
   for (const path of [
     "/admin/content/future",
@@ -52,6 +60,17 @@ test("registered admin destinations bypass public snapshots and survive a safe l
     "/admin/media\\evil.example",
   ])
     assert.equal(loginReturnPath(path), "/");
+});
+
+test("admin pathname comparison leaves other and unregistered paths intact", () => {
+  assert.equal(adminRoutePermission("/admin/"), null);
+  assert.equal(adminRoutePermission("/admin/access/captcha/"), "access:manage");
+  for (const path of ["/", "/about/", "/admin//", "/administer/"])
+    assert.equal(normalizeAdminPathname(path), path);
+  for (const path of ["/admin/not-implemented/", "/admin//"])
+    assert.equal(isManagementRoute(path), false);
+  const target = "/admin/comments/?status=pending#admin-main";
+  assert.equal(loginReturnPath(target), target);
 });
 
 test("admin navigation separates primary content, tools, appearance and system settings", () => {

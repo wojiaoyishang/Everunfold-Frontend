@@ -13,6 +13,7 @@ import type { AuthUser } from "@/core/contracts/auth";
 import type { AdminSiteBrand } from "@/core/admin/site-brand";
 import type { AdminPreferences } from "@/core/admin/preferences";
 import { backendSettingsId } from "@/core/admin/registry";
+import { normalizeAdminPathname } from "@/core/admin/pathname";
 import {
   adminDestination,
   createAdminPluginRegistry,
@@ -25,7 +26,11 @@ import { isContentPreviewPath } from "@/core/content-management/preview";
 import { Icon } from "../../components/icon";
 import { Button, TextLink } from "../../components/ui/primitives";
 import { RouteLink } from "../../components/ui/route-link";
-import { AdminRouteState } from "../components/route-state";
+import {
+  AdminAccessDenied,
+  AdminRouteState,
+  AdminStatusPanel,
+} from "../components/route-state";
 import { SettingsSkeleton } from "../components/loading-state";
 import { AdminAppearance } from "../components/preferences";
 import { AdminBrandLink } from "./brand-link";
@@ -62,7 +67,8 @@ function AdminShellContent({
   children: ReactNode;
 }) {
   const selectedNode = useManagedNode()?.selected;
-  const pathname = usePathname();
+  const currentPath = usePathname();
+  const pathname = normalizeAdminPathname(currentPath);
   const sidebar = useRef<HTMLElement>(null);
   useSidebarScrollPosition(sidebar, adminSidebarScrollKey(user.id, pathname));
   const [embedded] = useState(
@@ -80,7 +86,7 @@ function AdminShellContent({
         },
         window.location.origin,
       );
-  }, [embedded, pathname]);
+  }, [embedded, currentPath]);
 
   const destination = adminDestination(pathname);
   const route = pluginAdminRoute(pathname);
@@ -97,8 +103,8 @@ function AdminShellContent({
     [adminPages, adminMenuGroups, catalog],
   );
   const navigation = useMemo(
-    () => workspaceNavigation(registry, adminPages, user, pathname),
-    [registry, adminPages, user, pathname],
+    () => workspaceNavigation(registry, adminPages, user, currentPath),
+    [registry, adminPages, user, currentPath],
   );
   const { tabs } = navigation;
   const pluginPage =
@@ -142,23 +148,21 @@ function AdminShellContent({
         ? destination.meta?.page_id
         : undefined);
   const content = accountInEntry ? (
-    <section className="admin-panel">
-      <h1>
-        <UiText text={destination?.label ?? "账号管理"} />
-      </h1>
-      <p>
-        <UiText text="账号、授权和访问凭据通过入口站点的登录会话管理。" />
-      </p>
-      <TextLink
-        className="admin-button"
-        href={parentOrigin + pathname}
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        <Icon name="external" />
-        <UiText text="在入口站点打开" />
-      </TextLink>
-    </section>
+    <AdminStatusPanel
+      title={destination?.label ?? "账号管理"}
+      description="账号、授权和访问凭据通过入口站点的登录会话管理。"
+      actions={
+        <TextLink
+          className="admin-button"
+          href={parentOrigin + pathname}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <Icon name="external" />
+          <UiText text="在入口站点打开" />
+        </TextLink>
+      }
+    />
   ) : loading ? (
     generalId ? (
       <SettingsSkeleton />
@@ -329,22 +333,7 @@ function AdminShellContent({
                   {content}
                 </>
               ) : (
-                <section className="admin-panel">
-                  <h1>
-                    <UiText text="没有访问此页面的权限" />
-                  </h1>
-                  <p>
-                    <UiText text="请联系管理员调整授权，或返回账号中心。" />
-                  </p>
-                  <RouteLink
-                    href={parentOrigin ? parentOrigin + "/account" : "/account"}
-                    target={parentOrigin ? "_blank" : undefined}
-                    rel={parentOrigin ? "noopener noreferrer" : undefined}
-                    className="admin-button"
-                  >
-                    <UiText text="账号中心" />
-                  </RouteLink>
-                </section>
+                <AdminAccessDenied parentOrigin={parentOrigin} />
               )}
             </div>
           </main>

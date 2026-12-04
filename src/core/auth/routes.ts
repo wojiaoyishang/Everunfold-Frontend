@@ -1,5 +1,6 @@
 import { backendSettingsId } from "../admin/registry";
 import { adminDestination } from "../admin/navigation";
+import { normalizeAdminPathname } from "../admin/pathname";
 import { pluginAdminRoute } from "../plugins/admin-routes";
 
 export const nodesConsolePath = "/admin/_nodes";
@@ -51,7 +52,7 @@ export function loginReturnPath(input: string | undefined): string | undefined {
       url.origin !== "https://management.invalid" ||
       (url.pathname !== "/" &&
         !/^\/account\/?$/.test(url.pathname) &&
-        url.pathname !== nodesConsolePath &&
+        normalizeAdminPathname(url.pathname) !== nodesConsolePath &&
         !pluginAdminRoute(url.pathname) &&
         !adminDestination(url.pathname) &&
         !backendSettingsId(url.pathname) &&
