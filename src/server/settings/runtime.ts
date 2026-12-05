@@ -126,6 +126,11 @@ export function configuredSettingsRuntime(
   );
   return {
     handler,
+    async readSiteBrand() {
+      const applied = await store.read("public-settings");
+      const site = (applied?.value as PublicSettings | undefined)?.site;
+      return site ? { name: site.name, icon_url: site.icon_url } : null;
+    },
     cdn: frontendCdn(root, async () => {
       if (!currentConfiguration()) return originResourceUrl;
       const [applied, received] = await Promise.all([

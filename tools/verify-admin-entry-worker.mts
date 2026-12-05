@@ -15,6 +15,8 @@ const worker = await readFile(
 );
 const observed: Array<{ path: string; node: string | null; cookie?: string }> =
   [];
+const brand = { name: "树下 & Café", icon_url: "/uploads/brand-icon.svg" };
+let workerResponse: Promise<number> | undefined;
 let enabled = true;
 let next = 0;
 const server = http.createServer(async (req, res) => {
@@ -24,7 +26,9 @@ const server = http.createServer(async (req, res) => {
   res.setHeader("cache-control", "private, no-store");
   if (url.pathname === "/admin-entry-worker.js") {
     res
-      .writeHead(200, { "Content-Type": "text/javascript" })
+      .writeHead((await workerResponse) ?? 200, {
+        "Content-Type": "text/javascript",
+      })
       .end(enabled ? worker : retiredAdminEntryWorker);
   } else if (
     url.pathname.startsWith("/admin/") &&
@@ -35,14 +39,22 @@ const server = http.createServer(async (req, res) => {
       res
         .writeHead(200, { "Content-Type": "text/html" })
         .end(
-          node ? retiredAdminEntryBootstrap : "<html><p>single-node</p></html>",
+          node
+            ? retiredAdminEntryBootstrap()
+            : "<html><p>single-node</p></html>",
         );
       return;
     }
     if (!node || url.searchParams.get("__ew_bound") !== "1") {
       res
         .writeHead(200, { "Content-Type": "text/html" })
-        .end(adminEntryBootstrap(ingress, ["main", "remote"]));
+        .end(
+          adminEntryBootstrap(
+            ingress,
+            ["main", "remote"],
+            url.pathname === "/admin/branded" ? brand : undefined,
+          ),
+        );
       return;
     }
     res
@@ -69,7 +81,9 @@ const server = http.createServer(async (req, res) => {
   } else if (url.pathname.endsWith("icon.svg")) {
     res
       .writeHead(200, { "content-type": "image/svg+xml" })
-      .end('<svg xmlns="http://www.w3.org/2000/svg"/>');
+      .end(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><circle cx="12" cy="12" r="8"/></svg>',
+      );
   } else {
     if (req.method === "POST") {
       const bytes = [];
@@ -83,6 +97,102 @@ await once(server, "listening");
 const origin = "http://127.0.0.1:" + (server.address() as AddressInfo).port;
 const browser = await launchChromium({ headless: true });
 try {
+  // Hold the real worker download so that the loading card remains observable;
+  // an HTTP failure then exercises the browser's registration error path.
+  for (const width of [1200, 320]) {
+    const small = width === 320;
+    const display = await browser.newContext({
+      viewport: { width, height: small ? 640 : 800 },
+      reducedMotion: small ? "reduce" : "no-preference",
+    });
+    const page = await display.newPage();
+    const response = Promise.withResolvers<number>();
+    workerResponse = response.promise;
+    try {
+      await page.goto(
+        origin +
+          (small ? "/admin/unbranded" : "/admin/branded") +
+          "?__ew_node=remote&draft=1#title",
+        { waitUntil: "domcontentloaded" },
+      );
+      const card = page.locator(".admin-access-card");
+      await card.getByRole("heading", { name: "工作空间" }).waitFor();
+      await card
+        .getByText(small ? "Everunfold" : brand.name, { exact: true })
+        .waitFor();
+      await card.locator("#message").filter({ hasText: "remote" }).waitFor();
+      assert.ok((await card.locator(".admin-access-hint").innerText()).trim());
+      const mark = card.locator(".admin-brand-mark");
+      if (small) assert.ok(await mark.locator("svg").isVisible());
+      else
+        assert.equal(
+          await mark.locator("img").getAttribute("src"),
+          brand.icon_url,
+        );
+      const bounds = (await card.boundingBox())!;
+      assert.ok(
+        bounds.x > 0 && bounds.width <= 420 && bounds.x + bounds.width < width,
+      );
+      assert.ok(Math.abs(bounds.x * 2 + bounds.width - width) < 2);
+      assert.ok(await card.locator(".admin-access-spinner").isVisible());
+      if (small) {
+        assert.equal(
+          await card
+            .locator(".admin-access-spinner")
+            .evaluate(
+              (element) => element.getAnimations({ subtree: true }).length,
+            ),
+          0,
+        );
+        assert.equal(
+          await page.evaluate(() => document.documentElement.scrollWidth),
+          width,
+        );
+      }
+      const leave = card.getByRole("link", { name: "返回站点" });
+      await page.keyboard.press("Tab");
+      assert.ok(
+        await leave.evaluate((element) => element.matches(":focus-visible")),
+      );
+      response.resolve(503);
+      await card.locator("#retry").waitFor();
+      assert.ok(!(await card.locator(".admin-access-spinner").isVisible()));
+      await card.getByRole("alert").filter({ hasText: "remote" }).waitFor();
+      const recovery = new URL(
+        (await card.locator("#reset").getAttribute("href"))!,
+        origin,
+      );
+      assert.equal(recovery.searchParams.get("__ew_node"), null);
+      assert.equal(recovery.searchParams.get("draft"), "1");
+      assert.equal(recovery.hash, "#title");
+      await card.locator("#retry").focus();
+      await page.keyboard.press("Tab");
+      assert.ok(
+        await card
+          .locator("#reset")
+          .evaluate((element) => element.matches(":focus-visible")),
+      );
+    } finally {
+      response.resolve(503);
+      workerResponse = undefined;
+      await display.close();
+    }
+  }
+  console.log(
+    "PASS: branded and default workspace connection cards show the chosen node, failure actions, keyboard focus and reduced motion at desktop and mobile widths.",
+  );
+  const noScript = await browser.newContext({ javaScriptEnabled: false });
+  const instructions = await noScript.newPage();
+  await instructions.goto(origin + "/admin/branded");
+  await instructions.getByText(/请启用 JavaScript/).waitFor();
+  assert.ok(!(await instructions.locator(".admin-access-spinner").isVisible()));
+  assert.equal(
+    await instructions
+      .getByRole("link", { name: "返回站点" })
+      .getAttribute("href"),
+    "/",
+  );
+  await noScript.close();
   // A cold marked deep link with a fragment must fetch a real document even
   // when no URL component changes as a result of bootstrap selection.
   const cold = await browser.newContext();

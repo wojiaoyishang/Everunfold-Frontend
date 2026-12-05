@@ -142,62 +142,6 @@
 .admin-table-scroll {
   overflow-x: auto;
 }
-.admin-access {
-  display: grid;
-  place-items: center;
-  padding: 24px;
-  background: var(--admin-sidebar);
-}
-.admin-access-card {
-  width: min(100%, 420px);
-  text-align: center;
-  padding: 36px 28px;
-  border: 1px solid var(--admin-border);
-  background: var(--admin-canvas);
-  border-radius: 10px;
-}
-.admin-access-card .admin-brand-mark {
-  width: 40px;
-  height: 40px;
-  font-size: 22px;
-}
-.admin-access-card > .admin-brand-mark {
-  margin-bottom: 14px;
-}
-.admin-status-brand {
-  display: grid;
-  justify-items: center;
-  gap: 10px;
-  min-width: 0;
-  max-width: 100%;
-  overflow-wrap: anywhere;
-}
-.admin-access-card h1 {
-  font-size: 23px;
-  font-weight: 600;
-  margin-top: 7px;
-}
-.admin-access-status {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  margin-block: 24px;
-  color: var(--admin-muted);
-  font-size: 13px;
-}
-.admin-access-status[role="alert"] {
-  color: var(--admin-text);
-}
-.admin-access-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 10px;
-}
-.admin-access noscript p {
-  margin-top: 18px;
-}
 .admin-route-state {
   position: relative;
   display: grid;

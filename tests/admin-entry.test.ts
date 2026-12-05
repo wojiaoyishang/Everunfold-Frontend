@@ -133,6 +133,15 @@ test("the first document bootstraps the tab and either ingress honors either cho
       400,
     );
     assert.equal((await read(url, "/admin?__ew_node=missing")).status, 421);
+    const staleBookmark = await read(
+      url,
+      "/admin?__ew_node=missing&__ew_bound=1",
+      {
+        headers: { accept: "text/html" },
+      },
+    );
+    assert.equal(staleBookmark.status, 421);
+    assert.equal(staleBookmark.body, "bootstrap " + receiver + " main,remote");
     assert.equal(
       (await read(url, "/admin?__ew_node=http%3A%2F%2Fother")).status,
       400,
@@ -346,7 +355,7 @@ test("retiring federation clears stale document routing while rejecting wrong-no
   assert.equal((await read(url, "/admin")).body, "app");
   assert.equal(
     (await read(url, "/admin?__ew_node=old&__ew_bound=1")).body,
-    retiredAdminEntryBootstrap,
+    retiredAdminEntryBootstrap(),
   );
   assert.equal(
     (
@@ -402,4 +411,36 @@ test("HTTP redirects into another admin document retain the current tab selectio
       assert.equal(result.location, expected);
     }
   }
+});
+
+test("entry documents use the site's brand when available and still open when it cannot be read", async (t) => {
+  const brand = { name: "Local & Studio", icon_url: "/uploads/site-icon.png" };
+  let reads = 0;
+  const entry = adminEntry(
+    "local",
+    new Map([["remote", new URL("http://other.invalid")]]),
+    undefined,
+    async () => {
+      if (++reads === 1) return brand;
+      throw new Error("snapshot is absent");
+    },
+  );
+  const url = await start(
+    t,
+    createServer((req, res) => {
+      if (!entry.handle(req, res)) res.end();
+    }),
+  );
+  const head = await read(url, "/admin", { method: "HEAD" });
+  assert.equal(head.status, 200);
+  assert.equal(head.body, "");
+  assert.equal(reads, 0);
+  const branded = await read(url, "/admin");
+  assert.equal(branded.status, 200);
+  assert.match(branded.body, /Local &amp; Studio/);
+  assert.ok(branded.body.includes(brand.icon_url));
+  const offline = await read(url, "/admin");
+  assert.equal(offline.status, 200);
+  assert.match(offline.body, /Everunfold/);
+  assert.equal(reads, 2);
 });

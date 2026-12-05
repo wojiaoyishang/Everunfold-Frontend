@@ -1,0 +1,202 @@
+/* Also inlined by the node-entry document, before application CSS is available. */
+
+/* The running admin provides its theme tokens. The standalone document needs the same palette. */
+:where(.admin-access) {
+  --admin-sidebar: #fafbfd;
+  --admin-canvas: #fff;
+  --admin-border: #e0e5ed;
+  --admin-text: #242a35;
+  --admin-muted: #697280;
+  --admin-accent: #415fb7;
+  --admin-subtle: #f4f5f7;
+  --admin-on-accent: #fff;
+}
+@media (prefers-color-scheme: dark) {
+  :where(.admin-access[data-admin-mode="system"]) {
+    --admin-sidebar: #15181e;
+    --admin-canvas: #191c22;
+    --admin-border: #303640;
+    --admin-text: #e5e9ef;
+    --admin-muted: #a0a9b7;
+    --admin-accent: #a4baff;
+    --admin-subtle: #22262e;
+    --admin-on-accent: #182033;
+  }
+}
+@media (forced-colors: active) {
+  :where(.admin-access) {
+    --admin-border: CanvasText;
+    --admin-muted: CanvasText;
+    --admin-accent: LinkText;
+  }
+}
+body:has(> .admin-access) {
+  margin: 0;
+}
+.admin-access,
+.admin-access * {
+  box-sizing: border-box;
+}
+.admin-access {
+  display: grid;
+  min-height: 100vh;
+  min-height: 100dvh;
+  place-items: center;
+  padding: clamp(16px, 5vw, 24px);
+  background: var(--admin-sidebar);
+  color: var(--admin-text);
+  font:
+    400 14px/1.55 -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    "PingFang SC",
+    "Microsoft YaHei",
+    sans-serif;
+}
+.admin-access[data-admin-mode="system"] {
+  color-scheme: light dark;
+}
+.admin-access-card {
+  width: min(100%, 420px);
+  min-width: 0;
+  text-align: center;
+  padding: 36px min(7vw, 28px);
+  border: 1px solid var(--admin-border);
+  background: var(--admin-canvas);
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.admin-access-card .admin-brand-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--admin-border);
+  border-radius: 7px;
+  font-size: 22px;
+}
+.admin-access-card .admin-brand-image {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  border-radius: 4px;
+}
+.admin-access-card > .admin-brand-mark {
+  margin-bottom: 14px;
+}
+.admin-status-brand {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.admin-status-brand .admin-eyebrow {
+  color: var(--admin-muted);
+  font-size: 11px;
+  font-weight: 550;
+  letter-spacing: 0.6px;
+}
+.admin-access-card h1 {
+  font-size: 23px;
+  font-weight: 600;
+  line-height: inherit;
+  margin: 7px 0 0;
+}
+.admin-access-status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-block: 24px;
+  color: var(--admin-muted);
+  font-size: 13px;
+}
+.admin-access-status p {
+  min-width: 0;
+  margin: 0;
+}
+.admin-access-status[role="alert"] {
+  color: var(--admin-text);
+}
+.admin-access-spinner {
+  --ui-loading-motion: admin-access-turn 1.35s linear infinite;
+  flex: none;
+}
+.admin-access-spinner circle {
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-dasharray: 74 26;
+  transform-box: view-box;
+  transform-origin: center;
+  transform: rotate(-90deg);
+  animation: var(--ui-loading-motion);
+}
+@keyframes admin-access-turn {
+  from {
+    transform: rotate(-90deg);
+  }
+  to {
+    transform: rotate(270deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin-access-spinner {
+    --ui-loading-motion: none;
+  }
+}
+.admin-access-hint {
+  margin: -14px 0 24px;
+  color: var(--admin-muted);
+  font-size: 12px;
+}
+.admin-access-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+.admin-access-actions .admin-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 8px 13px;
+  border: 1px solid var(--admin-border);
+  border-radius: 6px;
+  background: var(--admin-canvas);
+  color: var(--admin-text);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.55;
+  text-decoration: none;
+  cursor: pointer;
+}
+.admin-access-actions .admin-button:hover:not(:disabled) {
+  background: var(--admin-subtle);
+}
+.admin-access-actions .admin-button-primary {
+  background: var(--admin-accent);
+  border-color: var(--admin-accent);
+  color: var(--admin-on-accent);
+}
+.admin-access-actions .admin-button-primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--admin-accent), var(--admin-text) 8%);
+}
+.admin-access-actions .admin-button:focus-visible {
+  outline: 2px solid var(--admin-accent);
+  outline-offset: 3px;
+}
+.admin-access [hidden] {
+  display: none;
+}
+.admin-access noscript p {
+  margin: 18px 0 0;
+}
+@media (max-width: 860px), (pointer: coarse) {
+  .admin-access-actions .admin-button {
+    min-height: 44px;
+    font-size: 14px;
+  }
+}

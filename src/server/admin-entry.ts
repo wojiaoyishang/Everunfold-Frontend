@@ -1,6 +1,7 @@
 import http, { type IncomingMessage, type ServerResponse } from "node:http";
 import https from "node:https";
 import { TLSSocket } from "node:tls";
+import type { SiteBrand } from "../core/site/brand";
 import { isAdminEntryPath } from "../core/admin/pathname";
 import { adminEntryNodeIds, adminNodeId } from "../core/config/admin-entry";
 import { markHTTPFailure } from "./http-access";
@@ -192,7 +193,8 @@ function preserveRedirectNode(
 export function adminEntry(
   local: string,
   peers: ReadonlyMap<string, URL>,
-  bootstrap: (local: string, nodes: string[]) => string = adminEntryBootstrap,
+  bootstrap: typeof adminEntryBootstrap = adminEntryBootstrap,
+  readBrand?: () => Promise<SiteBrand | null>,
 ) {
   const trusted = adminEntryNodeIds(local, peers);
   function forward(
@@ -335,20 +337,44 @@ export function adminEntry(
       !!node &&
       !req.headers[hop];
     const initialize = trusted.length > 0 && !bound;
-    if (!retire && node && node !== local && !peers.has(node)) {
+    const unknown = !!node && !retire && node !== local && !peers.has(node);
+    const showUnknown =
+      unknown &&
+      doc &&
+      read &&
+      !req.headers.rsc &&
+      req.headers.accept?.includes("text/html");
+    if (unknown && !showUnknown) {
       reject(res, 421, "admin_entry_node_unknown");
       return true;
     }
-    if (doc && read && !req.headers.rsc && (initialize || retire)) {
-      res
-        .writeHead(200, {
+    if (
+      doc &&
+      read &&
+      !req.headers.rsc &&
+      (initialize || retire || showUnknown)
+    ) {
+      if (showUnknown) markHTTPFailure(res, "admin_entry_node_unknown");
+      const sendPage = (brand: SiteBrand | null) => {
+        if (res.destroyed) return;
+        res.writeHead(showUnknown ? 421 : 200, {
           "content-type": "text/html; charset=utf-8",
           "cache-control": "private, no-store",
           "referrer-policy": "same-origin",
           "x-content-type-options": "nosniff",
           "x-robots-tag": "noindex, nofollow",
-        })
-        .end(retire ? retiredAdminEntryBootstrap : bootstrap(local, trusted));
+        });
+        if (req.method === "HEAD") res.end();
+        else
+          res.end(
+            retire
+              ? retiredAdminEntryBootstrap(brand)
+              : bootstrap(local, trusted, brand),
+          );
+      };
+      if (readBrand && req.method !== "HEAD") {
+        void readBrand().then(sendPage, () => sendPage(null));
+      } else sendPage(null);
       return true;
     }
     if (

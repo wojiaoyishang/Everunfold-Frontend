@@ -24,7 +24,11 @@ export function AdminAccessState({
           <UiText text="工作空间" />
         </h1>
         <div className="admin-access-status" role={error ? "alert" : "status"}>
-          {error ? <Icon name="cloud-off" /> : <LoadingRing size={18} />}
+          {error ? (
+            <Icon name="cloud-off" />
+          ) : (
+            <LoadingRing className="admin-access-spinner" size={18} />
+          )}
           <p>{error || <UiText text={status} />}</p>
         </div>
         <div className="admin-access-actions">

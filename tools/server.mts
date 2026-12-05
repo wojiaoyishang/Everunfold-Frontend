@@ -79,7 +79,6 @@ const server = createServer({
   headersTimeout: 5000,
 });
 const entryPeers = adminEntryPeers(environment.ADMIN_ENTRY_NODES);
-const entry = adminEntry(config.frontendNodeId, entryPeers);
 const adminWorker = entryPeers.size
   ? await readFile(path.join(root, "public/admin-entry-worker.js"))
   : retiredAdminEntryWorker;
@@ -112,6 +111,12 @@ const runtime = configuredSettingsRuntime(
     if (!(await pluginRoutes.web(req, res))) await nextRequest(req, res);
   },
   pluginRoutes.paired,
+);
+const entry = adminEntry(
+  config.frontendNodeId,
+  entryPeers,
+  undefined,
+  runtime.readSiteBrand,
 );
 const handler = frontendHandler(
   nextRequest,
