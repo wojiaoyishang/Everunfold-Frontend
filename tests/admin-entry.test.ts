@@ -10,6 +10,10 @@ import type { AddressInfo } from "node:net";
 import test, { type TestContext } from "node:test";
 import { frontendHandler } from "../src/server/http";
 import { adminEntry } from "../src/server/admin-entry";
+import { retiredAdminEntryBootstrap } from "../src/server/admin-entry-bootstrap";
+import { adminEntryPeers } from "../src/core/config/admin-entry";
+const bootstrap = (node: string, ids: string[]) =>
+  "bootstrap " + node + " " + ids.join(",");
 
 async function start(t: TestContext, server: Server) {
   server.listen(0, "127.0.0.1");
@@ -29,91 +33,159 @@ function read(
   opts: RequestOptions = {},
   body = "",
 ) {
-  return new Promise<{ status: number; body: string; cookie?: string[] }>(
-    (resolve, reject) => {
-      const client = request(origin, { ...opts, path }, (res) => {
-        const bytes: Buffer[] = [];
-        res.on("data", (chunk) => bytes.push(chunk));
-        res.on("error", reject);
-        res.on("end", () =>
-          resolve({
-            status: res.statusCode!,
-            body: Buffer.concat(bytes).toString(),
-            cookie: res.headers["set-cookie"],
-          }),
-        );
-      });
-      client.on("error", reject);
-      client.end(body);
-    },
-  );
+  return new Promise<{
+    status: number;
+    body: string;
+    cookie?: string[];
+    location?: string;
+  }>((resolve, reject) => {
+    const client = request(origin, { ...opts, path }, (res) => {
+      const bytes: Buffer[] = [];
+      res.on("data", (chunk) => bytes.push(chunk));
+      res.on("error", reject);
+      res.on("end", () =>
+        resolve({
+          status: res.statusCode!,
+          body: Buffer.concat(bytes).toString(),
+          cookie: res.headers["set-cookie"],
+          location: res.headers.location,
+        }),
+      );
+    });
+    client.on("error", reject);
+    client.end(body);
+  });
 }
 
-test("both ingress nodes serve the canonical admin document, plugin catalogs and assets", async (t) => {
-  const canonical = adminEntry();
-  const main = await start(
-    t,
-    createServer((req, res) => {
-      if (!canonical.handle(req, res)) res.end("main " + req.url);
-    }),
-  );
-  const secondary = adminEntry(main);
-  const remote = await start(
-    t,
-    createServer((req, res) => {
-      if (!secondary.handle(req, res)) res.end("remote " + req.url);
-    }),
-  );
-  for (const entry of [main, remote]) {
-    for (const [path, expected = path] of [
-      ["/admin"],
-      ["/admin/"],
-      ["/admin/articles/edit?_rsc=q"],
-      ["/__plugins/admin/catalog"],
-      ["/__plugins/admin/assets/ktv/plugin.mjs"],
-      ["/__plugins/admin/public/catalog?x=1", "/__plugins/catalog?x=1"],
-      [
-        "/__plugins/admin/public/assets/ktv/file.css",
-        "/__plugins/assets/ktv/file.css",
-      ],
-      [
-        "/__plugins/admin/files/ktv/preview.webp",
-        "/plugin-assets/ktv/preview.webp",
-      ],
-    ]) {
-      assert.equal((await read(entry, path)).body, "main " + expected);
+test("the first document bootstraps the tab and either ingress honors either chosen node", async (t) => {
+  const urls: Record<string, string> = {};
+  for (const id of ["main", "remote"]) {
+    let entry: ReturnType<typeof adminEntry>;
+    urls[id] = await start(
+      t,
+      createServer((req, res) => {
+        entry ??= adminEntry(
+          id,
+          adminEntryPeers(JSON.stringify(urls)),
+          bootstrap,
+        );
+        if (!entry.handle(req, res)) res.end(id + " " + req.url);
+      }),
+    );
+  }
+  for (const [receiver, url] of Object.entries(urls)) {
+    for (const path of [
+      "/admin",
+      "/admin/",
+      "/admin/posts?page=2&__ew_node=remote",
+    ])
+      assert.equal(
+        (await read(url, path)).body,
+        "bootstrap " + receiver + " main,remote",
+      );
+    for (const id of Object.keys(urls)) {
+      for (const [path, expected = path] of [
+        ["/admin"],
+        ["/admin/"],
+        ["/admin/articles/edit?_rsc=q&title=a%20b"],
+        ["/__plugins/admin/catalog"],
+        ["/__plugins/admin/assets/ktv/plugin.mjs"],
+        ["/__plugins/admin/public/catalog?x=1", "/__plugins/catalog?x=1"],
+        [
+          "/__plugins/admin/public/assets/ktv/file.css",
+          "/__plugins/assets/ktv/file.css",
+        ],
+        [
+          "/__plugins/admin/files/core.ktv/art.webp",
+          "/plugin-assets/core.ktv/art.webp",
+        ],
+        ["/_next/static/chunks/all.js"],
+        ["/__plugins/node-identity"],
+        ["/themes/argon/logo.png"],
+        ["/_next/image?url=%2Fthemes%2Fargon%2Flogo.png&w=48&q=75"],
+      ]) {
+        const marked =
+          path +
+          (path.includes("?") ? "&" : "?") +
+          "__ew_node=" +
+          id +
+          "&__ew_bound=1";
+        assert.equal(
+          (await read(url, marked)).body,
+          id + " " + expected,
+          receiver + " -> " + marked,
+        );
+      }
     }
+    assert.equal((await read(url, "/__plugins/admin/catalog")).status, 409);
     assert.equal(
-      (await read(entry, "/__plugins/admin/files/ktv/x", { method: "POST" }))
+      (await read(url, "/admin/articles?_rsc=x", { headers: { rsc: "1" } }))
         .status,
+      409,
+    );
+    assert.equal(
+      (
+        await read(
+          url,
+          "/_next/image?url=https://example.test/test.png&__ew_node=remote",
+        )
+      ).status,
+      400,
+    );
+    assert.equal((await read(url, "/admin?__ew_node=missing")).status, 421);
+    assert.equal(
+      (await read(url, "/admin?__ew_node=http%3A%2F%2Fother")).status,
+      400,
+    );
+    assert.equal(
+      (await read(url, "/admin?__ew_node=main&%5F_ew_node=remote")).status,
+      400,
+    );
+    assert.equal((await read(url, "/admin?__ew_bound=1")).status, 400);
+    assert.equal(
+      (
+        await read(url, "/__plugins/admin/files/ktv/x?__ew_node=main", {
+          method: "POST",
+        })
+      ).status,
       405,
     );
-    for (const value of [
+    for (const path of [
       "/admin/%2e%2e/internal",
       "/%61dmin/posts",
       "/public/../admin/posts",
       "/__plugins/%61dmin/catalog",
     ])
-      assert.equal((await read(entry, value)).status, 400);
-  }
-  for (const path of [
-    "/",
-    "/administrator",
-    "/admin/_nodes",
-    "/admin/settings/real-ip/diagnostics",
-    "/__workspace/open",
-    "/__plugins/catalog",
-    "/plugin-assets/ktv/foo",
-    "/v1/admin/media/upload",
-  ]) {
-    assert.equal((await read(remote, path)).body, "remote " + path);
+      assert.equal((await read(url, path)).status, 400);
+    for (const path of [
+      "/",
+      "/administrator",
+      "/admin/_nodes",
+      "/admin/settings/real-ip/diagnostics",
+      "/__workspace/open",
+      "/internal/cache/v1/identity",
+      "/v1/admin/media/upload",
+    ])
+      assert.equal(
+        (await read(url, path + "?__ew_node=main")).body,
+        receiver + " " + path + "?__ew_node=main",
+      );
+    for (const path of [
+      "/__plugins/catalog",
+      "/plugin-assets/core.ktv/foo",
+      "/_next/static/chunks/public.js",
+    ]) {
+      assert.equal((await read(url, path)).body, receiver + " " + path);
+    }
   }
 });
 
 test("admin POST forwarding preserves the public origin, session, Next fields and bytes", async (t) => {
+  const local = adminEntry("main", new Map(), bootstrap);
   const main = await start(
     t,
     createServer(async (req, res) => {
+      if (local.handle(req, res)) return;
       const bytes = [];
       for await (const chunk of req) bytes.push(chunk);
       res.setHeader("set-cookie", ["a=1; Secure", "b=2; HttpOnly"]);
@@ -126,7 +198,11 @@ test("admin POST forwarding preserves the public origin, session, Next fields an
       );
     }),
   );
-  const secondary = adminEntry(main);
+  const secondary = adminEntry(
+    "remote",
+    new Map([["main", new URL(main)]]),
+    bootstrap,
+  );
   const remote = await start(
     t,
     createServer((req, res) => {
@@ -146,7 +222,7 @@ test("admin POST forwarding preserves the public origin, session, Next fields an
   };
   const reply = await read(
     remote,
-    "/admin/articles/edit?q=1",
+    "/admin/articles/edit?q=1&__ew_node=main",
     { method: "POST", headers },
     "正文",
   );
@@ -169,39 +245,63 @@ test("admin POST forwarding preserves the public origin, session, Next fields an
   assert.equal(received.headers["x-middleware-subrequest"], undefined);
 });
 
-test("an unreachable or circular admin upstream never substitutes a local catalog", async (t) => {
-  let proxy = adminEntry();
-  const remote = await start(
+test("an unavailable, misconfigured or looped peer cannot substitute its local data", async (t) => {
+  let peers: Record<string, string> = {};
+  const local = await start(
     t,
     createServer((req, res) => {
-      if (!proxy.handle(req, res)) res.end("local");
+      const entry = adminEntry(
+        "a",
+        adminEntryPeers(JSON.stringify(peers)),
+        bootstrap,
+      );
+      if (!entry.handle(req, res)) res.end("a");
     }),
   );
-  proxy = adminEntry(remote);
-  const loop = await read(remote, "/admin");
-  assert.equal(loop.status, 508);
-  assert.equal(JSON.parse(loop.body).error, "admin_entry_routing_loop");
-
-  const dead = createServer();
-  dead.listen(0, "127.0.0.1");
+  const marked = "/__plugins/admin/catalog?__ew_node=b";
+  const wrong = await start(
+    t,
+    createServer((_req, res) => res.end("old unmarked server")),
+  );
+  peers = { b: wrong };
+  assert.equal(
+    JSON.parse((await read(local, marked)).body).error,
+    "admin_entry_identity_mismatch",
+  );
+  peers = { b: local };
+  assert.equal(
+    (await read(local, marked, { headers: { "x-everunfold-admin-hop": "1" } }))
+      .status,
+    508,
+  );
+  assert.equal((await read(local, marked)).status, 502);
+  const dead = createServer().listen(0, "127.0.0.1");
   await once(dead, "listening");
   const port = (dead.address() as AddressInfo).port;
   await new Promise<void>((resolve) => dead.close(() => resolve()));
-  proxy = adminEntry("http://127.0.0.1:" + port);
-  const failure = await read(remote, "/__plugins/admin/catalog");
-  assert.equal(failure.status, 502);
-  assert.equal(JSON.parse(failure.body).error, "admin_entry_unavailable");
+  peers = { b: "http://127.0.0.1:" + port };
+  assert.equal(
+    JSON.parse((await read(local, marked)).body).error,
+    "admin_entry_unavailable",
+  );
+  for (const value of ["null", "[]", "{}", "relative", "1"]) {
+    if (value === "{}") assert.equal(adminEntryPeers(value).size, 0);
+    else assert.throws(() => adminEntryPeers(value), /ADMIN_ENTRY_NODES/);
+  }
   for (const value of [
     "relative",
     "file:///private",
     "https://name:pass@node",
     "https://node/path",
   ])
-    assert.throws(() => adminEntry(value), /ADMIN_ENTRY_UPSTREAM/);
+    assert.throws(
+      () => adminEntryPeers(JSON.stringify({ b: value })),
+      /ADMIN_ENTRY_NODES/,
+    );
 });
 
 test("admin runtime aliases resolve at the local origin while direct public assets may use a CDN", async (t) => {
-  const entry = adminEntry();
+  const entry = adminEntry("only", new Map(), bootstrap);
   const app = frontendHandler(
     (req, res) => res.end(req.url),
     () => assert.fail(),
@@ -232,5 +332,74 @@ test("admin runtime aliases resolve at the local origin while direct public asse
     assert.equal(result.status, 200);
     assert.equal(result.body, expected);
     assert.equal((await read(server, expected)).status, 307);
+  }
+});
+
+test("retiring federation clears stale document routing while rejecting wrong-node assets", async (t) => {
+  const entry = adminEntry("only", new Map(), bootstrap);
+  const url = await start(
+    t,
+    createServer((req, res) => {
+      if (!entry.handle(req, res)) res.end("app");
+    }),
+  );
+  assert.equal((await read(url, "/admin")).body, "app");
+  assert.equal(
+    (await read(url, "/admin?__ew_node=old&__ew_bound=1")).body,
+    retiredAdminEntryBootstrap,
+  );
+  assert.equal(
+    (
+      await read(url, "/admin?__ew_node=only&__ew_bound=1", {
+        headers: { "x-everunfold-admin-hop": "1" },
+      })
+    ).body,
+    "app",
+  );
+  assert.equal(
+    (await read(url, "/__plugins/admin/catalog?__ew_node=old")).status,
+    421,
+  );
+});
+
+test("HTTP redirects into another admin document retain the current tab selection", async (t) => {
+  const main = await start(
+    t,
+    createServer((req, res) => {
+      if (mainEntry.handle(req, res)) return;
+      const target = new URL(req.url!, "http://local.invalid").searchParams.get(
+        "to",
+      )!;
+      res.writeHead(307, { location: target }).end();
+    }),
+  );
+  const remote = await start(
+    t,
+    createServer((req, res) => {
+      if (!remoteEntry.handle(req, res)) res.end("remote");
+    }),
+  );
+  const peers = new Map([
+    ["main", new URL(main)],
+    ["remote", new URL(remote)],
+  ]);
+  const mainEntry = adminEntry("main", peers, bootstrap);
+  const remoteEntry = adminEntry("remote", peers, bootstrap);
+  for (const entry of [main, remote]) {
+    for (const [target, expected = target] of [
+      ["/admin/next?q=a%20b#mail", "/admin/next?q=a%20b&__ew_node=main#mail"],
+      [entry + "/admin/settings/mail", "/admin/settings/mail?__ew_node=main"],
+      ["/admin/_nodes"],
+      ["/login"],
+      ["https://blog.example/admin"],
+    ]) {
+      const result = await read(
+        entry,
+        "/admin/settings/mail?__ew_node=main&__ew_bound=1&to=" +
+          encodeURIComponent(target),
+      );
+      assert.equal(result.status, 307);
+      assert.equal(result.location, expected);
+    }
   }
 });

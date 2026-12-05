@@ -6,6 +6,9 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { recordAdminEntryTab } from "@/core/admin/entry-preference";
+import { isAdminEntryPath } from "@/core/admin/pathname";
 import { AdminView } from "@/core/plugins/runtime/admin-view";
 import { WorkspaceSurface } from "@/themes/argon/admin/layout/remote-workspace";
 import { WorkspaceBridge } from "@/core/admin/workspace-bridge";
@@ -35,6 +38,7 @@ import { pageInjectionPluginId } from "@/core/page-injections/matching";
 export function AdminWorkspace({
   baseUrl,
   localNode,
+  entryNodes,
   publicSite,
   initialBrand,
   parent,
@@ -43,6 +47,7 @@ export function AdminWorkspace({
 }: {
   baseUrl: string;
   localNode: string;
+  entryNodes: readonly string[];
   publicSite?: string;
   initialBrand: AdminSiteBrand | null;
   parent: string | null;
@@ -50,6 +55,32 @@ export function AdminWorkspace({
   children: ReactNode;
 }) {
   const access = useAdminAccess(baseUrl, !!parent);
+  useEffect(() => {
+    if (parent || !entryNodes.includes(localNode)) return;
+    recordAdminEntryTab(localNode);
+    const restore = (event: PageTransitionEvent) => {
+      if (event.persisted) recordAdminEntryTab(localNode);
+    };
+    window.addEventListener("pageshow", restore);
+    return () => window.removeEventListener("pageshow", restore);
+  }, [entryNodes, localNode, parent]);
+  const pathname = usePathname();
+  const query = useSearchParams();
+  useEffect(() => {
+    // Next's in-place navigation keeps the same document. Carry its entry into
+    // the visible URL for a later reload, bookmark or link copied from this tab.
+    if (
+      parent ||
+      !entryNodes.includes(localNode) ||
+      !isAdminEntryPath(pathname)
+    )
+      return;
+    const url = new URL(location.href);
+    if (!url.searchParams.has("__ew_node")) {
+      url.searchParams.set("__ew_node", localNode);
+      history.replaceState(history.state, "", url);
+    }
+  }, [entryNodes, localNode, parent, pathname, query]);
   const recheck = access.recheck;
   useEffect(() => {
     if (!parent) return;
@@ -117,6 +148,7 @@ export function AdminWorkspace({
       <ConfirmedWorkspace
         key={storageKey}
         localNode={localNode}
+        entryNodes={entryNodes}
         publicSite={publicSite}
         parent={parent}
         storageKey={storageKey}
@@ -136,6 +168,7 @@ export function AdminWorkspace({
 function ConfirmedWorkspace({
   baseUrl,
   localNode,
+  entryNodes,
   publicSite,
   csrfToken,
   storageKey,
@@ -149,6 +182,7 @@ function ConfirmedWorkspace({
   parent: string | null;
   baseUrl: string;
   localNode: string;
+  entryNodes: readonly string[];
   publicSite?: string;
   csrfToken: string;
   user: AuthUser;
@@ -162,6 +196,7 @@ function ConfirmedWorkspace({
       <AdminAccountContext value={user}>
         <ManagedNodeProvider
           local={localNode}
+          entryNodes={entryNodes}
           parentOrigin={parent}
           storageKey={storageKey}
           preferences={preferences}

@@ -11,6 +11,10 @@ import {
   type ReactNode,
 } from "react";
 import { useDocumentAwareRouter } from "@/core/navigation/document-mode";
+import {
+  AdminEntryNodeContext,
+  rememberAdminEntryNode,
+} from "./entry-preference";
 import { workspacePath } from "./workspace-path";
 import { readNodePresence, type NodePresence } from "@/core/contracts/settings";
 import { useAdminAccount, useAdminRequest } from "./account-context";
@@ -32,16 +36,19 @@ type Selection = {
   select: (id: string) => void;
   error: boolean;
 };
+const noEntryNodes: readonly string[] = [];
 const ManagedNode = createContext<Selection | null>(null);
 export const useManagedNode = () => useContext(ManagedNode);
 export function ManagedNodeProvider({
   local,
+  entryNodes = noEntryNodes,
   parentOrigin = null,
   storageKey,
   preferences,
   children,
 }: {
   local: string;
+  entryNodes?: readonly string[];
   parentOrigin?: string | null;
   storageKey: string;
   preferences: AdminPreferences;
@@ -60,7 +67,17 @@ export function ManagedNodeProvider({
   const [savedNode, setSavedNode] = useState<string | null>(() => {
     try {
       const saved = sessionStorage.getItem(key);
-      if (saved && /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(saved)) return saved;
+      if (!saved || !/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(saved))
+        return null;
+      // The entry document reached the requested node. Only restore a paired-only
+      // workspace when this history entry actually opened it under this account.
+      if (
+        entryNodes.length &&
+        (entryNodes.includes(saved) ||
+          history.state?.everunfoldWorkspace !== saved)
+      )
+        return null;
+      return saved;
     } catch {}
     return null;
   });
@@ -107,13 +124,28 @@ export function ManagedNodeProvider({
         const nextPath =
           remotePath.current ?? workspacePath(currentPath) ?? "/admin";
         remotePath.current = null;
+
+        try {
+          sessionStorage.setItem(key, transition.node);
+        } catch {}
+        if (entryNodes.includes(transition.node)) {
+          const destination = new URL(nextPath, window.location.origin);
+          destination.searchParams.set("__ew_node", transition.node);
+          rememberAdminEntryNode(transition.node);
+          setTransition(null);
+          window.location.assign(destination.href);
+          return;
+        }
+        if (entryNodes.length) {
+          history.replaceState(
+            { ...history.state, everunfoldWorkspace: transition.node },
+            "",
+          );
+        }
         setSwitchedPath(nextPath);
         if (transition.node === local && currentPath !== nextPath)
           router.replace(nextPath);
         setSavedNode(transition.node);
-        try {
-          sessionStorage.setItem(key, transition.node);
-        } catch {}
         setTransition({ ...transition, phase: "entering" });
       } else {
         setTransition(null);
@@ -124,7 +156,7 @@ export function ManagedNodeProvider({
       active = false;
       animation?.cancel();
     };
-  }, [transition, preferences.motion, key, local, router]);
+  }, [transition, preferences.motion, entryNodes, key, local, router]);
   useLayoutEffect(() => {
     if (!transition && switchedPath && document.activeElement === document.body)
       document
@@ -187,9 +219,13 @@ export function ManagedNodeProvider({
         reportPath,
       }}
     >
-      <div ref={frame} inert={!!transition} aria-busy={!!transition}>
-        <Fragment key={selected}>{children}</Fragment>
-      </div>
+      <AdminEntryNodeContext
+        value={!pinned && entryNodes.includes(local) ? local : null}
+      >
+        <div ref={frame} inert={!!transition} aria-busy={!!transition}>
+          <Fragment key={selected}>{children}</Fragment>
+        </div>
+      </AdminEntryNodeContext>
       <ConfirmDialog
         open={!!pending}
         title="切换管理节点？"

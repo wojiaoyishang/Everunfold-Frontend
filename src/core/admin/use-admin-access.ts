@@ -11,6 +11,8 @@ import { usePathname } from "next/navigation";
 import { useDocumentAwareRouter } from "@/core/navigation/document-mode";
 import { useSession } from "@/core/auth/use-session";
 import { authFailureMessage, checkedSession } from "@/core/auth/session";
+import { clearAdminEntryTab } from "./entry-preference";
+import { workspacePath } from "./workspace-path";
 import { loginReturnPath } from "@/core/auth/routes";
 import { RequestError } from "@/core/http/request";
 import { logout } from "@/core/contracts/auth";
@@ -54,7 +56,9 @@ export function useAdminAccess(baseUrl: string, delegated = false) {
     clearRecentTaskIds(baseUrl);
     const destination =
       loginReturnPath(
-        `${pathname}${window.location.search}${window.location.hash}`,
+        workspacePath(
+          `${pathname}${window.location.search}${window.location.hash}`,
+        ) ?? undefined,
       ) ?? "/admin";
     router.replace(`/login?next=${encodeURIComponent(destination)}`);
   }, [signedOut, pathname, router, recovery, baseUrl, delegated, leaving]);
@@ -79,6 +83,7 @@ export function useAdminAccess(baseUrl: string, delegated = false) {
       if (session.authenticated || session.user !== null)
         throw new RequestError("invalid");
       clearRecovery();
+      if (!delegated) clearAdminEntryTab();
       clearRecentTaskIds(baseUrl, state.session.user?.id);
       if (!controller.signal.aborted) {
         announceSessionChange(baseUrl, true);

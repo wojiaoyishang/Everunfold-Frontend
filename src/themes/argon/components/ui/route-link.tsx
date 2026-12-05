@@ -3,7 +3,10 @@ import { UiText } from "@/core/i18n/provider";
 
 import { LoadingRing } from "./loading-ring";
 import Link, { useLinkStatus } from "next/link";
-import { useRef, type ComponentProps } from "react";
+import { formatUrl } from "next/dist/shared/lib/router/utils/format-url";
+import { AdminEntryNodeContext } from "@/core/admin/entry-preference";
+import { isAdminEntryPath } from "@/core/admin/pathname";
+import { useContext, useRef, type ComponentProps } from "react";
 import { nodeSwitchGuard } from "@/core/admin/node-switch-guard";
 import { isManagementLink } from "@/core/auth/routes";
 import {
@@ -11,6 +14,25 @@ import {
   requiresDocumentNavigation,
   useDocumentNavigation,
 } from "@/core/navigation/document-mode";
+
+type LinkHref = ComponentProps<typeof Link>["href"];
+
+/** Include the source tab's target in the anchor itself for new-tab gestures. */
+function entryHref(href: LinkHref, node: string | null): LinkHref {
+  if (!node) return href;
+  const value = typeof href === "string" ? href : formatUrl(href);
+  const url = URL.parse(value, window.location.href);
+  if (
+    !url ||
+    url.origin !== location.origin ||
+    !isAdminEntryPath(url.pathname) ||
+    url.searchParams.has("__ew_node") ||
+    url.searchParams.has("__ew_frame")
+  )
+    return href;
+  url.searchParams.set("__ew_node", node);
+  return url.pathname + url.search + url.hash;
+}
 
 function RoutePending() {
   const { pending } = useLinkStatus();
@@ -39,10 +61,16 @@ export function RouteLink({
   workspaceMenu?: boolean;
 }) {
   const documentNavigation = useDocumentNavigation();
+  const entry = useContext(AdminEntryNodeContext);
+  // The server snapshot for documentNavigation is true. Resolve relative URLs
+  // only after hydration, when the browser knows the current path.
+  const node = documentNavigation ? null : entry;
   const clickedHref = useRef<string | null>(null);
   return (
     <Link
       {...props}
+      href={entryHref(props.href, node)}
+      as={props.as ? entryHref(props.as, node) : undefined}
       prefetch={documentNavigation ? false : prefetch}
       className={`ui-link ${className}`}
       onClick={(event) => {

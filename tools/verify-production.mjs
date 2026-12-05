@@ -70,10 +70,12 @@ try {
       recursive: true,
     },
   );
-  await cp(
-    path.join(projectRoot, "public/workspace-frame.js"),
-    path.join(workspace, "public/workspace-frame.js"),
-  );
+  for (const name of ["workspace-frame.js", "admin-entry-worker.js"]) {
+    await cp(
+      path.join(projectRoot, "public", name),
+      path.join(workspace, "public", name),
+    );
+  }
   await cp(
     path.join(projectRoot, "public/favicon.ico"),
     path.join(workspace, "public/favicon.ico"),

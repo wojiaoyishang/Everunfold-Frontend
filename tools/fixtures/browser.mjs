@@ -70,14 +70,17 @@ export async function bundleBrowserFixture(contents, outfile = "fixture.js") {
 }
 
 /** Serve an isolated React fixture and its bundled styles on a loopback port. */
-export async function openBrowserFixture(contents) {
+export async function openBrowserFixture(
+  contents,
+  { documentPath = "/" } = {},
+) {
   const files = await bundleBrowserFixture(contents);
   const css = files.has("fixture.css")
     ? '<link rel="stylesheet" href="/fixture.css">'
     : "";
   const server = createServer((request, response) => {
     const { pathname } = new URL(request.url, "http://localhost");
-    if (pathname === "/") {
+    if (pathname === documentPath) {
       response
         .setHeader("Content-Type", "text/html;charset=utf-8")
         .end(

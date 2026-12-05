@@ -12,7 +12,9 @@ import { workspacePath } from "../src/core/admin/workspace-path";
 
 test("only a local admin page is restored when switching nodes", () => {
   assert.equal(
-    workspacePath("/admin/media?__ew_frame=temporary&view=list#items"),
+    workspacePath(
+      "/admin/media?__ew_node=node-b&__ew_bound=1&__ew_frame=temporary&view=list#items",
+    ),
     "/admin/media?view=list#items",
   );
   for (const path of [

@@ -10,7 +10,11 @@ export function requiresDocumentNavigation(href?: string) {
   if (!href) return false;
   const target = new URL(href, location.href);
   return (
-    isAdminEntryPath(target.pathname) !== isAdminEntryPath(location.pathname)
+    isAdminEntryPath(target.pathname) !== isAdminEntryPath(location.pathname) ||
+    (isAdminEntryPath(target.pathname) &&
+      target.searchParams.has("__ew_node") &&
+      target.searchParams.get("__ew_node") !==
+        document.documentElement.dataset.frontendNode)
   );
 }
 

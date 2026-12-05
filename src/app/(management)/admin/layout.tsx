@@ -5,6 +5,8 @@ import {
   readPageConfiguration,
   readWorkspaceContext,
 } from "@/core/config/server";
+import { adminEntryNodeIds, adminEntryPeers } from "@/core/config/admin-entry";
+import { configurationEnvironment } from "@/core/config/deployment";
 import { readAppliedSiteBrand } from "@/server/settings/current";
 import { readAdminSeo } from "@/server/settings/seo";
 import { AdminWorkspace } from "./workspace";
@@ -32,6 +34,16 @@ export default async function AdminLayout({
   return (
     <AdminWorkspace
       localNode={config.frontendNodeId}
+      entryNodes={
+        workspace
+          ? []
+          : adminEntryNodeIds(
+              config.frontendNodeId,
+              adminEntryPeers(
+                configurationEnvironment(config).ADMIN_ENTRY_NODES,
+              ),
+            )
+      }
       publicSite={config.publicSiteUrl}
       baseUrl={baseUrl}
       parent={workspace?.parent ?? null}

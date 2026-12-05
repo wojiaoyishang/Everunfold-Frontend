@@ -19,6 +19,8 @@ export function workspacePath(value: unknown): string | null {
     )
       return null;
     url.searchParams.delete("__ew_frame");
+    url.searchParams.delete("__ew_node");
+    url.searchParams.delete("__ew_bound");
     return url.pathname + url.search + url.hash;
   } catch {
     return null;

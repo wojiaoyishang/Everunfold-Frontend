@@ -6,7 +6,8 @@ import next from "next";
 import { readConfigurationFiles } from "../src/core/config/files";
 import { frontendHandler, limitRequestBody } from "../src/server/http";
 import { adminEntry } from "../src/server/admin-entry";
-import { shouldForwardMissingBuildAsset } from "../src/server/assets/build-affinity";
+import { adminEntryPeers } from "../src/core/config/admin-entry";
+import { retiredAdminEntryWorker } from "../src/server/admin-entry-bootstrap";
 import { workspaceRelay } from "../src/server/workspace-relay";
 import { configuredSettingsRuntime } from "../src/server/settings/runtime";
 import { frontendClusterClient } from "./frontend-cluster";
@@ -77,7 +78,18 @@ const server = createServer({
   requestTimeout: 240000,
   headersTimeout: 5000,
 });
-const entry = adminEntry(environment.ADMIN_ENTRY_UPSTREAM);
+const entryPeers = adminEntryPeers(environment.ADMIN_ENTRY_NODES);
+const entry = adminEntry(config.frontendNodeId, entryPeers);
+const adminWorker = entryPeers.size
+  ? await readFile(path.join(root, "public/admin-entry-worker.js"))
+  : retiredAdminEntryWorker;
+if (environment.ADMIN_ENTRY_UPSTREAM) {
+  runtimeLog(
+    "warn",
+    "admin_entry_config_changed",
+    "后台已改用标签页节点选择，请将 ADMIN_ENTRY_UPSTREAM 迁移到 ADMIN_ENTRY_NODES。",
+  );
+}
 const workspaces = workspaceRelay(
   config.backend.baseUrl,
   await readFile(path.join(root, "public/workspace-frame.js")),
@@ -117,6 +129,20 @@ server.on("request", async (request, response) => {
   limitRequestBody(request);
   const path = (request.url ?? "/").split("?", 1)[0];
   access.observe(request, response, path);
+  if (
+    path === "/admin-entry-worker.js" &&
+    (request.method === "GET" || request.method === "HEAD")
+  ) {
+    response
+      .writeHead(200, {
+        "content-type": "text/javascript; charset=utf-8",
+        "cache-control": "private, no-store",
+        "service-worker-allowed": "/admin",
+        "x-content-type-options": "nosniff",
+      })
+      .end(request.method === "HEAD" ? undefined : adminWorker);
+    return;
+  }
   if (workspaces.handle(request, response)) return;
   delete request.headers["x-everunfold-verified-workspace"];
   if (access.handleDiagnostics(request, response, path)) return;
@@ -124,13 +150,6 @@ server.on("request", async (request, response) => {
   monitor?.observe(path, response);
   const originalURL = request.url;
   if (entry.handle(request, response)) return;
-  if (
-    entry.configured &&
-    (await shouldForwardMissingBuildAsset(root, path, request.method))
-  ) {
-    entry.forward(request, response);
-    return;
-  }
   // Scoped aliases resolve against this node even when public assets normally redirect to a CDN.
   await handler(request, response, originalURL !== request.url);
 });
