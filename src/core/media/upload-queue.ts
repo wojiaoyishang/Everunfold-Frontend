@@ -44,6 +44,7 @@ interface Job<P> {
 }
 interface Handler<T, P> {
   prepare(file: File, context: string): Promise<P>;
+  sourceFile?(payload: P): File;
   send(
     payload: P,
     signal: AbortSignal,
@@ -250,6 +251,8 @@ export class UploadQueue<T, P> {
     });
     try {
       job.payload ??= await this.handler.prepare(job.file, job.context);
+      if (this.handler.sourceFile)
+        job.file = this.handler.sourceFile(job.payload);
       if (controller.signal.aborted) return;
       const workflowRetry = job.receiptSeen
         ? "resume"
@@ -315,6 +318,7 @@ export class UploadQueue<T, P> {
             [400, 401, 403, 409, 410, 413, 415, 422].includes(
               error.status ?? 0,
             ));
+        if (rejected) this.jobs.delete(id);
         let message = rejected ? this.handler.rejected : "上传未完成，请重试";
         if (
           error instanceof InvalidUpload ||

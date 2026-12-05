@@ -1,6 +1,5 @@
 "use client";
-import { checkUploadSize } from "@/core/media/upload-limits";
-import { randomUUID } from "@/core/browser/crypto";
+import { prepareImageUpload } from "./image-upload-file";
 import { queryIcons } from "@/core/contracts/settings";
 import type { IconAsset } from "@/core/contracts/settings";
 import {
@@ -15,14 +14,10 @@ const adapter: LibraryAdapter<IconAsset, MediaUploadPayload> = {
   prepare: async (file, _context, baseUrl) => {
     if (!file.size || !/\.(svg|png|webp)$/i.test(file.name))
       throw new InvalidUpload("请选择 SVG、PNG 或 WebP 图标");
-    await checkUploadSize(baseUrl, file, "icon_mb");
+    const payload = await prepareImageUpload(file, baseUrl, "icon_mb");
     return {
-      metadata: {
-        filename: file.name,
-        upload_id: randomUUID(),
-        purpose: "icon",
-      },
-      file,
+      ...payload,
+      metadata: { ...payload.metadata, purpose: "icon" },
     };
   },
   write: uploadMediaResource,

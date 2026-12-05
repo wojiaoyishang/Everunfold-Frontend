@@ -26,7 +26,7 @@ export interface LibraryAdapter<T, P> {
   rejected: string;
 }
 /** Shared query and upload lifecycle for the font, icon and media libraries. */
-export function useAssetLibrary<T, P>(
+export function useAssetLibrary<T, P extends { file: File }>(
   adapter: LibraryAdapter<T, P>,
   kind = "all",
   itemsPerPage?: number,
@@ -111,6 +111,7 @@ export function useAssetLibrary<T, P>(
     () =>
       new UploadQueue<T, P>({
         prepare: (file, context) => adapter.prepare(file, context, baseUrl),
+        sourceFile: (payload) => payload.file,
         workflow: true,
         send: (payload, signal, onUploadProgress, tracking) =>
           adapter.write(baseUrl, payload, csrfToken, {

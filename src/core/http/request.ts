@@ -3,7 +3,13 @@ import { browserContentLocale, browserLocale } from "@/core/i18n/locale";
 /** Browser JSON transport; credentials, caching and desired-state writes stay explicit. */
 export type RequestFailure =
   "cancelled" | "timeout" | "network" | "http" | "invalid";
+export interface UploadObservation {
+  awaitingReceipt: boolean;
+  sentBytes?: number;
+}
 export class RequestError extends Error {
+  upload?: UploadObservation;
+
   constructor(
     public readonly kind: RequestFailure,
     public readonly status?: number,
@@ -123,10 +129,13 @@ async function sendJSON<T>(
   };
   let timer = setTimeout(expire, timeoutMs);
   let uploaded = 0;
+  let progressObservable = false;
   let requestId: string | undefined;
   let sent = false;
   let lastProgress: number | undefined;
   function progress(value: UploadProgress) {
+    progressObservable ||=
+      value.total !== null || value.loaded > 0 || !!value.complete;
     // Keep an active transfer alive, then allow a full response interval after the last byte.
     if (value.complete || value.loaded > uploaded) {
       lastProgress = Date.now();
@@ -258,6 +267,11 @@ async function sendJSON<T>(
                 : "cancelled"
               : "network",
           );
+    if (binary && "upload_id" in query)
+      failure.upload = {
+        awaitingReceipt: sent,
+        sentBytes: progressObservable ? uploaded : undefined,
+      };
     if (typeof window !== "undefined" && "upload_id" in query) {
       console.warn("[Everunfold] 上传请求未完成", {
         event: "upload_request_failed",
@@ -271,7 +285,7 @@ async function sendJSON<T>(
             ? "awaiting_receipt"
             : "transfer",
         declared_bytes: binary?.size,
-        browser_sent_bytes: lastProgress !== undefined ? uploaded : undefined,
+        browser_sent_bytes: failure.upload?.sentBytes,
         last_progress_ms_ago:
           lastProgress !== undefined ? Date.now() - lastProgress : undefined,
         reason: failure.kind,

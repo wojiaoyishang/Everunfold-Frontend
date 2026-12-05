@@ -105,6 +105,7 @@
   "图片 {image} · SVG {svg} · 视频 {video} · 字体 {font} · 其他文件 {file} MiB": "Size limits (MiB): images {image} · SVG {svg} · videos {video} · fonts {font} · other files {file}",
   "请选择 WOFF2、WOFF、TTF 或 OTF 字体": "Choose a WOFF2, WOFF, TTF, or OTF font.",
   "请选择 SVG、PNG 或 WebP 图标": "Choose an SVG, PNG, or WebP icon.",
+  "无法读取这张图片，请重新选择。": "This image could not be read. Please select it again.",
   "文件超过该类型的上传大小限制。": "The file exceeds the upload limit for its type.",
   "顶部导航栏": "Top navigation bar",
   "移动端导航栏高度": "Mobile navigation bar height",

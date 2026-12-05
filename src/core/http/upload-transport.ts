@@ -77,7 +77,10 @@ export function uploadTransport(
         reject(new DOMException("Aborted", "AbortError"));
       };
       signal?.addEventListener("abort", abort, { once: true });
-      onProgress({ loaded: 0, total: null });
+      onProgress({
+        loaded: 0,
+        total: init.body instanceof Blob ? init.body.size : null,
+      });
       try {
         xhr.send(init.body as Blob);
       } catch (error) {

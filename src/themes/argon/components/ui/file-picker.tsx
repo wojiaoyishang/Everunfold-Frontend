@@ -38,9 +38,11 @@ export function FilePicker({
         hidden
         accept={accept}
         disabled={disabled}
+        onClick={(event) => {
+          event.currentTarget.value = "";
+        }}
         onChange={(event) => {
           const files = Array.from(event.currentTarget.files ?? []);
-          event.currentTarget.value = "";
           if (files.length) onFiles(files);
         }}
       />

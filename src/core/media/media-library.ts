@@ -1,5 +1,7 @@
 "use client";
 import { mediaUploadIdleMs } from "./upload-timing";
+import { isImageUploadSnapshot, prepareImageUpload } from "./image-upload-file";
+import { uploadReceiptQuery } from "./upload-diagnostics";
 import { checkUploadSize } from "./upload-limits";
 import { useMemo } from "react";
 import { randomUUID } from "@/core/browser/crypto";
@@ -39,11 +41,16 @@ export function uploadMediaResource(
           timeoutMs: mediaUploadIdleMs,
         })
       ).data,
-    async () =>
+    async (observation) =>
       (
         await readMediaUpload(
           base,
-          { upload_id: metadata.upload_id },
+          uploadReceiptQuery(
+            metadata.upload_id,
+            file,
+            isImageUploadSnapshot(file),
+            observation,
+          ),
           { ...options, timeoutMs: 10000 },
         )
       ).data,
@@ -101,6 +108,8 @@ export const mediaLibraryAdapter: LibraryAdapter<
           : /\.(woff2?|otf|ttf)$/i.test(file.name)
             ? "font_mb"
             : "file_mb";
+    if (limit === "svg_mb" || limit === "image_mb")
+      return prepareImageUpload(file, baseUrl, limit);
     await checkUploadSize(baseUrl, file, limit);
     return {
       metadata: { filename: file.name, upload_id: randomUUID() },

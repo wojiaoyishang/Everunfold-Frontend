@@ -15,7 +15,11 @@ import { useUploadEntries } from "@/core/media/use-upload-entries";
 import { useAdminRequest } from "@/core/admin/account-context";
 import { UploadQueue, InvalidUpload } from "@/core/media/upload-queue";
 import { awaitUploadWorkflow } from "@/core/media/upload-workflow";
-import { randomUUID } from "@/core/browser/crypto";
+import {
+  isImageUploadSnapshot,
+  prepareImageUpload,
+} from "@/core/media/image-upload-file";
+import { uploadReceiptQuery } from "@/core/media/upload-diagnostics";
 import { RequestError } from "@/core/http/request";
 import { accountFailure } from "./use-action";
 
@@ -24,14 +28,14 @@ class AvatarUploadRules {
   update(policy: AvatarPolicyState) {
     this.limit = policy.max_bytes ?? 2097152;
   }
-  prepare = async (file: File) => {
+  prepare = async (file: File, baseUrl: string) => {
     if (this.limit === undefined)
       throw new InvalidUpload("请等待头像图库读取完成。");
     if (!/\.(jpe?g|png|webp)$/i.test(file.name))
       throw new InvalidUpload("请选择静态 JPG、PNG 或 WebP 图片。");
     if (file.size > this.limit)
       throw new InvalidUpload("头像文件超过当前上传限制。");
-    return { file, metadata: { upload_id: randomUUID(), filename: file.name } };
+    return prepareImageUpload(file, baseUrl, "avatar");
   };
 }
 
@@ -59,7 +63,8 @@ export function useAvatarLibrary() {
   const queue = useMemo(
     () =>
       new UploadQueue<AvatarItem, { file: File; metadata: AvatarUpload }>({
-        prepare: rules.prepare,
+        prepare: (file) => rules.prepare(file, baseUrl),
+        sourceFile: (payload) => payload.file,
         workflow: true,
         send: async (
           { metadata, file },
@@ -80,11 +85,16 @@ export function useAvatarLibrary() {
                     { signal, onUploadProgress, timeoutMs: 60000 },
                   )
                 ).data,
-              async () =>
+              async (observation) =>
                 (
                   await readAccountAvatarUpload(
                     baseUrl,
-                    { upload_id: metadata.upload_id },
+                    uploadReceiptQuery(
+                      metadata.upload_id,
+                      file,
+                      isImageUploadSnapshot(file),
+                      observation,
+                    ),
                     { signal, timeoutMs: 10000 },
                   )
                 ).data,

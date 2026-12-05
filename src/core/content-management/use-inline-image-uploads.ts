@@ -28,6 +28,7 @@ export function useInlineImageUploads({
     () =>
       new UploadQueue<MediaItem, MediaUploadPayload>({
         prepare: (file) => mediaLibraryAdapter.prepare(file, "image", baseUrl),
+        sourceFile: (payload) => payload.file,
         workflow: true,
         send: (payload, signal, onUploadProgress, tracking) =>
           mediaLibraryAdapter.write(baseUrl, payload, csrfToken, {

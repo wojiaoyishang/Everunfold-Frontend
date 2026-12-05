@@ -20,6 +20,16 @@ export const defaultUploadLimits = {
 } satisfies Required<MediaUploadLimits>;
 
 export type UploadLimits = typeof defaultUploadLimits;
+
+export const maximumUploadLimits = {
+  image_mb: 128,
+  svg_mb: 4,
+  icon_mb: 4,
+  video_mb: 128,
+  font_mb: 128,
+  file_mb: 128,
+} satisfies UploadLimits;
+
 type UploadOptions = UploadLimits & Pick<MediaUploadOptions, "plugin_steps">;
 const pending = new Map<string, Promise<UploadOptions>>();
 

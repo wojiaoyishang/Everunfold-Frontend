@@ -18,16 +18,19 @@ import { useAdminAccount } from "@/core/admin/account-context";
 import { can } from "@/core/accounts/permissions";
 import { AuthoringField } from "../components/authoring-field";
 import { normalizeCatalog } from "@/core/i18n/catalog";
-import { defaultUploadLimits } from "@/core/media/upload-limits";
+import {
+  defaultUploadLimits,
+  maximumUploadLimits,
+} from "@/core/media/upload-limits";
 import { TextField } from "../../components/ui/primitives";
 import { Select } from "../../components/ui/select";
 const uploadFields = [
-  ["image_mb", "图片", 128],
-  ["svg_mb", "SVG 图片", 4],
-  ["font_mb", "字体文件", 128],
-  ["video_mb", "视频", 128],
-  ["icon_mb", "图标库文件", 4],
-  ["file_mb", "其他文件", 128],
+  ["image_mb", "图片"],
+  ["svg_mb", "SVG 图片"],
+  ["font_mb", "字体文件"],
+  ["video_mb", "视频"],
+  ["icon_mb", "图标库文件"],
+  ["file_mb", "其他文件"],
 ] as const;
 
 export function SiteSettingsPage() {
@@ -111,7 +114,7 @@ export function SiteSettingsPage() {
             description="按文件类型设置单个上传文件的大小上限，单位为 MiB。"
           >
             <div className="admin-settings-two-col">
-              {uploadFields.map(([key, label, max]) => (
+              {uploadFields.map(([key, label]) => (
                 <div className="admin-settings-field" key={key}>
                   <label htmlFor={`media-limit-${key}`}>
                     <UiText text={label} />
@@ -120,7 +123,7 @@ export function SiteSettingsPage() {
                     id={`media-limit-${key}`}
                     type="number"
                     min={1}
-                    max={max}
+                    max={maximumUploadLimits[key]}
                     step={1}
                     required
                     value={Number.isFinite(limits[key]) ? limits[key] : ""}

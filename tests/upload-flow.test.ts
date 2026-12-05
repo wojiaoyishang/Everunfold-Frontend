@@ -116,7 +116,7 @@ test("byte progress refreshes the upload deadline but waiting for its receipt re
     return postBinary(
       "https://example.test",
       "/upload",
-      {},
+      { upload_id: "fixed-id" },
       new Blob(["abc"]),
       (value): value is object => !!value,
       {
@@ -140,16 +140,33 @@ test("byte progress refreshes the upload deadline but waiting for its receipt re
   xhr.onload?.();
   await pending;
   xhr = new FakeXHR();
-  const stalled = assert.rejects(
-    upload(),
-    (failure: unknown) =>
-      failure instanceof RequestError && failure.kind === "timeout",
-  );
+  const stalled = assert.rejects(upload(), (failure: unknown) => {
+    assert.ok(failure instanceof RequestError);
+    assert.equal(failure.kind, "timeout");
+    assert.deepEqual(failure.upload, { awaitingReceipt: true, sentBytes: 3 });
+    return true;
+  });
   t.mock.timers.tick(500);
   xhr.upload.onload?.();
   t.mock.timers.tick(1001);
   await stalled;
   assert.equal(xhr.aborted, 1);
+  for (const sentBytes of [0, 2]) {
+    xhr = new FakeXHR();
+    const failed = assert.rejects(upload(), (failure: unknown) => {
+      assert.ok(failure instanceof RequestError);
+      assert.deepEqual(failure.upload, { awaitingReceipt: false, sentBytes });
+      return true;
+    });
+    if (sentBytes)
+      xhr.upload.onprogress?.({
+        loaded: sentBytes,
+        total: 3,
+        lengthComputable: true,
+      } as ProgressEvent);
+    xhr.onerror?.();
+    await failed;
+  }
 });
 test("XHR network failure never retries via fetch", async () => {
   let fallbackCalls = 0;
@@ -812,16 +829,25 @@ test("the media adapter replays the original bytes and ID after an interrupted t
     "proof",
     {
       fetcher: async (url, options) => {
-        assert.equal(
-          new URL(String(url)).searchParams.get("upload_id"),
-          upload_id,
-        );
+        const query = new URL(String(url)).searchParams;
+        assert.equal(query.get("upload_id"), upload_id);
         events.push(options!.method!);
-        if (options?.method === "GET")
+        if (options?.method === "GET") {
+          assert.deepEqual(
+            Object.fromEntries(query),
+            events.length === 2
+              ? {
+                  upload_id,
+                  client_file_bytes: String(file.size),
+                  client_upload_phase: "transfer",
+                }
+              : { upload_id },
+          );
           return Response.json(
             { success: false, code: 40432, msg: "missing" },
             { status: 404 },
           );
+        }
         assert.equal(options?.body, file);
         if (events.length === 1) throw new TypeError("disconnected");
         return Response.json({
@@ -840,6 +866,54 @@ test("the media adapter replays the original bytes and ID after an interrupted t
   );
   assert.deepEqual(events, ["POST", "GET", "GET", "GET", "POST"]);
   assert.equal(result.id, item.id);
+});
+
+test("a picker read failure sends one credentialed receipt lookup with bounded diagnostics even if it fails", async (t) => {
+  const { reportImageReadFailure } =
+    await import("@/core/media/upload-diagnostics");
+  const requests: { url: URL; init?: RequestInit }[] = [];
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async (input: RequestInfo | URL, init?: RequestInit) => {
+      requests.push({ url: new URL(String(input)), init });
+      throw new TypeError("offline");
+    },
+  );
+  const uploadId = "6bd44bb5-5f17-4be9-be1c-a0719a7ef2c2";
+  const baseUrl = "https://fixture.invalid";
+  const cases = [
+    ["media", "/v1/admin/media/upload", "NotReadableError", "not_readable"],
+    ["avatar", "/v1/account/avatars/upload", "NotFoundError", "not_found"],
+    ["media", "/v1/admin/media/upload", "UnexpectedError", "other"],
+  ] as const;
+  for (const [
+    index,
+    [scope, path, errorName, expectedError],
+  ] of cases.entries()) {
+    reportImageReadFailure(
+      baseUrl,
+      uploadId,
+      4096,
+      new DOMException("private-file.jpg", errorName),
+      scope,
+    );
+    await tick();
+    const { url, init } = requests[index];
+    assert.equal(url.pathname, path);
+    assert.deepEqual(Object.fromEntries(url.searchParams), {
+      upload_id: uploadId,
+      client_file_read: "unreadable",
+      client_upload_phase: "file_read",
+      client_sent_bytes: "0",
+      client_file_bytes: "4096",
+      client_read_error: expectedError,
+    });
+    assert.equal(init?.method, "GET");
+    assert.equal(init?.credentials, "include");
+    assert.equal(init?.body, undefined);
+  }
+  assert.equal(requests.length, cases.length);
 });
 
 test("loss of the status service or an edge 404 keeps the queue unconfirmed without replay", async () => {

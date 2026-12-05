@@ -1,5 +1,9 @@
 import type { readMediaUpload } from "@/core/contracts/settings";
-import { RequestError, type RequestOptions } from "../http/request";
+import {
+  RequestError,
+  type RequestOptions,
+  type UploadObservation,
+} from "../http/request";
 
 type MediaUploadReceipt = Awaited<ReturnType<typeof readMediaUpload>>["data"];
 export type UploadWorkflowStep = MediaUploadReceipt["steps"][number];
@@ -49,7 +53,7 @@ function uncertainResponse(error: RequestError) {
 export async function awaitUploadWorkflow<T>(
   uploadId: string,
   start: () => Promise<WorkflowStatus<T>>,
-  read: () => Promise<WorkflowStatus<T>>,
+  read: (upload?: UploadObservation) => Promise<WorkflowStatus<T>>,
   {
     signal,
     onWorkflowProgress,
@@ -58,12 +62,12 @@ export async function awaitUploadWorkflow<T>(
   }: WorkflowRequestOptions = {},
   pollInterval = 1200,
 ): Promise<T> {
-  const readStatus = async (discovery: boolean) => {
+  const readStatus = async (discovery: boolean, upload?: UploadObservation) => {
     let missing = 0;
     for (let attempt = 0; ; attempt++) {
       signal?.throwIfAborted();
       try {
-        return await read();
+        return await read(upload);
       } catch (failure) {
         if (signal?.aborted) throw failure;
         if (!(failure instanceof RequestError)) throw unavailable();
@@ -71,6 +75,8 @@ export async function awaitUploadWorkflow<T>(
 
         // An edge 404 cannot establish that the backend has no receipt.
         if (discovery && failure.status === 404 && failure.code === 40432) {
+          // The backend has seen the observation even though it has no receipt yet.
+          upload = undefined;
           if (++missing === 3) return null;
         } else if (!uncertainResponse(failure)) {
           throw unavailable();
@@ -97,7 +103,7 @@ export async function awaitUploadWorkflow<T>(
       )
         throw failure;
       onCheckingReceipt?.();
-      status = await readStatus(true);
+      status = await readStatus(true, failure.upload);
       if (!status && attempt === 1) throw unavailable();
       if (!status && typeof window !== "undefined") {
         console.info("[Everunfold] 上传未取得回执，正在重传", {
