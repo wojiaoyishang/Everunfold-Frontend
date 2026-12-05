@@ -9,10 +9,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { writeArtifact } from "../write-artifact.mjs";
 import { validateFontAssets } from "./fonts.mjs";
-import {
-  assetUrl,
-  parsePluginAsset,
-} from "../../src/core/plugins/asset-urls.ts";
+import { parsePluginAsset } from "../../src/core/plugins/asset-urls.ts";
 import { resourceUrl } from "../../src/core/content/urls.ts";
 import {
   copyPluginPublicFiles,
@@ -66,22 +63,23 @@ async function packagePreview(source, plugin) {
   return preview;
 }
 
-function sourceBoundary(root, directory, shared = false, pluginId) {
+function sourceBoundary(root, directory, shared = false, plugin) {
   return {
     name: "plugin-source-boundary",
     setup(builder) {
-      if (pluginId)
+      if (plugin)
         builder.onResolve(
           { filter: /^@(?:plugin-)?assets\// },
           async (args) => {
             if (args.kind !== "url-token") return;
-            const owner = { id: pluginId, side: "frontend" };
-            const ref = parsePluginAsset(args.path, owner);
-            const url = assetUrl(args.path, owner);
+            const ref = parsePluginAsset(args.path, {
+              id: plugin.id,
+              side: "frontend",
+            });
             if (
               !ref ||
-              !url ||
-              (ref.id === pluginId &&
+              ref.side !== "frontend" ||
+              (ref.id === plugin.id &&
                 !(await pluginAssetFile(
                   path.join(root, "src/plugins", directory),
                   ref.parts,
@@ -92,7 +90,15 @@ function sourceBoundary(root, directory, shared = false, pluginId) {
                   { text: "Invalid frontend CSS plugin asset: " + args.path },
                 ],
               };
-            return { path: url, external: true };
+            // Relative to the package stylesheet, including its CDN or workspace prefix.
+            const base =
+              plugin.surface === "admin"
+                ? "../../files/"
+                : "../../../plugin-assets/";
+            return {
+              path: base + [ref.id, ...ref.parts].join("/"),
+              external: true,
+            };
           },
         );
       builder.onResolve({ filter: /^@\// }, () => ({
@@ -323,6 +329,7 @@ export async function buildPlugin(
   }
   const componentFile = path.join(source, "components.tsx");
   if ((await lstat(componentFile).catch(() => null))?.isFile()) {
+    const publicPath = `/__plugins/${plugin.surface === "admin" ? "admin/" : ""}assets/${directory}/`;
     const client = await build({
       ...options,
       entryPoints: [componentFile],
@@ -332,7 +339,7 @@ export async function buildPlugin(
       jsx: "automatic",
       jsxDev: development,
       plugins: [
-        sourceBoundary(root, directory, false, plugin.id),
+        sourceBoundary(root, directory, false, plugin),
         clientAdapter(root, directory, plugin.id, development),
       ],
       loader: {
@@ -347,7 +354,7 @@ export async function buildPlugin(
         ".woff2": "file",
       },
       assetNames: "asset.[hash]",
-      publicPath: `/__plugins/${plugin.surface === "admin" ? "admin/" : ""}assets/${directory}/`,
+      publicPath,
     });
     // Give every public asset a full content hash; references survive a package hot swap.
     const renames = new Map();
@@ -364,7 +371,22 @@ export async function buildPlugin(
       let bytes = Buffer.from(file.contents);
       if (isJs || isCss) {
         let text = bytes.toString();
-        for (const [from, to] of renames) text = text.replaceAll(from, to);
+        for (const [from, to] of renames) {
+          if (isCss) {
+            text = text.replaceAll(publicPath + from, "./" + to);
+          } else {
+            // A scoped module keeps its sibling files on the same node. Public pages
+            // still request their origin URL, which can select a separate image CDN.
+            const original = JSON.stringify(publicPath + from);
+            const relative = `new URL(${JSON.stringify(to)},import.meta.url).href`;
+            const scoped =
+              'import.meta.url.startsWith(location.origin+"/__workspace/assets/")||import.meta.url.startsWith(location.origin+"/__plugins/admin/")';
+            text = text.replaceAll(
+              original,
+              `((${scoped})?${relative}:${JSON.stringify(publicPath + to)})`,
+            );
+          }
+        }
         if (isCss && plugin.surface !== "admin")
           text = scaleStylesheetFonts(text);
         bytes = Buffer.from(text);

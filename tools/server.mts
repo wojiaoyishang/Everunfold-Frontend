@@ -5,6 +5,8 @@ import { parseArgs } from "node:util";
 import next from "next";
 import { readConfigurationFiles } from "../src/core/config/files";
 import { frontendHandler, limitRequestBody } from "../src/server/http";
+import { adminEntry } from "../src/server/admin-entry";
+import { shouldForwardMissingBuildAsset } from "../src/server/assets/build-affinity";
 import { workspaceRelay } from "../src/server/workspace-relay";
 import { configuredSettingsRuntime } from "../src/server/settings/runtime";
 import { frontendClusterClient } from "./frontend-cluster";
@@ -75,6 +77,7 @@ const server = createServer({
   requestTimeout: 240000,
   headersTimeout: 5000,
 });
+const entry = adminEntry(environment.ADMIN_ENTRY_UPSTREAM);
 const workspaces = workspaceRelay(
   config.backend.baseUrl,
   await readFile(path.join(root, "public/workspace-frame.js")),
@@ -110,7 +113,7 @@ const handler = frontendHandler(
       return pluginRoutes.web(request, response);
     }),
 );
-server.on("request", (request, response) => {
+server.on("request", async (request, response) => {
   limitRequestBody(request);
   const path = (request.url ?? "/").split("?", 1)[0];
   access.observe(request, response, path);
@@ -119,7 +122,17 @@ server.on("request", (request, response) => {
   if (access.handleDiagnostics(request, response, path)) return;
   if (monitor?.handle(path, request, response)) return;
   monitor?.observe(path, response);
-  void handler(request, response);
+  const originalURL = request.url;
+  if (entry.handle(request, response)) return;
+  if (
+    entry.configured &&
+    (await shouldForwardMissingBuildAsset(root, path, request.method))
+  ) {
+    entry.forward(request, response);
+    return;
+  }
+  // Scoped aliases resolve against this node even when public assets normally redirect to a CDN.
+  await handler(request, response, originalURL !== request.url);
 });
 server.on("upgrade", (request, socket, head) => {
   if (

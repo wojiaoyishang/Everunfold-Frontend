@@ -1,11 +1,17 @@
 "use client";
 
+import { isAdminEntryPath } from "@/core/admin/pathname";
 import { useRouter } from "next/navigation";
 import { useMemo, useSyncExternalStore } from "react";
 
-export function requiresDocumentNavigation() {
+export function requiresDocumentNavigation(href?: string) {
   // location.origin describes the URL, even when the document's origin is opaque.
-  return window.origin === "null";
+  if (window.origin === "null") return true;
+  if (!href) return false;
+  const target = new URL(href, location.href);
+  return (
+    isAdminEntryPath(target.pathname) !== isAdminEntryPath(location.pathname)
+  );
 }
 
 const subscribe = () => () => {};
@@ -39,15 +45,15 @@ export function useDocumentAwareRouter(): PageRouter {
   return useMemo<PageRouter>(
     () => ({
       push(href, options) {
-        if (requiresDocumentNavigation()) navigateDocument(href);
+        if (requiresDocumentNavigation(href)) navigateDocument(href);
         else router.push(href, options);
       },
       replace(href, options) {
-        if (requiresDocumentNavigation()) navigateDocument(href, true);
+        if (requiresDocumentNavigation(href)) navigateDocument(href, true);
         else router.replace(href, options);
       },
       prefetch(href, options) {
-        if (!requiresDocumentNavigation()) router.prefetch(href, options);
+        if (!requiresDocumentNavigation(href)) router.prefetch(href, options);
       },
     }),
     [router],

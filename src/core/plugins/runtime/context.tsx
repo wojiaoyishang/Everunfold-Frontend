@@ -1,7 +1,7 @@
 "use client";
 import { createContext, useContext, type ComponentType } from "react";
 import type { RegisteredWorkspaceCard } from "@/core/workspace/types";
-import { assetUrl } from "../asset-urls";
+import { assetUrl, frontendAssetForDisplay } from "../asset-urls";
 import type { RuntimeCatalog } from "./types";
 import type { RegisteredAdminFormFieldHook } from "@/core/forms/admin-field-types";
 import type {
@@ -57,5 +57,6 @@ export function usePluginAssetUrl(id: string) {
   const local = usePluginRuntime();
   const admin = useAdminPluginRuntime();
   const origins = (admin.catalog ?? local.catalog)?.assetOrigins;
-  return (ref: string) => assetUrl(ref, { id, side: "frontend" }, origins);
+  return (ref: string) =>
+    assetUrl(ref, { id, side: "frontend" }, origins, frontendAssetForDisplay);
 }

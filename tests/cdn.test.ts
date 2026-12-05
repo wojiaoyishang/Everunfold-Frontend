@@ -108,6 +108,26 @@ test("the frontend routes only allowlisted static assets through the selected CD
       assert.equal(result.status, 200);
       assert.equal(await result.text(), path);
     }
+    const pluginFile = "/plugin-assets/example.assets/fonts/reading.woff2";
+    const stylesheet = new URL(
+      "https://styles.example.test/prefix/_cdn/origin/__plugins/assets/example/styles.css",
+    );
+    const fontFromCdn = new URL(
+      "../../../plugin-assets/example.assets/fonts/reading.woff2",
+      stylesheet,
+    );
+    const font = await request(fontFromCdn.pathname.slice("/prefix".length));
+    assert.equal(await font.text(), pluginFile);
+    assert.equal(font.headers.get("access-control-allow-origin"), "*");
+    assert.equal(
+      (await request("/_cdn/origin/plugin-assets/unknown/file.woff2")).status,
+      404,
+    );
+    assert.equal(
+      (await request("/_cdn/origin/plugin-assets/example.assets/%2Ffile.woff2"))
+        .status,
+      404,
+    );
     assert.equal((await request("/internal/config.js")).status, 204);
     assert.equal((await request("/_cdn/origin/admin/account.js")).status, 404);
     assert.equal(

@@ -326,6 +326,7 @@ npm run check覆盖类型、格式、注册不变量和包完整性/回退检查
 
 - `@assets/preview.webp` 引用自身文件，`@plugin-assets/core.people/images/logo.png` 引用同端插件，跨端必须在插件 ID 前加 `frontend/` 或 `backend/`。
 - 浏览器组件用 `usePluginAssetUrl(id)`，共享代码可以调用 `assetUrl(ref, { id, side }, origins)`。短代码渲染上下文提供 `assetUrl(ref)`，输出 HTML 的 `src`、`href` 和 `poster` 也会解析这些引用。静态 CSS 的 `url()` 支持同端引用。CSS 由独立 CDN 域名交付时，请将该域名的 `/plugin-assets/` 指向同一个前端回源。
+- 在后台预览或下载当前前端的文件时，`usePluginAssetUrl(id)` 会生成绑定当前节点的资源地址。保存配置时使用原始 `@` 引用，需要分享公开下载地址时使用 `assetUrl()`；远程工作区的展示地址只在本次授权期间有效。后端文件及外部 CDN 使用各自的发布地址。
 - Node 插件使用 `ctx.pluginDir` 访问其发布包目录，`ctx.activePluginDirectories()` 查询当前节点已启用插件。需持久化的数据存放在部署指定的数据目录。
 - 路径段使用 ASCII 字母、数字、下划线、连字符和点，且不能以点开头。隐藏文件、符号链接和包根其他文件不会通过该路由提供。文档和其他下载文件由浏览器以附件接收。
 

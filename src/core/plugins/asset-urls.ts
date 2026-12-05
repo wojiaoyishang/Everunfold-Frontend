@@ -1,3 +1,5 @@
+import { isAdminEntryPath } from "../admin/pathname";
+
 export type PluginSide = "frontend" | "backend";
 export type PluginAssetOwner = { id: string; side: PluginSide };
 export type PluginAssetOrigins = Partial<Record<PluginSide, string>>;
@@ -40,6 +42,7 @@ export function assetUrl(
   ref: string,
   owner: PluginAssetOwner,
   origins: PluginAssetOrigins = {},
+  frontendURL?: (value: string) => string | null,
 ): string | null {
   const target = parsePluginAsset(ref, owner);
   if (!target) return null;
@@ -57,11 +60,28 @@ export function assetUrl(
   )
     return null;
   if (!origin && target.side !== owner.side) return null;
-  return (
+  const url =
     (origin?.origin ?? "") +
     pluginAssetPrefix +
     target.id +
     "/" +
-    target.parts.join("/")
-  );
+    target.parts.join("/");
+  return target.side === "frontend" && frontendURL ? frontendURL(url) : url;
+}
+
+/** Scope same-origin files to the document's node when displaying them in admin. */
+export function frontendAssetForDisplay(value: string) {
+  if (typeof window === "undefined") return value;
+  const url = URL.parse(value, window.location.href);
+  if (
+    url?.origin !== window.location.origin ||
+    !url.pathname.startsWith(pluginAssetPrefix)
+  )
+    return value;
+  const frame = window as Window & { __ewAsset?: (value: string) => string };
+  if (frame.__ewAsset) return frame.__ewAsset(url.href);
+  if (!isAdminEntryPath(window.location.pathname)) return value;
+  url.pathname =
+    "/__plugins/admin/files/" + url.pathname.slice(pluginAssetPrefix.length);
+  return url.href;
 }

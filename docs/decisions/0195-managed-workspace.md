@@ -12,7 +12,7 @@ FastAPI 的 `GET /v1/admin/frontend-nodes/{node_id}/workspace` 读取已鉴权�
 
 ## 插件识别节点
 
-- 浏览器 SDK 的 `readFrontendIdentity()` 和公开的 `GET /__plugins/node-identity` 返回服务当前请求的物理节点，例如 `{"node_id":"web-a"}`。后台插件使用 `useManagedNode()?.selected` 读取当前管理目标。
+- 浏览器 SDK 的 `readFrontendIdentity()` 从当前 HTML 文档读取渲染节点，例如 `{"node_id":"web-a"}`。公开的 `GET /__plugins/node-identity` 可诊断哪台节点应答了该请求。在同域多入口部署中，两者可能不同。后台插件使用 `useManagedNode()?.selected` 读取当前管理目标。
 - 后端插件路由通过 `await ctx.verify_frontend(node_id)` 核验目标。后台任务也能调用 `app.plugin_sdk.verify_frontend_node(runtime, session, node_id)`。宿主从配对目录取内部接收地址，调用 `GET /internal/cache/v1/identity`，核对返回的节点 ID 和来源周期。
 - 需要鉴别请求来自哪台前端时，后端在 `registry.routes.register(router, access="frontend")` 注册托管路由，读取 `ctx.frontend_node_id`。前端服务端插件从 `ServerPluginContext.requestBackend("/v1/my-plugin/check")` 发起请求。宿主按私有连接配置添加节点标识和对应方向的 Bearer 凭据。接收方核验真实 socket 来源和节点凭据。浏览器返回的公开标识只用于展示和选择。
 - 升级顺序为后端、前端宿主及其插件包。现有设置与策略表可以直接承载本次数据。

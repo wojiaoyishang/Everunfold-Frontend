@@ -72,7 +72,7 @@ export function RouteLink({
           if (!guard.dirty && !guard.busy) return;
         }
         if (
-          opaque ||
+          requiresDocumentNavigation(target.href) ||
           isManagementLink(target.pathname) !==
             isManagementLink(location.pathname)
         ) {

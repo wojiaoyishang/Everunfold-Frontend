@@ -17,7 +17,7 @@
   const request = window.fetch.bind(window);
   const root = "/__workspace/";
   const staticPath =
-    /^\/(?:(?:_next\/static|themes|content-features|__plugins\/(?:admin\/)?assets|media)\/|(?:_next\/image|v1\/fonts\.css)$)/;
+    /^\/(?:(?:_next\/static|themes|content-features|__plugins\/(?:admin\/)?assets|plugin-assets|media)\/|(?:_next\/image|v1\/fonts\.css)$)/;
   window.__ewAsset = asset;
   function asset(value) {
     if (typeof value !== "string") return value;

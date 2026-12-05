@@ -29,7 +29,6 @@ import {
   isPluginEditingRoute,
   packageSetChanged,
 } from "../src/core/plugins/runtime/update-policy";
-import type { RuntimeCatalog } from "../src/core/plugins/runtime/types";
 import { pluginRegistry } from "../src/core/plugins/registry";
 
 const declaration = (title = "Runtime test") =>
@@ -118,7 +117,7 @@ test("independent packages load without source, preserve last good build, and di
     await writeFile(path.join(source, "components.tsx"), control);
     await writeFile(
       path.join(source, "control.module.css"),
-      ".control{color:var(--accent)}",
+      '.control{color:var(--accent);background-image:url("./mark.svg");mask-image:url("@plugin-assets/other.plugin/mask.svg")}',
     );
     await writeFile(
       path.join(source, "mark.svg"),
@@ -203,6 +202,19 @@ test("independent packages load without source, preserve last good build, and di
     ])
       assert.ok(js.includes(name), `Independent package bridges ${name}`);
     assert.match(js, /\/__plugins\/assets\/runtime\/asset\.[0-9a-f]{64}\.svg/);
+    assert.match(
+      js,
+      /new URL\("asset\.[a-f0-9]{64}\.svg",\s*import\.meta\.url\)\.href/,
+    );
+    const stylesheet = await readFile(
+      path.join(target, first.entries.css!),
+      "utf8",
+    );
+    assert.match(
+      stylesheet,
+      /\.\.\/\.\.\/\.\.\/plugin-assets\/other.plugin\/mask.svg/,
+    );
+    assert.match(stylesheet, /url\(["']?\.\/asset\.[0-9a-f]{64}\.svg/);
     assert.match(js, /createSignatureFunctionForTransform/);
     assert.doesNotMatch(js, /node_modules\/react\/cjs/);
     assert.match(
@@ -398,23 +410,24 @@ test("production editors defer replacements on actual page, new-content and embe
     "/article.html",
   ])
     assert.equal(isPluginEditingRoute(path), false, path);
-  const catalog = {
-    plugins: [{ id: "p.test", build: "new" }],
-    disabled: [],
-  } as unknown as RuntimeCatalog;
+});
+
+test("editor compares the enabled plugin IDs and builds independently of load results and order", () => {
+  const current = new Map([
+    ["p.a", "a1"],
+    ["p.b", "b1"],
+  ]);
+  const a = { id: "p.a", build: "a1" };
+  const b = { id: "p.b", build: "b1" };
+  assert.equal(packageSetChanged(current, [b, a]), false);
+  assert.equal(packageSetChanged(current, [a, { ...b, build: "b2" }]), true);
+  assert.equal(packageSetChanged(current, [a]), true);
   assert.equal(
-    packageSetChanged(new Map([["p.test", { build: "old" }]]), catalog),
+    packageSetChanged(current, [a, b, { id: "p.c", build: "c1" }]),
     true,
   );
   assert.equal(
-    packageSetChanged(new Map([["p.test", { build: "new" }]]), catalog),
-    false,
-  );
-  assert.equal(
-    packageSetChanged(new Map([["p.test", { build: "new" }]]), {
-      ...catalog,
-      disabled: ["p.test"],
-    }),
+    packageSetChanged(current, [a, { id: "p.c", build: "b1" }]),
     true,
   );
 });

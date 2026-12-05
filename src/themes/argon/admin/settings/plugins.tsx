@@ -21,7 +21,11 @@ import { usePluginChange } from "@/core/plugins/use-plugin-change";
 import { themePluginRecommendations } from "@/core/plugins/recommendations";
 import { usePluginRuntime } from "@/core/plugins/runtime/context";
 import { pluginMatchesSearch } from "@/core/plugins/search";
-import { assetUrl } from "@/core/plugins/asset-urls";
+import {
+  assetUrl,
+  frontendAssetForDisplay,
+  pluginAssetPrefix,
+} from "@/core/plugins/asset-urls";
 import { resourceUrl } from "@/core/content/urls";
 import { UiText, useT } from "@/core/i18n/provider";
 import { Button, TextField } from "../../components/ui/primitives";
@@ -253,6 +257,19 @@ export function PluginsSettingsPage() {
             const backend =
               runtimeCatalog?.assetOrigins?.backend ||
               URL.parse(baseUrl)?.origin;
+            const previewFile = (value: string) => {
+              // The inventory can include a version installed only on a different node.
+              // A shared hostname cannot identify that node's files from this document.
+              const url = URL.parse(value, location.href);
+              if (
+                pkg &&
+                !localPackage &&
+                url?.origin === location.origin &&
+                url.pathname.startsWith(pluginAssetPrefix)
+              )
+                return null;
+              return frontendAssetForDisplay(value);
+            };
             const resolvePreview = (
               value: string | undefined,
               side: "frontend" | "backend",
@@ -262,12 +279,15 @@ export function PluginsSettingsPage() {
                   value,
                   { id: side === "frontend" && pkg ? pkg.id : group.id, side },
                   { frontend, backend },
+                  previewFile,
                 );
               const url = resourceUrl(value);
               const origin = side === "frontend" ? frontend : backend;
-              return url?.startsWith("/") && origin
-                ? new URL(url, origin).href
-                : url;
+              const href =
+                url?.startsWith("/") && origin
+                  ? new URL(url, origin).href
+                  : url;
+              return href && side === "frontend" ? previewFile(href) : href;
             };
             const preview =
               resolvePreview(pkg?.preview, "frontend") ??

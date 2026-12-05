@@ -27,16 +27,31 @@ import { activateBrowserComponents } from "./browser-components";
 import { resolvePackageFonts } from "./manifest";
 import { packageRegistryKey, stagePackageBatch } from "./package-batch";
 import styles from "./runtime.module.css";
+import { isAdminEntryPath } from "@/core/admin/pathname";
 import { RegisteredFontsProvider } from "@/core/fonts/provider";
 
-const assetURL = (plugin: PublicPluginPackage, file: string) => {
-  const path = `/__plugins/${plugin.surface === "admin" ? "admin/" : ""}assets/${encodeURIComponent(plugin.directory)}/${encodeURIComponent(file)}`;
-  return typeof window !== "undefined"
-    ? ((window as Window & { __ewAsset?: (v: string) => string }).__ewAsset?.(
-        path,
-      ) ?? path)
-    : path;
-};
+function packageRoot(surface?: "admin") {
+  if (surface) return "/__plugins/admin/";
+  if (
+    typeof window !== "undefined" &&
+    !frameAssets() &&
+    isAdminEntryPath(window.location.pathname)
+  )
+    return "/__plugins/admin/public/";
+  return "/__plugins/";
+}
+
+function frameAssets() {
+  return (window as Window & { __ewAsset?: (path: string) => string })
+    .__ewAsset;
+}
+
+function assetURL(plugin: PublicPluginPackage, file: string) {
+  const path =
+    packageRoot(plugin.surface) +
+    `assets/${encodeURIComponent(plugin.directory)}/${encodeURIComponent(file)}`;
+  return (typeof window !== "undefined" && frameAssets()?.(path)) || path;
+}
 import type { RegisteredWorkspaceCard } from "@/core/workspace/types";
 interface Loaded {
   build: string;
@@ -154,7 +169,7 @@ function usePackageRuntime(initial: RuntimeCatalog | null, surface?: "admin") {
       }
     }
     let accepted = "";
-    let applied = false;
+    let declaredBuilds: Map<string, string> | undefined;
     const apply = async (catalog: RuntimeCatalog) => {
       if (
         catalog.protocol !== "plugin-catalog-2" ||
@@ -165,20 +180,23 @@ function usePackageRuntime(initial: RuntimeCatalog | null, surface?: "admin") {
         )
       )
         throw new Error("插件目录与当前运行时不兼容");
-      if (catalog.revision === accepted) return;
-      if (
-        applied &&
-        !catalog.development &&
-        isPluginEditingRoute(location.pathname) &&
-        packageSetChanged(loaded, catalog)
-      ) {
-        setUpdatePending(true);
+      if (catalog.revision === accepted) {
+        setUpdatePending(false);
         return;
       }
       const enabled = catalog.plugins.filter(
         (item) =>
           item.surface === surface && !catalog.disabled.includes(item.id),
       );
+      if (
+        declaredBuilds &&
+        !catalog.development &&
+        isPluginEditingRoute(location.pathname) &&
+        packageSetChanged(declaredBuilds, enabled)
+      ) {
+        setUpdatePending(true);
+        return;
+      }
       if (enabled.some((item) => item.entries.browser))
         await prepareSDK(catalog.development);
       const next = new Map<string, Loaded>();
@@ -298,7 +316,8 @@ function usePackageRuntime(initial: RuntimeCatalog | null, surface?: "admin") {
         const css = loaded.get(link.dataset.pluginCss ?? "")?.css;
         if (!css || link.getAttribute("href") !== css) link.remove();
       }
-      applied = true;
+      // A failed import is still declared in this catalog and may succeed on the next poll.
+      declaredBuilds = new Map(enabled.map(({ id, build }) => [id, build]));
       if (complete) accepted = catalog.revision;
       else accepted = "";
       setError(
@@ -317,14 +336,11 @@ function usePackageRuntime(initial: RuntimeCatalog | null, surface?: "admin") {
         const catalog: RuntimeCatalog | null =
           first && initial
             ? initial
-            : await fetch(
-                surface ? "/__plugins/admin/catalog" : "/__plugins/catalog",
-                {
-                  cache: "no-store",
-                  credentials: "same-origin",
-                  signal: controller.signal,
-                },
-              ).then(async (response) => {
+            : await fetch(packageRoot(surface) + "catalog", {
+                cache: "no-store",
+                credentials: "same-origin",
+                signal: controller.signal,
+              }).then(async (response) => {
                 if (!response.ok) throw new Error("插件目录暂不可用");
                 return response.json();
               });

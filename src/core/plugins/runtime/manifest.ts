@@ -1,5 +1,6 @@
 import {
   assetUrl,
+  frontendAssetForDisplay,
   parsePluginAsset,
   type PluginAssetOrigins,
 } from "../asset-urls";
@@ -102,7 +103,7 @@ export function resolvePackageFonts(
     ...font,
     faces: (font.faces ?? []).flatMap((face) => {
       if (!face.src.startsWith("@")) return [face];
-      const src = assetUrl(face.src, owner, origins);
+      const src = assetUrl(face.src, owner, origins, frontendAssetForDisplay);
       return src ? [{ ...face, src }] : [];
     }),
   }));

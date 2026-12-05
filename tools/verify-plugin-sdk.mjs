@@ -29,7 +29,13 @@ try {
   const manifest = JSON.parse(
     await readFile(path.join(root, "manifest.json"), "utf8"),
   );
-  for (const mode of ["disabled", "declaration", "browser"]) {
+  for (const mode of [
+    "disabled",
+    "declaration",
+    "browser",
+    "admin",
+    "workspace",
+  ]) {
     const page = await browser.newPage();
     const issued = [];
     const errors = [];
@@ -47,10 +53,24 @@ try {
           : pkg,
       ],
     };
-    await page.addInitScript((value) => {
-      window.catalog = value;
-    }, catalog);
-    await page.route("**/__plugins/assets/demo/*", async (route) => {
+    await page.clock.install();
+    await page.addInitScript(
+      ({ catalog, mode }) => {
+        window.catalog = catalog;
+        if (mode === "admin" || mode === "workspace")
+          history.replaceState({}, "", "/admin/content/article/new");
+        if (mode === "workspace")
+          window.__ewAsset = (path) => "/__workspace/assets/fixture" + path;
+      },
+      { catalog, mode },
+    );
+    const prefix =
+      mode === "admin" ? "/__plugins/admin/public/" : "/__plugins/";
+    const assets =
+      (mode === "workspace" ? "/__workspace/assets/fixture" : "") +
+      prefix +
+      "assets/demo/";
+    await page.route(origin + assets + "*", async (route) => {
       const file = new URL(route.request().url()).pathname.split("/").pop();
       issued.push(file);
       const body =
@@ -75,8 +95,17 @@ try {
       await page.evaluate(() =>
         Boolean(globalThis[Symbol.for("everunfold.plugin-sdk.2")]),
       ),
-      mode === "browser",
+      ["browser", "admin", "workspace"].includes(mode),
     );
+    if (mode === "admin" || mode === "workspace") {
+      // The frame bootstrap handles transport for the original logical catalog.
+      await page.route(origin + prefix + "catalog", (route) =>
+        route.fulfill({ json: catalog }),
+      );
+      const response = page.waitForResponse(origin + prefix + "catalog");
+      await page.clock.fastForward(61_000);
+      assert.equal((await response).status(), 200);
+    }
     if (mode === "browser") {
       const assets = [path.join(root, manifest.entries.browser)];
       if (process.env.LEGACY_CDN_BROWSER)
@@ -106,7 +135,7 @@ try {
     await page.close();
   }
   console.log(
-    "SDK activation verified for disabled, declaration-only and browser packages" +
+    "SDK activation verified for disabled, declaration-only and browser packages on public, admin and workspace paths" +
       (process.env.LEGACY_CDN_BROWSER
         ? ", including the supplied precompiled SDK 2 bundle."
         : "."),

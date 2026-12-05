@@ -4,3 +4,11 @@ export function normalizeAdminPathname(pathname: string): string {
     return pathname;
   return pathname.slice(0, -1);
 }
+
+/** The node diagnostics console stays local to its own host. */
+export function isAdminEntryPath(pathname: string) {
+  return (
+    /^\/admin(?:\/|$)/.test(pathname) &&
+    !/^\/admin\/_nodes(?:\/|$)/.test(pathname)
+  );
+}

@@ -6,6 +6,10 @@ import {
   originResourceUrl,
   type ResolveResource,
 } from "@/core/assets/urls";
+import {
+  pluginAssetPrefix,
+  validPluginAssetPath,
+} from "@/core/plugins/asset-urls";
 import { originAssetsCookie, prefersOriginAssets } from "./assets/request";
 
 const sourcePrefix = "/_cdn/origin";
@@ -57,7 +61,18 @@ export function frontendCdn(
     const path = search < 0 ? url : url.slice(0, search);
     if (path.startsWith(sourcePrefix + "/")) {
       const source = path.slice(sourcePrefix.length);
-      if (!extractStaticResource(source) || !(await staticFile(source))) {
+      // A package stylesheet on the CDN can refer to a named file in assets/.
+      const [pluginId, ...file] = source
+        .slice(pluginAssetPrefix.length)
+        .split("/");
+      const pluginFile =
+        source.startsWith(pluginAssetPrefix) &&
+        /^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+$/.test(pluginId) &&
+        validPluginAssetPath(file);
+      if (
+        !pluginFile &&
+        (!extractStaticResource(source) || !(await staticFile(source)))
+      ) {
         response.writeHead(404, noStore).end();
         return true;
       }

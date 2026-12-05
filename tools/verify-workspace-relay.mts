@@ -67,7 +67,14 @@ if (production) {
 const nextRender = nextApp?.getRequestHandler();
 const brokerScript = (
   await require("esbuild").build({
-    entryPoints: ["src/core/admin/workspace-drafts.ts"],
+    stdin: {
+      contents: `
+        export { workspaceDraftBroker } from "./src/core/admin/workspace-drafts";
+        export { readFrontendIdentity } from "./src/core/admin/frontend-identity";
+        export { frontendAssetForDisplay } from "./src/core/plugins/asset-urls";
+      `,
+      resolveDir: process.cwd(),
+    },
     bundle: true,
     write: false,
     format: "iife",
@@ -211,6 +218,15 @@ const backend = http.createServer(async (req, res) => {
       .end(
         `(async()=>{const r=await fetch('/v1/admin/current',{headers:{'x-site-ui-locale':'zh-CN','x-csrf-token':'fixture'}});const data=await r.json();let isolated=false;try{window.parent.document.title}catch{isolated=true}document.body.dataset.result=data.node+":"+isolated;})()`,
       );
+  else if (req.url === `/__workspace/assets/${assets}/_next/static/sdk.js`)
+    res.setHeader("content-type", "text/javascript").end(brokerScript);
+  else if (
+    req.url ===
+    `/__workspace/assets/${assets}/plugin-assets/fixture.remote/cover.svg`
+  )
+    res
+      .setHeader("content-type", "image/svg+xml")
+      .end('<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"/>');
   else if (req.headers["x-workspace-session"] !== session)
     res.writeHead(401).end();
   else if (
@@ -220,7 +236,7 @@ const backend = http.createServer(async (req, res) => {
     res
       .setHeader("content-type", "text/html; charset=utf-8")
       .end(
-        '<!doctype html><html data-node-workspace="b"><head></head><body><a href="/admin/editor">Edit</a><script src="/_next/static/b.js"></script></body></html>',
+        '<!doctype html><html data-frontend-node="b" data-node-workspace="b"><head></head><body><a href="/admin/editor">Edit</a><img id="plugin-preview" src="/plugin-assets/fixture.remote/cover.svg"><script src="/_next/static/sdk.js"></script><script src="/_next/static/b.js"></script></body></html>',
       );
   else if (req.url === "/__workspace/request/preview")
     res
@@ -271,7 +287,7 @@ const site = http.createServer((req, res) => {
     res.setHeader("content-type", "text/javascript").end(brokerScript);
   else if (req.url === "/")
     res.setHeader("content-type", "text/html")
-      .end(`<style>body{margin:0}iframe{border:0;width:100%;height:98vh}</style><iframe sandbox="allow-scripts allow-forms allow-downloads allow-popups"></iframe><script src="/test-broker.js"></script><script>
+      .end(`<html data-frontend-node="a"><style>body{margin:0}iframe{border:0;width:100%;height:98vh}</style><iframe sandbox="allow-scripts allow-forms allow-downloads allow-popups"></iframe><script src="/test-broker.js"></script><script>
 (async()=>{const broker=WorkspaceFixtures.workspaceDraftBroker('test:user:b');const r=await fetch('/__workspace/open',{method:'POST',headers:{'x-workspace-ticket':'test'}});const lease=await r.json();const channel=crypto.randomUUID();const frame=document.querySelector('iframe');window.addEventListener('message',ev=>{if(ev.source!==frame.contentWindow || ev.origin!=='null')return;if(ev.data.type==='everunfold:workspace-state')document.body.dataset.ready=ev.data.node;if(ev.data.channel===channel && ev.data.type==='ew:connect'){const p=ev.ports[0];broker.connect(p);p.postMessage({...lease,type:'ew:lease',node:'b',channel});}});frame.src='/admin?__ew_frame='+channel;})();</script>`);
   else res.writeHead(404).end("Wrong build A");
 });
@@ -319,7 +335,9 @@ try {
   const frame = page.frameLocator("iframe");
   if (production) {
     await frame
-      .locator('html[data-node-workspace="web-main"] .admin-root')
+      .locator(
+        'html[data-frontend-node="web-main"][data-node-workspace="web-main"] .admin-root',
+      )
       .first()
       .waitFor({ timeout: 30000 });
     await frame
@@ -540,6 +558,51 @@ try {
     await frame
       .locator('body[data-result="b:true"]')
       .waitFor({ timeout: 10000 });
+    const identity = () =>
+      (
+        window as Window & {
+          WorkspaceFixtures: {
+            readFrontendIdentity(): Promise<{ node_id: string }>;
+          };
+        }
+      ).WorkspaceFixtures.readFrontendIdentity();
+    assert.deepEqual(await page.evaluate(identity), { node_id: "a" });
+    assert.deepEqual(await page.frames()[1].evaluate(identity), {
+      node_id: "b",
+    });
+    const fileForDisplay = (value: string) =>
+      (
+        window as Window & {
+          WorkspaceFixtures: { frontendAssetForDisplay(value: string): string };
+        }
+      ).WorkspaceFixtures.frontendAssetForDisplay(value);
+    const file = "/plugin-assets/fixture.remote/cover.svg";
+    assert.equal(await page.evaluate(fileForDisplay, file), file);
+    await page.evaluate(() => history.replaceState(null, "", "/admin"));
+    assert.equal(
+      await page.evaluate(fileForDisplay, file),
+      base + "/__plugins/admin/files/fixture.remote/cover.svg",
+    );
+    const external = "https://cdn.test" + file;
+    assert.equal(await page.evaluate(fileForDisplay, external), external);
+    const previewPath = `/__workspace/assets/${assets}${file}`;
+    assert.equal(
+      await page.frames()[1].evaluate(fileForDisplay, file),
+      base + previewPath,
+    );
+    await page.evaluate(() => history.replaceState(null, "", "/"));
+    await frame
+      .locator("#plugin-preview")
+      .evaluate(async (img: HTMLImageElement) => {
+        await img.decode();
+        if (img.naturalWidth !== 8)
+          throw new Error("Wrong node's plugin preview");
+      });
+    assert.ok(paths.includes(previewPath));
+    const direct = await page.request.get(base + previewPath, {
+      headers: { "sec-fetch-dest": "document" },
+    });
+    assert.equal(direct.status(), 403);
     await frame.getByText("Edit").click();
     await frame
       .locator('body[data-result="b:true"]')
