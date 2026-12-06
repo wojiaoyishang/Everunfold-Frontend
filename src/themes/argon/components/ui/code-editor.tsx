@@ -36,7 +36,6 @@ import {
 } from "@codemirror/autocomplete";
 import {
   search as searchExtension,
-  SearchQuery,
   getSearchQuery,
   setSearchQuery,
 } from "@codemirror/search";
@@ -44,7 +43,13 @@ import {
   sourceCommand,
   type SourceCommand,
 } from "@/core/editor/source-commands";
-import { sourceSearchHighlights } from "@/core/editor/source-search";
+import {
+  sourceSearchHighlights,
+  sourceSearchQuery,
+  sourceSearchShortcut,
+  type SourceSearch,
+  type SourceSearchMode,
+} from "@/core/editor/source-search";
 import { collaborativeSource } from "@/core/collaboration/codemirror-binding";
 import type { SharedSource } from "@/core/collaboration/editor-binding";
 import {
@@ -70,11 +75,6 @@ export interface CodeEditorHandle {
   insert: (before: string, after?: string) => void;
   insertText?: (text: string) => void;
   captureInsertion: () => CapturedInsertion;
-}
-export interface SourceSearch {
-  search: string;
-  replace: string;
-  caseSensitive: boolean;
 }
 export interface SourceStatus {
   line: number;
@@ -107,7 +107,7 @@ export interface CodeEditorProps {
   search?: SourceSearch;
   shortcuts?: readonly SourceShortcut[];
   onStatus?: (status: SourceStatus) => void;
-  onSearchRequest?: () => void;
+  onSearchRequest?: (mode: SourceSearchMode) => void;
   ref?: Ref<SourceEditorHandle>;
 }
 
@@ -236,13 +236,6 @@ export function CodeEditor({
           }),
           shared ? collaborativeSource(shared, raw) : history(),
           keymap.of([
-            {
-              key: "Mod-f",
-              run: () => {
-                latest.current.onSearchRequest?.();
-                return Boolean(latest.current.onSearchRequest);
-              },
-            },
             ...(shortcuts ?? []).map((shortcut) => ({
               key: shortcut.key,
               run: (view: EditorView) => {
@@ -292,6 +285,13 @@ export function CodeEditor({
             ...(plainText ? [] : [indentWithTab]),
           ]),
           EditorView.domEventHandlers({
+            keydown: (event) => {
+              const mode = sourceSearchShortcut(event);
+              const request = latest.current.onSearchRequest;
+              if (!mode || !request) return false;
+              request(mode);
+              return true;
+            },
             focus: () => {
               if (undo && awareness) {
                 undo.stopCapturing();
@@ -340,14 +340,7 @@ export function CodeEditor({
   }, [wrapLines, language, text, awareness, undo, blockId, shortcuts]);
   useEffect(() => {
     view.current?.dispatch({
-      effects: setSearchQuery.of(
-        new SearchQuery({
-          search: search?.search ?? "",
-          replace: search?.replace ?? "",
-          caseSensitive: search?.caseSensitive,
-          literal: true,
-        }),
-      ),
+      effects: setSearchQuery.of(sourceSearchQuery(search)),
     });
   }, [search, language, text, awareness, undo, blockId, shortcuts]);
   useEffect(() => {

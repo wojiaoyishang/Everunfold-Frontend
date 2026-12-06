@@ -1,5 +1,5 @@
 "use client";
-import { UiText } from "@/core/i18n/provider";
+import { UiText, useT } from "@/core/i18n/provider";
 
 import { useEffect, useId, useRef, useState } from "react";
 import type { ContentFeatureValue } from "@/core/editor/content-feature-source";
@@ -14,10 +14,9 @@ import type { FeatureInsertion } from "../content-feature-dialog";
 import {
   CodeEditor,
   type SourceEditorHandle,
-  type SourceSearch,
   type SourceStatus,
 } from "../code-editor";
-import { SourceSearchPanel } from "../source-search-panel";
+import { SourceSearchPanel, useSourceSearch } from "../source-search-panel";
 import { EditorStatusBar } from "../editor-status-bar";
 import { Modal } from "../modal";
 import { Select } from "../select";
@@ -41,6 +40,7 @@ export default function CodeEditorDialog({
   insertion: FeatureInsertion;
   onClose: () => void;
 }) {
+  const t = useT();
   const id = useId(),
     editor = useRef<SourceEditorHandle>(null),
     toast = useToast();
@@ -56,14 +56,13 @@ export default function CodeEditorDialog({
   const [expanded, setExpanded] = useState(false),
     [closing, setClosing] = useState(false),
     [result, setResult] = useState<ContentFeatureValue>();
-  const [wrap, setWrap] = useState(true),
-    [searching, setSearching] = useState(false);
-  const [query, setQuery] = useState<SourceSearch>({
-      search: "",
-      replace: "",
-      caseSensitive: false,
-    }),
-    [status, setStatus] = useState(initialStatus);
+  const [wrap, setWrap] = useState(true);
+  const search = useSourceSearch();
+  const [status, setStatus] = useState(initialStatus);
+  const closeSearch = () => {
+    search.close();
+    editor.current?.focus();
+  };
   const language = useCodeLanguage(value.language);
   const update = (patch: Partial<CodeOptions>) =>
     setOptions((current) => ({ ...current, ...patch }));
@@ -259,15 +258,10 @@ export default function CodeEditorDialog({
         <SourceSearchPanel
           id={id}
           label="代码内容"
-          open={searching}
           disabled={closing}
-          query={query}
+          search={search}
           status={status}
-          onChange={setQuery}
-          onClose={() => {
-            setSearching(false);
-            editor.current?.focus();
-          }}
+          onClose={closeSearch}
           onFind={(d) => editor.current?.find(d)}
           onReplace={(all) => editor.current?.replace(all)}
         />
@@ -281,9 +275,9 @@ export default function CodeEditorDialog({
               setValue((current) => ({ ...current, source }))
             }
             wrapLines={wrap}
-            search={searching ? query : undefined}
+            search={search.request ? search.query : undefined}
             onStatus={setStatus}
-            onSearchRequest={() => setSearching(true)}
+            onSearchRequest={search.open}
           />
         </div>
         <EditorStatusBar
@@ -301,10 +295,13 @@ export default function CodeEditorDialog({
               </Button>
               <Button
                 className={styles.statusButton}
-                aria-label="代码查找与替换"
-                title="查找与替换 (Ctrl/Cmd+F)"
-                aria-expanded={searching}
-                onClick={() => setSearching(!searching)}
+                aria-label={t("查找与替换")}
+                title={t("查找与替换") + " (Ctrl+F / Ctrl+H)"}
+                aria-expanded={Boolean(search.request)}
+                aria-controls={id + "-search"}
+                onClick={() =>
+                  search.request ? closeSearch() : search.open("find")
+                }
               >
                 <Icon name="search" />
               </Button>

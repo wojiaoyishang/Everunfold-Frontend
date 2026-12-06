@@ -1,1 +1,5 @@
-export { SourceSearchPanel } from "../../../components/ui/source-search-panel";
+export {
+  SourceSearchPanel,
+  useSourceSearch,
+  type SourceSearchControls,
+} from "../../../components/ui/source-search-panel";

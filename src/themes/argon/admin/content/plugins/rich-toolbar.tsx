@@ -1,5 +1,5 @@
 "use client";
-import { UiText } from "@/core/i18n/provider";
+import { UiText, useT } from "@/core/i18n/provider";
 
 import { useState } from "react";
 import { useEditorState, type Editor } from "@tiptap/react";
@@ -30,6 +30,7 @@ export function RichToolbar({
   onShortcode,
   onVideoShortcode,
   onUpload,
+  onFind,
 }: {
   editor: Editor;
   fonts?: FontAsset[];
@@ -40,7 +41,9 @@ export function RichToolbar({
   onShortcode?: () => void;
   onVideoShortcode?: () => void;
   onUpload?: (files: File[]) => void;
+  onFind?: () => void;
 }) {
+  const t = useT();
   const state = useEditorState({
     editor,
     selector: ({ editor: e }) => {
@@ -111,6 +114,7 @@ export function RichToolbar({
       aria-label={markdown ? "Markdown 排版工具" : "HTML 排版工具"}
     >
       <div className={styles.toolbarRow} data-toolbar-row>
+        {onFind && button(t("查找与替换"), "search", onFind)}
         <Select
           name="html-heading"
           className={styles.heading}

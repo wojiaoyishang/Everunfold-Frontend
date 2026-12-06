@@ -5,6 +5,34 @@ import {
   sourceCommand,
   type SourceCommand,
 } from "../src/core/editor/source-commands";
+import { sourceSearchQuery } from "../src/core/editor/source-search";
+
+test("source search keeps literal queries literal and applies case sensitivity to regular expressions", () => {
+  const state = EditorState.create({ doc: "Tag-10 tag-20 Tag-30 [\\n" });
+  const query = {
+    search: "(Tag)-(\\d+)",
+    replace: "$2:$1",
+    regexp: true,
+    caseSensitive: true,
+  };
+  const matches = (options: typeof query) => {
+    const cursor = sourceSearchQuery(options).getCursor(state);
+    const result: string[] = [];
+    for (let match = cursor.next(); !match.done; match = cursor.next())
+      result.push(state.sliceDoc(match.value.from, match.value.to));
+    return result;
+  };
+  assert.deepEqual(matches(query), ["Tag-10", "Tag-30"]);
+  assert.deepEqual(matches({ ...query, caseSensitive: false }), [
+    "Tag-10",
+    "tag-20",
+    "Tag-30",
+  ]);
+  assert.equal(sourceSearchQuery({ ...query, search: "[" }).valid, false);
+  assert.deepEqual(matches({ ...query, search: "\\n", regexp: false }), [
+    "\\n",
+  ]);
+});
 
 function apply(doc: string, from: number, to: number, command: SourceCommand) {
   const state = EditorState.create({

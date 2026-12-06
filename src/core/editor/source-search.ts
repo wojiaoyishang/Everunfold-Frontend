@@ -5,7 +5,39 @@ import {
   type EditorView,
   type ViewUpdate,
 } from "@codemirror/view";
-import { getSearchQuery } from "@codemirror/search";
+import { getSearchQuery, SearchQuery } from "@codemirror/search";
+
+export type SourceSearchMode = "find" | "replace";
+export interface SourceSearch {
+  search: string;
+  replace: string;
+  caseSensitive: boolean;
+  regexp: boolean;
+}
+
+export function sourceSearchQuery(query?: SourceSearch) {
+  return new SearchQuery({
+    ...query,
+    search: query?.search ?? "",
+    literal: true,
+  });
+}
+
+export function sourceSearchShortcut(
+  event: KeyboardEvent,
+): SourceSearchMode | undefined {
+  if (
+    event.defaultPrevented ||
+    event.isComposing ||
+    event.altKey ||
+    event.shiftKey ||
+    !(event.ctrlKey || event.metaKey)
+  )
+    return;
+  const key = event.key.toLowerCase();
+  if (key === "f") return "find";
+  if (key === "h") return "replace";
+}
 
 /** The theme owns the search controls, so highlights cannot depend on CM's native panel. */
 export const sourceSearchHighlights = ViewPlugin.fromClass(

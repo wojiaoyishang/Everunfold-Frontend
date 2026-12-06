@@ -56,6 +56,10 @@ import { EditorStatusBar } from "./editor-status-bar";
 import styles from "./rich-text-editor.module.css";
 import presenceStyles from "./editor-presence.module.css";
 import { revealEditorSelection } from "./reveal-editor-selection";
+import {
+  sourceSearchShortcut,
+  type SourceSearchMode,
+} from "@/core/editor/source-search";
 
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {
@@ -112,6 +116,7 @@ interface RichTextEditorProps {
   format?: "html" | "markdown";
   statusTarget?: HTMLElement | null;
   hideStatusBar?: boolean;
+  onSearchRequest?: (mode: SourceSearchMode) => void;
   template?: boolean;
 }
 
@@ -149,6 +154,7 @@ export function RichTextEditor({
   uploadEntries,
   statusTarget,
   hideStatusBar,
+  onSearchRequest,
   template = false,
 }: RichTextEditorProps) {
   const t = useT();
@@ -593,6 +599,17 @@ export function RichTextEditor({
       data-disabled={disabled}
       data-editor-local-control
       data-template-editor={template || undefined}
+      onKeyDownCapture={
+        onSearchRequest &&
+        ((event) => {
+          const mode = sourceSearchShortcut(event.nativeEvent);
+          if (!mode || !event.currentTarget.contains(event.target as Node))
+            return;
+          event.preventDefault();
+          event.stopPropagation();
+          onSearchRequest(mode);
+        })
+      }
     >
       {!template && (
         <>

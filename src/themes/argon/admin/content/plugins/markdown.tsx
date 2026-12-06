@@ -12,6 +12,8 @@ import { UiText, useT } from "@/core/i18n/provider";
 import { markdownEditorLanguage as language } from "@/core/editor/markdown-language";
 import { Button } from "../../../components/ui/primitives";
 import { RichTextEditor } from "../../../components/ui/rich-text-editor";
+import { useSourceSearch } from "./source-search-panel";
+import type { SourceSearchMode } from "@/core/editor/source-search";
 import { RichToolbar } from "./rich-toolbar";
 import { EditorViewToggle } from "./editor-view-toggle";
 import type {
@@ -106,6 +108,7 @@ type Pane = keyof typeof paneLabels;
 
 export default function MarkdownEditor(props: BlockEditorProps) {
   const t = useT();
+  const search = useSourceSearch();
   const [preferredMode, setMode] = useState<"write" | "split" | "visual">(
     props.initialView === "visual" ? "visual" : "write",
   );
@@ -155,11 +158,21 @@ export default function MarkdownEditor(props: BlockEditorProps) {
   };
   const switchView = (next: typeof mode) => {
     if (next === mode) return;
+    search.close();
     const range = active()?.selection();
     const pane = next === "visual" ? "visual" : "source";
     activate(pane);
     setSelection(range ? { pane, range } : undefined);
     setMode(next);
+  };
+  const openSearch = (searchMode: SourceSearchMode) => {
+    if (mode === "visual") switchView("write");
+    else if (mode === "split") {
+      const range = active()?.selection();
+      activate("source");
+      if (range) setSelection({ pane: "source", range });
+    }
+    search.open(searchMode);
   };
   useImperativeHandle(props.editorRef, () => ({
     focus: () => active()?.focus(),
@@ -270,6 +283,8 @@ export default function MarkdownEditor(props: BlockEditorProps) {
             statusTarget={statusTarget}
             toolbarTarget={targetFor("source")}
             groupedToolbar={mode === "split"}
+            searchControls={search}
+            searchTarget={mode === "visual" ? null : props.toolbarTarget}
             hideStatusBar={mode === "visual"}
             initialSelection={
               selection?.pane === "source" ? selection.range : undefined
@@ -306,6 +321,7 @@ export default function MarkdownEditor(props: BlockEditorProps) {
               statusTarget={statusTarget}
               toolbarTarget={targetFor("visual")}
               hideStatusBar={mode === "split"}
+              onSearchRequest={openSearch}
               media={props.media}
               toolbar={(editor) => (
                 <RichToolbar
@@ -315,6 +331,7 @@ export default function MarkdownEditor(props: BlockEditorProps) {
                   onMedia={props.onMedia}
                   onShortcode={props.onShortcode}
                   onUpload={props.onUpload}
+                  onFind={() => openSearch("find")}
                 />
               )}
             />

@@ -74,6 +74,9 @@
   font-size: 11px;
   line-height: 1.5;
 }
+.matchCount[data-invalid="true"] {
+  color: var(--admin-danger);
+}
 
 .tool {
   display: inline-grid;

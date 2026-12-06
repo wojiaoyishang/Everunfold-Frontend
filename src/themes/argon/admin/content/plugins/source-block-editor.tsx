@@ -1,8 +1,7 @@
 "use client";
-import { UiText } from "@/core/i18n/provider";
+import { UiText, useT } from "@/core/i18n/provider";
 
 import {
-  useCallback,
   useEffect,
   useId,
   useImperativeHandle,
@@ -24,14 +23,17 @@ import {
   CodeEditor,
   type CodeEditorHandle,
   type SourceEditorHandle,
-  type SourceSearch,
   type SourceShortcut,
   type SourceStatus,
   type SourceSelection,
 } from "../../../components/ui/code-editor";
 import styles from "./source-block-editor.module.css";
 import { SourceToolbar, type SourceAction } from "./source-toolbar";
-import { SourceSearchPanel } from "./source-search-panel";
+import {
+  SourceSearchPanel,
+  useSourceSearch,
+  type SourceSearchControls,
+} from "./source-search-panel";
 import { sourceCodeSnippet } from "@/core/editor/code-snippet-selection";
 import { featureSource } from "@/core/editor/content-feature-source";
 export type { SourceAction } from "./source-toolbar";
@@ -46,6 +48,8 @@ export interface BlockEditorProps {
   media?: Record<string, MediaURL>;
   modeControls?: HTMLElement | null;
   toolbarTarget?: HTMLElement | null;
+  searchTarget?: HTMLElement | null;
+  searchControls?: SourceSearchControls;
   initialSelection?: SourceSelection;
   autoFocus?: boolean;
   initialView?: "visual" | "source";
@@ -82,6 +86,8 @@ export function SourceBlockEditor({
   hideStatusBar,
   toolbarTarget,
   groupedToolbar,
+  searchTarget,
+  searchControls,
   ...props
 }: BlockEditorProps & {
   language: Extension;
@@ -92,21 +98,16 @@ export function SourceBlockEditor({
   groupedToolbar?: boolean;
 }) {
   void _modeControls;
+  const t = useT();
   const id = useId();
   const input = useRef<SourceEditorHandle | null>(null);
   const [status, setStatus] = useState(emptyStatus);
   const [wrapLines, setWrapLines] = useState(true);
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [query, setQuery] = useState<SourceSearch>({
-    search: "",
-    replace: "",
-    caseSensitive: false,
-  });
-  const openSearch = useCallback(() => {
-    setSearchOpen(true);
-  }, []);
+  const localSearch = useSourceSearch();
+  const search = searchControls ?? localSearch;
+  const searchOpen = Boolean(search.request);
   const closeSearch = () => {
-    setSearchOpen(false);
+    search.close();
     input.current?.focus();
   };
   useImperativeHandle(
@@ -177,22 +178,23 @@ export function SourceBlockEditor({
       onIndent={(direction) => input.current?.indent(direction)}
     />
   );
+  const searchPanel = searchTarget !== null && (
+    <SourceSearchPanel
+      id={id}
+      label={props.label}
+      disabled={props.disabled}
+      search={search}
+      status={status}
+      onClose={closeSearch}
+      onFind={(direction) => input.current?.find(direction)}
+      onReplace={(all) => input.current?.replace(all)}
+    />
+  );
   return (
     <div className={styles.source} data-format={format}>
       {toolbarTarget ? createPortal(toolbar, toolbarTarget) : toolbar}
+      {searchTarget ? createPortal(searchPanel, searchTarget) : searchPanel}
       {uploadStatus}
-      <SourceSearchPanel
-        id={id}
-        label={props.label}
-        open={searchOpen}
-        disabled={props.disabled}
-        query={query}
-        status={status}
-        onChange={setQuery}
-        onClose={closeSearch}
-        onFind={(direction) => input.current?.find(direction)}
-        onReplace={(all) => input.current?.replace(all)}
-      />
       <CodeEditor
         shared={props.shared}
         value={props.value}
@@ -202,10 +204,10 @@ export function SourceBlockEditor({
         language={language}
         ref={input}
         wrapLines={wrapLines}
-        search={searchOpen ? query : undefined}
+        search={searchOpen ? search.query : undefined}
         shortcuts={shortcuts}
         onStatus={setStatus}
-        onSearchRequest={openSearch}
+        onSearchRequest={search.open}
       />
       <EditorStatusBar
         target={statusTarget}
@@ -227,11 +229,11 @@ export function SourceBlockEditor({
             </Button>
             <Button
               className={styles.statusButton}
-              title="查找与替换 (Ctrl/Cmd+F)"
-              aria-label="查找与替换"
+              title={t("查找与替换") + " (Ctrl+F / Ctrl+H)"}
+              aria-label={t("查找与替换")}
               aria-expanded={searchOpen}
               aria-controls={id + "-search"}
-              onClick={searchOpen ? closeSearch : openSearch}
+              onClick={() => (searchOpen ? closeSearch() : search.open("find"))}
             >
               <Icon name="search" />
               <span>

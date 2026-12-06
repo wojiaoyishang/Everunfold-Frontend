@@ -3,8 +3,10 @@ import { FileDropZone } from "../../../components/ui/file-drop-zone";
 import { useImperativeHandle, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useFontLibrary } from "@/core/fonts/library";
+import type { SourceSearchMode } from "@/core/editor/source-search";
 import { EditorViewToggle } from "./editor-view-toggle";
 import { RichTextEditor } from "../../../components/ui/rich-text-editor";
+import { useSourceSearch } from "./source-search-panel";
 import type {
   CodeEditorHandle,
   SourceSelection,
@@ -19,11 +21,17 @@ export default function HtmlEditor(props: BlockEditorProps) {
   const active = useRef<CodeEditorHandle | null>(null);
   const [selection, setSelection] = useState<SourceSelection>();
   const fonts = useFontLibrary();
+  const search = useSourceSearch();
   const changeMode = (next: typeof mode) => {
     if (next === mode) return;
+    search.close();
     const selected = active.current?.selection();
     setSelection(selected);
     setMode(next);
+  };
+  const openSearch = (mode: SourceSearchMode) => {
+    changeMode("source");
+    search.open(mode);
   };
   useImperativeHandle(
     props.editorRef,
@@ -71,6 +79,7 @@ export default function HtmlEditor(props: BlockEditorProps) {
           initialSelection={selection}
           autoFocus={props.autoFocus}
           afterToolbar={props.uploadStatus}
+          onSearchRequest={openSearch}
           uploadEntries={props.uploadEntries}
           media={props.media}
           toolbar={(editor) => (
@@ -81,6 +90,7 @@ export default function HtmlEditor(props: BlockEditorProps) {
               onShortcode={props.onShortcode}
               onVideoShortcode={props.onVideoShortcode}
               onUpload={props.onUpload}
+              onFind={() => openSearch("find")}
             />
           )}
           toolbarTarget={props.toolbarTarget}
@@ -91,6 +101,8 @@ export default function HtmlEditor(props: BlockEditorProps) {
           label={props.label + " HTML 源码"}
           editorRef={active}
           initialSelection={selection}
+          searchControls={search}
+          searchTarget={props.toolbarTarget}
         />
       )}
     </FileDropZone>

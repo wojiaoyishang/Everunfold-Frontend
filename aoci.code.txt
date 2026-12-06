@@ -364,7 +364,7 @@ render.py[XV5S]: F:将手册 JSON 中的步骤与分支生成可审阅 SVG | R:c
 
 ===/<repository>/docs/handoff/===
 AGENTS.md[SG7T]: F:保留跨仓协作规范、接手顺序与交付边界 | R:code:AGENTS.md,code:docs/handoff/STATUS.md,code:docs/development/protocol.md | A:- | S:根协作入口为本仓执行入口，后端规则不代表前端实现；不能用历史交接扩大当前授权
-STATUS.md[SG7L]: F:交接前端已落地行为与独立实测结果 | R:code:docs/handoff/optimization-todo.md,code:tools/verify-settings-workspaces.mjs,code:tools/verify-admin-entry-worker.mts,code:tools/verify-asset-libraries.mjs | A:- | S:记录 Markdown 图片独立对齐与源码往返，以及正文块和构建器内工具栏吸顶的验证范围。
+STATUS.md[SG7L]: F:交接前端已落地行为与独立实测结果 | R:code:docs/handoff/optimization-todo.md,code:tools/verify-settings-workspaces.mjs,code:tools/verify-admin-entry-worker.mts | A:- | S:记录当前正文区块内的查找替换范围、可视化进入源码、Markdown 分屏，以及正则和焦点验证。
 accounts-verification.md[SQ6T]: F:记录账号、个人头像、API Key 及缓存授权的阶段验证 | R:code:docs/development/accounts.md,code:docs/development/api-key-applications.md | A:- | S:记录当期实测，不能外推未跑浏览器和容量组合
 admin-cloud-manual-verification.md[SQ5T]: F:记录标签词云、后台导航和手动调度的真实验证 | R:code:docs/development/runtime-tasks.md,code:docs/architecture/admin-navigation.md | A:- | S:词云只读跳转；并发任务入队证据来自隔离进程，未重复后端全套
 admin-glossary-menu-verification.md[SQ5T]: F:记录术语管理导航权限筛选修复及其定向检查 | R:code:docs/development/glossary.md,code:docs/architecture/admin-navigation.md | A:- | S:菜单可见性单独核验权限，不等同公开术语或后台写授权
@@ -1040,7 +1040,7 @@ shortcode-source.ts[KU6T]: F:在 HTML 或 Markdown 中识别原生短代码并�
 source-commands.ts[KU7S]: F:生成源码编辑快捷操作的局部 CodeMirror 事务 | R:code:src/core/collaboration/codemirror-binding.ts,code:src/core/editor/source-lines.ts | A:sourceCommand | S:共享 Y.Text、选区映射及撤销继续由编辑器控制，不整篇替换
 source-lines.ts[KU7T]: F:在 CodeMirror 归一 LF 偏移与原始换行字节之间换算并应用编辑 | R:code:src/core/editor/captured-source-range.ts,code:src/core/collaboration/codemirror-binding.ts | A:rawSourceOffset,applySourceChanges,sourceSplice | S:保留未修改片段及其换行，不为同步整个源文而重排
 source-positions.ts[KU8M]: F:对齐 HTML、富文本及可见文本的源码单位并移交选区 | R:code:src/core/editor/patch-visual-html.ts,code:src/core/editor/markdown-selection.ts | A:htmlUnits,alignUnits,transferRange,richSourceSelection | S:重复项按出现顺序并限制前瞻；单纯缩进和派生换行不能唯一确定位置
-source-search.ts[AU5T]: F:为自有查找面板生成 CodeMirror 源文匹配装饰 | R:code:src/core/editor/source-commands.ts | A:sourceSearchHighlights | S:不依赖内置查找面板挂载；装饰不修改源码
+source-search.ts[AU5T]: F:构造 CodeMirror 查询、识别快捷键及绘制匹配 | R:code:src/themes/argon/components/ui/code-editor.tsx | A:sourceSearchQuery,sourceSearchShortcut,sourceSearchHighlights,SourceSearch,SourceSearchMode | S:面板由宿主绘制，普通查询按字面匹配。
 upload-placeholders.ts[CU7T]: F:生成、查找和准确替换未上传完成的编辑占位 | R:code:src/core/content-management/use-inline-image-uploads.ts,code:src/core/content-management/draft-state.ts | A:uploadMarker,uploadMarkers,replaceUploadMarker,hasUploadMarkers | S:按队列 ID 精确替换并用于保存门槛，不把临时源当真实附件
 use-code-language.ts[AU5T]: F:为当前选择语言接入延迟解析的 CodeMirror 扩展 | R:code:src/core/editor/code-language.ts | A:useCodeLanguage | S:只显示当前加载结果，空扩展可作暂态
 version-diff.ts[KB7S]: F:按块 ID 比对两版草稿并在派生 HTML 中标记差异 | R:code:src/core/contracts/content-admin.ts,code:src/core/editor/rich-text.ts | A:compareBlocks,textDiff,highlightRenderedDiff | S:用共享块的最长公共子序列识别移动；差异装饰只用于已清洗显示，不能入原文
@@ -1093,7 +1093,7 @@ upload-transport.ts[IN7T]: F:选择支持进度事件的 XHR 或 fetch 发送文
 admin-languages.tsx[AL6T]: F:为已授权后台加载并更新语言目录上下文 | R:code:src/core/i18n/provider.tsx,code:src/core/i18n/catalog.ts | A:AdminLanguageCatalog | S:切换或卸载取消旧请求，初始化目录不等于已确认运行配置
 catalog.ts[CL7T]: F:规范站点内容语言目录、缺省地区旗帜与活动语种 | R:code:src/core/contracts/language-regions.ts,code:src/core/i18n/locale.ts | A:normalizeCatalog,activeLanguage,normalizedFlag | S:内置目录仅为初始化或离线回退，运行选择来自站点设置
 choices.ts[CL6T]: F:将 Unicode 旗帜和地区数据映射为可搜索的旗帜与预设语言选项 | R:code:src/core/i18n/data/flags.json,code:src/core/i18n/catalog.ts | A:flagChoices,presetLanguages,customLanguage | S:能本地化时用 Intl 地区名，未知保留源名称；自定义语言先规范代码
-en.json[FL5L]: F:维护公开前台及工作区的英文消息，包含工具栏的更多分区入口 | R:code:src/core/i18n/messages.ts,code:src/themes/argon/admin/settings/section-navigation.tsx,code:src/themes/argon/components/ui/loading-skeleton.tsx | A:- | S:译文保留模板参数，分区折叠入口的可访问名称和可见简写可独立翻译。
+en.json[FL5L]: F:维护公开前台与工作区的英文消息 | R:code:src/core/i18n/messages.ts,code:src/themes/argon/admin/settings/section-navigation.tsx,code:src/themes/argon/components/ui/source-search-panel.tsx | A:- | S:译文保留匹配总数、当前项及其他模板参数，查找选项与无效表达式共用统一文案。
 locale.ts[CL8T]: F:区分内容语言与程序界面语言，并规范已知本地页面路径 | R:code:src/core/i18n/catalog.ts,code:src/core/http/request.ts | A:localeOf,messageLocale,localePath,localizeHref | S:仅重写允许的本地内置路径并保留查询锚点；浏览器内容语种和界面语种分别读取
 messages.ts[CL7T]: F:解析程序文案的作用域覆盖、内置译文与占位符，并返回最终文案的语言 | R:code:src/core/i18n/locale.ts,code:src/core/i18n/en.json | A:resolveMessage,translate | S:自定义覆盖优先。未命中的文案沿用中文原文，既有字符串调用仍取得纯文本。
 provider.tsx[AL8S]: F:提供客户端界面语言、偏好、翻译上下文和可标注译文语言的段落 | R:code:src/core/i18n/catalog.ts,code:src/core/i18n/locale.ts,code:src/core/i18n/messages.ts,code:tools/verify-render-recovery.mjs | A:LocaleProvider,useLocale,useT,RegisteredPageLocale,UiText | S:公共首屏随 URL，偏好在客户端恢复。受限 Cookie 可回退页内偏好。段落语言随实际译文，区别于界面首选语言。
@@ -1624,17 +1624,17 @@ versions.module.css[FU4L]: F:版本页样式 | R:code:src/themes/argon/admin/con
 ===/<repository>/src/themes/argon/admin/content/plugins/===
 editor-view-toggle.tsx[AU5T]: F:切换块编辑器视图 | R:code:src/themes/argon/admin/content/plugins/source-block-editor.tsx | A:EditorViewToggle | S:只改视图，不保存
 html-source.tsx[AU7S]: F:提供 HTML 源码块编辑 | R:code:src/themes/argon/admin/content/plugins/registry.tsx | A:HtmlSourceEditor | S:源码与预览分开，保存走持久流程
-html.tsx[AU7T]: F:在 HTML 可视化和源码视图之间切换并提供排版和插入工具 | R:code:src/themes/argon/admin/content/plugins/html-source.tsx,code:src/themes/argon/components/ui/rich-text-editor.tsx | A:HtmlEditor | S:两种视图共用宿主工具栏挂载点，切换时交接选区。
+html.tsx[AU7S]: F:在 HTML 可视化和源码视图之间切换并提供排版和插入工具 | R:code:src/themes/argon/admin/content/plugins/html-source.tsx,code:src/themes/argon/components/ui/rich-text-editor.tsx | A:HtmlEditor | S:可视化发出查找请求时保留对应选区并打开本区块源码，两种视图共用宿主工具栏挂载点。
 markdown-editor.module.css[FU4T]: F:Markdown 编辑器样式 | R:code:src/themes/argon/admin/content/plugins/markdown.tsx | A:- | S:模块样式
-markdown.tsx[AU8M]: F:提供 Markdown 源码、可视化和双栏编辑 | R:code:src/core/editor/markdown-language.ts,code:src/themes/argon/admin/content/plugins/source-block-editor.tsx,code:src/themes/argon/admin/content/plugins/markdown-editor.module.css | A:MarkdownEditor | S:单栏仅让当前视图发布工具。双栏将共用栏挂入宿主位置，按当前编辑区域嵌入对应工具。窄屏回到单栏。
+markdown.tsx[AU8M]: F:提供 Markdown 源码、可视化和双栏编辑 | R:code:src/core/editor/markdown-language.ts,code:src/themes/argon/admin/content/plugins/source-block-editor.tsx,code:src/themes/argon/admin/content/plugins/markdown-editor.module.css | A:MarkdownEditor | S:可视化查找进入当前块源码。分屏时保持两栏并将工具操作区域指向源码，窄屏根据视口约束使用单栏。
 registry.tsx[FE6T]: F:登记并解析块编辑器适配器 | R:code:src/core/editor/registry.ts | A:blockEditors,RegisteredBlockEditor | S:ID 与格式不得重复，未匹配不执行
 rich-editor.module.css[FU4M]: F:富文本编辑器样式 | R:code:src/themes/argon/admin/content/plugins/rich-toolbar.tsx | A:- | S:模块样式
-rich-toolbar.tsx[AU8L]: F:为富文本块提供格式、图片和插入操作 | R:code:src/core/editor/rich-extensions.ts,code:src/core/editor/visual-markdown.ts | A:RichToolbar | S:Markdown 快速对齐只作用于单个图片节点选区，更新后恢复该节点选中状态以支持连续切换。旧图可显示继承的段落对齐值。
+rich-toolbar.tsx[AU8L]: F:为富文本块提供格式、图片、插入及宿主提供的查找入口 | R:code:src/core/editor/rich-extensions.ts,code:src/core/editor/visual-markdown.ts | A:RichToolbar | S:Markdown 快速对齐只作用于图片节点选区，更新后恢复该节点选中状态。查找入口由区块宿主决定如何定位源码。
 shortcode-button.module.css[FU4T]: F:短代码按钮样式 | R:code:src/themes/argon/admin/content/plugins/shortcode-button.tsx | A:- | S:模块样式
 shortcode-button.tsx[AU5T]: F:插入短代码按钮 | R:code:src/themes/argon/admin/content/plugins/source-toolbar.tsx | A:ShortcodeButton | S:插入在当前选区
 source-block-editor.module.css[FU4S]: F:源码块编辑器样式 | R:code:src/themes/argon/admin/content/plugins/source-block-editor.tsx | A:- | S:模块样式
-source-block-editor.tsx[AU8M]: F:为源码块提供文本编辑、查找和插入，支持宿主挂载工具栏 | R:code:src/core/collaboration/editor-binding.ts,code:src/themes/argon/admin/content/plugins/source-toolbar.tsx,code:src/themes/argon/components/ui/code-editor.tsx | A:SourceBlockEditor,BlockEditorProps | S:未传挂载点时在编辑器内渲染，显式空值隐藏工具，分屏模式可将工具作为共用栏的分组。初始选区在视图构建后应用。
-source-search-panel.tsx[LI4T]: F:复用源码查找面板 | R:code:src/themes/argon/admin/content/plugins/source-block-editor.tsx | A:SourceSearchPanel | S:单一转发
+source-block-editor.tsx[AU8M]: F:为源码块提供文本编辑、查找与插入，支持宿主挂载工具栏和查找面板 | R:code:src/core/collaboration/editor-binding.ts,code:src/themes/argon/admin/content/plugins/source-toolbar.tsx,code:src/themes/argon/components/ui/code-editor.tsx | A:SourceBlockEditor,BlockEditorProps | S:查找可使用宿主共享状态以穿过模式切换，结束时回焦本区块。未传挂载点时在编辑器内渲染，显式空值隐藏工具或面板。
+source-search-panel.tsx[LI4T]: F:向正文区块转发源码查找面板和控制状态 | R:code:src/themes/argon/components/ui/source-search-panel.tsx | A:SourceSearchPanel,useSourceSearch,SourceSearchControls | S:-
 source-toolbar.tsx[AU7M]: F:为源码块提供工具栏动作 | R:code:src/themes/argon/admin/content/plugins/source-block-editor.tsx | A:SourceToolbar | S:动作不整篇重建
 text-color-button.tsx[AU5S]: F:设置文字颜色 | R:code:src/core/editor/rich-extensions.ts | A:TextColorButton | S:颜色校验后应用
 video-insert-button.tsx[AU5T]: F:插入视频短代码 | R:code:src/core/video/shortcode.ts | A:VideoInsertButton | S:来源先验证
@@ -2050,7 +2050,7 @@ checkbox.tsx[AU4T]: F:渲染复选框 | R:code:src/themes/argon/components/ui/ch
 code-diff.module.css[FU4T]: F:代码差异样式 | R:code:src/themes/argon/components/ui/code-diff.tsx | A:- | S:模块样式
 code-diff.tsx[AU5T]: F:只读对齐源码差异 | R:code:src/core/editor/version-diff.ts | A:CodeDiff | S:文档拥有纵向滚动
 code-editor.module.css[FU4S]: F:代码编辑器样式 | R:code:src/themes/argon/components/ui/code-editor.tsx | A:- | S:模块样式
-code-editor.tsx[AU8L]: F:拥有 contenteditable、选区、键盘与 CRDT 绑定 | R:code:src/core/collaboration/codemirror-binding.ts | A:CodeEditor,SourceEditorHandle | S:只读时不执行撤销命令
+code-editor.tsx[AU8M]: F:维护 CodeMirror 源码编辑、选区、查找、快捷键与协同绑定 | R:code:src/core/collaboration/codemirror-binding.ts,code:src/core/editor/source-search.ts,code:src/themes/argon/components/ui/use-code-editor-handle.ts | A:CodeEditor,CodeEditorProps,SourceEditorHandle,CodeEditorHandle | S:有宿主处理器时仅在编辑器消费查找替换快捷键。匹配装饰与只读状态均与查询命令的面板分离。
 color-picker.tsx[AU6M]: F:选择颜色 | R:code:src/core/colors.ts | A:ColorPicker | S:只接受合法十六进制
 confirm-dialog.tsx[AU6M]: F:封装通用确认弹层的打开、取消、异步确认和错误呈现 | R:code:src/themes/argon/components/ui/confirm-popover.tsx,code:src/themes/argon/components/ui/loading-ring.tsx | A:ConfirmDialog | S:成功确认后才退出，等待期间以弧线提示且阻止重复提交。
 confirm-popover.module.css[FU4T]: F:确认气泡样式 | R:code:src/themes/argon/components/ui/confirm-popover.tsx | A:- | S:模块样式
@@ -2081,24 +2081,24 @@ reorder-list.module.css[FU4T]: F:按可用宽度排列排序卡片，显示拖�
 reorder-list.tsx[AU6S]: F:以有序卡片显示条目，为拖放和逐位前移后移提供同一排序回调 | R:code:src/themes/argon/components/ui/drag-and-drop.tsx,code:src/themes/argon/admin/settings/article-presentation.tsx | A:ReorderList,moveBefore,ReorderButtons | S:提交顺序保持条目标识，首尾或拖动期间限制不可执行的按钮操作。其他调用者可保留纵向按钮语义。
 reveal-editor-selection.ts[AU5T]: F:等待替换视图与滚动后显示编辑器选区 | R:code:src/themes/argon/components/ui/use-code-editor-handle.ts,code:src/themes/argon/admin/content/block-frame.tsx | A:revealEditorSelection | S:计算选区可见边界时计入完整区块工具栏。
 rich-text-editor.module.css[FU4M]: F:布局富文本编辑区，显示上传占位的处理动效、失败轮廓与禁用状态 | R:code:src/themes/argon/components/ui/rich-text-editor.tsx | A:- | S:等待服务器确认仍显示脉冲；后台减少动态设置可关闭占位动画。
-rich-text-editor.tsx[AU9L]: F:将 Tiptap 可视编辑与 HTML 或 Markdown 源码、协同选区和媒体占位绑定 | R:code:src/core/editor/visual-markdown.ts,code:src/core/editor/visual-presence.ts,code:src/core/media/upload-queue.ts,code:src/core/collaboration/editor-binding.ts | A:RichTextEditor | S:视图已销毁时跳过命令、选区和 Schema 访问。上传占位按队列项关联，确认中保持忙碌，暂时查不到结果时保留占位并更新辅助文本。
+rich-text-editor.tsx[AU9L]: F:将 Tiptap 可视编辑与 HTML 或 Markdown 源码、协同选区和媒体占位绑定 | R:code:src/core/editor/visual-markdown.ts,code:src/core/editor/visual-presence.ts,code:src/core/media/upload-queue.ts,code:src/core/collaboration/editor-binding.ts,code:src/core/editor/source-search.ts | A:RichTextEditor | S:只捕获真实编辑区内且有宿主回调的查找快捷键，门户弹窗自行处理。视图已销毁时跳过命令和选区访问。上传确认暂时没有结果时保留原占位。
 route-link.tsx[AU6S]: F:为后台及其他代码路由生成可增量访问或按文档加载的链接 | R:code:src/core/admin/entry-preference.ts,code:src/core/navigation/document-mode.ts,code:src/core/admin/node-switch-guard.ts | A:RouteLink | S:在可信普通后台中，水合后为同源后台链接写入本标签页的节点；保留显式目标和隔离帧路径。链接本身携带标记，新标签页无需查源标签页的存储。
 select-model.ts[AU6T]: F:选择框选项模型与弹出定位 | R:code:src/themes/argon/components/ui/select.tsx | A:moveOption,matchOption,placePopover | S:只算定位，不写 DOM
 select.tsx[AU6M]: F:实现可控或非受控的选择器及列表、网格键盘导航 | R:code:src/themes/argon/components/ui/select-model.ts,code:src/themes/argon/components/ui/use-anchored-popover.ts,code:src/themes/argon/styles/ui-controls.css | A:Select | S:按值跟踪键盘焦点，异步刷新后重算行号。未指定焦点时回到选中项，指针经过不改变它。
 source-highlight.ts[FU4T]: F:声明源码语法高亮主题 | R:code:src/themes/argon/components/ui/source-highlight.ts | A:sourceHighlight | S:主题变量适配两种配色
-source-search-panel.module.css[FU4S]: F:源码查找面板样式 | R:code:src/themes/argon/components/ui/source-search-panel.tsx | A:- | S:模块样式
-source-search-panel.tsx[AU6S]: F:源码查找面板 | R:code:src/core/editor/source-search.ts | A:SourceSearchPanel | S:装饰不修改源文
+source-search-panel.module.css[FU4S]: F:排布可收起的源码查找及替换控件、高亮和错误文案 | R:code:src/themes/argon/components/ui/source-search-panel.tsx | A:- | S:窄屏输入独占一行，减少动态时停用面板动画。
+source-search-panel.tsx[AU6M]: F:提供共享查找与替换状态、设置按钮、错误与匹配计数 | R:code:src/core/editor/source-search.ts,code:src/themes/argon/components/ui/code-editor.tsx | A:SourceSearchPanel,useSourceSearch,SourceSearchControls | S:查找与替换复用同一查询；请求重复时重新聚焦，非法正则阻止替换或导航，关闭时由当前编辑器恢复焦点。
 split-handle.tsx[AU5T]: F:拖拽分栏把手 | R:code:src/themes/argon/components/ui/primitives.tsx | A:SplitHandle | S:只做把手
 switch.tsx[AU4T]: F:渲染开关 | R:code:src/themes/argon/components/ui/switch.tsx | A:Switch | S:只做开关
 token-field.module.css[FU4T]: F:令牌字段样式 | R:code:src/themes/argon/components/ui/token-field.tsx | A:- | S:模块样式
 token-field.tsx[AU5S]: F:编辑令牌字段 | R:code:src/themes/argon/components/ui/primitives.tsx | A:TokenField | S:值去首尾空白
 upload-queue.tsx[AU7M]: F:按队列和服务器步骤显示传输、待确认和处理状态，并提供重试、取消、清理与选择 | R:code:src/core/media/upload-queue.ts,code:src/core/media/upload-workflow.ts | A:UploadQueueView,uploadStepDetail | S:字节传完只显示等待确认；回执不可查保留重试入口，仅已完成且有结果的项目可选择。可按调用方范围清理。
 use-anchored-popover.ts[AU6S]: F:有界定位的锚定弹出 | R:code:src/themes/argon/components/ui/select.tsx | A:useAnchoredPopover | S:原生顶层与轻量关闭，在对话框内定位
-use-code-editor-handle.ts[AU7S]: F:把命令式命令封装在源码控件内 | R:code:src/themes/argon/components/ui/code-editor.tsx | A:useCodeEditorHandle | S:命令留在封装控件，禁用或换视图拒绝
+use-code-editor-handle.ts[AU7S]: F:封装源码视图的命令、选区、查找替换和插入 | R:code:src/themes/argon/components/ui/code-editor.tsx,code:src/core/editor/source-search.ts | A:useCodeEditorHandle | S:无效查询不触发 CodeMirror 内建面板。单次替换在需要时先定位再替换，协同撤销边界不跨操作。
 
 ===/<repository>/src/themes/argon/components/ui/code/===
 code-editor-dialog.module.css[FU4M]: F:代码编辑对话框样式 | R:code:src/themes/argon/components/ui/code/code-editor-dialog.tsx | A:- | S:模块样式
-code-editor-dialog.tsx[AU7M]: F:编辑代码段 | R:code:src/themes/argon/components/ui/code-editor.tsx | A:CodeEditorDialog | S:关闭取消不采用
+code-editor-dialog.tsx[AU7M]: F:编辑嵌入代码段与显示选项 | R:code:src/themes/argon/components/ui/code-editor.tsx,code:src/themes/argon/components/ui/source-search-panel.tsx | A:CodeEditorDialog | S:搜索拥有弹窗独立状态，Escape 先关闭搜索再还焦代码。只在提交关闭后向外采用修改。
 
 ===/<repository>/src/themes/argon/components/ui/formula/===
 formula-editor-dialog.tsx[AU7L]: F:结构化公式编辑 | R:code:src/core/editor/formula/templates.ts | A:FormulaEditorDialog | S:只保存一份 LaTeX

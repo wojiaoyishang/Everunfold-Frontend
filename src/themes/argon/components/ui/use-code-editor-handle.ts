@@ -5,6 +5,7 @@ import { indentMore, indentLess, isolateHistory } from "@codemirror/commands";
 import {
   findNext,
   findPrevious,
+  getSearchQuery,
   replaceNext,
   replaceAll,
 } from "@codemirror/search";
@@ -83,13 +84,30 @@ export function useCodeEditorHandle(
         editor.focus();
       },
       find: (direction) => {
-        if (view.current)
-          (direction === 1 ? findNext : findPrevious)(view.current);
+        const editor = view.current;
+        if (editor && getSearchQuery(editor.state).valid)
+          (direction === 1 ? findNext : findPrevious)(editor);
       },
       replace: (all = false) => {
-        if (!view.current || latest.current.disabled) return;
+        const editor = view.current;
+        if (
+          !editor ||
+          latest.current.disabled ||
+          !getSearchQuery(editor.state).valid
+        )
+          return;
         undo?.stopCapturing();
-        (all ? replaceAll : replaceNext)(view.current);
+        if (all) replaceAll(editor);
+        else {
+          const { doc, selection } = editor.state;
+          // CodeMirror selects the next match first when the caret is outside a match.
+          if (
+            replaceNext(editor) &&
+            editor.state.doc === doc &&
+            !editor.state.selection.eq(selection)
+          )
+            replaceNext(editor);
+        }
         undo?.stopCapturing();
       },
       indent: (direction) => {
