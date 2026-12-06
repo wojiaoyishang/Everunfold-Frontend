@@ -357,20 +357,68 @@ test("Markdown visual uploads preserve surrounding source and placeholder positi
   );
 });
 
-test("HTML visual upload placeholders can be removed from a compact list without reformatting it", () => {
-  const source = '<ul><li>列表项</li><li class="keep">下一个</li></ul>';
+test("HTML visual image insertion keeps the exact caret in paragraphs and compact lists", () => {
   const marker = uploadMarker("first", "a.png");
-  const before = schema.nodeFromJSON(htmlRichSource(source));
-  const position = before.resolve(4).after();
-  const after = RichEditorState.create({ doc: before }).tr.insert(
-    position,
+  for (const source of [
+    '<p class="keep">前文 后文</p>\n<p>下一段。</p>',
+    '<ul><li>前文 后文</li><li class="keep">下一个</li></ul>',
+    "<p><strong>前文 后文</strong></p>",
+  ]) {
+    const before = schema.nodeFromJSON(htmlRichSource(source));
+    let caret: number | undefined;
+    before.descendants((node, position) => {
+      if (node.isText && node.text === "前文 后文") caret = position + 2;
+    });
+    assert.notEqual(caret, undefined);
+    const after = RichEditorState.create({ doc: before }).tr.insert(
+      caret!,
+      schema.nodeFromJSON(htmlRichSource(marker)).content,
+    ).doc;
+    const raw = source.replace("前文 后文", "前文" + marker + " 后文");
+    const from = renderRichNode(before.toJSON());
+    const to = renderRichNode(after.toJSON());
+    const patched = patchVisualHtml(source, from, to, undefined, raw);
+    assert.equal(patched, raw);
+    assert.ok(schema.nodeFromJSON(htmlRichSource(raw)).eq(after));
+    assert.equal(replaceUploadMarker(patched!, "first", ""), source);
+
+    const misplaced = source.replace("前文 后文", "前文 后文" + marker);
+    assert.notEqual(
+      patchVisualHtml(source, from, to, undefined, misplaced),
+      misplaced,
+    );
+  }
+});
+
+test("HTML visual image replacement includes whitespace at the ends of the selection", () => {
+  const raw = "<p>前文 后文</p>";
+  const marker = uploadMarker("first", "a.png");
+  const before = schema.nodeFromJSON(htmlRichSource(raw));
+  const from = 2;
+  const to = 4;
+  const selected = richSourceSelection(
+    before,
+    raw,
+    { start: from, end: to },
+    false,
+    true,
+  )!;
+  assert.equal(raw.slice(selected.start, selected.end), "文 ");
+  const after = RichEditorState.create({ doc: before }).tr.replaceWith(
+    from,
+    to,
     schema.nodeFromJSON(htmlRichSource(marker)).content,
   ).doc;
-  const patched = patchVisualHtml(
-    source,
-    renderRichNode(before.toJSON()),
-    renderRichNode(after.toJSON()),
+  const preferred =
+    raw.slice(0, selected.start) + marker + raw.slice(selected.end);
+  assert.equal(
+    patchVisualHtml(
+      raw,
+      renderRichNode(before.toJSON()),
+      renderRichNode(after.toJSON()),
+      undefined,
+      preferred,
+    ),
+    "<p>前" + marker + "后文</p>",
   );
-  assert.equal(patched, source.replace("列表项", "列表项" + marker));
-  assert.equal(replaceUploadMarker(patched!, "first", ""), source);
 });

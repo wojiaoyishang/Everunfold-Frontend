@@ -18,6 +18,24 @@ const structuralContainers = new Set([
   "table",
   "tableRow",
 ]);
+
+function splitBlockImages(paragraph: JSONContent) {
+  const blocks: JSONContent[] = [];
+  let text: JSONContent[] = [];
+  const flush = () => {
+    if (text.length) blocks.push({ ...paragraph, content: text });
+    text = [];
+  };
+  for (const child of paragraph.content ?? []) {
+    if (child.type === "image") {
+      flush();
+      blocks.push(child);
+    } else text.push(child);
+  }
+  flush();
+  return blocks;
+}
+
 /** Adapt HTML's inline cell/list content to the visual schema without rewriting its source. */
 export function normalizeVisualDocument(
   node: JSONContent,
@@ -42,7 +60,15 @@ export function normalizeVisualDocument(
       if (isInlineVisualNode(child.type, inlineImages)) inline.push(child);
       else {
         flush();
-        blocks.push(child);
+        // Keep valid in-paragraph HTML in the source while projecting its
+        // images as separately selectable blocks in the visual editor.
+        if (
+          !inlineImages &&
+          child.type === "paragraph" &&
+          child.content?.some((part) => part.type === "image")
+        )
+          blocks.push(...splitBlockImages(child));
+        else blocks.push(child);
       }
     }
     flush();

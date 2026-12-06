@@ -364,7 +364,7 @@ render.py[XV5S]: F:将手册 JSON 中的步骤与分支生成可审阅 SVG | R:c
 
 ===/<repository>/docs/handoff/===
 AGENTS.md[SG7T]: F:保留跨仓协作规范、接手顺序与交付边界 | R:code:AGENTS.md,code:docs/handoff/STATUS.md,code:docs/development/protocol.md | A:- | S:根协作入口为本仓执行入口，后端规则不代表前端实现；不能用历史交接扩大当前授权
-STATUS.md[SG7L]: F:交接前端已落地行为与独立实测结果 | R:code:docs/handoff/optimization-todo.md,code:tools/verify-upload-workflow.mjs,code:tests/source-view-sync.test.ts | A:- | S:记录上传步骤通知的共用布局、富文本图片占位保留和完成时的逐项替换。
+STATUS.md[SG7L]: F:交接前端已落地行为与独立实测结果 | R:code:docs/handoff/optimization-todo.md,code:tools/verify-upload-workflow.mjs,code:tests/source-view-sync.test.ts | A:- | S:记录可视化插入在实际光标处的源码往返，以及正文图片占位、完成和失败清理。
 accounts-verification.md[SQ6T]: F:记录账号、个人头像、API Key 及缓存授权的阶段验证 | R:code:docs/development/accounts.md,code:docs/development/api-key-applications.md | A:- | S:记录当期实测，不能外推未跑浏览器和容量组合
 admin-cloud-manual-verification.md[SQ5T]: F:记录标签词云、后台导航和手动调度的真实验证 | R:code:docs/development/runtime-tasks.md,code:docs/architecture/admin-navigation.md | A:- | S:词云只读跳转；并发任务入队证据来自隔离进程，未重复后端全套
 admin-glossary-menu-verification.md[SQ5T]: F:记录术语管理导航权限筛选修复及其定向检查 | R:code:docs/development/glossary.md,code:docs/architecture/admin-navigation.md | A:- | S:菜单可见性单独核验权限，不等同公开术语或后台写授权
@@ -1030,7 +1030,7 @@ html-tags.ts[DU6T]: F:为富文本导入、回写及可视化投影定义标签�
 local-embedded-nodes.ts[AU6T]: F:在本地 HTML 富文本投影中提供短代码与视频原子节点 | R:code:src/core/editor/visual-document.ts,code:src/core/collaboration/document.ts | A:localEmbeddedNodes | S:不可在共享协同 Schema 中登记；视频不预载，短代码原文保留
 markdown-language.ts[LU5T]: F:在编辑器 Markdown 语法上接入延迟加载的围栏语法 | R:code:src/core/editor/code-language.ts,code:src/core/editor/markdown-selection.ts | A:markdownEditorLanguage | S:只增强编辑着色，不更改源码与可视化选区映射
 markdown-selection.ts[KU7S]: F:投影 Markdown 语法树及其媒体、实体和短代码的源码坐标 | R:code:src/core/editor/source-positions.ts,code:src/core/editor/shortcode-source.ts | A:markdownUnits | S:原生 Markdown 图片和行内 HTML img 均按单个图像原子定位，以便反复修改图片属性而保留同行其他源码。
-patch-visual-html.ts[KU8S]: F:从富文本变化计算经过校验的 HTML 源码局部拼接 | R:code:src/core/editor/format-html-addition.ts,code:src/core/editor/source-positions.ts,code:src/core/editor/upload-placeholders.ts | A:patchVisualHtml | S:新增上传占位优先使用不附加空白的拼接，单一容器降级只用于表格或新增占位，须验证整份文档投影。
+patch-visual-html.ts[KU8S]: F:从富文本变化计算经过校验的 HTML 局部拼接 | R:code:src/core/editor/format-html-addition.ts,code:src/core/editor/source-positions.ts,code:src/core/editor/upload-placeholders.ts | A:patchVisualHtml | S:优先采用与修改后视觉文档等价的原位置拼接。其余路径优先让临时占位可无损撤回，单一容器降级仅用于表格或新增占位。
 preserved-html-extensions.ts[AS7S]: F:在本地富文本表示保留 HTML 属性、容器及不透明节点 | R:code:src/core/editor/preserved-html.ts,code:src/core/editor/visual-document.ts | A:PreservedHtmlAttributes,preservedHtmlNodes | S:留存原属性不等于渲染特权，视觉只输出清洗的显示字段
 preserved-html.ts[AU8S]: F:复用节点树，将含未知元素或属性的 HTML 投影到本地可视化文档 | R:code:src/core/editor/html-tags.ts,code:src/core/editor/rich-text.ts,code:src/core/editor/preserved-html-extensions.ts | A:preservedHtmlDocument | S:保留图片其他属性时也读取有效图片对齐值；不安全或无法表示的片段仍保留源码字面值。
 registry.ts[LE7T]: F:登记可信编辑器适配器并按源码格式提供唯一选择 | R:code:docs/development/editor-plugins.md,code:src/core/editor/rich-extensions.ts | A:createBlockEditorRegistry | S:ID 与格式不得重复；持久内容类型不能携带实现代码
@@ -1039,15 +1039,16 @@ rich-text.ts[DU8L]: F:在源 HTML、解析节点、富文本与协作片段之�
 shortcode-source.ts[KU6T]: F:在 HTML 或 Markdown 中识别原生短代码并替成本地可视化占位 | R:code:src/core/shortcodes/parser.ts,code:src/core/editor/visual-document.ts | A:shortcodeSourceRanges,protectVisualShortcodes | S:占位保留整个原始调用，不引入站点已应用样式或持久协议变更
 source-commands.ts[KU7S]: F:生成源码编辑快捷操作的局部 CodeMirror 事务 | R:code:src/core/collaboration/codemirror-binding.ts,code:src/core/editor/source-lines.ts | A:sourceCommand | S:共享 Y.Text、选区映射及撤销继续由编辑器控制，不整篇替换
 source-lines.ts[KU7T]: F:在 CodeMirror 归一 LF 偏移与原始换行字节之间换算并应用编辑 | R:code:src/core/editor/captured-source-range.ts,code:src/core/collaboration/codemirror-binding.ts | A:rawSourceOffset,applySourceChanges,sourceSplice | S:保留未修改片段及其换行，不为同步整个源文而重排
-source-positions.ts[KU8M]: F:对齐 HTML、富文本及可见文本的源码单位并移交选区 | R:code:src/core/editor/patch-visual-html.ts,code:src/core/editor/markdown-selection.ts | A:htmlUnits,alignUnits,transferRange,richSourceSelection | S:重复项按出现顺序并限制前瞻；单纯缩进和派生换行不能唯一确定位置
+source-positions.ts[KU8M]: F:对齐 HTML、富文本及可见文本的源码单位并移交选区 | R:code:src/core/editor/patch-visual-html.ts,code:src/core/editor/markdown-selection.ts | A:htmlUnits,alignUnits,transferRange,richSourceSelection | S:重复项按出现顺序匹配，搜索范围有界。默认跳过缩进和派生换行，写回 HTML 插入时可保留选区边缘实际匹配的空白。
 source-search.ts[AU5T]: F:构造 CodeMirror 查询、识别快捷键及绘制匹配 | R:code:src/themes/argon/components/ui/code-editor.tsx | A:sourceSearchQuery,sourceSearchShortcut,sourceSearchHighlights,SourceSearch,SourceSearchMode | S:面板由宿主绘制，普通查询按字面匹配。
 upload-placeholders.ts[CU7T]: F:生成、查找和准确替换未上传完成的编辑占位 | R:code:src/core/content-management/use-inline-image-uploads.ts,code:src/core/content-management/draft-state.ts | A:uploadMarker,uploadMarkers,replaceUploadMarker,hasUploadMarkers | S:按队列 ID 精确替换并用于保存门槛，不把临时源当真实附件
 use-code-language.ts[AU5T]: F:为当前选择语言接入延迟解析的 CodeMirror 扩展 | R:code:src/core/editor/code-language.ts | A:useCodeLanguage | S:只显示当前加载结果，空扩展可作暂态
 version-diff.ts[KB7S]: F:按块 ID 比对两版草稿并在派生 HTML 中标记差异 | R:code:src/core/contracts/content-admin.ts,code:src/core/editor/rich-text.ts | A:compareBlocks,textDiff,highlightRenderedDiff | S:用共享块的最长公共子序列识别移动；差异装饰只用于已清洗显示，不能入原文
-visual-document.ts[DU7T]: F:将可视化 HTML 文档中的块与连续行内内容调整为编辑器接受的结构 | R:code:src/core/editor/html-tags.ts,code:src/core/editor/preserved-html.ts,code:src/core/editor/shortcode-source.ts | A:normalizeVisualDocument,htmlRichSource | S:表格单元格与紧凑列表的段落是可视化结构，不改动原始文档。
-visual-feature-insertion.ts[AU7T]: F:为可视化代码段与公式弹窗捕获并随事务映射插入范围 | R:code:src/core/editor/content-feature-source.ts,code:src/core/editor/feature-extensions.ts | A:prepareVisualFeature | S:销毁、只读或范围失效时不应用，提交或取消应释放监听
-visual-markdown.ts[KU8M]: F:将 Markdown 映射到富文本并反写局部源码 | R:code:src/core/editor/markdown-selection.ts,code:src/core/editor/visual-document.ts,code:src/core/editor/rich-text.ts | A:markdownRichSource,richMarkdownSelection,patchVisualMarkdown | S:连续图片原子可合并成同一次源码拼接，保留周边空白与符号。候选须与修改后的视觉投影相等，失败才考虑重建受影响块。
+visual-document.ts[DU7T]: F:将 HTML 源码结构投影到编辑器可接受的节点 | R:code:src/core/editor/html-tags.ts,code:src/core/editor/preserved-html.ts,code:src/core/editor/shortcode-source.ts | A:normalizeVisualDocument,htmlRichSource | S:表格、紧凑列表及段落内的块图片可使用独立的视觉段落，源码仍保留原结构。
+visual-feature-insertion.ts[AU7T]: F:捕获代码段与公式的当前选区，并跟踪弹窗期间的变化 | R:code:src/core/editor/content-feature-source.ts,code:src/core/editor/visual-selection.ts | A:prepareVisualFeature | S:只读、视图销毁或范围失效时停止应用。
+visual-markdown.ts[KU8M]: F:将 Markdown 映射到富文本并反写局部源码 | R:code:src/core/editor/markdown-selection.ts,code:src/core/editor/source-positions.ts,code:src/core/editor/rich-text.ts | A:markdownRichSource,richMarkdownSelection,patchVisualMarkdown | S:图片、短代码和视频可在当前选区一次拼接，匹配选区边缘空白并保留周围格式符号。候选须经完整视觉投影校验，失败才考虑重建受影响块。
 visual-presence.ts[AU7T]: F:把协同相对光标映射到当前可视化正文的无持久装饰 | R:code:src/core/collaboration/editor-binding.ts,code:src/core/editor/source-positions.ts | A:visualPresence | S:仅共享模式且同区块同文本有效；本机、失效位置或映射失败不显示
+visual-selection.ts[CU6T]: F:将聚焦编辑器的浏览器原生选区读取为 ProseMirror 选区 | R:code:src/themes/argon/components/ui/rich-text-editor.tsx,code:src/core/editor/visual-feature-insertion.ts | A:visualSelection | S:用于覆盖选区事件时序差，非文本或编辑器外选区沿用状态记录。
 
 ===/<repository>/src/core/editor/formula/===
 latex-language.ts[AU6T]: F:为源码公式编辑提供 TeX 词法着色和可信模板补全 | R:code:src/core/editor/formula/templates.ts | A:latexLanguage,latexCompletions | S:编辑器词法提示不是发布有效性的校验
@@ -2081,7 +2082,7 @@ reorder-list.module.css[FU4T]: F:按可用宽度排列排序卡片，显示拖�
 reorder-list.tsx[AU6S]: F:以有序卡片显示条目，为拖放和逐位前移后移提供同一排序回调 | R:code:src/themes/argon/components/ui/drag-and-drop.tsx,code:src/themes/argon/admin/settings/article-presentation.tsx | A:ReorderList,moveBefore,ReorderButtons | S:提交顺序保持条目标识，首尾或拖动期间限制不可执行的按钮操作。其他调用者可保留纵向按钮语义。
 reveal-editor-selection.ts[AU5T]: F:等待替换视图与滚动后显示编辑器选区 | R:code:src/themes/argon/components/ui/use-code-editor-handle.ts,code:src/themes/argon/admin/content/block-frame.tsx | A:revealEditorSelection | S:计算选区可见边界时计入完整区块工具栏。
 rich-text-editor.module.css[FU4M]: F:布局富文本编辑区，显示上传占位的处理动效、失败轮廓与禁用状态 | R:code:src/themes/argon/components/ui/rich-text-editor.tsx | A:- | S:等待服务器确认仍显示脉冲；后台减少动态设置可关闭占位动画。
-rich-text-editor.tsx[AU9L]: F:将 Tiptap 可视化、源码和协同选区绑定，管理插入和媒体占位 | R:code:src/core/editor/visual-markdown.ts,code:src/core/editor/visual-presence.ts,code:src/core/media/upload-queue.ts,code:src/core/collaboration/editor-binding.ts,code:src/core/editor/upload-placeholders.ts | A:RichTextEditor | S:Markdown 上传在当前段落插入行内节点，HTML 折叠选区插到段落边界。插入只有在所有占位写入正文源码后才确认成功。编辑器销毁后不再触发命令。
+rich-text-editor.tsx[AU9L]: F:绑定富文本、源码和协同选区，处理图片及短代码插入和上传占位 | R:code:src/core/editor/visual-markdown.ts,code:src/core/editor/visual-selection.ts,code:src/core/editor/patch-visual-html.ts,code:src/core/media/upload-queue.ts,code:src/core/collaboration/editor-binding.ts | A:RichTextEditor | S:保留自然行内片段并在实际选区插入。HTML 图片优先尝试在已核对的源码位置拼接，视觉投影须通过等价校验。占位全数写入之后才确认上传插入。
 route-link.tsx[AU6S]: F:为后台及其他代码路由生成可增量访问或按文档加载的链接 | R:code:src/core/admin/entry-preference.ts,code:src/core/navigation/document-mode.ts,code:src/core/admin/node-switch-guard.ts | A:RouteLink | S:在可信普通后台中，水合后为同源后台链接写入本标签页的节点；保留显式目标和隔离帧路径。链接本身携带标记，新标签页无需查源标签页的存储。
 select-model.ts[AU6T]: F:选择框选项模型与弹出定位 | R:code:src/themes/argon/components/ui/select.tsx | A:moveOption,matchOption,placePopover | S:只算定位，不写 DOM
 select.tsx[AU6M]: F:实现可控或非受控的选择器及列表、网格键盘导航 | R:code:src/themes/argon/components/ui/select-model.ts,code:src/themes/argon/components/ui/use-anchored-popover.ts,code:src/themes/argon/styles/ui-controls.css | A:Select | S:按值跟踪键盘焦点，异步刷新后重算行号。未指定焦点时回到选中项，指针经过不改变它。

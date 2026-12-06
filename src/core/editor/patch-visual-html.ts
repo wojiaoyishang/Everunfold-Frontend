@@ -65,8 +65,12 @@ export function patchVisualHtml(
   before: string,
   after: string,
   normalize = (value: string) => renderRichNode(htmlRichSource(value)),
+  preferred?: string,
 ): string | undefined {
   if (before === after) return source;
+  const expected = normalize(after);
+  if (preferred !== undefined && normalize(preferred) === expected)
+    return preferred;
   if (!source.trim())
     return (
       source +
@@ -131,7 +135,6 @@ export function patchVisualHtml(
   }
   // The visual model can normalize constructs it cannot round-trip. Do not
   // write a misleading splice if its new projection is different.
-  const expected = normalize(after);
   // A temporary image should be removable without keeping added whitespace.
   if (containsNewUpload(before, after) && normalize(result) === expected)
     return result;

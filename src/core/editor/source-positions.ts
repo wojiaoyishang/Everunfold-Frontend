@@ -128,11 +128,12 @@ export function transferRange(
   from: Unit[],
   to: Unit[],
   range: SourceRange,
+  includeWhitespace = false,
 ): SourceRange | undefined {
   // Runs of indentation and rendered line breaks do not identify a location.
   const stable = (unit: Unit) => unit.tag || /\S/u.test(unit.key);
-  const left = from.filter(stable),
-    right = to.filter(stable);
+  const left = includeWhitespace ? from : from.filter(stable),
+    right = includeWhitespace ? to : to.filter(stable);
   const mapped = [...alignUnits(left, right)];
   const selected = mapped.filter(
     ([i]) => left[i].end > range.start && left[i].start < range.end,
@@ -194,6 +195,7 @@ export function richSourceSelection(
   source: string,
   range: SourceRange,
   reverse = false,
+  includeWhitespace = false,
 ) {
   if (doc.childCount === 1 && doc.firstChild?.type.name === "rawHtml")
     return reverse ? { start: 0, end: 1 } : { start: 0, end: source.length };
@@ -205,6 +207,6 @@ export function richSourceSelection(
       ["<img>", "<hr>", "<br>", "<video>"].includes(unit.key),
   );
   return reverse
-    ? transferRange(raw, rich, range)
-    : transferRange(rich, raw, range);
+    ? transferRange(raw, rich, range, includeWhitespace)
+    : transferRange(rich, raw, range, includeWhitespace);
 }

@@ -26,6 +26,8 @@ import { NodeSelection, Plugin, TextSelection } from "@tiptap/pm/state";
 import { richExtensions } from "@/core/editor/rich-extensions";
 import { sourceDocument, renderRichNode } from "@/core/editor/rich-text";
 import { htmlRichSource } from "@/core/editor/visual-document";
+import { isInlineVisualNode } from "@/core/editor/html-tags";
+import { visualSelection } from "@/core/editor/visual-selection";
 import { renderContent } from "@/core/rendering/content";
 import { resourceUrl } from "@/core/content/urls";
 import { inspectContentFeatures } from "@/core/rendering/features/content-features";
@@ -218,6 +220,9 @@ export function RichTextEditor({
     onUpdate: ({ editor, transaction }) => {
       if (!hasLiveEditor(editor)) return;
       if (transaction.getMeta("everunfoldSource")) return;
+      const insertionSource: unknown = transaction.getMeta(
+        "everunfoldInsertionSource",
+      );
       const next =
         format === "markdown"
           ? patchVisualMarkdown(
@@ -235,6 +240,7 @@ export function RichTextEditor({
                       editor.schema.nodeFromJSON(readSource(html)).toJSON(),
                     )
                 : undefined,
+              typeof insertionSource === "string" ? insertionSource : undefined,
             );
       if (next === undefined) {
         setProblem(true);
@@ -493,13 +499,16 @@ export function RichTextEditor({
       focus: () => {
         if (hasLiveEditor(editor)) editor.commands.focus();
       },
-      selection: () =>
-        hasLiveEditor(editor)
-          ? (mapSelection(editor.state.doc, source.current, {
-              start: editor.state.selection.from,
-              end: editor.state.selection.to,
-            }) ?? { start: 0, end: 0 })
-          : { start: 0, end: 0 },
+      selection: () => {
+        if (!hasLiveEditor(editor)) return { start: 0, end: 0 };
+        const { from, to } = visualSelection(editor.view);
+        return (
+          mapSelection(editor.state.doc, source.current, {
+            start: from,
+            end: to,
+          }) ?? { start: 0, end: 0 }
+        );
+      },
       select: (range) => {
         if (hasLiveEditor(editor))
           selectSource(editor, source.current, range, mapSelection);
@@ -540,8 +549,8 @@ export function RichTextEditor({
       },
       captureInsertion: () => {
         if (!hasLiveEditor(editor)) return () => false;
-        const position = editor.state.selection.from;
-        let range = { from: position, to: editor.state.selection.to };
+        const { from, to } = visualSelection(editor.view);
+        let range = { from, to };
         let valid = true;
         const track = ({
           transaction,
@@ -569,33 +578,47 @@ export function RichTextEditor({
           const pending = uploadMarkers(html);
           const fragment = readSource(html).content ?? [];
           const paragraph = fragment[0];
-          // Markdown images are inline. Insert upload atoms inside the current
-          // paragraph so a split cannot trim the text after the caret.
-          const content =
-            format === "markdown" &&
-            pending.length &&
+          const plainParagraph =
             fragment.length === 1 &&
-            paragraph.type === "paragraph"
-              ? (paragraph.content ?? fragment)
+            paragraph.type === "paragraph" &&
+            !Object.values(paragraph.attrs ?? {}).some(Boolean) &&
+            !/^\s*<p(?:\s|>)/i.test(html);
+          // Bare inline snippets are parsed inside a paragraph by Markdown
+          // and HTML. Insert the children at the caret instead of a whole paragraph.
+          const content =
+            plainParagraph &&
+            paragraph.content?.length &&
+            paragraph.content.every((node) =>
+              isInlineVisualNode(node.type, format === "markdown"),
+            )
+              ? paragraph.content
               : fragment;
           const { doc } = editor.state;
-          const from = Math.min(Math.max(range.from, 1), doc.content.size);
+          const from = Math.min(Math.max(range.from, 0), doc.content.size);
           const to = Math.min(Math.max(range.to, from), doc.content.size);
-          const caret = doc.resolve(from);
-          // HTML images are blocks. A paste at a caret inside a paragraph
-          // inserts after it so removing a failed upload leaves that paragraph intact.
-          const position =
+          const sourceRange =
+            !template &&
             format === "html" &&
-            pending.length &&
-            from === to &&
-            caret.parent.isTextblock &&
-            caret.parentOffset > 0
-              ? caret.after()
-              : { from, to };
-          const didInsert = editor
-            .chain()
-            .focus()
-            .insertContentAt(position, content)
+            content.length > 0 &&
+            content.every((node) => node.type === "image")
+              ? richSourceSelection(
+                  doc,
+                  source.current,
+                  { start: from, end: to },
+                  false,
+                  true,
+                )
+              : undefined;
+          const command = editor.chain().focus();
+          if (sourceRange) {
+            const preferred =
+              source.current.slice(0, sourceRange.start) +
+              content.map((node) => renderRichNode(node)).join("") +
+              source.current.slice(sourceRange.end);
+            command.setMeta("everunfoldInsertionSource", preferred);
+          }
+          const didInsert = command
+            .insertContentAt({ from, to }, content)
             .run();
           if (!didInsert || !pending.length) return didInsert;
           const saved = new Set(
@@ -607,7 +630,7 @@ export function RichTextEditor({
         return insert;
       },
     }),
-    [editor, disabled, format, mapSelection, readSource],
+    [editor, disabled, format, mapSelection, readSource, template],
   );
   const tools = toolbarTarget !== null && hasLiveEditor(editor) && (
     <fieldset disabled={disabled} className={styles.tools}>

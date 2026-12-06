@@ -1,5 +1,6 @@
 import type { Editor } from "@tiptap/core";
 import { NodeSelection } from "@tiptap/pm/state";
+import { visualSelection } from "./visual-selection";
 import { codeOptions } from "@/core/rendering/features/code-options";
 import type {
   ContentFeatureKind,
@@ -7,7 +8,7 @@ import type {
 } from "./content-feature-source";
 
 export function prepareVisualFeature(editor: Editor, kind: ContentFeatureKind) {
-  const { selection } = editor.state;
+  const selection = visualSelection(editor.view);
   const node =
     selection.$from.parent.type.name === "codeBlock"
       ? selection.$from.parent

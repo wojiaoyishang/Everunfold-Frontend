@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { getSchema } from "@tiptap/core";
+import { EditorState } from "@tiptap/pm/state";
 import { richExtensions } from "../src/core/editor/rich-extensions";
 import { htmlRichSource } from "../src/core/editor/visual-document";
 import {
@@ -112,6 +113,17 @@ test("Markdown video and shortcode visual edits serialize inside the original so
       end: at + 2,
     });
   }
+});
+
+test("Markdown shortcode insertion keeps the existing formatting delimiters around the caret", () => {
+  const source = "__前文 后文__";
+  const before = schema.nodeFromJSON(markdownRichSource(source));
+  const code = schema.nodes.nativeShortcode.create({ source: call });
+  const after = EditorState.create({ doc: before }).tr.insert(2, code).doc;
+  assert.equal(
+    patchVisualMarkdown(source, before, after),
+    `__前${call}文 后文__`,
+  );
 });
 
 test("HTML text color changes preserve custom containers, quoting and surrounding source", () => {

@@ -33,14 +33,15 @@ export function richMarkdownSelection(
   source: string,
   range: SourceRange,
   reverse = false,
+  includeWhitespace = false,
 ) {
   if (doc.childCount === 1 && doc.firstChild?.type.name === "rawHtml")
     return reverse ? { start: 0, end: 1 } : { start: 0, end: source.length };
   const raw = markdownUnits(markdownSourceLanguage.language.parser, source);
   const rich = richTextUnits(doc);
   return reverse
-    ? transferRange(raw, rich, range)
-    : transferRange(rich, raw, range);
+    ? transferRange(raw, rich, range, includeWhitespace)
+    : transferRange(rich, raw, range, includeWhitespace);
 }
 
 function serialize(node: Node): string {
@@ -152,20 +153,30 @@ export function patchVisualMarkdown(
   const start = before.content.findDiffStart(after.content);
   const end = before.content.findDiffEnd(after.content);
   if (start !== null && end && end.a >= start && end.b >= start) {
-    const mapped = richMarkdownSelection(before, source, { start, end: end.a });
+    const inserted = after.slice(start, end.b);
+    const nodes = inserted.content.content;
+    const inlineEmbeds =
+      nodes.length > 0 &&
+      !inserted.openStart &&
+      !inserted.openEnd &&
+      nodes.every((node) =>
+        ["image", "nativeShortcode", "localVideo"].includes(node.type.name),
+      );
+    const mapped = richMarkdownSelection(
+      before,
+      source,
+      { start, end: end.a },
+      false,
+      inlineEmbeds,
+    );
     if (mapped) {
-      const inserted = after.slice(start, end.b);
-      const images = inserted.content.content;
-      const onlyImages =
-        images.length > 0 &&
-        !inserted.openStart &&
-        !inserted.openEnd &&
-        images.every((node) => node.type.name === "image");
       const replacement =
-        onlyImages && (start === end.a || mapped.start < mapped.end)
-          ? images
-              .map((image) =>
-                renderRichNode({ ...image.toJSON(), marks: undefined }, true),
+        inlineEmbeds && (start === end.a || mapped.start < mapped.end)
+          ? nodes
+              .map((node) =>
+                node.type.name === "image"
+                  ? renderRichNode({ ...node.toJSON(), marks: undefined }, true)
+                  : serialize(node),
               )
               .join("")
           : escape(after.textBetween(start, end.b));
