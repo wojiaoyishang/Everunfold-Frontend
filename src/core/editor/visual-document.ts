@@ -72,6 +72,8 @@ export function normalizeVisualDocument(
       }
     }
     flush();
+    if (type === "listItem" && blocks[0]?.type !== "paragraph")
+      blocks.unshift({ type: "paragraph" });
     content = blocks.length ? blocks : [{ type: "paragraph" }];
   }
   return content ? { ...node, content } : node;

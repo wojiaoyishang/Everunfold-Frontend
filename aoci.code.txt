@@ -364,7 +364,7 @@ render.py[XV5S]: F:将手册 JSON 中的步骤与分支生成可审阅 SVG | R:c
 
 ===/<repository>/docs/handoff/===
 AGENTS.md[SG7T]: F:保留跨仓协作规范、接手顺序与交付边界 | R:code:AGENTS.md,code:docs/handoff/STATUS.md,code:docs/development/protocol.md | A:- | S:根协作入口为本仓执行入口，后端规则不代表前端实现；不能用历史交接扩大当前授权
-STATUS.md[SG7L]: F:交接前端已落地行为与独立实测结果 | R:code:docs/handoff/optimization-todo.md,code:tools/verify-upload-workflow.mjs,code:tests/source-view-sync.test.ts | A:- | S:记录可视化换行输入、拒绝编辑后的光标回退，以及正文图片占位、完成和失败清理。
+STATUS.md[SG7L]: F:交接前端已落地行为与独立实测结果 | R:code:docs/handoff/optimization-todo.md,code:tools/verify-upload-workflow.mjs,code:tests/source-view-sync.test.ts | A:- | S:记录 Markdown 可视化换行、源文回退和混排 HTML，及正文图片的占位、完成和失败清理。
 accounts-verification.md[SQ6T]: F:记录账号、个人头像、API Key 及缓存授权的阶段验证 | R:code:docs/development/accounts.md,code:docs/development/api-key-applications.md | A:- | S:记录当期实测，不能外推未跑浏览器和容量组合
 admin-cloud-manual-verification.md[SQ5T]: F:记录标签词云、后台导航和手动调度的真实验证 | R:code:docs/development/runtime-tasks.md,code:docs/architecture/admin-navigation.md | A:- | S:词云只读跳转；并发任务入队证据来自隔离进程，未重复后端全套
 admin-glossary-menu-verification.md[SQ5T]: F:记录术语管理导航权限筛选修复及其定向检查 | R:code:docs/development/glossary.md,code:docs/architecture/admin-navigation.md | A:- | S:菜单可见性单独核验权限，不等同公开术语或后台写授权
@@ -1044,9 +1044,9 @@ source-search.ts[AU5T]: F:构造 CodeMirror 查询、识别快捷键及绘制匹
 upload-placeholders.ts[CU7T]: F:生成、查找和准确替换未上传完成的编辑占位 | R:code:src/core/content-management/use-inline-image-uploads.ts,code:src/core/content-management/draft-state.ts | A:uploadMarker,uploadMarkers,replaceUploadMarker,hasUploadMarkers | S:按队列 ID 精确替换并用于保存门槛，不把临时源当真实附件
 use-code-language.ts[AU5T]: F:为当前选择语言接入延迟解析的 CodeMirror 扩展 | R:code:src/core/editor/code-language.ts | A:useCodeLanguage | S:只显示当前加载结果，空扩展可作暂态
 version-diff.ts[KB7S]: F:按块 ID 比对两版草稿并在派生 HTML 中标记差异 | R:code:src/core/contracts/content-admin.ts,code:src/core/editor/rich-text.ts | A:compareBlocks,textDiff,highlightRenderedDiff | S:用共享块的最长公共子序列识别移动；差异装饰只用于已清洗显示，不能入原文
-visual-document.ts[DU7T]: F:将 HTML 源码结构投影到编辑器可接受的节点 | R:code:src/core/editor/html-tags.ts,code:src/core/editor/preserved-html.ts,code:src/core/editor/shortcode-source.ts | A:normalizeVisualDocument,htmlRichSource | S:表格、紧凑列表及段落内的块图片可使用独立的视觉段落，源码仍保留原结构。
+visual-document.ts[DU7T]: F:将 HTML 源码结构投影到编辑器可接受的节点 | R:code:src/core/editor/html-tags.ts,code:src/core/editor/preserved-html.ts,code:src/core/editor/shortcode-source.ts | A:normalizeVisualDocument,htmlRichSource | S:列表项必须以段落开始，可插入空段。表格、紧凑列表及段落内的块图片可使用独立的视觉段落。
 visual-feature-insertion.ts[AU7T]: F:捕获代码段与公式的当前选区，并跟踪弹窗期间的变化 | R:code:src/core/editor/content-feature-source.ts,code:src/core/editor/visual-selection.ts | A:prepareVisualFeature | S:只读、视图销毁或范围失效时停止应用。
-visual-markdown.ts[KU8M]: F:将 Markdown 映射到富文本并反写局部源码 | R:code:src/core/editor/markdown-selection.ts,code:src/core/editor/source-positions.ts,code:src/core/editor/rich-text.ts | A:markdownRichSource,richMarkdownSelection,patchVisualMarkdown | S:图片、短代码和视频可在当前选区一次拼接，匹配选区边缘空白并保留周围格式符号。候选须经完整视觉投影校验，失败才考虑重建受影响块。
+visual-markdown.ts[KU8M]: F:将 Markdown 映射到富文本并反写局部源码 | R:code:src/core/editor/markdown-selection.ts,code:src/core/editor/source-positions.ts,code:src/core/editor/rich-text.ts,code:src/core/editor/patch-visual-html.ts | A:markdownRichSource,richMarkdownSelection,patchVisualMarkdown | S:直接拼接保留行内媒体及短代码位置。结构修改按 HTML 源码段投影的节点数定位，源中会被 Markdown 修剪的边缘空格用实体保留，边缘或连续换行可保留为 HTML。每个候选须通过全量投影等价校验。
 visual-presence.ts[AU7T]: F:把协同相对光标映射到当前可视化正文的无持久装饰 | R:code:src/core/collaboration/editor-binding.ts,code:src/core/editor/source-positions.ts | A:visualPresence | S:仅共享模式且同区块同文本有效；本机、失效位置或映射失败不显示
 visual-selection.ts[CU6T]: F:将聚焦编辑器的浏览器原生选区读取为 ProseMirror 选区 | R:code:src/themes/argon/components/ui/rich-text-editor.tsx,code:src/core/editor/visual-feature-insertion.ts | A:visualSelection | S:用于覆盖选区事件时序差，非文本或编辑器外选区沿用状态记录。
 
@@ -1235,7 +1235,7 @@ tasks.ts[AN7T]: F:登记页级动态请求并统一取消、完成与清理 | R:
 ===/<repository>/src/core/rendering/===
 authored-css.ts[AS7T]: F:编译作者样式并限定到带作用域属性的元素 | R:code:src/core/rendering/content.ts | A:compileAuthoredCss,authoredCssScope | S:拒绝转义资源名和 style 结束边界，限制大小与危险选择器
 comment-markdown.tsx[DU7S]: F:把评论 Markdown 转成受限 React 元素集 | R:code:src/core/rendering/content.ts | A:commentMarkdown | S:令牌映射为封闭元素，绝不输出任意 HTML
-content.ts[DB9L]: F:清洗 Markdown 和 HTML 正文并汇总短代码、目录、媒体和阅读增强数据 | R:code:src/core/rendering/native-shortcodes.ts,code:src/core/rendering/features/code-frame.ts,code:src/core/shortcodes/configuration.ts | A:renderContent,renderMarkdownSource,markdownSourceTokens | S:可视化投影去掉 Markdown 普通及显式换行标签后的格式换行，避免富文本重新解析时改变位置。正文清洗仅允许 img 上的三种明确对齐值。媒体引用在解析树中改写，作者链接不能冒充页面控制 ID。
+content.ts[DB9L]: F:清洗 Markdown 和 HTML 正文并汇总短代码、目录、媒体和阅读增强数据 | R:code:src/core/rendering/native-shortcodes.ts,code:src/core/rendering/features/code-frame.ts,code:src/core/shortcodes/configuration.ts | A:renderContent,renderMarkdownSource,markdownSourceTokens | S:仅在可视化投影中将换行输出为单个节点，并显式渲染紧凑列表的段落边界，避免格式换行混入文字。清洗仅允许 img 的三种对齐值，媒体引用在解析树中改写，作者链接不能冒充页面控制 ID。
 literal-unicode.ts[DU5T]: F:把文档中的 Unicode 字符规范为字面实体 | R:code:src/core/rendering/content.ts | A:literalUnicodeEntities | S:只处理字面字符，避免二次转义
 native-shortcodes.ts[DB9L]: F:按已应用模板与活动前端贡献渲染原生短代码，汇总脚本、样式、术语及视频实例 | R:code:src/core/shortcodes/parser.ts,code:src/core/shortcodes/registry.ts,code:src/core/plugins/asset-urls.ts | A:renderNativeShortcodes,shortcodeExcerpt | S:读者模式先移除缺模板容器及内部贡献，再生成当地语言的静态提示。错误范围映射回源文，已注册模板的资源仍按所属插件解析。
 render-content-server.ts[DN6T]: F:以本机运行目录、已应用设置和内容语言驱动公开正文的服务端渲染 | R:code:src/server/plugins/current.ts,code:src/server/settings/current.ts,code:src/core/rendering/content.ts | A:renderContentForReader | S:读取本地副本；缺模板显示读者占位，已缓存模板继续可用，仅在识别到公式或代码时进行对应增强。

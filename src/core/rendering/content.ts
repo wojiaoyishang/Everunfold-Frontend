@@ -45,6 +45,16 @@ for (const name of ["softbreak", "hardbreak"]) {
     return env?.visualEditor ? html.replace(/\n$/, "") : html;
   };
 }
+for (const name of ["paragraph_open", "paragraph_close"]) {
+  markdown.renderer.rules[name] = (tokens, index, options, env, renderer) => {
+    const token = tokens[index];
+    // Tight list paragraphs still need explicit editor boundaries. Otherwise
+    // the formatting newline before a nested block becomes part of the text.
+    if (env?.visualEditor && token.hidden)
+      return token.nesting === 1 ? "<p>" : "</p>";
+    return renderer.renderToken(tokens, index, options);
+  };
+}
 markdown.renderer.rules.fence = (tokens, index, _options, env) => {
   const token = tokens[index],
     info = parseCodeInfo(token.info);

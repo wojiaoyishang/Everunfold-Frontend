@@ -7,7 +7,12 @@ import {
   uploadMarkers,
 } from "../src/core/editor/upload-placeholders";
 import { EditorState } from "@codemirror/state";
-import { EditorState as RichEditorState } from "@tiptap/pm/state";
+import {
+  EditorState as RichEditorState,
+  TextSelection,
+} from "@tiptap/pm/state";
+import { splitBlock } from "@tiptap/pm/commands";
+import { splitListItem } from "@tiptap/pm/schema-list";
 import { getSchema } from "@tiptap/core";
 import { richExtensions } from "../src/core/editor/rich-extensions";
 import { sourceDocument, renderRichNode } from "../src/core/editor/rich-text";
@@ -104,6 +109,123 @@ test("Markdown visual typing after a line break preserves the caret's source lin
       raw.replace("第二行正文", "第二修改行正文"),
     );
     assert.match(renderMarkdownSource(raw), /第一行<br>\n第二行正文/);
+  }
+});
+
+test("Markdown Enter keeps spaces at a split and preserves surrounding separators", () => {
+  const raw = "开头 __原样__\r\n\r\n前文 后文\r\n\r\n结尾";
+  const doc = schema.nodeFromJSON(markdownRichSource(raw));
+  const start = doc.child(0).nodeSize + 1;
+  for (const [offset, first, second] of [
+    [2, "前文", "&#32;后文"],
+    [3, "前文&#32;", "后文"],
+  ] as const) {
+    const state = RichEditorState.create({
+      doc,
+      selection: TextSelection.create(doc, start + offset),
+    });
+    assert.ok(
+      splitBlock(state, ({ doc: after }) => {
+        assert.equal(
+          patchVisualMarkdown(raw, doc, after),
+          raw.replace("前文 后文", first + "\r\n\r\n" + second),
+        );
+      }),
+    );
+  }
+});
+
+test("Markdown Enter distinguishes visible Unicode spaces from source-only reference definitions", () => {
+  for (const [raw, expected] of [
+    ["\u3000", "<p></p>\n\n\u3000"],
+    ["\u00a0", "<p></p>\n\n\u00a0"],
+    [
+      "[ref]: https://example.com",
+      "[ref]: https://example.com\n\n<p></p>\n\n<p></p>",
+    ],
+  ]) {
+    const doc = schema.nodeFromJSON(markdownRichSource(raw));
+    const state = RichEditorState.create({
+      doc,
+      selection: TextSelection.create(doc, 1),
+    });
+    assert.ok(
+      splitBlock(state, ({ doc: after }) => {
+        assert.equal(patchVisualMarkdown(raw, doc, after), expected);
+      }),
+    );
+  }
+});
+
+test("Markdown Shift+Enter round-trips in empty paragraphs and next to existing line breaks", () => {
+  for (const [raw, offset, expected] of [
+    ["", 0, "<br>"],
+    ["正文", 0, "<br>正文"],
+    ["正文", 2, "正文<br>"],
+    ["第一行\n第二行", 4, "第一行<br><br>第二行"],
+    ["## 标题", 1, "## 标<br>题"],
+  ] as const) {
+    const doc = schema.nodeFromJSON(markdownRichSource(raw));
+    const state = RichEditorState.create({
+      doc,
+      selection: TextSelection.create(doc, 1 + offset),
+    });
+    const after = state.tr.replaceSelectionWith(
+      schema.nodes.hardBreak.create(),
+    ).doc;
+    assert.equal(patchVisualMarkdown(raw, doc, after), expected);
+  }
+});
+
+test("Markdown splits inside a nested list without importing its formatting newline", () => {
+  const raw = "- 一级\n  - 前文后文\n  - 二级\n\n结尾原样";
+  const doc = schema.nodeFromJSON(markdownRichSource(raw));
+  assert.equal(doc.child(0).child(0).child(0).textContent, "一级");
+  const at = raw.indexOf("后文");
+  const range = richMarkdownSelection(doc, raw, { start: at, end: at }, true)!;
+  const state = RichEditorState.create({
+    doc,
+    selection: TextSelection.create(doc, range.start),
+  });
+  assert.ok(
+    splitListItem(schema.nodes.listItem)(state, ({ doc: after }) => {
+      const updated = patchVisualMarkdown(raw, doc, after);
+      assert.ok(updated);
+      assert.ok(updated.endsWith("\n\n结尾原样"));
+      assert.ok(schema.nodeFromJSON(markdownRichSource(updated)).eq(after));
+    }),
+  );
+  schema.nodeFromJSON(markdownRichSource("- ## 列表内标题")).check();
+});
+
+test("Markdown splits after and inside compact HTML without rewriting neighboring nodes", () => {
+  const html = "<P class='note'>前文后文</P>\n<P  class=keep>旁段</P>";
+  const raw = html + "\n\n原样文字";
+  const doc = schema.nodeFromJSON(markdownRichSource(raw));
+  for (const target of ["后文", "文字"]) {
+    const at = raw.indexOf(target);
+    const selection = richMarkdownSelection(
+      doc,
+      raw,
+      { start: at, end: at },
+      true,
+    )!;
+    const state = RichEditorState.create({
+      doc,
+      selection: TextSelection.create(doc, selection.start),
+    });
+    assert.ok(
+      splitBlock(state, ({ doc: after }) => {
+        const updated = patchVisualMarkdown(raw, doc, after);
+        assert.ok(updated);
+        if (target === "文字") assert.equal(updated, html + "\n\n原样\n\n文字");
+        else assert.ok(updated.endsWith("<P  class=keep>旁段</P>\n\n原样文字"));
+        assert.equal(
+          renderRichNode(markdownRichSource(updated), true),
+          renderRichNode(after.toJSON(), true),
+        );
+      }),
+    );
   }
 });
 

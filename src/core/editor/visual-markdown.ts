@@ -5,6 +5,7 @@ import {
   renderMarkdownSource,
 } from "@/core/rendering/content";
 import { markdownUnits } from "./markdown-selection";
+import { patchVisualHtml } from "./patch-visual-html";
 import { renderRichNode } from "./rich-text";
 import { htmlRichSource } from "./visual-document";
 import { protectVisualShortcodes } from "./shortcode-source";
@@ -44,9 +45,14 @@ export function richMarkdownSelection(
     : transferRange(rich, raw, range, includeWhitespace);
 }
 
-function serialize(node: Node): string {
+const spaceEntities = (spaces: string) =>
+  spaces.replace(/[ \t]/g, (space) => (space === " " ? "&#32;" : "&#9;"));
+
+function serialize(node: Node, lineStart = false, lineEnd = false): string {
   if (node.isText) {
     let text = escape(node.text ?? "");
+    if (lineStart) text = text.replace(/^[ \t]+/, spaceEntities);
+    if (lineEnd) text = text.replace(/[ \t]+$/, spaceEntities);
     for (const mark of node.marks) {
       const kind = mark.type.name;
       const marker = { bold: "**", italic: "*", strike: "~~" }[kind];
@@ -72,7 +78,22 @@ function serialize(node: Node): string {
     }
     return text;
   }
-  const parts = children(node).map(serialize);
+  const nodes = children(node);
+  const parts = nodes.map((child, index) => {
+    if (!node.isTextblock || node.type.name === "codeBlock")
+      return serialize(child);
+    const before = nodes[index - 1],
+      after = nodes[index + 1];
+    const start = !before || before.type.name === "hardBreak";
+    const end = !after || after.type.name === "hardBreak";
+    // Markdown cannot express an edge break or a run of breaks with line endings.
+    if (
+      child.type.name === "hardBreak" &&
+      (start || end || node.type.name === "heading" || child.attrs.sourceAttrs)
+    )
+      return renderMarkdownNode(child);
+    return serialize(child, start, end);
+  });
   const content = parts.join("");
   switch (node.type.name) {
     case "nativeShortcode":
@@ -85,9 +106,12 @@ function serialize(node: Node): string {
       );
     }
     case "paragraph":
-      if (node.attrs.textAlign) return renderMarkdownNode(node);
+      if (node.attrs.textAlign || node.attrs.sourceAttrs)
+        return renderMarkdownNode(node);
       return content || "<p></p>";
     case "heading":
+      if (node.attrs.textAlign || node.attrs.sourceAttrs)
+        return renderMarkdownNode(node);
       return "#".repeat(Number(node.attrs.level)) + " " + content;
     case "blockquote":
       return parts
@@ -140,6 +164,14 @@ function serialize(node: Node): string {
   }
 }
 
+function lineGap(left: string, right: string, newline: string) {
+  if (!left || !right) return "";
+  const trailing = left.match(/[\r\n]+$/)?.[0] ?? "";
+  const leading = right.match(/^[\r\n]+/)?.[0] ?? "";
+  const count = (trailing + leading).match(/\r\n|[\r\n]/g)?.length ?? 0;
+  return newline.repeat(Math.max(0, 2 - count));
+}
+
 /** First try a text splice, then regenerate only the affected Markdown blocks. */
 export function patchVisualMarkdown(
   source: string,
@@ -185,14 +217,21 @@ export function patchVisualMarkdown(
       if (matches(candidate)) return candidate;
     }
   }
-  if (!source.trim()) {
-    const candidate = source + children(after).map(serialize).join("\n\n");
-    return matches(candidate) ? candidate : undefined;
+  const newline = source.includes("\r\n") ? "\r\n" : "\n";
+  if (
+    before.childCount === 1 &&
+    before.firstChild?.type.name === "paragraph" &&
+    !before.firstChild.content.size
+  ) {
+    const content = children(after)
+      .map((node) => serialize(node))
+      .join(newline + newline);
+    const candidate = source + lineGap(source, content, newline) + content;
+    if (matches(candidate)) return candidate;
   }
   const spans = markdownSourceTokens(source).filter(
     (token) => token.level === 0 && token.map,
   );
-  if (spans.length !== before.childCount) return;
   const offsets = [
     0,
     ...Array.from(
@@ -201,6 +240,19 @@ export function patchVisualMarkdown(
     ),
   ];
   const lineStart = (index: number) => offsets[index] ?? source.length;
+  let projected = 0;
+  const blocks = spans.map(({ type, map }) => {
+    const low = lineStart(map![0]),
+      high = lineStart(map![1]);
+    const html = type === "html_block";
+    const first = projected;
+    // One Markdown HTML token may supply several sibling editor nodes.
+    projected += html
+      ? (markdownRichSource(source.slice(low, high)).content?.length ?? 0)
+      : 1;
+    return { low, high, first, last: projected, html };
+  });
+  if (projected !== before.childCount) return;
   let first = 0,
     suffix = 0;
   while (
@@ -216,23 +268,54 @@ export function patchVisualMarkdown(
   )
     suffix++;
   const last = before.childCount - suffix;
+  const affected = blocks.filter(
+    (block) => block.last > first && block.first < last,
+  );
+  const from = affected[0],
+    to = affected.at(-1);
   const low =
-    first < spans.length ? lineStart(spans[first].map![0]) : source.length;
-  const high = last > first ? lineStart(spans[last - 1].map![1]) : low;
-  const newline = source.includes("\r\n") ? "\r\n" : "\n";
-  const trailing = /(?:\r?\n)+$/.exec(source.slice(low, high))?.[0] ?? "";
-  const content = children(after)
-    .slice(first, after.childCount - suffix)
-    .map(serialize)
-    .join("\n\n")
-    .replaceAll("\n", newline);
-  const candidate =
-    source.slice(0, low) +
-    (content && first === last && low > 0 ? newline + newline : "") +
-    content +
-    (content
-      ? trailing || (high < source.length ? newline + newline : "")
-      : "") +
-    source.slice(high);
-  return matches(candidate) ? candidate : undefined;
+    from?.low ??
+    blocks.find((block) => block.first === first)?.low ??
+    source.length;
+  const high = to?.high ?? low;
+  const prefix = source.slice(0, low);
+  const raw = source.slice(low, high);
+  const rest = source.slice(high);
+  const updated = children(after).slice(
+    from?.first ?? first,
+    after.childCount - (before.childCount - (to?.last ?? last)),
+  );
+  if (from?.html && from === to) {
+    const original = children(before).slice(from.first, from.last);
+    const patched = patchVisualHtml(
+      raw,
+      original.map(renderMarkdownNode).join(""),
+      updated.map(renderMarkdownNode).join(""),
+      (html) => renderRichNode(htmlRichSource(html, true), true),
+    );
+    if (patched !== undefined) {
+      const candidate = prefix + patched + rest;
+      if (matches(candidate)) return candidate;
+    }
+  }
+  const trailing = /[\r\n]+$/.exec(raw)?.[0] ?? "";
+  const splice = (parts: string[]) => {
+    const body = parts.join("\n\n").replaceAll("\n", newline);
+    if (!body) return prefix + rest;
+    const content = body + trailing;
+    return (
+      prefix +
+      lineGap(prefix, content, newline) +
+      content +
+      lineGap(content, rest, newline) +
+      rest
+    );
+  };
+  if (!from?.html || from !== to) {
+    const candidate = splice(updated.map((node) => serialize(node)));
+    if (matches(candidate)) return candidate;
+  }
+  // Keep unusual valid editor structure local when Markdown has no equivalent.
+  const html = splice(updated.map(renderMarkdownNode));
+  return matches(html) ? html : undefined;
 }
