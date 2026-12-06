@@ -38,6 +38,7 @@ function read(
     body: string;
     cookie?: string[];
     location?: string;
+    node?: string | string[];
   }>((resolve, reject) => {
     const client = request(origin, { ...opts, path }, (res) => {
       const bytes: Buffer[] = [];
@@ -49,6 +50,7 @@ function read(
           body: Buffer.concat(bytes).toString(),
           cookie: res.headers["set-cookie"],
           location: res.headers.location,
+          node: res.headers["x-everunfold-admin-node"],
         }),
       );
     });
@@ -84,6 +86,13 @@ test("the first document bootstraps the tab and either ingress honors either cho
         "bootstrap " + receiver + " main,remote",
       );
     for (const id of Object.keys(urls)) {
+      const probe = "/__plugins/node-catalog?__ew_node=" + id;
+      const catalog = await read(url, probe);
+      assert.equal(catalog.status, 200);
+      assert.equal(catalog.node, id);
+      assert.equal(catalog.body, id + " /__plugins/catalog");
+      assert.equal((await read(url, probe, { method: "HEAD" })).node, id);
+      assert.equal((await read(url, probe, { method: "POST" })).status, 405);
       for (const [path, expected = path] of [
         ["/admin"],
         ["/admin/"],
@@ -118,6 +127,17 @@ test("the first document bootstraps the tab and either ingress honors either cho
       }
     }
     assert.equal((await read(url, "/__plugins/admin/catalog")).status, 409);
+    for (const [query, status] of [
+      ["", 409],
+      ["?__ew_node=missing", 421],
+      ["?__ew_node=", 400],
+      ["?__ew_node=https%3A%2F%2Fother", 400],
+      ["?__ew_node=main&%5F_ew_node=remote", 400],
+    ] as const)
+      assert.equal(
+        (await read(url, "/__plugins/node-catalog" + query)).status,
+        status,
+      );
     assert.equal(
       (await read(url, "/admin/articles?_rsc=x", { headers: { rsc: "1" } }))
         .status,
@@ -164,6 +184,7 @@ test("the first document bootstraps the tab and either ingress honors either cho
       "/%61dmin/posts",
       "/public/../admin/posts",
       "/__plugins/%61dmin/catalog",
+      "/__plugins/%6eode-catalog",
     ])
       assert.equal((await read(url, path)).status, 400);
     for (const path of [

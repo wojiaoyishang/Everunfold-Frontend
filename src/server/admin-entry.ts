@@ -13,6 +13,8 @@ import {
 // A hop marker stops accidental proxy cycles. It never grants access to a route.
 const hop = "x-everunfold-admin-hop";
 const nodeHeader = "x-everunfold-admin-node";
+// A read of another node's public catalog must bypass the tab-bound worker routes.
+const nodeCatalogPath = "/__plugins/node-catalog";
 const hopByHop = [
   "connection",
   "keep-alive",
@@ -97,6 +99,7 @@ function reject(
 }
 
 function localAlias(path: string) {
+  if (path === nodeCatalogPath) return "/__plugins/catalog";
   if (path.startsWith("/__plugins/admin/public/"))
     return path.replace("/__plugins/admin/public/", "/__plugins/");
   return path.replace(
@@ -106,6 +109,7 @@ function localAlias(path: string) {
 }
 
 function routeKind(path: string) {
+  if (path === nodeCatalogPath) return "node-catalog";
   if (
     isAdminEntryPath(path) &&
     !/^\/admin\/settings\/real-ip\/diagnostics\/?$/.test(path)
@@ -317,6 +321,7 @@ export function adminEntry(
       return true;
     }
     const doc = scoped === "document";
+    const nodeCatalog = scoped === "node-catalog";
     const query = target.slice(path.length + 1);
     const { node, bound, valid, suffix } = routeQuery(query);
     if (!valid) {
@@ -324,7 +329,11 @@ export function adminEntry(
       return true;
     }
     const read = req.method === "GET" || req.method === "HEAD";
-    if (!doc && !read && (node || path.startsWith("/__plugins/admin/"))) {
+    if (
+      !doc &&
+      !read &&
+      (nodeCatalog || node || path.startsWith("/__plugins/admin/"))
+    ) {
       res.setHeader("allow", "GET, HEAD");
       reject(res, 405, "admin_entry_method_not_allowed");
       return true;
@@ -378,9 +387,9 @@ export function adminEntry(
       return true;
     }
     if (
-      trusted.length &&
       !node &&
-      (doc || path.startsWith("/__plugins/admin/"))
+      (nodeCatalog ||
+        (trusted.length && (doc || path.startsWith("/__plugins/admin/"))))
     ) {
       reject(res, 409, "admin_entry_node_required");
       return true;

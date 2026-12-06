@@ -69,6 +69,8 @@ export function usePluginChangeToast() {
         .filter(Boolean)
         .join(" · ");
       const failed = report.sync === "blocked" || report.sync === "failed";
+      const checking =
+        !failed && !report.finished && performance.now() < deadline;
       toast.show({
         ...placement,
         title,
@@ -83,10 +85,14 @@ export function usePluginChangeToast() {
             ].join(" · ")
           : description,
         tone: report.finished && !failed ? "success" : "info",
+        progress: checking
+          ? report.nodes && report.nodes.applied < report.nodes.total
+            ? (report.nodes.applied / report.nodes.total) * 100
+            : null
+          : undefined,
         duration: 6500,
       });
-      if (!failed && !report.finished && performance.now() < deadline)
-        timer = setTimeout(() => void update(), 2000);
+      if (checking) timer = setTimeout(() => void update(), 2000);
     }
     void update();
   }
@@ -102,6 +108,9 @@ export function usePluginChangeToast() {
             ? t("已确认 {ready}/{total} 个工作进程", workers)
             : undefined,
           tone: "loading",
+          progress: workers?.total
+            ? (workers.ready / workers.total) * 100
+            : null,
           duration: 0,
           dismissible: false,
         });

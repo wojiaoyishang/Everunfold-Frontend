@@ -84,6 +84,9 @@ const server = http.createServer(async (req, res) => {
       .end(
         '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><circle cx="12" cy="12" r="8"/></svg>',
       );
+  } else if (url.pathname === "/__plugins/node-catalog" && node) {
+    res.setHeader("x-everunfold-admin-node", node);
+    res.end(node);
   } else {
     if (req.method === "POST") {
       const bytes = [];
@@ -284,6 +287,25 @@ try {
     ),
     "remote",
   );
+  for (const [tab, local, peer] of [
+    [main, "main", "remote"],
+    [remote, "remote", "main"],
+  ] as const) {
+    assert.deepEqual(
+      await tab.evaluate(async (target) => {
+        const query = "?__ew_node=" + target;
+        const probe = await fetch("/__plugins/node-catalog" + query);
+        const catalog = await fetch("/__plugins/catalog" + query);
+        return [
+          await probe.text(),
+          probe.headers.get("x-everunfold-admin-node"),
+          await catalog.text(),
+        ];
+      }, peer),
+      [peer, peer, local],
+      "a cross-node probe must keep its explicit target while runtime catalog stays on this tab's node",
+    );
+  }
   assert.equal(
     await main.evaluate(() =>
       fetch("/admin/posts?_rsc=1", { headers: { RSC: "1" } }).then((r) =>

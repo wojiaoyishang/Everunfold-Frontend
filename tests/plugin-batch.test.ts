@@ -10,6 +10,7 @@ import {
   applyPluginBatch,
   planPluginBatch,
   pluginBatchKey,
+  type PluginBatchProgress,
 } from "../src/core/plugins/plugin-batch";
 import { pluginGroups } from "../src/core/plugins/node-management";
 
@@ -171,6 +172,7 @@ test("bulk writes advance each node's revision independently and report partial 
   });
   const state = structuredClone(catalog);
   const calls: string[] = [];
+  const updates: PluginBatchProgress[] = [];
   const reply = (data: unknown) =>
     Response.json({ success: true, code: 200, data });
   mock.method(globalThis, "fetch", async (url: URL, request: RequestInit) => {
@@ -227,7 +229,7 @@ test("bulk writes advance each node's revision independently and report partial 
     "https://fixture.invalid",
     "mock",
     AbortSignal.timeout(2000),
-    () => {},
+    (progress) => updates.push(progress),
     () => {},
   );
   assert.deepEqual(calls, [
@@ -240,4 +242,12 @@ test("bulk writes advance each node's revision independently and report partial 
     results.map(({ state }) => state),
     ["applied", "failed", "applied", "applied"],
   );
+  assert.deepEqual(updates, [
+    { phase: "saving", completed: 0, total: 8 },
+    { phase: "saving", completed: 1, total: 8 },
+    { phase: "saving", completed: 2, total: 8 },
+    { phase: "saving", completed: 3, total: 8 },
+    { phase: "applying", completed: 5, total: 8 },
+    { phase: "applying", completed: 8, total: 8 },
+  ]);
 });

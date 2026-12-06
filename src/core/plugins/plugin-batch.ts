@@ -27,6 +27,11 @@ export type PluginBatch = {
   entries: Target[];
   skipped: PluginBatchResult[];
 };
+export type PluginBatchProgress = {
+  phase: "saving" | "applying";
+  completed: number;
+  total: number;
+};
 
 export function pluginBatchKey({ node, id }: Target) {
   return (node?.node_id ?? "") + "/" + id;
@@ -188,7 +193,7 @@ export async function applyPluginBatch(
   baseUrl: string,
   csrf: string,
   signal: AbortSignal,
-  onWaiting: () => void,
+  onProgress: (progress: PluginBatchProgress) => void,
   onChange: () => void,
 ): Promise<PluginBatchResult[]> {
   const results = [...batch.skipped];
@@ -204,8 +209,12 @@ export async function applyPluginBatch(
     string,
     { result: PluginBatchResult; revision?: number }
   >();
-  for (const item of batch.entries) {
+  // Each entry has a save step and an application check. Rejected writes need
+  // no receipt, while unacknowledged writes remain incomplete after the wait.
+  const total = batch.entries.length * 2;
+  for (const [index, item] of batch.entries.entries()) {
     signal.throwIfAborted();
+    onProgress({ phase: "saving", completed: index, total });
     const { id, node, plugin } = item;
     const scope = node?.node_id ?? "";
     const result: PluginBatchResult = { ...item, state: "pending" };
@@ -308,8 +317,11 @@ export async function applyPluginBatch(
     }
   }
   if (changed) onChange();
+  const reportApplication = () =>
+    onProgress({ phase: "applying", completed: total - awaiting.size, total });
+  if (!awaiting.size) onProgress({ phase: "saving", completed: total, total });
   if (awaiting.size) {
-    onWaiting();
+    reportApplication();
     const deadline = performance.now() + 12_000;
     while (awaiting.size && performance.now() < deadline) {
       signal.throwIfAborted();
@@ -328,6 +340,7 @@ export async function applyPluginBatch(
       signal.throwIfAborted();
       if (latest.status === "fulfilled") {
         const current = latest.value.data;
+        const pending = awaiting.size;
         for (const [key, { result, revision }] of awaiting) {
           const { node, id, plugin } = result;
           let applied = false;
@@ -376,6 +389,7 @@ export async function applyPluginBatch(
             awaiting.delete(key);
           }
         }
+        if (awaiting.size !== pending) reportApplication();
       }
       if (!awaiting.size) break;
       await new Promise<void>((resolve) => {

@@ -73,26 +73,31 @@ export function PluginBatchDialog({
         .map((node) => node.node_id)
     : [];
   const targetKey = themeTargets.join("/");
+  const requestedNodes = useMemo(
+    () => (targetKey ? targetKey.split("/") : []),
+    [targetKey],
+  );
   const [resolved, setResolved] = useState<{
-    key: string;
+    nodes: readonly string[];
     themes: ReadonlyMap<string, string>;
   }>();
   useEffect(() => {
-    if (!targetKey) return;
+    if (!requestedNodes.length) return;
     const controller = new AbortController();
     void Promise.all(
-      targetKey
-        .split("/")
-        .map(async (node): Promise<[string, string] | undefined> => {
+      requestedNodes.map(
+        async (node): Promise<[string, string] | undefined> => {
           try {
             const response = await fetch(
-              "/__plugins/catalog?" + new URLSearchParams({ __ew_node: node }),
+              "/__plugins/node-catalog?" +
+                new URLSearchParams({ __ew_node: node }),
               {
                 signal: AbortSignal.any([
                   controller.signal,
-                  AbortSignal.timeout(3500),
+                  AbortSignal.timeout(8000),
                 ]),
                 cache: "no-store",
+                redirect: "error",
               },
             );
             if (
@@ -113,19 +118,21 @@ export function PluginBatchDialog({
             )
               return [node, value.theme];
           } catch {}
-        }),
+        },
+      ),
     ).then((values) => {
       if (!controller.signal.aborted)
         setResolved({
-          key: targetKey,
+          nodes: requestedNodes,
           themes: new Map(values.filter((value) => value !== undefined)),
         });
     });
     return () => controller.abort();
-  }, [targetKey]);
-  const reading = Boolean(targetKey && targetKey !== resolved?.key);
+  }, [requestedNodes]);
+  const reading =
+    requestedNodes.length > 0 && requestedNodes !== resolved?.nodes;
   const themes = new Map(
-    resolved?.key === targetKey ? resolved.themes : undefined,
+    resolved?.nodes === requestedNodes ? resolved.themes : undefined,
   );
   if (localNode && localTheme) themes.set(localNode, localTheme);
   const batch = planPluginBatch({
@@ -147,6 +154,7 @@ export function PluginBatchDialog({
   }
   const frontendCount = batch.entries.filter((item) => item.node).length;
   const backendCount = batch.entries.length - frontendCount;
+  const unresolvedNodes = batch.skipped.filter(({ id }) => !id);
   const scopeDescription = [
     scope === "all"
       ? t("全部前端节点")
@@ -237,6 +245,21 @@ export function PluginBatchDialog({
                 .filter(Boolean)
                 .join(" · ")}
         </p>
+        {!reading && unresolvedNodes.length > 0 && (
+          <ul className={styles.recommendationStatus}>
+            {unresolvedNodes.map(({ title, reason }) => (
+              <li key={title}>
+                <bdi>{title}</bdi>
+                {reason && (
+                  <>
+                    {" "}
+                    · <UiText text={reason} />
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </ConfirmDialog>
   );

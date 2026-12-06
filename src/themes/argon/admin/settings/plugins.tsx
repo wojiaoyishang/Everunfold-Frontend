@@ -19,6 +19,7 @@ import {
   applyPluginBatch,
   pluginBatchKey,
   type PluginBatch,
+  type PluginBatchProgress,
   type PluginBatchResult,
 } from "@/core/plugins/plugin-batch";
 import { pluginMatchesSearch } from "@/core/plugins/search";
@@ -52,6 +53,11 @@ const batchLabels = {
   skipped: "已跳过",
   failed: "失败",
 } as const;
+const batchProgressLabels = {
+  saving: "正在保存插件设置…",
+  applying: "正在等待插件应用…",
+  refreshing: "正在刷新插件清单…",
+} as const;
 
 export function PluginsSettingsPage() {
   const { catalog, error, loading, reload } = useExtensionCatalog();
@@ -71,7 +77,11 @@ export function PluginsSettingsPage() {
       reload,
     );
   const batchRun = useRef<AbortController | null>(null);
-  const [batchPhase, setBatchPhase] = useState("");
+  const [batchProgress, setBatchProgress] = useState<
+    Omit<PluginBatchProgress, "phase"> & {
+      phase: keyof typeof batchProgressLabels;
+    }
+  >();
   const [batchRequest, setBatchRequest] = useState<PluginBatchRequest>();
   const [batchResult, setBatchResult] = useState<{
     request: PluginBatchRequest;
@@ -80,7 +90,7 @@ export function PluginsSettingsPage() {
   const [selecting, setSelecting] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   useLayoutEffect(() => () => batchRun.current?.abort(), [baseUrl]);
-  const busy = change.busy || entryBusy || !!batchPhase;
+  const busy = change.busy || entryBusy || !!batchProgress;
   const mutable = user.role === "admin" && !user.must_change_password;
   const [filter, setFilter] = useState<PluginKind | "all">("all"),
     [search, setSearch] = useState("");
@@ -169,7 +179,6 @@ export function PluginsSettingsPage() {
     const controller = new AbortController();
     batchRun.current = controller;
     const { signal } = controller;
-    setBatchPhase("正在保存插件设置…");
     setNotice("");
     void applyPluginBatch(
       batch,
@@ -177,7 +186,7 @@ export function PluginsSettingsPage() {
       baseUrl,
       csrfToken,
       signal,
-      () => setBatchPhase("正在等待插件应用…"),
+      setBatchProgress,
       () => window.dispatchEvent(new Event("everunfold:workspace-updated")),
     )
       .then((results) => {
@@ -187,10 +196,15 @@ export function PluginsSettingsPage() {
         if (!signal.aborted) setNotice(t("操作未完成，请稍后重试。"));
       })
       .finally(async () => {
-        if (!signal.aborted) await reload(signal);
+        if (!signal.aborted) {
+          setBatchProgress(
+            (previous) => previous && { ...previous, phase: "refreshing" },
+          );
+          await reload(signal);
+        }
         if (batchRun.current === controller) {
           batchRun.current = null;
-          setBatchPhase("");
+          setBatchProgress(undefined);
         }
       });
     return true;
@@ -370,10 +384,28 @@ export function PluginsSettingsPage() {
             </span>
           </div>
         )}
-        {!!batchPhase && (
-          <AdminLoadingState label={batchPhase} compact showLabel />
+        {batchProgress && (
+          <div className={styles.batchProgress}>
+            <div className={styles.batchProgressHeading}>
+              <span role="status">
+                <UiText text={batchProgressLabels[batchProgress.phase]} />
+              </span>
+              <span aria-hidden="true">
+                {Math.floor(
+                  (batchProgress.completed / batchProgress.total) * 100,
+                )}
+                %
+              </span>
+            </div>
+            <progress
+              className={styles.batchProgressTrack}
+              aria-label={t("任务进度")}
+              max={batchProgress.total}
+              value={batchProgress.completed}
+            />
+          </div>
         )}
-        {!batchPhase && batchResult && (
+        {!batchProgress && batchResult && (
           <div className={styles.batchReport}>
             <details>
               <summary>
