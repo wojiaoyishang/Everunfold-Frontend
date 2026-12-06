@@ -1,10 +1,11 @@
 "use client";
 import { adminDateTime } from "@/core/date-time";
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 import { useManagedNode } from "@/core/admin/managed-node";
 import type { DeliveryState, NodePresence } from "@/core/contracts/settings";
 import { useT } from "@/core/i18n/provider";
-import { Button } from "../../components/ui/primitives";
+import { Button, Popover } from "../../components/ui/primitives";
+import { useAnchoredPopover } from "../../components/ui/use-anchored-popover";
 import styles from "./node-status-dots.module.css";
 
 export type StatusDot = {
@@ -33,43 +34,34 @@ export function NodeStatusDots({
   const managed = useManagedNode(),
     t = useT(),
     id = useId();
-  const [open, setOpen] = useState<string | null>(null);
-  const root = useRef<HTMLDivElement>(null);
+  const [active, setActive] = useState("*");
+  const { trigger, panel, open, ready, onBeforeToggle, onToggle } =
+    useAnchoredPopover(300);
+  const showNode = (node: string) => {
+    setActive(node);
+    panel.current?.showPopover();
+  };
   const sorted = [...items].sort(
     (a, b) =>
       Number(b.id === managed?.selected) - Number(a.id === managed?.selected) ||
       a.id.localeCompare(b.id),
   );
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: PointerEvent) => {
-      if (!root.current?.contains(e.target as Node)) setOpen(null);
-    };
-    const escape = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(null);
-    };
-    document.addEventListener("pointerdown", away);
-    document.addEventListener("keydown", escape);
-    return () => {
-      document.removeEventListener("pointerdown", away);
-      document.removeEventListener("keydown", escape);
-    };
-  }, [open]);
   if (!items.length) return null;
-  const displayed = open === "*" ? sorted : sorted.filter((n) => n.id === open);
+  const displayed =
+    active === "*" ? sorted : sorted.filter((n) => n.id === active);
   return (
     <div
       className={styles.group}
-      ref={root}
       onPointerLeave={(e) => {
         if (
           e.pointerType === "mouse" &&
-          !root.current?.contains(document.activeElement)
+          !e.currentTarget.contains(e.currentTarget.ownerDocument.activeElement)
         )
-          setOpen(null);
+          panel.current?.hidePopover();
       }}
       onBlur={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget)) setOpen(null);
+        if (!e.currentTarget.contains(e.relatedTarget))
+          panel.current?.hidePopover();
       }}
     >
       <div className={styles.stack}>
@@ -80,59 +72,71 @@ export function NodeStatusDots({
             className={styles.dot}
             data-tone={n.tone}
             aria-label={n.id + " · " + n.label}
-            aria-expanded={open === n.id}
+            aria-expanded={open && active === n.id}
             aria-controls={id}
+            disabled={!ready}
+            popoverTarget={id}
+            popoverTargetAction="show"
             onPointerEnter={(e) => {
-              if (e.pointerType === "mouse") setOpen(n.id);
+              if (e.pointerType === "mouse") showNode(n.id);
             }}
-            onFocus={() => setOpen(n.id)}
-            onClick={() => setOpen(n.id)}
+            onFocus={() => showNode(n.id)}
+            onClick={() => setActive(n.id)}
           />
         ))}
       </div>
       <Button
         type="button"
         className={styles.summary}
-        onClick={() => setOpen(open === "*" ? null : "*")}
-        aria-expanded={open === "*"}
+        ref={trigger}
+        disabled={!ready}
+        popoverTarget={id}
+        onClick={(event) => {
+          // From an individual node, expand to every node in the already open panel.
+          if (open && active !== "*") event.preventDefault();
+          setActive("*");
+        }}
+        aria-expanded={open && active === "*"}
         aria-controls={id}
       >
         {sorted.length > 4 && "+" + (sorted.length - 4) + " · "}
         {summary}
       </Button>
-      {open && (
-        <div
-          id={id}
-          className={styles.popover}
-          role="region"
-          aria-label={t("节点状态")}
-        >
-          {displayed.map((n) => {
-            const presence = managed?.nodes.find((x) => x.node_id === n.id);
-            return (
-              <div key={n.id}>
-                <strong>
-                  {n.id}
-                  {n.id === managed?.selected && (
-                    <small> · {t("当前节点")}</small>
-                  )}
-                </strong>
-                <span>
-                  {n.label}
-                  {presence &&
-                    " · " +
-                      t(
-                        managed?.error
-                          ? "状态未更新"
-                          : presenceLabels[presence.state],
-                      )}
-                </span>
-                {n.detail && <small>{n.detail}</small>}
-              </div>
-            );
-          })}
-        </div>
-      )}
+      <Popover
+        ref={panel}
+        id={id}
+        className={`ui-anchored-panel ${styles.popover}`}
+        onBeforeToggle={onBeforeToggle}
+        onToggle={onToggle}
+        tabIndex={0}
+        role="region"
+        aria-label={t("节点状态")}
+      >
+        {displayed.map((n) => {
+          const presence = managed?.nodes.find((x) => x.node_id === n.id);
+          return (
+            <div key={n.id}>
+              <strong>
+                {n.id}
+                {n.id === managed?.selected && (
+                  <small> · {t("当前节点")}</small>
+                )}
+              </strong>
+              <span>
+                {n.label}
+                {presence &&
+                  " · " +
+                    t(
+                      managed?.error
+                        ? "状态未更新"
+                        : presenceLabels[presence.state],
+                    )}
+              </span>
+              {n.detail && <small>{n.detail}</small>}
+            </div>
+          );
+        })}
+      </Popover>
     </div>
   );
 }

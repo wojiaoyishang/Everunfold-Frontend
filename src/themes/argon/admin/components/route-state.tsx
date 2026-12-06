@@ -33,15 +33,12 @@ export function AdminStatusPanel({
       <Heading>
         <UiText text={title} />
       </Heading>
-      {description && (
-        <p>
-          {typeof description === "string" ? (
-            <UiText text={description} />
-          ) : (
-            description
-          )}
-        </p>
-      )}
+      {description &&
+        (typeof description === "string" ? (
+          <UiText as="p" text={description} />
+        ) : (
+          <p>{description}</p>
+        ))}
       {loading && (
         <span className="admin-route-state-progress">
           <LoadingRing size={22} />

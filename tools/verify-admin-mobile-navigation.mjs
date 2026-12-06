@@ -1,8 +1,10 @@
 /** Exercise the workspace drawer in the entry document and an opaque node frame. */
 import assert from "node:assert/strict";
+import english from "../src/core/i18n/en.json" with { type: "json" };
 import { openBrowserFixture } from "./fixtures/browser.mjs";
 
 const nodeId = "web-remote-with-a-long-production-node-name";
+const loadingHint = "正在准备页面数据和显示状态，完成后会自动继续。";
 const { browser, origin, close } = await openBrowserFixture(`
   import {useState} from "react";
   import {createRoot} from "react-dom/client";
@@ -11,9 +13,11 @@ const { browser, origin, close } = await openBrowserFixture(`
   import {AdminAccountContext, AdminRequestContext} from "./src/core/admin/account-context";
   import {ManagedNodeProvider} from "./src/core/admin/managed-node";
   import {defaultAdminPreferences} from "./src/core/admin/preferences";
+  import {LocaleProvider} from "./src/core/i18n/provider";
   import {AdminPluginRuntimeContext,useAdminPluginRuntime} from "./src/core/plugins/runtime/context";
   import {GeneralDirectoryProvider} from "./src/core/admin/general-settings/page";
   import {AdminShell} from "./src/themes/argon/admin/layout/admin-shell";
+  import {AdminRouteState} from "./src/themes/argon/admin/components/route-state";
   import {ToastProvider} from "./src/themes/argon/components/ui/toast/toast-provider";
   import "./src/app/globals.css";
   import "./src/themes/argon/shared.css";
@@ -38,7 +42,7 @@ const { browser, origin, close } = await openBrowserFixture(`
                 <AdminShell user={user} parentOrigin={parentOrigin}
                   siteBrand={{name:"工作台与内容管理",icon_url:null}}
                   preferences={defaultAdminPreferences} onPreferencesChange={() => {}} onSignOut={async()=>{}}>
-                  <div data-fixture-path={pathname} style={{minHeight:"150vh"}} />
+                  <div data-fixture-path={pathname} style={{minHeight:"150vh"}}><AdminRouteState /></div>
                 </AdminShell>
               </div></ToastProvider></GeneralDirectoryProvider></AdminPluginRuntimeContext>
             </ManagedNodeProvider>
@@ -47,7 +51,13 @@ const { browser, origin, close } = await openBrowserFixture(`
       </PathnameContext.Provider>
     </AppRouterContext.Provider>;
   }
-  createRoot(document.getElementById("root")).render(<Workspace/>);
+  const params = new URLSearchParams(location.search);
+  const locale = params.get("locale") || "zh-CN";
+  const translations = {admin:{[locale]:{[${JSON.stringify(loadingHint)}]:params.get("message")}}};
+  createRoot(document.getElementById("root")).render(
+    <LocaleProvider initial={locale} initialUI={params.get("fallback") || "zh-CN"}
+      translations={translations} privateUI><Workspace/></LocaleProvider>
+  );
 `);
 
 try {
@@ -131,6 +141,31 @@ try {
         )
           throw new Error("Workspace anchor offset changed");
       });
+      const hint = workspace.locator(
+        "[data-fixture-path] .admin-route-state > p",
+      );
+      await hint.waitFor();
+      const clauseLines = () =>
+        hint.evaluate((paragraph) => {
+          const text = document
+            .createTreeWalker(paragraph, NodeFilter.SHOW_TEXT)
+            .nextNode();
+          const comma = text.textContent.indexOf("，") + 1;
+          if (!comma) throw new Error("Missing loading hint clause");
+          const first = document.createRange();
+          first.setStart(text, 0);
+          first.setEnd(text, comma);
+          const second = document.createRange();
+          second.setStart(text, comma);
+          second.setEnd(text, text.length);
+          return [
+            first.getClientRects().length,
+            second.getClientRects().length,
+            first.getBoundingClientRect().top ===
+              second.getBoundingClientRect().top,
+          ];
+        });
+      if (width === 320) assert.deepEqual(await clauseLines(), [1, 1, false]);
       if (remote)
         assert.equal(await opener.evaluate(() => self.origin), "null");
       await opener.tap();
@@ -154,6 +189,7 @@ try {
       await opener.tap();
       await page.setViewportSize({ width: 1000, height: 580 });
       await drawer.waitFor({ state: "hidden" });
+      assert.deepEqual(await clauseLines(), [1, 1, true]);
       await page.setViewportSize({ width, height: 580 });
       await opener.tap();
       const destination = drawer
@@ -170,6 +206,50 @@ try {
       );
     }
   }
+  const page = await browser.newPage({ viewport: { width: 320, height: 580 } });
+  const japanese = "ページの準備中です。準備ができると自動的に続行します。";
+  const korean =
+    "페이지를 준비하고 있습니다. 준비가 끝나면 자동으로 계속합니다.";
+  const traditional = "正在準備頁面資料和顯示狀態，完成後會自動繼續。";
+  for (const [params, expectedLocale, text] of [
+    [{ locale: "en", fallback: "en" }, "en", english[loadingHint]],
+    [{ locale: "ja", message: japanese }, "ja", japanese],
+    [{ locale: "ko", message: korean }, "ko", korean],
+    [
+      { locale: "zh-Hant", fallback: "en", message: traditional },
+      "zh-Hant",
+      traditional,
+    ],
+    [{ locale: "fr", fallback: "zh-CN" }, "zh-CN", loadingHint],
+    [{ locale: "fr", fallback: "en" }, "en", english[loadingHint]],
+  ]) {
+    await page.goto(origin + "/?" + new URLSearchParams(params));
+    const hint = page.locator(".admin-route-state > p");
+    assert.equal(await hint.textContent(), text);
+    const layout = await hint.evaluate((paragraph) => {
+      const message = document
+        .createTreeWalker(paragraph, NodeFilter.SHOW_TEXT)
+        .nextNode().parentElement;
+      return {
+        language: message.closest("[lang]").lang,
+        wrapping: getComputedStyle(message).wordBreak,
+        fits: paragraph.scrollWidth <= paragraph.clientWidth,
+      };
+    });
+    assert.deepEqual(
+      layout,
+      {
+        language: expectedLocale,
+        wrapping: expectedLocale.startsWith("zh") ? "keep-all" : "normal",
+        fits: true,
+      },
+      JSON.stringify(params),
+    );
+  }
+  await page.close();
+  console.log(
+    "PASS localized loading hints and missing translation fallbacks at 320px",
+  );
 } finally {
   await close();
 }

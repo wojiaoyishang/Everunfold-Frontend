@@ -11,6 +11,7 @@ import {
 import type { Locale, MessageLocale } from "./locale";
 import { localeOf, messageLocale } from "./locale";
 import {
+  resolveMessage,
   translate,
   type CustomTranslations,
   type MessageScope,
@@ -156,12 +157,26 @@ function subscribeLocale(listener: () => void) {
 export function UiText({
   text,
   values,
+  as: Element,
 }: {
   text: string;
+  as?: "p";
   values?: Record<string, string | number>;
 }) {
   const { locale, uiLocale, scope, translations } = useLocale();
-  return translate(text, uiLocale, values, translations, scope, locale);
+  const message = resolveMessage(
+    text,
+    uiLocale,
+    values,
+    translations,
+    scope,
+    locale,
+  );
+  return Element ? (
+    <Element lang={message.locale}>{message.text}</Element>
+  ) : (
+    message.text
+  );
 }
 export function useT() {
   const { locale, uiLocale, scope, translations } = useLocale();

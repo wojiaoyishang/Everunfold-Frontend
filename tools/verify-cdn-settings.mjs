@@ -9,39 +9,88 @@ const { browser, origin, close } = await openBrowserFixture(`
       import {AppRouterContext} from "next/dist/shared/lib/app-router-context.shared-runtime";
       import {AdminRequestContext} from "./src/core/admin/account-context";
       import {SettingsSaveBar} from "./src/themes/argon/admin/settings/settings-save-bar";
+      import {DeliveryDots} from "./src/themes/argon/admin/settings/node-status-dots";
       import {CdnSettingsPage} from "./src/themes/argon/admin/settings/cdn-global";
       import {ToastProvider} from "./src/themes/argon/components/ui/toast/toast-provider";
       import "./src/app/globals.css";
       import "./src/themes/argon/shared.css";
       import "./src/themes/argon/admin/admin.css";
+      const nodes=Array.from({length:8}, (_,i)=>({
+        node_id:"web-"+i, enabled:true, status:"applied", desired_revision:39, applied_revision:39,
+        applied_at:"2026-12-03T15:33:00Z"
+      }));
       createRoot(document.querySelector("#root")).render(
         <AdminRequestContext.Provider value={{baseUrl:location.origin,csrfToken:"fixture"}}>
           <AppRouterContext.Provider value={{push(){}}}><ToastProvider>
             <div className="admin-root" data-surface="admin">
               <main className="admin-main">{location.search === "?delivery" ? <GeneralSaveFrame>
+                <div style={{height:2000}}>站点阅读</div>
                 <SettingsSaveBar dirty={false} busy={false} status="已读取版本 39"
-                  delivery={<span>2/2 节点已应用</span>} onSave={()=>true} onReset={()=>{}}/>
+                  delivery={<DeliveryDots rows={nodes}/>} onSave={()=>true} onReset={()=>{}}/>
               </GeneralSaveFrame> : location.search === "?hosted" ? <GeneralSaveFrame><CdnSettingsPage/></GeneralSaveFrame> : <CdnSettingsPage/>}</main>
             </div>
           </ToastProvider></AppRouterContext.Provider>
         </AdminRequestContext.Provider>);`);
 try {
-  for (const width of [1280, 390]) {
-    const page = await browser.newPage({ viewport: { width, height: 840 } });
+  for (const width of [1280, 390, 360]) {
+    const mobile = width < 500;
+    const page = await browser.newPage({
+      viewport: { width, height: 840 },
+      isMobile: mobile,
+      hasTouch: mobile,
+      reducedMotion: "reduce",
+    });
+    page.setDefaultTimeout(6000);
     await page.goto(origin + "/?delivery");
     const bar = page.locator("[data-general-save-bar]");
+    const summary = bar.getByRole("button", { name: /8\/8 节点已应用/ });
+    const panel = page.getByRole("region", { name: "节点状态" });
+    const activate = (button) => (mobile ? button.tap() : button.click());
     await bar.getByText("已读取版本 39").waitFor();
-    await bar.getByText("2/2 节点已应用").waitFor();
-    assert.equal(await bar.getByText("没有待保存的修改").count(), 0);
-    assert.equal(await page.locator(".admin-settings-message").count(), 0);
-    assert.equal(
+    await page.evaluate(() => window.scrollTo(0, 650));
+    const before = await bar.boundingBox();
+    const offset = await page.evaluate(() => window.scrollY);
+    await activate(summary);
+    await panel.waitFor({ state: "visible" });
+    assert.deepEqual(
+      await bar.boundingBox(),
+      before,
+      "opening details must not shift the toolbar",
+    );
+    assert.equal(await page.evaluate(() => window.scrollY), offset);
+    assert.ok(
       await page.evaluate(
         () =>
           document.documentElement.scrollWidth <=
           document.documentElement.clientWidth,
       ),
-      true,
     );
+    const bounds = await panel.boundingBox();
+    assert.ok(
+      bounds.x >= 0 &&
+        bounds.x + bounds.width <= width &&
+        bounds.y >= 0 &&
+        bounds.y + bounds.height <= 840,
+    );
+    assert.ok(await panel.evaluate((el) => el.scrollHeight > el.clientHeight));
+    await panel.evaluate((el) => el.scrollTo(0, el.scrollHeight));
+    assert.ok(await panel.evaluate((el) => el.scrollTop > 0));
+    assert.equal(await page.evaluate(() => window.scrollY), offset);
+    await activate(summary);
+    await panel.waitFor({ state: "hidden" });
+    const node = bar.getByRole("button", { name: "web-0 · 已应用" });
+    if (mobile) await node.tap({ position: { x: 5, y: 10 } });
+    else await node.focus();
+    await panel.getByText("web-0", { exact: true }).waitFor();
+    assert.equal(await panel.getByText("web-1", { exact: true }).count(), 0);
+    await activate(summary);
+    await panel.getByText("web-1", { exact: true }).waitFor();
+    if (mobile) await page.touchscreen.tap(12, 48);
+    else await page.keyboard.press("Escape");
+    await panel.waitFor({ state: "hidden" });
+    assert.deepEqual(await bar.boundingBox(), before);
+    assert.equal(await bar.getByText("没有待保存的修改").count(), 0);
+    assert.equal(await page.locator(".admin-settings-message").count(), 0);
     await page.close();
   }
   for (const [width, hosted] of [

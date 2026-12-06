@@ -185,6 +185,9 @@
   font-size: 13px;
   line-height: 1.8;
 }
+.admin-route-state > p[lang]:lang(zh) {
+  word-break: keep-all;
+}
 .admin-route-state-progress {
   margin-top: 20px;
   color: var(--admin-accent);

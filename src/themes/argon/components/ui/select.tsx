@@ -69,9 +69,14 @@ export function Select({
     defaultValue ?? options.find((item) => !item.disabled)?.value ?? "",
   );
   const selected = value ?? local;
-  const [active, setActive] = useState(-1);
+  const [keyboardValue, setKeyboardValue] = useState<string>();
   const typeahead = useRef({ text: "", at: 0 });
   const selectedIndex = options.findIndex((item) => item.value === selected);
+  // Polling or filtering may reorder the open list while the keyboard is in use.
+  const keyboardIndex = options.findIndex(
+    (item) => item.value === keyboardValue && !item.disabled,
+  );
+  const active = keyboardIndex < 0 ? selectedIndex : keyboardIndex;
   useLayoutEffect(() => {
     if (!open || active < 0 || !panel.current) return;
     const option = panel.current.children[active] as HTMLElement | undefined;
@@ -147,12 +152,12 @@ export function Select({
           }
         }
       }
-      setActive(next);
+      setKeyboardValue(options[next]?.value);
     } else if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
       if (expanded) choose(active);
       else {
-        setActive(selectedIndex);
+        setKeyboardValue(undefined);
         panel.current?.showPopover();
       }
     } else if (
@@ -170,7 +175,7 @@ export function Select({
       typeahead.current = { text, at: now };
       const index = matchOption(options, text, active);
       if (!expanded) panel.current?.showPopover();
-      setActive(index);
+      setKeyboardValue(options[index]?.value);
     }
   }
   return (
@@ -197,7 +202,7 @@ export function Select({
         }
         disabled={disabled || !hydrated}
         popoverTarget={`${id}-options`}
-        onClick={() => setActive(selectedIndex)}
+        onClick={() => setKeyboardValue(undefined)}
         onKeyDown={keyDown}
       >
         <span>
@@ -230,9 +235,6 @@ export function Select({
             disabled={option.disabled}
             tabIndex={-1}
             data-highlighted={active === index}
-            onPointerMove={() => {
-              if (!option.disabled) setActive(index);
-            }}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => choose(index)}
           >

@@ -402,10 +402,17 @@
   min-width: 0;
 }
 .ui-select-options > button[aria-selected="true"] {
+  background: var(--accent-soft);
   color: var(--accent);
 }
-.ui-select-options > button[data-highlighted="true"] {
-  background: var(--accent-soft);
+.ui-select-options
+  > button[data-highlighted="true"]:not([aria-selected="true"]) {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+@media (hover: hover) and (pointer: fine) {
+  .ui-select-options > button:hover:not(:disabled) {
+    color: var(--accent);
+  }
 }
 .ui-select-options > button .icon {
   width: 15px;

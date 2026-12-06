@@ -25,7 +25,7 @@
   padding: 6px 8px;
   border-radius: 4px;
 }
-.switcher :global(.ui-select-options) > button[data-highlighted="true"] {
+.switcher :global(.ui-select-options) > button[aria-selected="true"] {
   background: var(--admin-accent-soft);
 }
 .item {

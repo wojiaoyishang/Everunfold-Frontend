@@ -18,36 +18,37 @@ function interpolate(
   );
 }
 
-/** Program strings only; article text and user-defined names never become keys. */
-export function translate(
+/** Resolve code-owned Chinese source strings with the language of the chosen translation. */
+export function resolveMessage(
   source: string,
   locale: Locale,
   values?: Record<string, string | number>,
   custom?: CustomTranslations,
   scope: MessageScope = "public",
   customLocale: Locale = locale,
-): string {
+): { text: string; locale: Locale } {
   const customValue = custom?.[scope]?.[customLocale]?.[source];
   if (typeof customValue === "string" && customValue.trim()) {
-    return interpolate(customValue, values);
+    return { text: interpolate(customValue, values), locale: customLocale };
   }
-  if (values) {
-    const pattern = translate(
-      source,
-      locale,
-      undefined,
-      custom,
-      scope,
-      customLocale,
-    );
-    return interpolate(pattern, values);
-  }
-  if (locale === "zh-CN") return source;
-  if (Object.hasOwn(catalog, source))
-    return (catalog as Record<string, string>)[source];
+  if (locale !== "zh-CN") {
+    const english: Record<string, string> = catalog;
+    if (Object.hasOwn(english, source))
+      return { text: interpolate(english[source], values), locale: "en" };
 
-  const numbered = /^(标题|区块|版本)\s*(\d+)$/.exec(source);
-  if (numbered)
-    return `${(catalog as Record<string, string>)[numbered[1]] ?? numbered[1]} ${numbered[2]}`;
-  return source;
+    const numbered = /^(标题|区块|版本)\s*(\d+)$/.exec(source);
+    if (numbered) {
+      const label = english[numbered[1]];
+      return {
+        text: `${label ?? numbered[1]} ${numbered[2]}`,
+        locale: label === undefined ? "zh-CN" : "en",
+      };
+    }
+  }
+  return { text: interpolate(source, values), locale: "zh-CN" };
+}
+
+/** Program strings only; article text and user-defined names never become keys. */
+export function translate(...args: Parameters<typeof resolveMessage>): string {
+  return resolveMessage(...args).text;
 }

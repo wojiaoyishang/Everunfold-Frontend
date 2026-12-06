@@ -73,13 +73,17 @@ const { browser, origin, close } = await openBrowserFixture(`
         </AppRouterContext.Provider>));`);
 try {
   for (const width of [1280, 390]) {
-    const reducedMotion = width === 390 ? "reduce" : "no-preference";
+    const touch = width === 390;
+    const reducedMotion = touch ? "reduce" : "no-preference";
     const page = await browser.newPage({
       viewport: { width, height: 840 },
+      isMobile: touch,
+      hasTouch: touch,
       reducedMotion,
     });
     const errors = [];
     let tickets = 0;
+    let presenceReplies = 0;
     const firstPresence = Promise.withResolvers();
     const failFirst = Promise.withResolvers();
     const loadFrame = Promise.withResolvers();
@@ -89,15 +93,7 @@ try {
     await page.route("**/v1/admin/frontend-nodes/presence", async (route) => {
       assert.match(route.request().headers().accept, /connection-ip=1/);
       await firstPresence.promise;
-      return reply(route, [
-        {
-          node_id: "web-remote",
-          connection_ip: "192.0.2.24",
-          base_url: "https://node.example.test",
-          state: "online",
-          checked_at: "2026-11-30T00:00:00Z",
-          reported_at: null,
-        },
+      const nodes = [
         {
           node_id: "remote",
           connection_ip: peerIP,
@@ -106,7 +102,16 @@ try {
           checked_at: "2026-11-30T00:00:00Z",
           reported_at: null,
         },
-      ]);
+        {
+          node_id: "web-remote",
+          connection_ip: "192.0.2.24",
+          base_url: "https://node.example.test",
+          state: "online",
+          checked_at: "2026-11-30T00:00:00Z",
+          reported_at: null,
+        },
+      ];
+      return reply(route, ++presenceReplies === 1 ? nodes : nodes.reverse());
     });
     await page.route("**/remote/workspace-session", async (route) => {
       assert.equal(route.request().headers()["x-csrf-token"], "fixture");
@@ -179,6 +184,7 @@ try {
     await controls.screenshot({
       path: join(tmpdir(), `everunfold-loading-controls-${width}.png`),
     });
+    await page.clock.install();
     await page.goto(origin);
     await page.addStyleTag({
       content: `@font-face {
@@ -195,23 +201,44 @@ try {
     const presence = page.getByRole("option", { name: /^remote/ });
     await chooser.locator('[data-state="unknown"]').waitFor();
     await assertNodeDotAlignment(chooser);
-    const initialBox = await chooser.boundingBox();
+    const chooserLayout = () =>
+      chooser.evaluate((el) => ({
+        x: el.offsetLeft,
+        y: el.offsetTop,
+        width: el.offsetWidth,
+        height: el.offsetHeight,
+      }));
+    const initialBox = await chooserLayout();
+    if (touch) await chooser.tap();
+    else await chooser.press("Enter");
+    const options = page.getByRole("option");
+    const selected = page.getByRole("option", { selected: true });
+    await selected.waitFor();
+    assert.equal(await options.count(), 1);
+    assert.match(await selected.innerText(), /^web-remote/);
     firstPresence.resolve();
     await chooser.locator('[data-state="online"]').waitFor();
     assert.deepEqual(
-      await chooser.boundingBox(),
+      await chooserLayout(),
       initialBox,
       "presence update moved the selector",
     );
-    await chooser.press("Enter");
     await presence.waitFor();
+    assert.equal(await options.count(), 2);
+    assert.match(await options.first().innerText(), /^remote/);
+    assert.match(await selected.innerText(), /^web-remote/);
+    assert.equal(
+      await chooser.getAttribute("aria-activedescendant"),
+      await selected.getAttribute("id"),
+      "a late presence response must keep the open menu focused on the selected node",
+    );
+    assert.equal(await presence.getAttribute("data-highlighted"), "false");
     assert.ok((await presence.innerText()).includes(peerIP));
     assert.ok(
       !(await page.getByRole("listbox").innerText()).includes(
         "node.example.test",
       ),
     );
-    const options = page.getByRole("option");
     const [first, second] = await options.evaluateAll((elements) =>
       elements.map((el) => {
         const { x, y, width, height } = el.getBoundingClientRect();
@@ -220,7 +247,7 @@ try {
     );
     assert.equal(first.x, second.x);
     assert.ok(second.y >= first.y + first.height);
-    assert.ok(first.height <= 56 && second.height <= 70, "compact option rows");
+    assert.ok(first.height <= 70 && second.height <= 56, "compact option rows");
     assert.ok(
       await presence.evaluate((el) => el.scrollWidth <= el.clientWidth),
     );
@@ -236,7 +263,40 @@ try {
       await listbox.evaluate((el) => getComputedStyle(el).backgroundColor),
       /^rgb\(/,
     );
-    assert.match(await options.first().innerText(), /本机/);
+    assert.match(await selected.innerText(), /本机/);
+    const background = (option) =>
+      option.evaluate((element) => getComputedStyle(element).backgroundColor);
+    const selectedBackground = await background(selected);
+    const otherBackground = await background(presence);
+    assert.notEqual(selectedBackground, otherBackground);
+    if (touch) {
+      await presence.dispatchEvent("pointermove", { pointerType: "touch" });
+    } else {
+      await presence.hover();
+    }
+    assert.equal(await background(selected), selectedBackground);
+    assert.equal(await background(presence), otherBackground);
+    assert.equal(
+      await chooser.getAttribute("aria-activedescendant"),
+      await selected.getAttribute("id"),
+    );
+    if (!touch) {
+      await chooser.press("ArrowDown");
+      assert.equal(await presence.getAttribute("data-highlighted"), "true");
+      await page.clock.fastForward(31_000);
+      await page.waitForFunction(
+        () =>
+          document
+            .querySelector("#admin-managed-node-options > :first-child")
+            ?.getAttribute("aria-selected") === "true",
+      );
+      assert.equal(await presence.getAttribute("data-highlighted"), "true");
+      assert.equal(
+        await chooser.getAttribute("aria-activedescendant"),
+        await presence.getAttribute("id"),
+        "polling must preserve the keyboard target independently of the selection",
+      );
+    }
     for (const control of [chooser, presence]) {
       for (const font of ["inherit", "serif", '"Node metric fixture"'])
         await assertNodeDotAlignment(control, font);
@@ -249,16 +309,41 @@ try {
       0,
       "closing the node list removes it from view immediately",
     );
-    await chooser.press("Enter");
-    await presence.waitFor();
-    await chooser.press("ArrowDown");
-    await chooser.press("Enter");
+    if (touch) {
+      await chooser.tap();
+      await presence.tap();
+    } else {
+      await chooser.press("Enter");
+      await presence.waitFor();
+      await chooser.press("ArrowDown");
+      assert.equal(
+        await chooser.getAttribute("aria-activedescendant"),
+        await presence.getAttribute("id"),
+      );
+      assert.notEqual(
+        await presence.evaluate(
+          (element) => getComputedStyle(element).boxShadow,
+        ),
+        "none",
+      );
+      await chooser.press("Enter");
+    }
     const waiting = page.getByRole("status").getByText("等待远程服务器响应……");
     await waiting.waitFor();
     assert.ok((await waiting.boundingBox()).height >= 14);
     await page.waitForFunction(
       () => document.activeElement?.id === "admin-managed-node",
     );
+    if (touch) {
+      await chooser.tap();
+      const entry = page.getByRole("option", { name: /^web-remote/ });
+      assert.equal(await presence.getAttribute("aria-selected"), "true");
+      assert.equal(await entry.getAttribute("aria-selected"), "false");
+      await entry.dispatchEvent("pointermove", { pointerType: "touch" });
+      assert.equal(await background(presence), selectedBackground);
+      assert.equal(await background(entry), otherBackground);
+      await chooser.tap();
+    }
     await assertNodeDotAlignment(chooser);
     const indicator = page
       .getByRole("status")
