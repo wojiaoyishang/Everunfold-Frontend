@@ -263,3 +263,16 @@
 .cloudStage[data-packed="false"] .cloudText {
   position: static;
 }
+
+.cloudSkeleton {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: min(80%, 36em);
+  height: fit-content;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1.3em 1em;
+}

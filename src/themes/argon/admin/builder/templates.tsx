@@ -9,6 +9,7 @@ import {
 } from "@/core/contracts/pages";
 import { useAdminRequest } from "@/core/admin/account-context";
 import { UiText } from "@/core/i18n/provider";
+import { LoadingSkeleton } from "../../components/ui/loading-skeleton";
 import { ConfirmDialog } from "../../components/ui/confirm-dialog";
 import { Select } from "../../components/ui/select";
 import styles from "./editor.module.css";
@@ -91,9 +92,11 @@ export function BuilderTemplates({
             }))}
             onValueChange={setSelected}
           />
-        ) : (
-          <UiText text={list ? (error ? "" : "暂无模板") : "正在读取…"} />
-        )}
+        ) : !list ? (
+          <LoadingSkeleton label="正在读取…" variant="field" />
+        ) : !error ? (
+          <UiText text="暂无模板" />
+        ) : null}
       </div>
     </ConfirmDialog>
   );

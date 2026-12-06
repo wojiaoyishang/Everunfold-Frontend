@@ -8,6 +8,7 @@ import { UiText } from "@/core/i18n/provider";
 
 import { useId, useState } from "react";
 import { UploadedFontSample } from "./preview-feedback";
+import { FontCatalogLoading } from "./catalog-loading";
 import { useFontLibrary } from "@/core/fonts/library";
 import { Button, TextField } from "../../components/ui/primitives";
 import { FilePicker } from "../../components/ui/file-picker";
@@ -85,9 +86,11 @@ export function FontLibraryPage({
           maxLength={240}
           onChange={(e) => setSample(e.target.value)}
         />
-        <span>
-          {library.total} <UiText text="款上传字体" />
-        </span>
+        {(library.items.length > 0 || (!library.loading && !library.error)) && (
+          <span>
+            {library.total} <UiText text="款上传字体" />
+          </span>
+        )}
       </div>
       {!onSelect && <RegisteredFonts search={library.query} sample={sample} />}
       <LibraryFeedback
@@ -100,46 +103,56 @@ export function FontLibraryPage({
           <UiText text="已上传字体" />
         </h2>
       )}
-      <div className={styles.grid} aria-busy={library.loading}>
-        {library.items.map((font) => (
-          <article className={styles.card} key={font.id}>
-            <div className={styles.cardHeading}>
-              <div>
-                <strong>{font.info.family}</strong>
-                <small>{font.label}</small>
+      {library.loading && !library.error && !library.items.length ? (
+        <FontCatalogLoading sample={sample} />
+      ) : (
+        <div className={styles.grid} aria-busy={library.loading}>
+          {library.items.map((font) => (
+            <article className={styles.card} key={font.id}>
+              <div className={styles.cardHeading}>
+                <div>
+                  <strong>{font.info.family}</strong>
+                  <small>{font.label}</small>
+                </div>
+                <span>{font.info.format.toUpperCase()}</span>
               </div>
-              <span>{font.info.format.toUpperCase()}</span>
-            </div>
-            <UploadedFontSample font={font} sample={sample} />
-            <footer>
-              <span>
-                {font.info.style === "italic" ? (
-                  <UiText text="斜体" />
-                ) : (
-                  <UiText text="常规" />
-                )}{" "}
-                ·{" "}
-                {font.info.weight_min === font.info.weight_max
-                  ? font.info.weight_min
-                  : `${font.info.weight_min}–${font.info.weight_max}`}{" "}
-                · {formatBytes(font.size)}
-              </span>
-              <Button
-                className="admin-button"
-                aria-label={
-                  onSelect
-                    ? `使用 ${font.info.family} ${font.info.format}`
-                    : `查看 ${font.info.family} 资料`
-                }
-                onClick={() => (onSelect ? onSelect(font) : setSelected(font))}
-              >
-                <Icon name={onSelect ? "check" : "settings"} />
-                {onSelect ? <UiText text="使用字体" /> : <UiText text="资料" />}
-              </Button>
-            </footer>
-          </article>
-        ))}
-      </div>
+              <UploadedFontSample font={font} sample={sample} />
+              <footer>
+                <span>
+                  {font.info.style === "italic" ? (
+                    <UiText text="斜体" />
+                  ) : (
+                    <UiText text="常规" />
+                  )}{" "}
+                  ·{" "}
+                  {font.info.weight_min === font.info.weight_max
+                    ? font.info.weight_min
+                    : `${font.info.weight_min}–${font.info.weight_max}`}{" "}
+                  · {formatBytes(font.size)}
+                </span>
+                <Button
+                  className="admin-button"
+                  aria-label={
+                    onSelect
+                      ? `使用 ${font.info.family} ${font.info.format}`
+                      : `查看 ${font.info.family} 资料`
+                  }
+                  onClick={() =>
+                    onSelect ? onSelect(font) : setSelected(font)
+                  }
+                >
+                  <Icon name={onSelect ? "check" : "settings"} />
+                  {onSelect ? (
+                    <UiText text="使用字体" />
+                  ) : (
+                    <UiText text="资料" />
+                  )}
+                </Button>
+              </footer>
+            </article>
+          ))}
+        </div>
+      )}
       {!library.loading && !library.error && !library.items.length && (
         <div className={styles.empty}>
           <Icon name="type" />

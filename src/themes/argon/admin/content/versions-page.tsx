@@ -28,6 +28,10 @@ import {
   revisionReference,
   swapRevisionPair,
 } from "@/core/content-management/revision-pair";
+import {
+  VersionDiffSkeleton,
+  VersionWorkspaceSkeleton,
+} from "./version-loading";
 import { Button, TextField } from "../../components/ui/primitives";
 import { ConfirmDialog } from "../../components/ui/confirm-dialog";
 import { DownloadButton } from "../../components/ui/download-button";
@@ -72,20 +76,18 @@ export function DraftVersionsPage({
           }
           saveError={editor.error}
         />
-      ) : (
+      ) : editor.error ? (
         <div className={styles.page}>
           <h1>
             <UiText text="版本修订" />
           </h1>
-          <p role={editor.error ? "alert" : "status"}>
-            {editor.error || <UiText text="正在读取文章…" />}
-          </p>
-          {editor.error && (
-            <Button className="admin-button" onClick={editor.retryRead}>
-              <UiText text="重新读取" />
-            </Button>
-          )}
+          <p role="alert">{editor.error}</p>
+          <Button className="admin-button" onClick={editor.retryRead}>
+            <UiText text="重新读取" />
+          </Button>
         </div>
+      ) : (
+        <VersionWorkspaceSkeleton label="正在读取文章…" draft />
       )}
     </CodePreferencesProvider>
   );
@@ -488,15 +490,17 @@ function VersionsWorkspace({
               shortcodes={shortcodes}
             />
           </>
+        ) : !versioning.error &&
+          !versioning.targetError &&
+          (!versioning.catalog ||
+            versioning.busy ||
+            versioning.targetLoading) ? (
+          <VersionDiffSkeleton label="正在读取版本…" />
         ) : (
           <div className={styles.emptyView}>
             <Icon name="book" />
             <h2>
-              {working ? (
-                <UiText text="正在读取版本…" />
-              ) : (
-                <UiText text="选择一个版本开始比较" />
-              )}
+              <UiText text="选择一个版本开始比较" />
             </h2>
             <p>
               <UiText text="选择历史版本、独立草稿或合并记录。" />

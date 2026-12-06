@@ -423,7 +423,7 @@
   color: var(--muted);
   text-align: center;
 }
-.glossary-search-grid > a {
+.glossary-search-card {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
@@ -444,13 +444,13 @@
   border-color: color-mix(in srgb, var(--accent) 28%, var(--line));
   background: var(--accent-soft);
 }
-.glossary-search-grid > a > .icon:first-child {
+.glossary-search-card > .icon:first-child {
   color: var(--accent);
 }
-.glossary-search-grid > a > .icon:last-child {
+.glossary-search-card > .icon:last-child {
   color: var(--muted);
 }
-.glossary-search-grid > a > span {
+.glossary-search-card > span {
   display: grid;
   gap: 3px;
   min-width: 0;

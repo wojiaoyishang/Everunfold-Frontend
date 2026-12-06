@@ -71,6 +71,17 @@
 - [x] 桌面与移动端顶栏高度按主题保存，阅读定位使用实际顶栏高度。[主题设置](../development/theme-settings.md)
 - [x] 移动后台提供可展开的主菜单和设置分区目录，公用加载指示遵循减少动态效果偏好。[交接记录](STATUS.md)
 
+### 内容区域扫光骨架屏（2026-12-06）
+
+首次读取复用对应页面的网格、字段、列表行和窄屏断点。账号使用头像侧栏与资料表单，媒体库随网格/列表切换，文章目录和版本对比沿用各自的列布局。读屏器播报对应语言的加载说明。已有内容在刷新时保留，错误和空结果显示各自反馈。选择减少动态效果时，或跟随系统且系统已减少动态时，骨架静止显示。[共享控件](../../src/themes/argon/components/ui/loading-skeleton.tsx)
+
+- [x] **账号与身份验证**　个人资料首次读取、头像图库、通知偏好，以及注册与找回密码开放状态。[账号中心](../../src/themes/argon/account/page.tsx) · [头像](../../src/themes/argon/account/avatar-picker.tsx) · [通知偏好](../../src/themes/argon/account/notification-preferences.tsx) · [注册](../../src/themes/argon/auth/registration-page.tsx) · [找回密码](../../src/themes/argon/auth/password-recovery-page.tsx)
+- [x] **前台搜索与评论**　术语目录与搜索结果读取相关术语、评论区确认访客是否可以留言。[术语目录](../../src/themes/argon/glossary/directory.tsx) · [相关术语](../../src/themes/argon/components/glossary-search-results.tsx) · [评论权限](../../src/themes/argon/components/comments/comment-section.tsx)
+- [x] **后台内容与版本**　文章列表、评论列表和审核详情、模板目录、文章版本对比、页面版本列表和差异、模板影响范围、分类与标签。[文章列表](../../src/themes/argon/admin/content/draft-list.tsx) · [评论列表](../../src/themes/argon/admin/comments/page.tsx) · [审核详情](../../src/themes/argon/admin/comments/review.tsx) · [模板目录](../../src/themes/argon/admin/builder/templates.tsx) · [版本路由](../../src/app/%28management%29/admin/content/%5Btype%5D/%5Bid%5D/versions/page.tsx) · [文章读取](../../src/themes/argon/admin/content/versions-page.tsx) · [页面版本](../../src/themes/argon/admin/pages/versions-page.tsx) · [模板影响](../../src/themes/argon/admin/pages/template-impact.tsx) · [分类与标签](../../src/themes/argon/admin/taxonomies/page.tsx)
+- [x] **后台资源库**　媒体和已上传图标的列表初次读取。字体选择器、字体库和附件详情共用同一个字体预览入口，按预览区域宽度显示反馈。[媒体](../../src/themes/argon/admin/media/media-browser.tsx) · [图标](../../src/themes/argon/admin/icons/icon-browser.tsx) · [字体预览](../../src/themes/argon/admin/fonts/preview-feedback.tsx)
+- [x] **节点与站点管理**　节点诊断和连接配置、通知平台、可信浏览器来源、登录封禁列表及注册邀请码。[节点诊断](../../src/themes/argon/admin/nodes/console.tsx) · [连接配置](../../src/themes/argon/admin/nodes/connections.tsx) · [通知平台](../../src/themes/argon/admin/notifications/platforms.tsx) · [可信来源](../../src/themes/argon/admin/settings/browser-origins.tsx) · [登录防护](../../src/themes/argon/admin/users/login-guard.tsx) · [邀请码](../../src/themes/argon/admin/users/registration-invitations.tsx)
+- [x] **字段内等待**　公式编辑器准备、已启用的验证码等待挑战、书籍插件读取可选分类，采用适合字段宽度的紧凑布局。验证码图片刷新时保留原图的覆盖提示。插件通过 SDK 获取共用控件。[公式编辑器](../../src/themes/argon/components/ui/formula/math-field.tsx) · [验证码](../../src/themes/argon/components/captcha-field.tsx) · [文章分类字段](../../src/plugins/book/fields.tsx)
+
 ## 插件运行与编写
 
 - [x] 插件列表在同一个范围按钮展示全站后端与前端节点状态，展开后分别启停。确认框直接显示目标和动作。依赖阻拦可定位到对应节点，保存进度和注册调试分别在顶部通知和详情中查看。[管理指南](../development/node-plugin-management.md)

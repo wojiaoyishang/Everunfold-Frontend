@@ -145,7 +145,8 @@
   --field-height: 50px;
   --field-radius: 8px;
 }
-.login-form :is(.ui-form-field, .ui-field-heading) > label {
+.login-form :is(.ui-form-field, .ui-field-heading) > label,
+.login-form .entry-field-label {
   font-size: 14px;
   font-weight: 500;
 }

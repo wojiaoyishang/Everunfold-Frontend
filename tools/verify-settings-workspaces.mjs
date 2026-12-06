@@ -19,9 +19,10 @@ const { browser, origin, close } = await openBrowserFixture(`
   </ManagedNodeProvider>;
   createRoot(document.getElementById("root")).render(<AppRouterContext.Provider value={{}}>
     <AdminRequestContext value={{baseUrl:location.origin,csrfToken:"test"}}><AdminAccountContext value={{id:"u",...role}}>
-      <main className="admin-root admin-main" data-surface="admin"><GeneralSaveFrame>
+      <div className="admin-root" data-surface="admin">{!params.has("standalone") && <header className="admin-header"/>}
+      <main className="admin-main"><GeneralSaveFrame>
         {params.has("policy") ? <NotificationPolicyPage/> : theme}
-      </GeneralSaveFrame></main>
+      </GeneralSaveFrame></main></div>
     </AdminAccountContext></AdminRequestContext>
   </AppRouterContext.Provider>);
 `);
@@ -128,6 +129,14 @@ async function themeChecks(page) {
   });
   await page.goto(origin);
   const groups = page.getByRole("navigation", { name: "主题设置分区" });
+  async function checkToolbarClearance() {
+    const below =
+      page.viewportSize().width === 1280
+        ? page.getByRole("heading", { name: "主题设置", exact: true })
+        : page.getByRole("button", { name: "快速导航", exact: true });
+    const toolbar = await groups.locator("..").boundingBox();
+    assert.ok((await below.boundingBox()).y >= toolbar.y + toolbar.height - 1);
+  }
   const region = (name) => groups.getByRole("link", { name, exact: true });
   const selected = (name) =>
     groups
@@ -136,7 +145,11 @@ async function themeChecks(page) {
       .waitFor();
   await page.getByText("应用到所有已启用的前端节点").waitFor();
   await selected("已安装主题");
-  assert.equal(await groups.getByRole("link").count(), 4);
+  const regionTitles = ["已安装主题", "阅读排版", "站点部件", "高级行为"];
+  assert.deepEqual(
+    await groups.getByRole("link").allTextContents(),
+    regionTitles,
+  );
   assert.equal(
     await region("阅读排版").getAttribute("href"),
     "#settings-fonts",
@@ -147,8 +160,43 @@ async function themeChecks(page) {
   );
   assert.equal(await page.locator("#settings-wheel-scroll").isVisible(), true);
   await page.getByRole("heading", { name: "Paper 纸张" }).waitFor();
+  await checkToolbarClearance();
   if (process.env.THEME_NAV_SCREENSHOT && page.viewportSize().width === 1280) {
     await page.screenshot({ path: process.env.THEME_NAV_SCREENSHOT });
+  }
+  const search = page.getByRole("combobox", { name: "搜索设置" });
+  const searchBounds = await search.boundingBox();
+  const menuBounds = await groups.boundingBox();
+  if (page.viewportSize().width === 1280) {
+    assert.ok(
+      Math.abs(
+        searchBounds.y +
+          searchBounds.height / 2 -
+          (menuBounds.y + menuBounds.height / 2),
+      ) < 4,
+      "Search and section links should share one row on desktop",
+    );
+  } else {
+    assert.ok(searchBounds.y + searchBounds.height <= menuBounds.y + 1);
+  }
+  await search.focus();
+  await page.getByRole("listbox", { name: "设置候选项" }).waitFor();
+  for (const title of regionTitles) {
+    await page.keyboard.press("Tab");
+    const link = region(title);
+    assert.ok(
+      await link.evaluate((el) => {
+        const rect = el.getBoundingClientRect();
+        const hit = document.elementFromPoint(
+          rect.left + rect.width / 2,
+          rect.top + rect.height / 2,
+        );
+        return el === document.activeElement && el.contains(hit);
+      }),
+      `The focused region must be visible and reachable: ${title}`,
+    );
+    if (page.viewportSize().width < 480)
+      assert.ok((await link.boundingBox()).height >= 44);
   }
   await region("阅读排版").focus();
   await region("阅读排版").press("Enter");
@@ -158,9 +206,12 @@ async function themeChecks(page) {
     await page.evaluate(() => document.activeElement?.id),
     "settings-fonts",
   );
-  const search = page.getByRole("combobox", { name: "搜索设置" });
+  const targetBounds = await page.locator("#settings-fonts").boundingBox();
+  const regionBounds = await groups.boundingBox();
+  assert.ok(targetBounds.y >= regionBounds.y + regionBounds.height - 1);
   await search.fill("移动端正文行距");
-  await page.getByRole("option", { name: /移动端正文行距/ }).waitFor();
+  const suggestion = page.getByRole("option", { name: /移动端正文行距/ });
+  await suggestion.click({ trial: true });
   await search.press("Enter");
   const lineHeight = page.locator("#theme-reading-mobile_line_height");
   await page.waitForFunction(
@@ -168,7 +219,8 @@ async function themeChecks(page) {
   );
   await selected("阅读排版");
   await lineHeight.fill("1.9");
-  await region("站点部件").click();
+  if (page.viewportSize().width === 1280) await region("站点部件").click();
+  else await region("站点部件").tap();
   await selected("站点部件");
   const nodeSection = page.locator("#settings-node-display");
   await nodeSection
@@ -221,6 +273,9 @@ async function themeChecks(page) {
     "高级行为",
   ]);
   assert.equal(await page.locator("#settings-article").isVisible(), true);
+  await page.goto(origin + "/?standalone");
+  await selected("已安装主题");
+  await checkToolbarClearance();
 }
 const events = [
   {
@@ -377,6 +432,7 @@ try {
     for (const check of [themeChecks, policyChecks]) {
       const page = await browser.newPage({
         viewport: { width, height: 800 },
+        hasTouch: width < 480,
         reducedMotion: "reduce",
       });
       const errors = [];

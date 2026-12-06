@@ -18,6 +18,10 @@ import {
 } from "@/core/plugins/node-management";
 import { commentMarkdown } from "@/core/rendering/comment-markdown";
 import { publicHref } from "@/core/content/urls";
+import {
+  LoadingSkeleton,
+  SkeletonShape,
+} from "../../components/ui/loading-skeleton";
 import { Modal } from "../../components/ui/modal";
 import { TextLink } from "../../components/ui/primitives";
 import { UiText } from "@/core/i18n/provider";
@@ -136,15 +140,25 @@ function RuntimeRegistrations({
                 </dt>
                 {backend ? (
                   <ContributionCounts totals={backend} />
+                ) : !failed && !report ? (
+                  <dd>
+                    <LoadingSkeleton
+                      label="正在读取注册统计…"
+                      className={styles.meta}
+                    >
+                      {[0, 1, 2, 3].map((column) => (
+                        <SkeletonShape
+                          key={column}
+                          style={{ inlineSize: "4em", marginBlock: ".4em" }}
+                        />
+                      ))}
+                    </LoadingSkeleton>
+                  </dd>
                 ) : (
                   <dd>
                     <UiText
                       text={
-                        failed && !report
-                          ? "暂时无法读取注册统计。"
-                          : report
-                            ? "等待后端确认注册。"
-                            : "正在读取注册统计…"
+                        report ? "等待后端确认注册。" : "暂时无法读取注册统计。"
                       }
                     />
                   </dd>

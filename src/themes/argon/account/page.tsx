@@ -17,13 +17,17 @@ import type { AccountProfile } from "@/core/contracts/accounts";
 import { AdminLanguageCatalog } from "@/core/i18n/admin-languages";
 import { adminPreferencesKey } from "@/core/admin/preferences";
 import { useAdminPreferences } from "@/core/admin/use-admin-preferences";
+import {
+  LoadingSkeleton,
+  SkeletonShape,
+} from "../components/ui/loading-skeleton";
 import { UiText, useT } from "@/core/i18n/provider";
 import { Button } from "../components/ui/primitives";
 import { RouteLink } from "../components/ui/route-link";
 import { InterfaceLanguage } from "../components/language-switcher";
 import { Icon } from "../components/icon";
 import { NotificationCenter } from "../admin/notifications/center";
-import { AccountProfileEditor } from "./profile";
+import { AccountProfileEditor, ProfileLoading } from "./profile";
 import { AccountSecurity } from "./security";
 import { AccountKeys } from "./keys";
 import { AccountSessionState } from "./session-state";
@@ -218,7 +222,10 @@ function ConfirmedAccount({
                     <UiText text={error} />
                     <Button
                       className="admin-button"
-                      onClick={() => setReload((value) => value + 1)}
+                      onClick={() => {
+                        setError("");
+                        setReload((value) => value + 1);
+                      }}
                     >
                       <UiText text="重新读取" />
                     </Button>
@@ -262,10 +269,46 @@ function ConfirmedAccount({
                       </div>
                     )}
                   </>
+                ) : tab === "profile" ? (
+                  <ProfileLoading />
                 ) : (
-                  <p role="status">
-                    <UiText text="正在读取资料…" />
-                  </p>
+                  <LoadingSkeleton label="正在读取资料…" variant="form">
+                    <section className="account-card">
+                      <header>
+                        <h2>
+                          <UiText
+                            text={
+                              tab === "keys"
+                                ? "API Key"
+                                : tab === "security"
+                                  ? "两步验证"
+                                  : "评论回复"
+                            }
+                          />
+                        </h2>
+                      </header>
+                      <div
+                        className={
+                          tab === "notifications"
+                            ? "admin-settings-toggle"
+                            : "account-list-row"
+                        }
+                      >
+                        <SkeletonShape
+                          kind="line"
+                          style={{ inlineSize: "min(55%, 16rem)" }}
+                        />
+                        <SkeletonShape
+                          kind="control"
+                          className={
+                            tab === "notifications"
+                              ? "account-toggle-placeholder"
+                              : "account-action-placeholder"
+                          }
+                        />
+                      </div>
+                    </section>
+                  </LoadingSkeleton>
                 )}
               </main>
             </div>

@@ -32,6 +32,44 @@ const {
       </AdminAccountContext.Provider>);
   `,
 );
+async function tileGeometry(page, library) {
+  const tiles = page.locator(
+    library === "icons" ? ".admin-icon-tile" : ".admin-media-tile",
+  );
+  await tiles.first().waitFor();
+  return tiles.evaluateAll((all) => {
+    const [first, second] = all
+      .slice(0, 2)
+      .map((el) => el.getBoundingClientRect());
+    const thumbnail = all[0].firstElementChild.getBoundingClientRect();
+    return [
+      first.width,
+      first.height,
+      second.left - first.left,
+      second.top - first.top,
+      thumbnail.width,
+      thumbnail.height,
+      thumbnail.left - first.left,
+      thumbnail.top - first.top,
+    ];
+  });
+}
+
+async function viewGeometry(page, library) {
+  const measurements = [];
+  for (const width of [1100, 390]) {
+    await page.setViewportSize({ width, height: 840 });
+    if (library === "media")
+      await page.getByRole("button", { name: "网格视图" }).click();
+    measurements.push(await tileGeometry(page, library));
+    if (library === "media") {
+      await page.getByRole("button", { name: "列表视图" }).click();
+      measurements.push(await tileGeometry(page, library));
+    }
+  }
+  return measurements;
+}
+
 try {
   for (const library of ["fonts", "icons", "media"]) {
     const page = await browser.newPage({
@@ -40,6 +78,8 @@ try {
     const errors = [];
     const requests = [];
     const indexed = new Map();
+    const firstQuery = Promise.withResolvers();
+    const firstSpecimen = Promise.withResolvers();
     let fail = true;
     let total = 5;
     page.on("pageerror", (error) => errors.push(error.message));
@@ -83,6 +123,7 @@ try {
       const current = query?.page ?? 1;
       requests.push(current);
       if (fail) {
+        await firstQuery.promise;
         fail = false;
         return route.fulfill({ status: 503 });
       }
@@ -130,8 +171,9 @@ try {
     });
     let reads = 0;
     let failSample = library === "media";
-    await page.route(base + "/asset", (route) => {
+    await page.route(base + "/asset", async (route) => {
       reads++;
+      if (failSample) await firstSpecimen.promise;
       return failSample
         ? route.fulfill({ status: 404 })
         : route.fulfill({
@@ -154,7 +196,33 @@ try {
       await page.getByRole("button", { name: /我的上传/ }).click();
       assert.equal(await search.inputValue(), "");
     }
-    await page.getByRole("button", { name: "重试", exact: true }).click();
+    const listPlaceholder = page.locator('[data-loading-skeleton="list"]');
+    await listPlaceholder.waitFor();
+    if (library === "fonts") {
+      const card = listPlaceholder.locator("[data-font-placeholder]").first();
+      await card.waitFor();
+      assert.ok((await card.boundingBox()).height >= 140);
+      assert.equal(await listPlaceholder.getByRole("button").count(), 0);
+    }
+    const pendingGeometry =
+      library === "fonts" ? null : await viewGeometry(page, library);
+    firstQuery.resolve();
+    const retry = page.getByRole("button", { name: "重试", exact: true });
+    await retry.waitFor();
+    assert.equal(await listPlaceholder.count(), 0);
+    await retry.click();
+    if (pendingGeometry) {
+      await page.getByRole("button", { name: /Asset 1/ }).waitFor();
+      const readyGeometry = await viewGeometry(page, library);
+      pendingGeometry.forEach((before, i) => {
+        before.forEach((size, j) =>
+          assert.ok(
+            Math.abs(size - readyGeometry[i][j]) <= 1,
+            `${library} layout ${i} metric ${j}: pending ${size}, ready ${readyGeometry[i][j]}`,
+          ),
+        );
+      });
+    }
     const pagination = page.getByRole("navigation", { name: "分页" });
     await pagination
       .getByRole("button", { name: "第 2 页", exact: true })
@@ -187,7 +255,15 @@ try {
         .waitFor();
       const stage = dialog.getByRole("region", { name: "附件预览" });
       if (library === "media") {
+        const placeholder = stage.locator("[data-loading-skeleton]");
+        await placeholder.waitFor();
+        assert.ok(
+          (await placeholder.boundingBox()).width > 80,
+          "font specimen has room for its placeholder",
+        );
+        firstSpecimen.resolve();
         await stage.getByText(/HTTP 404/).waitFor();
+        assert.equal(await placeholder.count(), 0);
         failSample = false;
         await stage.getByRole("button", { name: "重试" }).click();
       }

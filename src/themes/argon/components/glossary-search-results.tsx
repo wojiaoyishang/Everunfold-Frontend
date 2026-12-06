@@ -6,6 +6,7 @@ import { useEffect, useId, useState } from "react";
 import type { GlossaryContract } from "@/core/contracts/glossary";
 import { loadGlossaryIndex } from "@/core/glossary/runtime";
 import { filterGlossaryTerms } from "@/core/glossary/search";
+import { LoadingSkeleton, SkeletonShape } from "./ui/loading-skeleton";
 import { UiText, useLanguageCatalog, useLocale } from "@/core/i18n/provider";
 import type { SearchType } from "@/core/content/presentation";
 import { Icon } from "./icon";
@@ -90,13 +91,29 @@ export function GlossarySearchResults({
         )}
       </header>
       {loading ? (
-        <p className="glossary-search-state" role="status">
-          <UiText text="正在读取术语…" />
-        </p>
+        <LoadingSkeleton label="正在读取术语…" variant="list">
+          <div className="glossary-search-grid">
+            {[0, 1, 2].map((slot) => (
+              <div key={slot} className="glossary-search-card">
+                <Icon name="book" />
+                <span>
+                  <SkeletonShape
+                    style={{ inlineSize: "62%", marginBlock: "4px" }}
+                  />
+                  <SkeletonShape
+                    style={{ inlineSize: "88%", marginBlock: "3px" }}
+                  />
+                </span>
+                <Icon name="chevron" />
+              </div>
+            ))}
+          </div>
+        </LoadingSkeleton>
       ) : matches.length ? (
         <div className="glossary-search-grid">
           {matches.map((term) => (
             <AppLink
+              className="glossary-search-card"
               key={term.id}
               href={glossaryTermPath(term, catalog) ?? term.path}
               localize={false}

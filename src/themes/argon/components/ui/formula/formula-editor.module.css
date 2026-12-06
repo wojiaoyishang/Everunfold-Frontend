@@ -229,6 +229,11 @@
   --smart-fence-color: var(--admin-accent);
   --highlight-color: var(--admin-accent-soft);
 }
+.expressionLoading {
+  width: 100%;
+  font-size: 25px;
+  padding: 14px 6px;
+}
 .mathfield > math-field:focus-within {
   outline: none;
 }

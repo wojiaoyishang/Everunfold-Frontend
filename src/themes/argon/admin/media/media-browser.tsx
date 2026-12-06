@@ -3,6 +3,10 @@ import {
   LibraryFeedback,
   LibraryPagination,
 } from "../components/asset-library-controls";
+import {
+  LoadingSkeleton,
+  SkeletonShape,
+} from "../../components/ui/loading-skeleton";
 import { FileDropZone } from "../../components/ui/file-drop-zone";
 import { UiText } from "@/core/i18n/provider";
 
@@ -44,6 +48,7 @@ export function MediaBrowser({
   };
 }) {
   const [view, setView] = useState<"grid" | "list">("grid");
+  const gridClass = `admin-media-grid${view === "list" ? " admin-media-list" : ""}`;
   const [filter, setFilter] = useState(kind);
   const [trash, setTrash] = useState(false);
   const canUpload = can(useAdminAccount(), "media:upload");
@@ -174,10 +179,11 @@ export function MediaBrowser({
         <>
           <div className="admin-media-library-summary">
             <span>
-              {library.loading ? (
-                <UiText text="正在读取…" />
-              ) : (
-                `共 ${library.total} 个文件`
+              {(items.length > 0 || (!library.loading && !library.error)) && (
+                <UiText
+                  text="共 {count} 个文件"
+                  values={{ count: library.total }}
+                />
               )}
             </span>
             <div aria-label="媒体展示方式">
@@ -199,83 +205,107 @@ export function MediaBrowser({
               </Button>
             </div>
           </div>
-          <div
-            className={`admin-media-grid${view === "list" ? " admin-media-list" : ""}`}
-            aria-busy={library.loading}
-          >
-            {items.map((item) => {
-              const state = selectionState(item);
-              const pressed = selection
-                ? state === "selected"
-                : mediaReferenceId(value ?? selected?.id ?? "") ===
-                  mediaReferenceId(item.id);
-              return (
-                <Button
-                  key={item.id}
-                  className="admin-media-tile"
-                  aria-label={`${onSelect ? "选择媒体" : "查看附件"} ${item.title || item.label}`}
-                  aria-pressed={pressed}
-                  disabled={state === "excluded" || state === "limit"}
-                  aria-description={state === "excluded" ? "已添加" : undefined}
-                  onClick={() => pick(item)}
-                >
-                  <MediaPreview
-                    key={item.url}
-                    url={item.url}
-                    kind={item.kind}
-                    label={item.label}
-                    deleted={item.deleted}
-                  />
-                  <span
-                    className="admin-media-tile-title"
-                    title={item.title || item.label}
-                  >
-                    {item.title || item.label}
+          {!items.length && library.loading && !library.error ? (
+            <LoadingSkeleton
+              label="正在读取媒体…"
+              variant="list"
+              className={gridClass}
+            >
+              {Array.from({ length: view === "list" ? 4 : 6 }, (_, index) => (
+                <div className="admin-media-tile" key={index}>
+                  <div className="admin-media-preview">
+                    <SkeletonShape
+                      kind="block"
+                      className={styles.previewFill}
+                    />
+                  </div>
+                  <span className="admin-media-tile-title">
+                    <SkeletonShape kind="line" className={styles.fileTitle} />
                   </span>
                   <span className="admin-media-tile-meta">
-                    {item.deleted ? (
-                      item.purge_pending ? (
-                        <UiText text="待清理" />
-                      ) : (
-                        <UiText text="已删除" />
-                      )
-                    ) : item.kind === "image" ? (
-                      <UiText text="图片" />
-                    ) : item.kind === "video" ? (
-                      <UiText text="视频" />
-                    ) : (
-                      <UiText text="文件" />
-                    )}{" "}
-                    · {formatBytes(item.size)}
+                    <SkeletonShape kind="line" className={styles.fileSize} />
                   </span>
-                  {state === "excluded" ? (
-                    <span className={styles.alreadyAdded} aria-hidden="true">
-                      <UiText text="已添加" />
+                </div>
+              ))}
+            </LoadingSkeleton>
+          ) : (
+            <div className={gridClass} aria-busy={library.loading}>
+              {items.map((item) => {
+                const state = selectionState(item);
+                const pressed = selection
+                  ? state === "selected"
+                  : mediaReferenceId(value ?? selected?.id ?? "") ===
+                    mediaReferenceId(item.id);
+                return (
+                  <Button
+                    key={item.id}
+                    className="admin-media-tile"
+                    aria-label={`${onSelect ? "选择媒体" : "查看附件"} ${item.title || item.label}`}
+                    aria-pressed={pressed}
+                    disabled={state === "excluded" || state === "limit"}
+                    aria-description={
+                      state === "excluded" ? "已添加" : undefined
+                    }
+                    onClick={() => pick(item)}
+                  >
+                    <MediaPreview
+                      key={item.url}
+                      url={item.url}
+                      kind={item.kind}
+                      label={item.label}
+                      deleted={item.deleted}
+                    />
+                    <span
+                      className="admin-media-tile-title"
+                      title={item.title || item.label}
+                    >
+                      {item.title || item.label}
                     </span>
-                  ) : selection ? (
-                    <span className={styles.selectionMark} aria-hidden="true">
-                      {pressed && <Icon name="check" />}
+                    <span className="admin-media-tile-meta">
+                      {item.deleted ? (
+                        item.purge_pending ? (
+                          <UiText text="待清理" />
+                        ) : (
+                          <UiText text="已删除" />
+                        )
+                      ) : item.kind === "image" ? (
+                        <UiText text="图片" />
+                      ) : item.kind === "video" ? (
+                        <UiText text="视频" />
+                      ) : (
+                        <UiText text="文件" />
+                      )}{" "}
+                      · {formatBytes(item.size)}
                     </span>
-                  ) : (
-                    pressed && (
-                      <Icon name="check" className="admin-media-selected" />
-                    )
-                  )}
-                </Button>
-              );
-            })}
-          </div>
-          {!items.length && (
+                    {state === "excluded" ? (
+                      <span className={styles.alreadyAdded} aria-hidden="true">
+                        <UiText text="已添加" />
+                      </span>
+                    ) : selection ? (
+                      <span className={styles.selectionMark} aria-hidden="true">
+                        {pressed && <Icon name="check" />}
+                      </span>
+                    ) : (
+                      pressed && (
+                        <Icon name="check" className="admin-media-selected" />
+                      )
+                    )}
+                  </Button>
+                );
+              })}
+            </div>
+          )}
+          {!items.length && !library.error && !library.loading && (
             <p className="admin-library-empty">
-              {library.loading ? (
-                <UiText text="正在读取媒体…" />
-              ) : library.query ? (
-                <UiText text="没有匹配的文件" />
-              ) : trash ? (
-                <UiText text="回收站是空的" />
-              ) : (
-                <UiText text="还没有这类文件" />
-              )}
+              <UiText
+                text={
+                  library.query
+                    ? "没有匹配的文件"
+                    : trash
+                      ? "回收站是空的"
+                      : "还没有这类文件"
+                }
+              />
             </p>
           )}
           <LibraryPagination library={library} />

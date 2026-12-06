@@ -5,6 +5,7 @@ import type { FormFieldProps, PageCategory } from "@everunfold/plugin-sdk";
 import {
   Button,
   Icon,
+  LoadingSkeleton,
   MediaPickerDialog,
   Select,
   TextField,
@@ -60,19 +61,19 @@ export function BookCategoryField({
       <span>
         <UiText text={field.label} />
       </span>
-      <Select
-        name={field.key}
-        label={field.label}
-        options={options}
-        value={current}
-        disabled={disabled || result === null || result === "error"}
-        onValueChange={onChange}
-      />
       {result === null ? (
-        <small role="status">
-          <UiText text="正在读取文章分类…" />
-        </small>
-      ) : result === "error" ? (
+        <LoadingSkeleton label="正在读取文章分类…" variant="field" />
+      ) : (
+        <Select
+          name={field.key}
+          label={field.label}
+          options={options}
+          value={current}
+          disabled={disabled || result === "error"}
+          onValueChange={onChange}
+        />
+      )}
+      {result === "error" ? (
         <div className={styles.fieldActions}>
           <small role="alert">
             <UiText text="文章分类暂时无法读取。" />
@@ -87,14 +88,18 @@ export function BookCategoryField({
             <UiText text="重试" />
           </Button>
         </div>
-      ) : !categories.length ? (
-        <small>
-          <UiText text="请先在分类与标签中创建文章分类。" />
-        </small>
       ) : (
-        <small>
-          <UiText text="目录收录此分类中公开可读的文章。" />
-        </small>
+        result && (
+          <small>
+            <UiText
+              text={
+                categories.length
+                  ? "目录收录此分类中公开可读的文章。"
+                  : "请先在分类与标签中创建文章分类。"
+              }
+            />
+          </small>
+        )
       )}
     </div>
   );

@@ -4,6 +4,10 @@ import type { CloudLayoutOptions } from "@/core/taxonomy/cloud-layout";
 import type { TaxonomyItem } from "@/core/contracts/content-admin";
 import { UiText, useT } from "@/core/i18n/provider";
 import { useWordCloud } from "../../hooks/use-word-cloud";
+import {
+  LoadingSkeleton,
+  SkeletonShape,
+} from "../../components/ui/loading-skeleton";
 import { Button } from "../../components/ui/primitives";
 import styles from "./taxonomy.module.css";
 
@@ -18,11 +22,13 @@ const cloudOptions: CloudLayoutOptions = {
 
 export function AdminTagCloud({
   items,
+  loading,
   disabled,
   writable,
   onSelect,
 }: {
   items: TaxonomyItem[];
+  loading: boolean;
   disabled: boolean;
   writable: boolean;
   onSelect: (item: TaxonomyItem) => void;
@@ -50,10 +56,28 @@ export function AdminTagCloud({
       <div
         ref={ref}
         className={styles.cloudStage}
-        data-packed={placed.length > 0}
+        data-packed={loading || placed.length > 0}
       >
+        {loading && (
+          <LoadingSkeleton
+            label="正在读取…"
+            variant="list"
+            className={styles.cloudSkeleton}
+          >
+            {[4, 7, 3, 6, 8, 5, 3].map((em, index) => (
+              <SkeletonShape
+                key={index}
+                style={{
+                  width: `${em}em`,
+                  height: index % 3 === 1 ? "1.3em" : "0.8em",
+                }}
+              />
+            ))}
+          </LoadingSkeleton>
+        )}
         {(placed.length ? placed : words).map((word) => {
-          const item = byId.get(word.id)!;
+          const item = byId.get(word.id);
+          if (!item) return null;
           const packed = positions.get(word.id);
           return (
             <Button
@@ -98,7 +122,7 @@ export function AdminTagCloud({
           <UiText text="个标签，可切换列表查看全部。" />
         </p>
       )}
-      {!items.length && (
+      {!loading && !items.length && (
         <p className={styles.message}>
           <UiText text="没有匹配的分类或标签。" />
         </p>

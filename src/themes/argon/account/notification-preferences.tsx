@@ -9,6 +9,10 @@ import {
   saveAccountNotificationPreferences,
   type NotificationPreferences as Preferences,
 } from "@/core/contracts/notifications";
+import {
+  LoadingSkeleton,
+  SkeletonShape,
+} from "../components/ui/loading-skeleton";
 import { UiText } from "@/core/i18n/provider";
 import { SettingsToggle } from "../admin/settings/shared";
 import { Button } from "../components/ui/primitives";
@@ -85,9 +89,28 @@ export function NotificationPreferences({
           </Button>
         </div>
       ) : (
-        <p role="status">
-          <UiText text="正在读取通知偏好…" />
-        </p>
+        <LoadingSkeleton label="正在读取通知偏好…" variant="form">
+          <div className="admin-settings-toggle">
+            <div>
+              <span>
+                <UiText text="通过邮件接收评论回复" />
+              </span>
+              <small>
+                <UiText
+                  text={
+                    emailVerified
+                      ? "邮件发送到当前已验证的邮箱。"
+                      : "请先在个人资料中验证邮箱。"
+                  }
+                />
+              </small>
+            </div>
+            <SkeletonShape
+              kind="control"
+              className="account-toggle-placeholder"
+            />
+          </div>
+        </LoadingSkeleton>
       )}
     </section>
   );

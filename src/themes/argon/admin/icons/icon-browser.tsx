@@ -3,6 +3,10 @@ import {
   LibraryFeedback,
   LibraryPagination,
 } from "../components/asset-library-controls";
+import {
+  LoadingSkeleton,
+  SkeletonShape,
+} from "../../components/ui/loading-skeleton";
 import { FileDropZone } from "../../components/ui/file-drop-zone";
 import { UiText, useT } from "@/core/i18n/provider";
 
@@ -138,39 +142,67 @@ export function IconBrowser({
         onSelect={onSelect ? choose : undefined}
       />
 
-      <div
-        className="admin-icon-grid"
-        aria-busy={source === "uploaded" && library.loading}
-      >
-        {items.map((icon) => (
-          <Button
-            key={icon.id}
-            className="admin-icon-tile"
-            title={icon.label}
-            aria-label={t("选择图标 {name}", { name: icon.label })}
-            aria-pressed={(value ?? selected?.id) === icon.id}
-            onClick={() => choose(icon)}
-          >
-            <LibraryIcon name={icon.id} url={icon.url} />
-            <span>{icon.label}</span>
-            {source === "builtin" && <small>{icon.id}</small>}
-            {(value ?? selected?.id) === icon.id && (
-              <Icon name="check" className="admin-icon-selected" />
-            )}
-          </Button>
-        ))}
-      </div>
-      {items.length === 0 && (
-        <p className="admin-library-empty">
-          {library.loading && source === "uploaded" ? (
-            <UiText text="正在读取图标…" />
-          ) : query || (source === "builtin" && category) ? (
-            <UiText text="没有匹配的图标" />
-          ) : (
-            <UiText text="上传一个图标，即可在菜单中使用" />
-          )}
-        </p>
+      {source === "uploaded" &&
+      library.loading &&
+      !library.error &&
+      !items.length ? (
+        <LoadingSkeleton
+          label="正在读取图标…"
+          variant="list"
+          className="admin-icon-grid"
+        >
+          {Array.from({ length: 8 }, (_, index) => (
+            <div className="admin-icon-tile" key={index}>
+              <SkeletonShape kind="block" style={{ width: 25, height: 25 }} />
+              <span style={{ width: "55%" }}>
+                <SkeletonShape
+                  kind="line"
+                  style={{
+                    display: "inline-block",
+                    width: "100%",
+                    verticalAlign: "middle",
+                  }}
+                />
+              </span>
+            </div>
+          ))}
+        </LoadingSkeleton>
+      ) : (
+        <div
+          className="admin-icon-grid"
+          aria-busy={source === "uploaded" && library.loading}
+        >
+          {items.map((icon) => (
+            <Button
+              key={icon.id}
+              className="admin-icon-tile"
+              title={icon.label}
+              aria-label={t("选择图标 {name}", { name: icon.label })}
+              aria-pressed={(value ?? selected?.id) === icon.id}
+              onClick={() => choose(icon)}
+            >
+              <LibraryIcon name={icon.id} url={icon.url} />
+              <span>{icon.label}</span>
+              {source === "builtin" && <small>{icon.id}</small>}
+              {(value ?? selected?.id) === icon.id && (
+                <Icon name="check" className="admin-icon-selected" />
+              )}
+            </Button>
+          ))}
+        </div>
       )}
+      {items.length === 0 &&
+        (source === "builtin" || (!library.error && !library.loading)) && (
+          <p className="admin-library-empty">
+            <UiText
+              text={
+                query || (source === "builtin" && category)
+                  ? "没有匹配的图标"
+                  : "上传一个图标，即可在菜单中使用"
+              }
+            />
+          </p>
+        )}
       {source === "uploaded" && <LibraryPagination library={library} />}
     </FileDropZone>
   );

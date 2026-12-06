@@ -4,6 +4,10 @@ import type { NotificationPlatformView } from "@/core/contracts/notifications";
 import { useNotificationState } from "@/core/notifications/use-notifications";
 import { useMailSettings } from "@/core/settings/use-mail-settings";
 import { UiText, useT } from "@/core/i18n/provider";
+import {
+  LoadingSkeleton,
+  SkeletonShape,
+} from "../../components/ui/loading-skeleton";
 import { Button } from "../../components/ui/primitives";
 import { RouteLink } from "../../components/ui/route-link";
 import { Icon } from "../../components/icon";
@@ -157,9 +161,53 @@ export function NotificationPlatformsPage() {
         }
       />
       {editor.loading && !editor.state ? (
-        <div className="admin-settings-loading" role="status">
-          <UiText text="正在检查通知平台…" />
-        </div>
+        <LoadingSkeleton
+          label="正在检查通知平台…"
+          variant="list"
+          className={styles.platformGrid}
+        >
+          {[0, 1].map((card) => (
+            <article className={styles.platformCard} key={card}>
+              <header>
+                <div className={styles.platformIdentity}>
+                  <SkeletonShape kind="block" className={styles.platformIcon} />
+                  <div>
+                    <SkeletonShape kind="line" style={{ inlineSize: "5em" }} />
+                    <SkeletonShape
+                      kind="line"
+                      style={{ inlineSize: "3em", marginBlockStart: ".4em" }}
+                    />
+                  </div>
+                </div>
+                <SkeletonShape
+                  kind="block"
+                  style={{ inlineSize: "3em", blockSize: "1.5em" }}
+                />
+              </header>
+              <SkeletonShape kind="line" style={{ inlineSize: "85%" }} />
+              <dl className={styles.metaList}>
+                {["接入类型", "投递语义"].map((label) => (
+                  <div key={label}>
+                    <dt>
+                      <UiText text={label} />
+                    </dt>
+                    <dd>
+                      <SkeletonShape
+                        kind="line"
+                        style={{ inlineSize: "6em" }}
+                      />
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+              <SkeletonShape kind="line" style={{ inlineSize: "65%" }} />
+              <footer>
+                <SkeletonShape kind="line" style={{ inlineSize: "4em" }} />
+                <SkeletonShape kind="control" style={{ inlineSize: "7em" }} />
+              </footer>
+            </article>
+          ))}
+        </LoadingSkeleton>
       ) : editor.error && !editor.state ? (
         <div className={styles.message} data-error="true" role="alert">
           <Icon name="cloud-off" />

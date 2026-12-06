@@ -7,7 +7,10 @@ import {
   useGeneralSettingsCatalog,
 } from "@/core/admin/general-settings/page";
 import { useAdminPluginRuntime } from "@/core/plugins/runtime/context";
-import { SettingsSkeleton } from "../components/loading-state";
+import {
+  LoadingSkeleton,
+  SkeletonShape,
+} from "../../components/ui/loading-skeleton";
 import { UiText, useT } from "@/core/i18n/provider";
 import type { WorkspaceNavigation } from "@/core/admin/navigation";
 import type {
@@ -123,7 +126,36 @@ export function AdminNavigation({
         </Button>
       </div>
     ) : (
-      <SettingsSkeleton compact label="正在读取远程菜单" />
+      <LoadingSkeleton
+        className="admin-navigation"
+        label="正在读取远程菜单"
+        variant="list"
+      >
+        {[[6], [4, 7, 5]].map((widths, group) => (
+          <div className="admin-nav-group" key={group}>
+            <div className="admin-nav-label">
+              <SkeletonShape
+                style={{ inlineSize: "3em", marginBlock: "0.4em" }}
+              />
+            </div>
+            <div className="admin-nav-items">
+              {widths.map((width) => (
+                <div className="admin-nav-link" key={width}>
+                  <SkeletonShape
+                    kind="block"
+                    className="icon"
+                    style={{ blockSize: 18 }}
+                  />
+                  <SkeletonShape
+                    className="admin-nav-text"
+                    style={{ inlineSize: width + "em" }}
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+      </LoadingSkeleton>
     );
   }
   return (

@@ -8,6 +8,10 @@ import {
 } from "@/core/contracts/pages";
 import { UiText, useT } from "@/core/i18n/provider";
 import { pagesFailure } from "@/core/pages/failure";
+import {
+  LoadingSkeleton,
+  SkeletonShape,
+} from "../../components/ui/loading-skeleton";
 import styles from "./versions.module.css";
 
 export function useTemplateImpact(id: string | undefined) {
@@ -45,9 +49,32 @@ export function TemplateImpactList({ impact }: { impact?: TemplateImpact }) {
   const t = useT();
   if (!impact)
     return (
-      <p role="status">
-        <UiText text="正在查看受影响的页面…" />
-      </p>
+      <LoadingSkeleton label="正在查看受影响的页面…" variant="list">
+        <SkeletonShape
+          kind="line"
+          style={{ inlineSize: "9em", marginBlock: "1em" }}
+        />
+        <ul className={styles.impactList}>
+          {[0, 1].map((row) => (
+            <li key={row}>
+              <div style={{ flex: 1 }}>
+                <SkeletonShape
+                  kind="line"
+                  style={{ inlineSize: "min(12em, 70%)" }}
+                />
+                <SkeletonShape
+                  kind="line"
+                  style={{ inlineSize: "50%", marginBlockStart: ".5em" }}
+                />
+              </div>
+              <SkeletonShape
+                kind="block"
+                style={{ inlineSize: "4em", blockSize: "1.5em" }}
+              />
+            </li>
+          ))}
+        </ul>
+      </LoadingSkeleton>
     );
   if (!impact.pages.length)
     return (

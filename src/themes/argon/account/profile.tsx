@@ -11,6 +11,10 @@ import {
   useLanguageCatalog,
   useT,
 } from "@/core/i18n/provider";
+import {
+  LoadingSkeleton,
+  SkeletonShape,
+} from "../components/ui/loading-skeleton";
 import { Button, Form } from "../components/ui/primitives";
 import { ProfileFieldsEditor, profileFields } from "./fields";
 import { UnsavedAccountChanges } from "./unsaved";
@@ -119,14 +123,7 @@ export function AccountProfileEditor({
         </div>
       </aside>
       <div className="account-profile-content">
-        <header>
-          <h2>
-            <UiText text="个人资料" />
-          </h2>
-          <p>
-            <UiText text="设置你的显示名称、联系信息与个人介绍。" />
-          </p>
-        </header>
+        <ProfileHeading />
         <Form
           onSubmit={(event) => {
             event.preventDefault();
@@ -185,5 +182,105 @@ export function AccountProfileEditor({
       )}
       <UnsavedAccountChanges dirty={dirty} busy={action.busy} />
     </section>
+  );
+}
+
+function ProfileHeading() {
+  return (
+    <header>
+      <h2>
+        <UiText text="个人资料" />
+      </h2>
+      <p>
+        <UiText text="设置你的显示名称、联系信息与个人介绍。" />
+      </p>
+    </header>
+  );
+}
+
+export function ProfileLoading() {
+  return (
+    <LoadingSkeleton label="正在读取资料…" variant="form">
+      <section className="account-card account-profile-card">
+        <aside className="account-profile-identity">
+          <div className="account-profile-avatar-trigger">
+            <SkeletonShape
+              kind="circle"
+              style={{ inlineSize: 104, blockSize: 104 }}
+            />
+            <small>
+              <UiText text="更换头像" />
+            </small>
+          </div>
+          <div className="account-profile-identity-text">
+            <h2>
+              <SkeletonShape className="account-name-placeholder" />
+            </h2>
+            <span>
+              <SkeletonShape className="account-handle-placeholder" />
+            </span>
+            <div>
+              <SkeletonShape className="account-role-placeholder" />
+            </div>
+          </div>
+          <div className="account-profile-since">
+            <SkeletonShape kind="line" style={{ inlineSize: "7rem" }} />
+          </div>
+        </aside>
+        <div className="account-profile-content">
+          <ProfileHeading />
+          <div className="account-form-grid">
+            {["显示名称", "邮箱", "个人网站", "偏好语言", "个人简介"].map(
+              (label) => (
+                <div
+                  key={label}
+                  className={
+                    label === "个人简介"
+                      ? "account-field account-wide"
+                      : "account-field"
+                  }
+                >
+                  <span>
+                    <UiText text={label} />
+                  </span>
+                  {label === "邮箱" ? (
+                    <>
+                      <div className="account-field-control account-placeholder-email">
+                        <SkeletonShape kind="control" />
+                        <span className="admin-button account-email-verify account-placeholder-action">
+                          <Icon name="mail" />
+                          <UiText text="验证邮箱" />
+                          <SkeletonShape kind="control" />
+                        </span>
+                      </div>
+                      <small>
+                        <SkeletonShape
+                          kind="line"
+                          style={{ inlineSize: "75%" }}
+                        />
+                      </small>
+                    </>
+                  ) : (
+                    <SkeletonShape
+                      kind="control"
+                      className={
+                        label === "个人简介"
+                          ? "account-placeholder-bio"
+                          : label === "偏好语言"
+                            ? "account-placeholder-select"
+                            : "account-placeholder-input"
+                      }
+                    />
+                  )}
+                </div>
+              ),
+            )}
+          </div>
+          <div className="account-actions">
+            <SkeletonShape kind="control" style={{ inlineSize: "6rem" }} />
+          </div>
+        </div>
+      </section>
+    </LoadingSkeleton>
   );
 }

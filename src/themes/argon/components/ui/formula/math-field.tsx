@@ -1,4 +1,5 @@
 "use client";
+import { LoadingSkeleton, SkeletonShape } from "../loading-skeleton";
 import { UiText } from "@/core/i18n/provider";
 
 import {
@@ -286,13 +287,20 @@ export function FormulaField({
   return (
     <>
       <div className={styles.mathfield} ref={host} data-state={state}>
-        {state !== "ready" && (
+        {state === "loading" && (
+          <LoadingSkeleton
+            label="正在准备公式编辑器…"
+            variant="field"
+            className={styles.expressionLoading}
+          >
+            <SkeletonShape
+              style={{ inlineSize: "min(9ch, 75%)", blockSize: "0.75em" }}
+            />
+          </LoadingSkeleton>
+        )}
+        {state === "failed" && (
           <p role="status">
-            {state === "loading" ? (
-              <UiText text="正在准备公式编辑器…" />
-            ) : (
-              <UiText text="可视化编辑器未能加载，可继续编辑 LaTeX 源码。" />
-            )}
+            <UiText text="可视化编辑器未能加载，可继续编辑 LaTeX 源码。" />
           </p>
         )}
       </div>

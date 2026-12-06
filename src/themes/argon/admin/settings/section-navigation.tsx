@@ -10,7 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import { flushSync } from "react-dom";
-import { Icon } from "../../components/icon";
+import { Icon, type IconName } from "../../components/icon";
 import { Button, TextLink } from "../../components/ui/primitives";
 import { SettingsSearch } from "./settings-search";
 import styles from "./section-navigation.module.css";
@@ -23,6 +23,13 @@ type SectionLink = {
   region?: string;
 };
 type SectionGroup = { title?: string; items: SectionLink[] };
+
+const regionIcons = new Map<string, IconName>([
+  ["已安装主题", "layers"],
+  ["阅读排版", "book"],
+  ["站点部件", "grid"],
+  ["高级行为", "sliders"],
+]);
 
 function groupSections(sections: SectionLink[]): SectionGroup[] {
   return sections.reduce<SectionGroup[]>((groups, section) => {
@@ -250,7 +257,11 @@ export function SettingsLayout({
       data-searchable={searchable}
     >
       {searchable && (
-        <div ref={searchBar} className={styles.searchBar}>
+        <div
+          ref={searchBar}
+          className={styles.searchBar}
+          data-regions={regionNavigation || undefined}
+        >
           <SettingsSearch
             content={content}
             onNavigate={(target) => {
@@ -264,18 +275,24 @@ export function SettingsLayout({
           />
           {regionLinks.size > 0 && (
             <nav className={styles.regionLinks} aria-label={t("主题设置分区")}>
-              {Array.from(regionLinks, ([title, href]) => (
-                <SettingsSectionLink
-                  key={title}
-                  href={href}
-                  aria-current={
-                    currentRegion === title ? "location" : undefined
-                  }
-                  onNavigate={collapseDirectory}
-                >
-                  <UiText text={title} />
-                </SettingsSectionLink>
-              ))}
+              {Array.from(regionLinks, ([title, href]) => {
+                const icon = regionIcons.get(title);
+                return (
+                  <SettingsSectionLink
+                    key={title}
+                    href={href}
+                    aria-current={
+                      currentRegion === title ? "location" : undefined
+                    }
+                    onNavigate={collapseDirectory}
+                  >
+                    {icon && <Icon name={icon} />}
+                    <span>
+                      <UiText text={title} />
+                    </span>
+                  </SettingsSectionLink>
+                );
+              })}
             </nav>
           )}
         </div>

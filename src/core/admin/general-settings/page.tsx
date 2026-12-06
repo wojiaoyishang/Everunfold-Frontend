@@ -33,8 +33,12 @@ import {
 import { Button } from "@/themes/argon/components/ui/primitives";
 import {
   SettingsLoadingContext,
-  SettingsSkeleton,
+  SettingControlSkeleton,
 } from "@/themes/argon/admin/components/loading-state";
+import {
+  LoadingSkeleton,
+  SkeletonShape,
+} from "@/themes/argon/components/ui/loading-skeleton";
 import { AdminPageHeading } from "@/themes/argon/admin/components/page-heading";
 import { SettingsSectionCard } from "@/themes/argon/admin/settings/settings-section-card";
 import {
@@ -214,7 +218,9 @@ export function SettingControl({
   value,
   disabled,
   onChange,
+  loading = false,
 }: {
+  loading?: boolean;
   component: GeneralComponent;
   value?: Value;
   disabled: boolean;
@@ -229,6 +235,15 @@ export function SettingControl({
         : c.choices?.length
           ? "form.select"
           : "form.text";
+  const control = c.control.startsWith("form.") ? c.control : builtin;
+  const pending = (
+    <SettingControlSkeleton
+      label={c.label}
+      field={c.kind === "field"}
+      control={control}
+    />
+  );
+  if (loading) return pending;
   const fallback =
     c.kind === "field" ? (
       <SettingsForm
@@ -237,7 +252,7 @@ export function SettingControl({
             {
               key: c.id,
               label: c.label,
-              component: c.control.startsWith("form.") ? c.control : builtin,
+              component: control,
               props: {
                 description: c.help,
                 choices: c.choices?.map((v) => ({ label: v, value: v })),
@@ -266,7 +281,7 @@ export function SettingControl({
     <OptionalPluginBoundary
       key={c.control}
       fallback={fallback}
-      pending={<SettingsSkeleton compact label={c.label + "…"} />}
+      pending={pending}
     >
       {createElement(Custom, { component: c, value, disabled, onChange })}
     </OptionalPluginBoundary>
@@ -287,11 +302,10 @@ function ExtensionSetting({ component }: { component: GeneralComponent }) {
     read,
     () => undefined,
   );
-  if (component.kind === "field" && binding?.loading)
-    return <SettingsSkeleton compact label={component.label + "…"} />;
   return (
     <SettingControl
       component={component}
+      loading={component.kind === "field" && binding?.loading}
       value={binding?.values[component.id]}
       disabled={component.kind === "field" && (!binding || binding.disabled)}
       onChange={(v) => binding?.edit(component.id, v)}
@@ -402,7 +416,16 @@ export function GeneralTemplateTitle() {
   const page = useGeneralPage();
   const catalog = useGeneralSettingsCatalog();
   const { failure } = useContext(DirectoryStatus);
-  if (!page && !catalog && !failure) return <SettingsSkeleton />;
+  if (!page && !catalog && !failure)
+    return (
+      <LoadingSkeleton label="正在读取设置…" className="admin-page-heading">
+        <h1>
+          <SkeletonShape
+            style={{ inlineSize: "6em", marginBlock: "0.325em" }}
+          />
+        </h1>
+      </LoadingSkeleton>
+    );
   return <AdminPageHeading title={page?.menu.label ?? "此设置页当前不可用"} />;
 }
 export function GeneralLabel({

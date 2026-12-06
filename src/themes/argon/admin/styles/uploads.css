@@ -127,14 +127,22 @@
   color: var(--admin-accent);
   font-weight: 600;
 }
-.admin-upload-steps [data-status="warning"] > small {
+.admin-upload-steps [data-status="succeeded"] > .admin-upload-step-message {
+  color: var(--admin-positive);
+}
+.admin-upload-steps
+  [data-status="warning"]
+  > :is(small, .admin-upload-step-message) {
   color: var(--admin-warning);
 }
-.admin-upload-steps [data-status="failed"] > small {
+.admin-upload-steps
+  [data-status="failed"]
+  > :is(small, .admin-upload-step-message) {
   color: var(--admin-danger);
 }
 .admin-upload-step-message {
-  flex-basis: 100%;
+  flex: 1 1 8ch;
+  min-inline-size: 0;
 }
 .admin-upload-progress {
   height: 4px;

@@ -7,6 +7,7 @@ const { browser, origin, close } = await openBrowserFixture(`
   import {AppRouterContext} from "next/dist/shared/lib/app-router-context.shared-runtime";
   import {AdminAccountContext,AdminRequestContext} from "./src/core/admin/account-context";
   import {GlossaryAdminPage} from "./src/themes/argon/admin/glossary/page";
+  import "./src/themes/argon/shared.css";
   import {ToastProvider} from "./src/themes/argon/components/ui/toast/toast-provider";
   createRoot(document.querySelector("#root")).render(
     <AppRouterContext.Provider value={{push(href){window.fixtureDestination=href}}}>
@@ -65,6 +66,11 @@ try {
     await page.route(api + "query", (route) =>
       route.fulfill(ok(pageOf([first, second]))),
     );
+    const previewRelease = Promise.withResolvers();
+    await page.route(api + "preview", async (route) => {
+      await previewRelease.promise;
+      await route.fulfill(ok({ hits: [] }));
+    });
     const storedHooks = [];
     const hookWrites = [];
     let holdDetail = false;
@@ -188,6 +194,26 @@ try {
       );
     await alpha.click();
     await seeTitle("Alpha");
+    const sample = page.getByRole("textbox", { name: "匹配测试" });
+    await sample.fill("这段话用于比较匹配结果加载前后的布局。");
+    const pendingPreview = page
+      .locator("[data-loading-skeleton]")
+      .filter({ hasText: "正在测试匹配规则…" });
+    await pendingPreview.waitFor();
+    const pendingSize = await pendingPreview.boundingBox();
+    assert.ok(pendingSize.height > 40);
+    previewRelease.resolve();
+    const readyPreview = page
+      .getByRole("status")
+      .filter({ hasText: "已命中 0 处" });
+    await readyPreview.waitFor();
+    assert.equal(await pendingPreview.count(), 0);
+    const readySize = await readyPreview.boundingBox();
+    assert.ok(
+      Math.abs(readySize.height - pendingSize.height) <= 1,
+      `matching preview height before: ${pendingSize.height}, after: ${readySize.height}`,
+    );
+    await sample.fill("");
     await title.fill("Unpublished title");
     assert.equal(await beforeUnloadGuard(), true);
     await beta.click();

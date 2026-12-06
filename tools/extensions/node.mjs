@@ -21,6 +21,15 @@ require.extensions[".ts"] = (module, filename) => {
 
 // The Node test runner exercises all fixture packages. Ordinary CLI imports only install the theme loader.
 if (process.env.NODE_TEST_CONTEXT) {
+  // React markup tests follow client imports without a CSS bundler.
+  require.extensions[".css"] = (module, filename) => {
+    if (!filename.endsWith(".module.css"))
+      throw new Error("Unexpected global stylesheet import: " + filename);
+    module.exports = new Proxy(Object.create(null), {
+      get: (_, key) =>
+        typeof key === "string" && key !== "__esModule" ? key : undefined,
+    });
+  };
   const root = fileURLToPath(new URL("../../", import.meta.url));
   const {
     activateInstalledPlugins,

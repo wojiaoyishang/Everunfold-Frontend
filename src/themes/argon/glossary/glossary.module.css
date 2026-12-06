@@ -118,6 +118,14 @@
   height: 22px;
 }
 
+.card.placeholderCard {
+  animation: none;
+  pointer-events: none;
+}
+.card .termThumbnail[data-skeleton-shape] {
+  block-size: var(--term-thumbnail-size);
+}
+
 .state {
   display: flex;
   gap: 10px;

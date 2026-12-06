@@ -6,11 +6,15 @@ const { browser, origin, close } = await openBrowserFixture(`
   import {AppRouterContext} from "next/dist/shared/lib/app-router-context.shared-runtime";
   import {AdminAccountContext,AdminRequestContext} from "./src/core/admin/account-context";
   import {AccessSettingsPage} from "./src/themes/argon/admin/users/access-settings";
+  import "./src/app/globals.css";
+  import "./src/themes/argon/shared.css";
+  import "./src/themes/argon/admin/admin.css";
+  import "./src/themes/argon/account/account.css";
   createRoot(document.querySelector("#root")).render(
     <AppRouterContext.Provider value={{push(){}}}>
       <AdminAccountContext.Provider value={{id:"test",role:"admin"}}>
         <AdminRequestContext.Provider value={{baseUrl:location.origin,csrfToken:"fixture"}}>
-          <AccessSettingsPage/>
+          <main className="admin-root" data-surface="admin"><AccessSettingsPage/></main>
         </AdminRequestContext.Provider>
       </AdminAccountContext.Provider>
     </AppRouterContext.Provider>
@@ -45,6 +49,7 @@ try {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   let reads = 0;
+  const firstRead = Promise.withResolvers();
   await page.route("**/v1/admin/access/settings", (route) => {
     if (route.request().method() === "PATCH") {
       const input = route.request().postDataJSON();
@@ -63,8 +68,9 @@ try {
   await page.route("**/v1/admin/access/invitations", (route) =>
     route.fulfill(ok({ items: [] })),
   );
-  await page.route("**/v1/admin/access/login-bans?*", (route) => {
+  await page.route("**/v1/admin/access/login-bans?*", async (route) => {
     reads++;
+    if (reads === 1) await firstRead.promise;
     return route.fulfill(ok(bans));
   });
   await page.route("**/v1/admin/access/login-bans/release", (route) => {
@@ -83,7 +89,42 @@ try {
   assert.ok(await save.isDisabled());
   await threshold.fill("4");
   await save.click();
+  const pendingList = page.locator('[data-loading-skeleton="list"]').filter({
+    hasText: "正在读取…",
+  });
+  const firstRow = (scope) => scope.locator(".access-invitations > li").first();
+  const widths = [390, 1120];
+  const sizes = new Map();
+  try {
+    await pendingList.waitFor();
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: 844 });
+      sizes.set(width, await firstRow(pendingList).boundingBox());
+      assert.equal(
+        await pendingList.locator("button,input,[tabindex]").count(),
+        0,
+      );
+    }
+    assert.match(await pendingList.ariaSnapshot(), /status: 正在读取…/);
+    assert.equal(await page.getByText("当前没有被封禁的 IP。").count(), 0);
+  } finally {
+    firstRead.resolve();
+  }
   await page.getByText("192.0.2.4").waitFor();
+  assert.equal(await pendingList.count(), 0);
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: 844 });
+    const loaded = await firstRow(
+      page.locator("#access-login-guard"),
+    ).boundingBox();
+    const waiting = sizes.get(width);
+    assert.ok(waiting && loaded);
+    assert.ok(Math.abs(waiting.width - loaded.width) <= 1);
+    assert.ok(
+      Math.abs(waiting.height - loaded.height) <= 6,
+      `row height at ${width}px: ${waiting.height} -> ${loaded.height}`,
+    );
+  }
   await page.getByRole("button", { name: "解除封禁" }).click();
   await page.getByText("当前没有被封禁的 IP。").waitFor();
   assert.deepEqual(errors, []);

@@ -223,6 +223,7 @@ export function SettingsSearch({
           ref={menu}
           className={styles.results}
           role="listbox"
+          tabIndex={-1}
           aria-label={t("设置候选项")}
         >
           {matches.map((entry, i) => (

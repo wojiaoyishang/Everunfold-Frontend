@@ -17,6 +17,10 @@ import {
 import type { CatalogItem } from "@/core/shortcodes/registry";
 import { shortcodeCall } from "@/core/shortcodes/parser";
 import { useCodeLanguage } from "@/core/editor/use-code-language";
+import {
+  LoadingSkeleton,
+  SkeletonShape,
+} from "../../components/ui/loading-skeleton";
 import { Button, TextArea, TextField } from "../../components/ui/primitives";
 import { CodeEditor } from "../../components/ui/code-editor";
 import { RichTextEditor } from "../../components/ui/rich-text-editor";
@@ -421,9 +425,26 @@ export function ShortcodeEditor({
             </label>
           )}
           {compilation.pending && writable && (
-            <p className={styles.hint} role="status">
-              <UiText text="正在更新预览…" />
-            </p>
+            <LoadingSkeleton
+              label="正在更新预览…"
+              className={styles.pendingPreview}
+            >
+              <div className={styles.preview}>
+                <SkeletonShape
+                  style={{
+                    inlineSize: "min(36%, 12em)",
+                    marginBlockEnd: ".75em",
+                  }}
+                />
+                <SkeletonShape style={{ inlineSize: "min(74%, 24em)" }} />
+              </div>
+              <div className={styles.field}>
+                <span>
+                  <UiText text="调用源码" />
+                </span>
+                <SkeletonShape kind="block" className={styles.invocation} />
+              </div>
+            </LoadingSkeleton>
           )}
           {compilation.error && writable && (
             <p className={styles.error} role="status">

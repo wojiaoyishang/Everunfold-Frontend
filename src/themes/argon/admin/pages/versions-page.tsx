@@ -19,6 +19,10 @@ import {
 import { UiText, useT } from "@/core/i18n/provider";
 import { pagesFailure } from "@/core/pages/failure";
 import { Icon } from "../../components/icon";
+import {
+  VersionDiffSkeleton,
+  VersionWorkspaceSkeleton,
+} from "../content/version-loading";
 import { Button } from "../../components/ui/primitives";
 import { ConfirmDialog } from "../../components/ui/confirm-dialog";
 import { RouteLink } from "../../components/ui/route-link";
@@ -321,27 +325,33 @@ export function PageVersionsPage({
                 before={detail.pair[0].value}
                 after={detail.pair[1].value}
               />
+            ) : detail?.error ? (
+              <p role="alert">
+                <UiText text={detail.error} />
+              </p>
+            ) : baseRevision && targetRevision ? (
+              <VersionDiffSkeleton label="正在读取版本差异…" />
             ) : (
-              <p role={detail?.error ? "alert" : "status"}>
-                <UiText text={detail?.error ?? "正在读取版本差异…"} />
+              <p>
+                <UiText text="选择一个版本开始比较" />
               </p>
             )}
           </section>
         </>
-      ) : (
+      ) : loadError ? (
         <div className={layout.catalog}>
-          <p role={loadError ? "alert" : "status"}>
-            <UiText text={loadError || "正在读取历史版本…"} />
+          <p role="alert">
+            <UiText text={loadError} />
           </p>
-          {loadError && (
-            <Button
-              className="admin-button"
-              onClick={() => setAttempt((current) => current + 1)}
-            >
-              <UiText text="重新读取" />
-            </Button>
-          )}
+          <Button
+            className="admin-button"
+            onClick={() => setAttempt((current) => current + 1)}
+          >
+            <UiText text="重新读取" />
+          </Button>
         </div>
+      ) : (
+        <VersionWorkspaceSkeleton label="正在读取历史版本…" />
       )}
       <ConfirmDialog
         open={Boolean(restore)}

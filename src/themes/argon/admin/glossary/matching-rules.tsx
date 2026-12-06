@@ -9,6 +9,10 @@ import {
   matchGlossaryText,
   type GlossaryMatchTerm,
 } from "@/core/glossary/match";
+import {
+  LoadingSkeleton,
+  SkeletonShape,
+} from "../../components/ui/loading-skeleton";
 import { Icon } from "../../components/icon";
 import { Button, TextArea, TextField } from "../../components/ui/primitives";
 import { Select } from "../../components/ui/select";
@@ -308,12 +312,31 @@ export function MatchingRulesEditor({
             {previewError}
           </p>
         ) : null}
-        {sample.trim() && !previewError && (
-          <div className={styles.preview} role="status" aria-live="polite">
-            <span>{loading ? "正在测试…" : `已命中 ${matches.length} 处`}</span>
-            {!loading && preview ? <p>{highlighted}</p> : null}
-          </div>
-        )}
+        {sample.trim() &&
+          !previewError &&
+          (loading ? (
+            <LoadingSkeleton
+              label="正在测试匹配规则…"
+              className={styles.preview}
+            >
+              <span className={styles.previewCount}>
+                <SkeletonShape style={{ inlineSize: "5em" }} />
+              </span>
+              <p className={styles.previewPlaceholder}>
+                <span>{sample}</span>
+                <SkeletonShape kind="block" className={styles.previewLines} />
+              </p>
+            </LoadingSkeleton>
+          ) : (
+            preview && (
+              <div className={styles.preview} role="status" aria-live="polite">
+                <span
+                  className={styles.previewCount}
+                >{`已命中 ${matches.length} 处`}</span>
+                <p>{highlighted}</p>
+              </div>
+            )
+          ))}
         <small>
           测试使用后端的真实匹配引擎，不会保存词条或修改文章。正则使用有限重复、无断言的安全子集。
         </small>

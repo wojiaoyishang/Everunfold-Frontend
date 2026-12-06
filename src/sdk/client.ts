@@ -70,6 +70,10 @@ export {
   submitReaderComment,
 } from "@/core/contracts/captcha";
 
+export {
+  LoadingSkeleton,
+  SkeletonShape,
+} from "@/themes/argon/components/ui/loading-skeleton";
 export { AdminLoadingState } from "@/themes/argon/admin/components/loading-state";
 
 export { AdminSourceEditor } from "./admin-source-editor";

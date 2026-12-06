@@ -1,4 +1,5 @@
 "use client";
+import { LoadingSkeleton, SkeletonShape } from "../ui/loading-skeleton";
 import { UiText } from "@/core/i18n/provider";
 
 import { randomUUID } from "@/core/browser/crypto";
@@ -348,15 +349,22 @@ function VisibleCommentSection({
             <UiText text="评论已关闭，已有留言仍可阅读。" />
           </p>
         ) : !canWrite ? (
-          <p className="comments-demo-note">
-            {checking ? (
-              <UiText text="正在检查评论权限…" />
-            ) : (
+          checking ? (
+            <LoadingSkeleton
+              label="正在检查评论权限…"
+              className="comments-demo-note"
+            >
+              <SkeletonShape
+                style={{ inlineSize: "8em", marginBlock: "0.45em" }}
+              />
+            </LoadingSkeleton>
+          ) : (
+            <p className="comments-demo-note">
               <TextLink href={loginHref}>
                 <UiText text="登录后发表评论" />
               </TextLink>
-            )}
-          </p>
+            </p>
+          )
         ) : null}
         <div className="comment-view-options" aria-label="留言浏览方式">
           <Button

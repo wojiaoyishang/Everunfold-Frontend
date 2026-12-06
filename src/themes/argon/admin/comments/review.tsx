@@ -8,10 +8,11 @@ import { moderateComments } from "@/core/contracts/operations";
 import { RequestError } from "@/core/http/request";
 import { UiText } from "@/core/i18n/provider";
 import { useModeration } from "@/core/operations/use-data";
+import { LoadingSkeleton } from "../../components/ui/loading-skeleton";
 import { Button, TextLink } from "../../components/ui/primitives";
 import { AdminPageHeading } from "../components/page-heading";
 import { AdminActionButton } from "../components/action-button";
-import { CommentTarget } from "./comment-target";
+import { CommentTarget, CommentMessageSkeleton } from "./comment-target";
 import { commentActions, commentStatuses } from "./presentation";
 import styles from "./style.module.css";
 
@@ -153,11 +154,13 @@ function ReviewComment({ id, intent }: { id: string; intent?: ReviewIntent }) {
             </p>
           )}
         </>
+      ) : review.loading ? (
+        <LoadingSkeleton label="正在读取评论…">
+          <CommentMessageSkeleton writable={writable} />
+        </LoadingSkeleton>
       ) : (
         <p role="status">
-          <UiText
-            text={review.loading ? "正在读取评论…" : "未找到这条评论。"}
-          />
+          <UiText text="未找到这条评论。" />
         </p>
       )}
       {operation.message && (

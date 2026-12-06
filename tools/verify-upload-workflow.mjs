@@ -11,6 +11,36 @@ const upload = (page, name) =>
     buffer: Buffer.alloc(131_072),
   });
 
+async function measureFeedback(row, text, token) {
+  const message = row.locator(".admin-upload-step-message").filter({
+    hasText: text,
+  });
+  await message.waitFor();
+  return message.evaluate((element, token) => {
+    const step = element.closest("li");
+    const status = step.querySelector("small");
+    const probe = document.createElement("span");
+    probe.style.color = `var(${token})`;
+    step.append(probe);
+    const expectedColor = getComputedStyle(probe).color;
+    probe.remove();
+    const feedback = element.getBoundingClientRect();
+    const statusBox = status.getBoundingClientRect();
+    const stepBox = step.getBoundingClientRect();
+    return {
+      color: getComputedStyle(element).color,
+      expectedColor,
+      inline:
+        Math.abs(feedback.top - statusBox.top) <= 1 &&
+        feedback.left >= statusBox.right,
+      contained:
+        feedback.right <= stepBox.right + 1 &&
+        element.scrollWidth <= element.clientWidth + 1 &&
+        step.scrollWidth <= step.clientWidth + 1,
+    };
+  }, token);
+}
+
 const {
   browser,
   origin: base,
@@ -30,7 +60,7 @@ const {
       import "./src/themes/argon/admin/admin.css";
       const store = { id: "store", label: "存入媒体库", status: "succeeded" };
       const link = { id: "link", label: "生成资源链接", status: "succeeded" };
-      const mirror = { id: "mirror", label: "媒体同步", status: "running", completed: 1, total: 2 };
+      const mirror = { id: "mirror", label: "同步媒体资源", status: "running", completed: 1, total: 2 };
       function Fixture() {
         const transfer = useRef(null);
         const released = useRef(false);
@@ -59,11 +89,11 @@ const {
               };
               if (name === "rollback.png") return {
                 upload_id, status: "failed", message: "同步失败，已撤销本次上传。",
-                steps: [store, { ...mirror, status: "failed" }, { ...link, status: "skipped" }],
+                steps: [store, { ...mirror, status: "failed", message: "1 个接收节点未能同步此文件，节点：" + "web-remote-test-".repeat(10) }, { ...link, status: "skipped" }],
               };
               const sync = name === "warning.png"
                 ? { ...mirror, status: "warning", message: "有节点没有确认，已保留原件。" }
-                : { ...mirror, status: "succeeded", completed: 2 };
+                : { ...mirror, status: "succeeded", completed: 2, message: "接收节点均已确认此文件" };
               return {
                 upload_id, status: "ready", steps: [store, sync, link], item: { id: upload_id },
               };
@@ -104,7 +134,9 @@ try {
     await page.goto(base);
     await upload(page, "origin.png");
     const row = page.locator(".admin-upload-entry");
-    const preview = row.getByRole("listitem").filter({ hasText: "媒体同步" });
+    const preview = row
+      .getByRole("listitem")
+      .filter({ hasText: "同步媒体资源" });
     await preview.getByText("待开始", { exact: true }).waitFor();
     await page.getByRole("button", { name: "完成字节传输" }).click();
     await row.getByText("上传完成", { exact: true }).waitFor();
@@ -212,6 +244,16 @@ try {
     await page.getByRole("button", { name: "确认接收" }).click();
     await row.getByText("已完成 2/2").waitFor();
     await row.getByRole("button", { name: "选择", exact: true }).waitFor();
+    const success = await measureFeedback(
+      row,
+      "接收节点均已确认此文件",
+      "--admin-positive",
+    );
+    assert.equal(success.color, success.expectedColor);
+    assert.ok(
+      success.inline && success.contained,
+      "success feedback stays beside the step status",
+    );
 
     await page.goto(base);
     await upload(page, "rollback.png");
@@ -226,11 +268,41 @@ try {
       await row.getByRole("button", { name: "重试" }).isVisible(),
       true,
     );
+    const failure = await measureFeedback(
+      row,
+      "1 个接收节点未能同步此文件",
+      "--admin-danger",
+    );
+    assert.equal(failure.color, failure.expectedColor);
+    assert.ok(failure.contained, "long feedback wraps inside the step");
+    assert.equal(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth > innerWidth,
+      ),
+      false,
+    );
+
+    await page.goto(base);
+    await upload(page, "warning.png");
+    await row.getByText("进行中 1/2").waitFor();
+    await page.getByRole("button", { name: "确认接收" }).click();
+    await row.getByText("上传完成，部分步骤失败").waitFor();
+    const warning = await measureFeedback(
+      row,
+      "有节点没有确认，已保留原件。",
+      "--admin-warning",
+    );
+    assert.equal(warning.color, warning.expectedColor);
+    assert.equal(
+      new Set([success.color, failure.color, warning.color]).size,
+      3,
+    );
+    assert.ok(warning.contained);
 
     await page.goto(base + "/?editor");
     await upload(page, "warning.png");
     const toast = page.getByRole("region", { name: "通知" });
-    await toast.getByText(/媒体同步 \(进行中 1\/2\)/).waitFor();
+    await toast.getByText(/同步媒体资源 \(进行中 1\/2\)/).waitFor();
     await page.getByRole("button", { name: "确认接收" }).click();
     await toast.getByText("图片已插入，部分步骤失败").waitFor();
     await toast.getByText(/有节点没有确认，已保留原件。/).waitFor();

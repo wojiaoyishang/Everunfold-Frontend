@@ -6,6 +6,10 @@ import {
   type PreviewFont,
 } from "@/core/fonts/preview";
 import { UiText } from "@/core/i18n/provider";
+import {
+  LoadingSkeleton,
+  SkeletonShape,
+} from "../../components/ui/loading-skeleton";
 import { Button } from "../../components/ui/primitives";
 
 export function FontPreviewFeedback({
@@ -52,9 +56,24 @@ export function FontPreviewFeedback({
   );
 }
 
+const defaultSample = "山川与日常，记录在这里。 Aa 0123";
+
+export function FontSpecimenShapes({
+  sample = defaultSample,
+}: {
+  sample?: string;
+}) {
+  return (sample || "Aa").split("\n").map((line, index) => (
+    <div className={styles.specimenLine} key={index}>
+      <span>{line || "\u00a0"}</span>
+      <SkeletonShape kind="block" className={styles.specimenInk} />
+    </div>
+  ));
+}
+
 export function UploadedFontSample({
   font,
-  sample = "山川与日常，记录在这里。 Aa 0123",
+  sample = defaultSample,
 }: {
   font: PreviewFont;
   sample?: string;
@@ -80,7 +99,9 @@ export function UploadedFontSample({
       {preview.ready ? (
         sample || <UiText text="Aa 字体预览" />
       ) : (
-        <UiText text="正在加载字体…" />
+        <LoadingSkeleton label="正在加载字体…">
+          <FontSpecimenShapes sample={sample} />
+        </LoadingSkeleton>
       )}
     </div>
   );

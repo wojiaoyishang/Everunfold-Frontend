@@ -154,6 +154,11 @@
   overscroll-behavior: contain;
 }
 
+.placeholderResults {
+  display: grid;
+  gap: inherit;
+}
+
 .option {
   display: grid;
   grid-template-columns: 32px minmax(0, 1fr) auto auto;
@@ -185,6 +190,10 @@
   display: grid;
   min-width: 0;
   gap: 1px;
+}
+
+.option > .placeholderIdentity {
+  gap: 5px;
 }
 
 .option strong,

@@ -6,6 +6,8 @@ export const SDK_SITE_SETTINGS_EXPORTS = [
 
 export const SDK_CLIENT_EXPORTS = [
   "AdminLoadingState",
+  "LoadingSkeleton",
+  "SkeletonShape",
   "AdminActionButton",
   "SettingsSectionCard",
   "SettingsToggle",

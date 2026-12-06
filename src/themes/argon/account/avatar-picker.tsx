@@ -7,6 +7,10 @@ import { useAdminRequest } from "@/core/admin/account-context";
 import { removeAccountAvatar } from "@/core/contracts/accounts";
 import { accountFailure } from "@/core/accounts/use-action";
 import { useToastAction } from "../components/ui/toast/feedback";
+import {
+  LoadingSkeleton,
+  SkeletonShape,
+} from "../components/ui/loading-skeleton";
 import { UiText, useT } from "@/core/i18n/provider";
 import { uploadInProgress } from "@/core/media/upload-queue";
 import { formatBytes } from "@/core/media/image-editor";
@@ -135,55 +139,89 @@ export function AvatarPicker({
             </Button>
           </p>
         )}
-        <div className="account-avatar-grid">
-          {items?.map((item) => (
-            <div className="account-avatar-option" key={item.id}>
-              <Button
-                className="account-avatar-choice"
-                aria-label={t("选择头像：{name}", { name: item.filename })}
-                aria-pressed={selectedId === item.id}
-                disabled={item.status !== "ready" || closing}
-                onClick={() => select(item)}
-              >
-                <AccountAvatar src={item.url} name={item.filename} size={72} />
-                <span className="account-avatar-filename" title={item.filename}>
-                  {item.filename}
-                </span>
-                {selectedId === item.id && (
-                  <span className="account-avatar-selected" aria-hidden="true">
-                    <Icon name="check" />
+        {!library.catalog && !library.error ? (
+          <LoadingSkeleton
+            label="正在读取头像图库…"
+            variant="list"
+            className="account-avatar-grid"
+          >
+            {[0, 1, 2, 3].map((slot) => (
+              <div className="account-avatar-option" key={slot}>
+                <div className="account-avatar-choice">
+                  <SkeletonShape
+                    kind="circle"
+                    style={{ inlineSize: 72, blockSize: 72 }}
+                  />
+                  <SkeletonShape kind="line" style={{ inlineSize: "65%" }} />
+                </div>
+                <SkeletonShape
+                  kind="line"
+                  style={{ inlineSize: "1rem", margin: "0.4rem auto" }}
+                />
+              </div>
+            ))}
+          </LoadingSkeleton>
+        ) : (
+          <div className="account-avatar-grid">
+            {items?.map((item) => (
+              <div className="account-avatar-option" key={item.id}>
+                <Button
+                  className="account-avatar-choice"
+                  aria-label={t("选择头像：{name}", { name: item.filename })}
+                  aria-pressed={selectedId === item.id}
+                  disabled={item.status !== "ready" || closing}
+                  onClick={() => select(item)}
+                >
+                  <AccountAvatar
+                    src={item.url}
+                    name={item.filename}
+                    size={72}
+                  />
+                  <span
+                    className="account-avatar-filename"
+                    title={item.filename}
+                  >
+                    {item.filename}
                   </span>
-                )}
-                {item.status !== "ready" && (
-                  <small>
-                    <UiText
-                      text={
-                        item.status === "pending"
-                          ? "等待完成，可原请求重试"
-                          : "资源暂不可用"
-                      }
-                    />
-                  </small>
-                )}
-              </Button>
-              <Button
-                className="account-avatar-remove"
-                disabled={protectedId === item.id || action.busy}
-                aria-label={t("移除") + " " + item.filename}
-                title={
-                  protectedId === item.id
-                    ? t("当前头像需先更换或清除")
-                    : t("移除")
-                }
-                onClick={() => {
-                  setRemove(item);
-                }}
-              >
-                <Icon name="trash" />
-              </Button>
-            </div>
-          ))}
-        </div>
+                  {selectedId === item.id && (
+                    <span
+                      className="account-avatar-selected"
+                      aria-hidden="true"
+                    >
+                      <Icon name="check" />
+                    </span>
+                  )}
+                  {item.status !== "ready" && (
+                    <small>
+                      <UiText
+                        text={
+                          item.status === "pending"
+                            ? "等待完成，可原请求重试"
+                            : "资源暂不可用"
+                        }
+                      />
+                    </small>
+                  )}
+                </Button>
+                <Button
+                  className="account-avatar-remove"
+                  disabled={protectedId === item.id || action.busy}
+                  aria-label={t("移除") + " " + item.filename}
+                  title={
+                    protectedId === item.id
+                      ? t("当前头像需先更换或清除")
+                      : t("移除")
+                  }
+                  onClick={() => {
+                    setRemove(item);
+                  }}
+                >
+                  <Icon name="trash" />
+                </Button>
+              </div>
+            ))}
+          </div>
+        )}
         {items?.length === 0 && (
           <div className="account-avatar-empty">
             <Icon name="image" />
@@ -195,11 +233,6 @@ export function AvatarPicker({
               }
             />
           </div>
-        )}
-        {!library.catalog && !library.error && (
-          <p role="status">
-            <UiText text="正在读取头像图库…" />
-          </p>
         )}
         <p className="account-avatar-help">
           <UiText text="选择后需保存资料才会生效。移除图片不会恢复当日上传次数。" />

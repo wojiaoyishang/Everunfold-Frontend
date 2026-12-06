@@ -13,6 +13,7 @@ import {
   type RegistrationState,
 } from "@/core/contracts/auth";
 import { RequestError } from "@/core/http/request";
+import { EntryFormLoading } from "./entry-form-loading";
 import { UiText, useLocale } from "@/core/i18n/provider";
 import { CaptchaField } from "../components/captcha-field";
 import { FormField } from "../components/ui/form-field";
@@ -375,6 +376,11 @@ export function RegistrationPage({ baseUrl }: { baseUrl: string }) {
             </Button>
           )}
         </Form>
+      ) : !options && !message && !needsFactor ? (
+        <EntryFormLoading
+          label="正在读取注册状态…"
+          fields={["用户名", "显示名称", "邮箱", "密码"]}
+        />
       ) : (
         <div className="login-form">
           <p role="status">
@@ -383,11 +389,9 @@ export function RegistrationPage({ baseUrl }: { baseUrl: string }) {
                 needsFactor
                   ? "请先完成两步验证。"
                   : message ||
-                    (options
-                      ? options.mode === "closed"
-                        ? "站点当前不接受注册。"
-                        : "注册邮件暂不可用。"
-                      : "正在读取注册状态…")
+                    (options?.mode === "closed"
+                      ? "站点当前不接受注册。"
+                      : "注册邮件暂不可用。")
               }
             />
           </p>

@@ -348,10 +348,21 @@ try {
       .waitFor({ timeout: 10000 });
     const sidebar = frame.locator(".admin-sidebar");
     await sidebar.getByText("正在读取远程菜单").waitFor({ state: "attached" });
+    const pendingMenu = sidebar.locator('[data-loading-skeleton="list"]');
+    const pendingRow = pendingMenu.locator(".admin-nav-link").first();
+    const rowHeight = await pendingRow.evaluate(
+      (row) => row.getBoundingClientRect().height,
+    );
+    assert.ok(rowHeight > 0);
     assert.equal(await sidebar.locator("a.admin-nav-link").count(), 0);
     releaseDirectory();
     const remoteMenu = sidebar.getByRole("link", { name: "远端专属菜单" });
     await remoteMenu.waitFor();
+    assert.equal(await pendingMenu.count(), 0);
+    assert.equal(
+      await remoteMenu.evaluate((row) => row.getBoundingClientRect().height),
+      rowHeight,
+    );
     const switcher = frame.locator(
       ".admin-header-actions > :first-child #admin-managed-node",
     );

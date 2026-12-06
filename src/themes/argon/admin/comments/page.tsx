@@ -23,13 +23,17 @@ import {
   TextLink,
   TextArea,
 } from "../../components/ui/primitives";
+import {
+  LoadingSkeleton,
+  SkeletonShape,
+} from "../../components/ui/loading-skeleton";
 import { Checkbox } from "../../components/ui/checkbox";
 import { ConfirmDialog } from "../../components/ui/confirm-dialog";
 import { FormField } from "../../components/ui/form-field";
 import { Icon } from "../../components/icon";
 import { AdminPageHeading } from "../components/page-heading";
 import { AdminActionButton } from "../components/action-button";
-import { CommentTarget } from "./comment-target";
+import { CommentTarget, CommentMessageSkeleton } from "./comment-target";
 import {
   commentActions,
   commentStatuses,
@@ -304,12 +308,30 @@ export function CommentsPage({
               </div>
             </article>
           ))}
-          {!items.length && (
-            <p className={styles.empty} role="status">
-              <UiText
-                text={state.loading ? "正在读取评论…" : "暂无符合条件的评论"}
-              />
-            </p>
+          {!items.length && !state.error && (
+            <div className={styles.empty}>
+              {state.loading ? (
+                <LoadingSkeleton label="正在读取评论…" variant="list">
+                  {[0, 1, 2].map((row) => (
+                    <div key={row} className={styles.row}>
+                      {writable && (
+                        <SkeletonShape
+                          kind="block"
+                          style={{ width: 16, height: 16 }}
+                        />
+                      )}
+                      <div className={styles.message}>
+                        <CommentMessageSkeleton writable={writable} showDate />
+                      </div>
+                    </div>
+                  ))}
+                </LoadingSkeleton>
+              ) : (
+                <span role="status">
+                  <UiText text="暂无符合条件的评论" />
+                </span>
+              )}
+            </div>
           )}
         </div>
         <footer className={styles.pagination}>

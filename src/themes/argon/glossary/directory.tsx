@@ -11,6 +11,10 @@ import { AppLink } from "../components/navigation-link";
 import { PagePresentation, useRouteState } from "../components/route-state";
 import { Icon } from "../components/icon";
 import { useReaderBaseUrl } from "../components/reader-data";
+import {
+  LoadingSkeleton,
+  SkeletonShape,
+} from "../components/ui/loading-skeleton";
 import styles from "./glossary.module.css";
 
 type Index = NonNullable<GlossaryContract["public_index"]["data"]>;
@@ -20,16 +24,22 @@ export function GlossaryDirectory() {
   const { locale } = useLocale();
   const catalog = useLanguageCatalog();
   const { site } = useRouteState();
-  const [index, setIndex] = useState<Index | null>(null);
-  const [error, setError] = useState(false);
+  const [result, setResult] = useState<{
+    baseUrl: string;
+    locale: string;
+    index: Index | null;
+  } | null>(null);
+  const current =
+    result?.baseUrl === baseUrl && result.locale === locale ? result : null;
+  const index = current?.index;
   useEffect(() => {
     let active = true;
     void loadGlossaryIndex(baseUrl, locale)
       .then((value) => {
-        if (active) setIndex(value);
+        if (active) setResult({ baseUrl, locale, index: value });
       })
       .catch(() => {
-        if (active) setError(true);
+        if (active) setResult({ baseUrl, locale, index: null });
       });
     return () => {
       active = false;
@@ -53,13 +63,34 @@ export function GlossaryDirectory() {
           </p>
         </div>
       </header>
-      {!index && !error && (
-        <div className={`surface ${styles.state}`} role="status">
-          <Icon name="refresh" busy />
-          <UiText text="正在读取术语…" />
-        </div>
+      {!current && (
+        <LoadingSkeleton
+          label="正在读取术语…"
+          variant="list"
+          className={styles.grid}
+        >
+          {[0, 1, 2].map((slot) => (
+            <div
+              key={slot}
+              className={`surface ${styles.card} ${styles.placeholderCard}`}
+            >
+              <SkeletonShape kind="block" className={styles.termThumbnail} />
+              <div className={styles.cardText}>
+                <SkeletonShape
+                  style={{
+                    inlineSize: "min(9rem, 55%)",
+                    blockSize: "1.05rem",
+                    marginBlock: "0.2rem 0.8rem",
+                  }}
+                />
+                <SkeletonShape style={{ inlineSize: "min(32rem, 86%)" }} />
+              </div>
+              <Icon name="chevron" />
+            </div>
+          ))}
+        </LoadingSkeleton>
       )}
-      {error && (
+      {current && !index && (
         <div className={`surface ${styles.state}`} role="alert">
           <Icon name="cloud-off" />
           <UiText text="术语表暂时不可用，正文阅读不受影响。" />

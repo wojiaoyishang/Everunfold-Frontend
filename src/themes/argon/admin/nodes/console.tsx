@@ -9,6 +9,10 @@ import {
   Form,
   TextField,
 } from "@/themes/argon/components/ui/primitives";
+import {
+  LoadingSkeleton,
+  SkeletonShape,
+} from "@/themes/argon/components/ui/loading-skeleton";
 import { FormField } from "@/themes/argon/components/ui/form-field";
 import { Select } from "@/themes/argon/components/ui/select";
 import { ConfirmDialog } from "@/themes/argon/components/ui/confirm-dialog";
@@ -87,7 +91,12 @@ export function NodeConsole() {
             {error}
           </p>
         )}
-        {view.mode === "loading" && <p role="status">正在检查后端连接…</p>}
+        {view.mode === "loading" && (
+          <LoadingSkeleton label="正在检查后端连接…" className={styles.panel}>
+            <SkeletonShape kind="line" style={{ inlineSize: "9em" }} />
+            <SkeletonShape kind="line" style={{ inlineSize: "70%" }} />
+          </LoadingSkeleton>
+        )}
         {view.mode === "disabled" && <p role="status">此节点未启用诊断。</p>}
         {view.mode === "unavailable" && (
           <p role="status">暂时无法确认后端状态。请检查连接后刷新。</p>

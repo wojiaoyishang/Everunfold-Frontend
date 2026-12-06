@@ -9,6 +9,10 @@ import type {
 } from "@/core/contracts/content-admin";
 import { useDraftCatalog } from "@/core/content-management/use-draft-catalog";
 import { Button, Form, TextField } from "../../components/ui/primitives";
+import {
+  LoadingSkeleton,
+  SkeletonShape,
+} from "../../components/ui/loading-skeleton";
 import { Icon } from "../../components/icon";
 import { AdminPageHeading } from "../components/page-heading";
 import { AdminPagination } from "../components/admin-pagination";
@@ -27,6 +31,67 @@ import styles from "./draft-list.module.css";
 import { Select } from "../../components/ui/select";
 import { useAdminAccount } from "@/core/admin/account-context";
 import { can, canEditDraft } from "@/core/accounts/permissions";
+
+const columns = ["标题", "作者", "分类", "标签", "评论", "日期", "操作"];
+
+function DraftRowsSkeleton({ writable }: { writable: boolean }) {
+  return (
+    <LoadingSkeleton
+      label="正在读取内容…"
+      variant="list"
+      className={styles.table}
+    >
+      <div className={styles.headers}>
+        {columns.map((label) => (
+          <span key={label}>
+            <UiText text={label} />
+          </span>
+        ))}
+      </div>
+      {[0, 1, 2].map((row) => (
+        <div key={row} className={styles.row}>
+          <div className={styles.titleCell}>
+            {writable && (
+              <SkeletonShape kind="block" style={{ width: 16, height: 16 }} />
+            )}
+            <SkeletonShape kind="block" className={styles.cover} />
+            <div className={styles.titleText}>
+              <SkeletonShape kind="line" style={{ width: "62%" }} />
+              <SkeletonShape
+                kind="line"
+                className={styles.excerpt}
+                style={{ width: "83%" }}
+              />
+            </div>
+          </div>
+          {[
+            styles.author,
+            styles.terms,
+            styles.terms,
+            styles.comments,
+            styles.date,
+          ].map((cell, index) => (
+            <div key={index} className={cell}>
+              <SkeletonShape
+                kind="line"
+                style={{
+                  width: index === 3 ? "1.4em" : "4em",
+                  maxWidth: "100%",
+                }}
+              />
+            </div>
+          ))}
+          <div className={styles.actions}>
+            <SkeletonShape
+              kind="block"
+              style={{ width: writable ? "6em" : "3em", height: 29 }}
+            />
+          </div>
+        </div>
+      ))}
+    </LoadingSkeleton>
+  );
+}
 
 export function DraftList({ type }: { type: ContentTypeDefinition }) {
   const catalog = useDraftCatalog(type);
@@ -228,17 +293,15 @@ export function DraftList({ type }: { type: ContentTypeDefinition }) {
         )}
         <div
           className={`admin-draft-list ${styles.list}`}
-          aria-busy={catalog.loading}
+          aria-busy={Boolean(data) && catalog.loading}
         >
-          {!data ? (
+          {!data && catalog.loading && !catalog.error ? (
+            <DraftRowsSkeleton writable={can(user, "content:write")} />
+          ) : !data ? (
             <div className="admin-draft-empty" role="status">
-              <Icon name={catalog.error ? "cloud-off" : "edit"} />
+              <Icon name="cloud-off" />
               <p>
-                {catalog.loading ? (
-                  <UiText text="正在读取内容…" />
-                ) : (
-                  <UiText text="暂时无法读取内容" />
-                )}
+                <UiText text="暂时无法读取内容" />
               </p>
             </div>
           ) : data.items.length === 0 ? (
@@ -271,13 +334,11 @@ export function DraftList({ type }: { type: ContentTypeDefinition }) {
               aria-colcount={7}
             >
               <div className={styles.headers} role="row">
-                {["标题", "作者", "分类", "标签", "评论", "日期", "操作"].map(
-                  (label) => (
-                    <span role="columnheader" key={label}>
-                      <UiText text={label} />
-                    </span>
-                  ),
-                )}
+                {columns.map((label) => (
+                  <span role="columnheader" key={label}>
+                    <UiText text={label} />
+                  </span>
+                ))}
               </div>
               {data.items.map((item) => (
                 <Fragment key={item.id}>
@@ -329,13 +390,7 @@ export function DraftList({ type }: { type: ContentTypeDefinition }) {
         <footer className="admin-draft-list-footer">
           <AdminPageSize size={catalog.pageSize} onChange={catalog.setPageSize}>
             <span className={styles.footerLabel} role="status">
-              {catalog.loading ? (
-                <UiText text="正在读取…" />
-              ) : data ? (
-                `${data.total} 份${trash ? "已回收内容" : "内容"}`
-              ) : (
-                ""
-              )}
+              {data && `${data.total} 份${trash ? "已回收内容" : "内容"}`}
               {catalog.appliedSearch && (
                 <>
                   {" "}

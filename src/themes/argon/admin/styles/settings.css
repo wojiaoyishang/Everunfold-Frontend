@@ -15,6 +15,9 @@
   padding: 8px 0;
   border-top: 1px solid var(--admin-border);
 }
+.access-invitations [data-skeleton-shape="line"] {
+  margin-block: calc((1lh - 0.75em) / 2);
+}
 .admin-settings-section {
   display: block;
   padding: 0;

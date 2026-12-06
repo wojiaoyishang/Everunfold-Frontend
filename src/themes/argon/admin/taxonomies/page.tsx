@@ -5,6 +5,10 @@ import { useAdminAccount } from "@/core/admin/account-context";
 import { can } from "@/core/accounts/permissions";
 import { useTaxonomies } from "@/core/content-management/use-taxonomies";
 import type { TaxonomyItem } from "@/core/contracts/content-admin";
+import {
+  LoadingSkeleton,
+  SkeletonShape,
+} from "../../components/ui/loading-skeleton";
 import { Button, Form, TextField } from "../../components/ui/primitives";
 import { AdminPageHeading } from "../components/page-heading";
 import { Icon } from "../../components/icon";
@@ -141,9 +145,10 @@ export function TaxonomiesPage() {
             <UiText text={notice} />
           </p>
         )}
-        {cloudView && catalog.data ? (
+        {cloudView && (catalog.data || (catalog.loading && !catalog.error)) ? (
           <AdminTagCloud
             items={cloudItems}
+            loading={!catalog.data}
             disabled={catalog.loading || !!catalog.error}
             writable={writable}
             onSelect={(item) => {
@@ -214,15 +219,40 @@ export function TaxonomiesPage() {
                 )}
               </article>
             ))}
-            {!catalog.data?.items.length && (
-              <p className={styles.message}>
-                <UiText
-                  text={
-                    catalog.loading ? "正在读取…" : "没有匹配的分类或标签。"
-                  }
-                />
-              </p>
-            )}
+            {!catalog.data?.items.length &&
+              !catalog.error &&
+              (catalog.loading ? (
+                <LoadingSkeleton label="正在读取…" variant="list">
+                  {[0, 1, 2].map((row) => (
+                    <div key={row} className={styles.row}>
+                      <div className={styles.identity}>
+                        <SkeletonShape style={{ width: "min(65%, 8em)" }} />
+                        <SkeletonShape style={{ width: "min(48%, 6em)" }} />
+                      </div>
+                      <div className={styles.counts}>
+                        <SkeletonShape style={{ width: "4em" }} />
+                        <SkeletonShape style={{ width: "4em" }} />
+                      </div>
+                      {writable && (
+                        <div className={styles.actions}>
+                          <SkeletonShape
+                            kind="control"
+                            style={{ width: "4em" }}
+                          />
+                          <SkeletonShape
+                            kind="control"
+                            style={{ width: "4em" }}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </LoadingSkeleton>
+              ) : (
+                <div className={styles.message}>
+                  <UiText text="没有匹配的分类或标签。" />
+                </div>
+              ))}
           </div>
         )}
         <footer className={styles.footer}>

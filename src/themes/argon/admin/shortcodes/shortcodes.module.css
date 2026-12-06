@@ -136,6 +136,10 @@
   justify-content: space-between;
   align-items: center;
 }
+.pendingPreview {
+  display: grid;
+  gap: inherit;
+}
 .preview {
   min-width: 0;
   padding: 16px;

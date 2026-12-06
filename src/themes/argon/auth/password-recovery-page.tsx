@@ -10,6 +10,7 @@ import {
   requestPasswordRecovery,
 } from "@/core/contracts/auth";
 import { RequestError } from "@/core/http/request";
+import { EntryFormLoading } from "./entry-form-loading";
 import { UiText, useT } from "@/core/i18n/provider";
 import { FormField } from "../components/ui/form-field";
 import { PasswordField } from "../components/ui/password-field";
@@ -191,6 +192,18 @@ export function PasswordRecoveryPage({
         <p role="status">
           <UiText text="请先退出当前账号。" />
         </p>
+      ) : availability === "loading" ? (
+        <EntryFormLoading
+          label="正在读取设置…"
+          secondaryAction={
+            stage === "request" ? "我已收到重置码" : "返回输入账号"
+          }
+          fields={
+            stage === "reset"
+              ? ["重置码", "新密码", "确认新密码"]
+              : ["用户名或邮箱"]
+          }
+        />
       ) : availability !== "enabled" ? (
         <>
           <p role="status">
@@ -198,9 +211,7 @@ export function PasswordRecoveryPage({
               text={
                 availability === "disabled"
                   ? "站点未开放找回密码。"
-                  : availability === "error"
-                    ? "无法读取找回密码设置。"
-                    : "正在读取设置…"
+                  : "无法读取找回密码设置。"
               }
             />
           </p>

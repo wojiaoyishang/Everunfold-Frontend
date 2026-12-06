@@ -12,6 +12,7 @@ import {
 } from "@/core/contracts/accounts";
 import { UiText } from "@/core/i18n/provider";
 import { SecretReveal } from "../../account/secret-reveal";
+import { AccessListSkeleton } from "./access-list-skeleton";
 import { ConfirmDialog } from "../../components/ui/confirm-dialog";
 import { Button, Form, TextField } from "../../components/ui/primitives";
 import { DateTimeField } from "../../components/ui/date-time-field";
@@ -226,10 +227,12 @@ export function RegistrationInvitations() {
             );
           })}
         </ul>
-      ) : (
+      ) : items ? (
         <p>
-          <UiText text={items ? "暂无邀请码。" : "正在读取邀请码…"} />
+          <UiText text="暂无邀请码。" />
         </p>
+      ) : (
+        <AccessListSkeleton invitations />
       )}
       {codes.length > 0 && (
         <SecretReveal

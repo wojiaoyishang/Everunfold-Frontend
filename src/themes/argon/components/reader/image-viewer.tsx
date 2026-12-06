@@ -7,6 +7,7 @@ import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { useModalDialog } from "../../hooks/use-modal-dialog";
 import { Icon } from "../icon";
+import { LoadingSkeleton, SkeletonShape } from "../ui/loading-skeleton";
 
 export interface GalleryImage {
   src: string;
@@ -163,11 +164,6 @@ export function ImageViewer({
           pointer.current = null;
         }}
       >
-        {loading && !failed && (
-          <span className="viewer-loading" role="status">
-            <UiText text="图片正在展开…" />
-          </span>
-        )}
         {failed ? (
           <div className="viewer-error" role="alert">
             <p>
@@ -186,6 +182,7 @@ export function ImageViewer({
         ) : (
           <div
             className="viewer-image-frame"
+            data-loading={loading || undefined}
             style={{ width: `${zoom * 100}%`, height: `${zoom * 100}%` }}
           >
             <Image
@@ -202,6 +199,14 @@ export function ImageViewer({
                 setLoading(false);
               }}
             />
+            {loading && (
+              <LoadingSkeleton className="viewer-loading" label="图片正在展开…">
+                <SkeletonShape
+                  kind="block"
+                  className="viewer-image-placeholder"
+                />
+              </LoadingSkeleton>
+            )}
           </div>
         )}
       </div>

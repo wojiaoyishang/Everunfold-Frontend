@@ -10,6 +10,10 @@ import {
 import { RequestError } from "@/core/http/request";
 import { UiText } from "@/core/i18n/provider";
 import { Icon } from "../../components/icon";
+import {
+  LoadingSkeleton,
+  SkeletonShape,
+} from "../../components/ui/loading-skeleton";
 import { Modal } from "../../components/ui/modal";
 import { Button, TextArea } from "../../components/ui/primitives";
 import { SettingsSection } from "./shared";
@@ -102,12 +106,14 @@ function OriginsDialog({ onClose }: { onClose: () => void }) {
       closeLabel="关闭"
     >
       <div className={styles.body}>
+        {(state || !error) && (
+          <p className={styles.notice}>
+            <Icon name="shield" />
+            <UiText text="这些来源可以在浏览器中使用用户的登录会话调用 API，仍须具备相应权限。只添加你信任的完整站点来源。" />
+          </p>
+        )}
         {state ? (
           <>
-            <p className={styles.notice}>
-              <Icon name="shield" />
-              <UiText text="这些来源可以在浏览器中使用用户的登录会话调用 API，仍须具备相应权限。只添加你信任的完整站点来源。" />
-            </p>
             {(state.deployment_origins.length > 0 ||
               state.node_origins.length > 0) && (
               <dl className={styles.sources}>
@@ -171,9 +177,40 @@ function OriginsDialog({ onClose }: { onClose: () => void }) {
           </>
         ) : (
           !error && (
-            <p className={styles.loading} role="status">
-              <UiText text="正在读取跨域设置…" />
-            </p>
+            <LoadingSkeleton
+              label="正在读取跨域设置…"
+              variant="form"
+              className={styles.pending}
+            >
+              <dl className={styles.sources}>
+                {[0, 1].map((source) => (
+                  <div className={styles.source} key={source}>
+                    <dt>
+                      <SkeletonShape style={{ inlineSize: "7em" }} />
+                    </dt>
+                    <dd>
+                      <ul>
+                        <li>
+                          <SkeletonShape style={{ inlineSize: "78%" }} />
+                        </li>
+                      </ul>
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+              <div className={styles.field}>
+                <strong>
+                  <UiText text="额外允许的来源" />
+                </strong>
+                <SkeletonShape
+                  kind="block"
+                  className={styles.textareaPlaceholder}
+                />
+                <small>
+                  <SkeletonShape style={{ inlineSize: "75%" }} />
+                </small>
+              </div>
+            </LoadingSkeleton>
           )
         )}
       </div>

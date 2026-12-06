@@ -9,6 +9,7 @@ import { UiText, useT } from "@/core/i18n/provider";
 import { Button, TextField } from "./primitives";
 import { ActionPopover } from "./action-popover";
 import { AccountAvatar } from "./account-avatar";
+import { LoadingSkeleton, SkeletonShape } from "./loading-skeleton";
 import { Icon } from "../icon";
 import styles from "./account-user-picker.module.css";
 
@@ -125,7 +126,10 @@ export function AccountUserPicker({
   );
   const openChanged = useCallback((next: boolean) => {
     setOpen(next);
-    if (next) setQuery("");
+    if (next) {
+      setQuery("");
+      setLoading(true);
+    }
   }, []);
 
   if (!canBrowse) {
@@ -193,13 +197,32 @@ export function AccountUserPicker({
             </label>
             <div
               className={styles.results}
-              role="listbox"
-              aria-label={t("用户搜索结果")}
+              role={loading ? undefined : "listbox"}
+              aria-label={loading ? undefined : t("用户搜索结果")}
             >
               {loading ? (
-                <p className={styles.status} role="status">
-                  <UiText text="正在查找用户…" />
-                </p>
+                <LoadingSkeleton
+                  className={styles.placeholderResults}
+                  label="正在读取用户…"
+                  variant="list"
+                >
+                  {[0, 1, 2].map((row) => (
+                    <div className={styles.option} key={row}>
+                      <SkeletonShape kind="circle" style={{ inlineSize: 32 }} />
+                      <span className={styles.placeholderIdentity}>
+                        <SkeletonShape
+                          style={{ inlineSize: "min(60%, 7em)" }}
+                        />
+                        <SkeletonShape
+                          style={{ inlineSize: "min(85%, 11em)" }}
+                        />
+                        <SkeletonShape
+                          style={{ inlineSize: "min(72%, 9em)" }}
+                        />
+                      </span>
+                    </div>
+                  ))}
+                </LoadingSkeleton>
               ) : error ? (
                 <p className={styles.error} role="alert">
                   {error}

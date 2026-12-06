@@ -17,6 +17,10 @@ import {
   TextArea,
   TextField,
 } from "@/themes/argon/components/ui/primitives";
+import {
+  LoadingSkeleton,
+  SkeletonShape,
+} from "@/themes/argon/components/ui/loading-skeleton";
 import { FormField } from "@/themes/argon/components/ui/form-field";
 import { Select } from "@/themes/argon/components/ui/select";
 import styles from "./console.module.css";
@@ -154,7 +158,36 @@ export function ConnectionEditor({
           {success}
         </p>
       )}
-      {!list && !error && <p role="status">正在读取配置…</p>}
+      {!list && !error && (
+        <LoadingSkeleton
+          label="正在读取配置…"
+          variant="form"
+          className={styles.stack}
+        >
+          <SkeletonShape
+            kind="line"
+            style={{ inlineSize: "min(100%, 20em)" }}
+          />
+          <div className="ui-form-field">
+            <SkeletonShape kind="line" style={{ inlineSize: "3em" }} />
+            <SkeletonShape kind="control" />
+          </div>
+          <div className="ui-form-field">
+            <SkeletonShape kind="line" style={{ inlineSize: "9em" }} />
+            <SkeletonShape kind="block" style={{ blockSize: "5rem" }} />
+            <SkeletonShape kind="line" style={{ inlineSize: "70%" }} />
+          </div>
+          <SkeletonShape kind="control" style={{ inlineSize: "7em" }} />
+          <div className={styles.summary}>
+            {[0, 1].map((column) => (
+              <div key={column} className="ui-form-field">
+                <SkeletonShape kind="line" style={{ inlineSize: "5em" }} />
+                <SkeletonShape kind="control" />
+              </div>
+            ))}
+          </div>
+        </LoadingSkeleton>
+      )}
       {list && !list.editable && (
         <p>
           当前使用旧 TOML。请用 setup 保存部署 YAML，并将 CONFIG_FILE

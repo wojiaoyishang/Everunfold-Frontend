@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { contentType } from "@/core/content-management/registry";
+import { VersionWorkspaceSkeleton } from "@/themes/argon/admin/content/version-loading";
 import { DraftVersionsPage } from "@/themes/argon/admin/content/versions-page";
 
 export const metadata = {
@@ -17,7 +18,9 @@ export default async function VersionsPage({
   if (!type || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(values.id))
     notFound();
   return (
-    <Suspense fallback={<p role="status">正在打开版本对比…</p>}>
+    <Suspense
+      fallback={<VersionWorkspaceSkeleton label="正在打开版本对比…" draft />}
+    >
       <DraftVersionsPage key={values.id} type={type} id={values.id} />
     </Suspense>
   );

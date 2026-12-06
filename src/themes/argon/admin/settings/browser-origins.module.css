@@ -101,6 +101,15 @@
   font-weight: 600;
 }
 
+.pending {
+  display: grid;
+  gap: inherit;
+}
+.textareaPlaceholder {
+  block-size: calc(4 * 1.6 * 13px + 22px);
+  border-radius: 8px;
+}
+
 .field textarea {
   box-sizing: border-box;
   width: 100%;
@@ -128,8 +137,7 @@
   border-color: var(--admin-danger);
 }
 
-.field small,
-.loading {
+.field small {
   margin: 0;
   color: var(--admin-muted);
   font-size: 12px;

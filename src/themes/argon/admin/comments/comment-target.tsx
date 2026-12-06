@@ -1,5 +1,6 @@
 import type { ModerationItem } from "@/core/contracts/operations";
 import { UiText, useT } from "@/core/i18n/provider";
+import { SkeletonShape } from "../../components/ui/loading-skeleton";
 import { Icon } from "../../components/icon";
 import { TextLink } from "../../components/ui/primitives";
 import { commentTargets } from "./presentation";
@@ -49,5 +50,53 @@ export function CommentTarget({ item }: { item: ModerationItem }) {
         </TextLink>
       )}
     </div>
+  );
+}
+
+export function CommentMessageSkeleton({
+  writable,
+  showDate = false,
+}: {
+  writable: boolean;
+  showDate?: boolean;
+}) {
+  return (
+    <>
+      <div className={styles.identity}>
+        <SkeletonShape style={{ width: "6em" }} />
+        <SkeletonShape style={{ width: "3em", height: "1.15em" }} />
+        {showDate && (
+          <span className={styles.placeholderDate}>
+            <SkeletonShape style={{ width: "8em" }} />
+          </span>
+        )}
+      </div>
+      <div
+        className={styles.body}
+        style={{ minHeight: "1lh", alignContent: "center" }}
+      >
+        <SkeletonShape style={{ width: "min(74%, 32rem)" }} />
+      </div>
+      <div className={styles.target}>
+        <div className={styles.targetDetails}>
+          <div
+            className={styles.targetHeading}
+            style={{ minHeight: 20, alignItems: "center" }}
+          >
+            <SkeletonShape style={{ width: "min(80%, 17rem)" }} />
+          </div>
+          <SkeletonShape
+            className={styles.targetPath}
+            style={{ width: "min(60%, 10rem)" }}
+          />
+        </div>
+      </div>
+      {writable && (
+        <div className={styles.actions}>
+          <SkeletonShape kind="control" style={{ width: "4.5em" }} />
+          <SkeletonShape kind="control" style={{ width: "4.5em" }} />
+        </div>
+      )}
+    </>
   );
 }

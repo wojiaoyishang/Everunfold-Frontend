@@ -23,27 +23,6 @@
   display: grid;
   gap: var(--admin-label-gap);
 }
-.line,
-.input {
-  display: block;
-  background: var(--admin-border);
-  position: relative;
-  overflow: hidden;
-  border-radius: 4px;
-}
-.line::after,
-.input::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    105deg,
-    transparent 20%,
-    color-mix(in srgb, var(--admin-canvas) 80%, transparent) 50%,
-    transparent 80%
-  );
-  animation: settings-sweep 1.6s ease-in-out infinite;
-}
 .line {
   inline-size: min(7rem, 45%);
   block-size: 0.8rem;
@@ -68,25 +47,6 @@
   display: block;
   margin-block-end: var(--admin-label-gap);
   color: var(--admin-muted);
-}
-@keyframes settings-sweep {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: translateX(100%);
-  }
-}
-:global([data-admin-motion="reduced"]) .skeleton ::after {
-  display: none;
-}
-@media (prefers-reduced-motion: reduce) {
-  .skeleton ::after {
-    display: none;
-  }
-  :global([data-admin-motion="full"]) .skeleton ::after {
-    display: block;
-  }
 }
 @media (max-width: 640px) {
   .fields {
@@ -123,4 +83,21 @@
   :global([data-admin-motion="system"]) .loading {
     animation: none;
   }
+}
+
+.switchSlot {
+  min-height: var(--admin-touch-target);
+  display: grid;
+  align-items: center;
+}
+.switchShape {
+  inline-size: 38px;
+  block-size: 22px;
+  border-radius: 1em;
+}
+.textarea {
+  block-size: 6rem;
+}
+:global(.admin-root[data-density="compact"]) .textarea {
+  block-size: 5rem;
 }

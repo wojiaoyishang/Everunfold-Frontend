@@ -2,6 +2,7 @@
 import { useId } from "react";
 import Image from "next/image";
 import type { CaptchaController } from "@/core/captcha/use-captcha";
+import { LoadingSkeleton, SkeletonShape } from "./ui/loading-skeleton";
 import { UiText, useT } from "@/core/i18n/provider";
 import { ExtensionComponent } from "@/core/extensions/components";
 import { usePluginRuntime } from "@/core/plugins/runtime/context";
@@ -76,9 +77,16 @@ export function CaptchaField({
         </Button>
       </div>
       {control.pending && !(local && control.challenge?.required) ? (
-        <p role="status">
-          <UiText text="正在加载验证码…" />
-        </p>
+        <LoadingSkeleton
+          label="正在加载验证码…"
+          variant="field"
+          className={styles.widget}
+        >
+          <SkeletonShape
+            kind="block"
+            style={{ inlineSize: "min(100%, 300px)", blockSize: 65 }}
+          />
+        </LoadingSkeleton>
       ) : (
         control.challenge?.required &&
         (control.challenge.provider === "local" ? (

@@ -1237,3 +1237,56 @@
   overflow-wrap: anywhere;
   font-family: ui-monospace, monospace;
 }
+
+.account-profile-identity-text
+  :is(
+    .account-name-placeholder,
+    .account-handle-placeholder,
+    .account-role-placeholder
+  ) {
+  display: inline-block;
+  vertical-align: middle;
+  inline-size: min(85%, 7rem);
+}
+.account-profile-identity-text .account-handle-placeholder {
+  inline-size: min(64%, 5rem);
+}
+.account-profile-identity-text .account-role-placeholder {
+  inline-size: 3rem;
+  block-size: 1.6rem;
+}
+.account-profile-since [data-skeleton-shape],
+.account-field small [data-skeleton-shape] {
+  display: inline-block;
+  vertical-align: middle;
+}
+.account-placeholder-email > :first-child {
+  flex: 1 1 10rem;
+}
+.account-placeholder-action {
+  position: relative;
+}
+.account-placeholder-action > [data-skeleton-shape] {
+  position: absolute;
+  inset: 0;
+  block-size: 100%;
+}
+.account-field .account-placeholder-input,
+.account-placeholder-email > :first-child {
+  block-size: max(40px, calc(1lh + 20px));
+}
+.account-field .account-placeholder-select {
+  min-block-size: max(40px, var(--admin-touch-target, 0px));
+}
+.account-field .account-placeholder-bio {
+  block-size: calc(4lh + 20px);
+}
+.account-card .account-toggle-placeholder {
+  flex: none;
+  inline-size: 38px;
+  block-size: 22px;
+  border-radius: 20px;
+}
+.account-card .account-action-placeholder {
+  inline-size: 6rem;
+}

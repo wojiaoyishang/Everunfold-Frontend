@@ -390,3 +390,24 @@
     min-height: 260px;
   }
 }
+
+.previewFill {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  border-radius: 0;
+}
+.fileTitle,
+.fileSize {
+  display: inline-block;
+  vertical-align: middle;
+  height: 0.75em;
+  max-width: 100%;
+}
+.fileTitle {
+  width: min(65%, 12em);
+}
+.fileSize {
+  width: 4.5em;
+}

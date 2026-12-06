@@ -14,6 +14,7 @@ import {
   LibraryPagination,
 } from "../components/asset-library-controls";
 import { UploadedFontSample } from "./preview-feedback";
+import { FontCatalogLoading } from "./catalog-loading";
 import styles from "./fonts.module.css";
 
 type Selection = { id: string; font?: FontAsset };
@@ -166,7 +167,7 @@ function FontChoices({
         role="radiogroup"
         aria-label={t("选择字体")}
         className={styles.fontList}
-        aria-busy={library.loading}
+        aria-busy={library.items.length > 0 && library.loading}
       >
         <label className={styles.defaultOption}>
           <RadioButton
@@ -176,30 +177,34 @@ function FontChoices({
           />
           <span>{t(defaultLabel)}</span>
         </label>
-        <div
-          key={library.page + ":" + library.query}
-          className={styles.fontCards}
-        >
-          {library.items.map((font) => (
-            <div key={font.id} className={styles.fontCard}>
-              <label>
-                <RadioButton
-                  name={group}
-                  checked={draft.id === font.id}
-                  onChange={() => choose(font)}
-                />
-                <span className={styles.cardName}>
-                  <strong>{font.info.family}</strong>
-                  {font.label !== font.info.family && (
-                    <small>{font.label}</small>
-                  )}
-                </span>
-                <small>{font.info.format.toUpperCase()}</small>
-              </label>
-              <UploadedFontSample font={font} />
-            </div>
-          ))}
-        </div>
+        {library.loading && !library.error && !library.items.length ? (
+          <FontCatalogLoading picker />
+        ) : (
+          <div
+            key={library.page + ":" + library.query}
+            className={styles.fontCards}
+          >
+            {library.items.map((font) => (
+              <div key={font.id} className={styles.fontCard}>
+                <label>
+                  <RadioButton
+                    name={group}
+                    checked={draft.id === font.id}
+                    onChange={() => choose(font)}
+                  />
+                  <span className={styles.cardName}>
+                    <strong>{font.info.family}</strong>
+                    {font.label !== font.info.family && (
+                      <small>{font.label}</small>
+                    )}
+                  </span>
+                  <small>{font.info.format.toUpperCase()}</small>
+                </label>
+                <UploadedFontSample font={font} />
+              </div>
+            ))}
+          </div>
+        )}
         {!library.loading && !library.error && !library.items.length && (
           <p>{t(library.query ? "没有找到字体" : "还没有上传字体")}</p>
         )}

@@ -11,6 +11,7 @@ import {
   type LoginGuardPolicy,
 } from "@/core/contracts/accounts";
 import { UiText } from "@/core/i18n/provider";
+import { AccessListSkeleton } from "./access-list-skeleton";
 import { Button, TextField } from "../../components/ui/primitives";
 import { SettingsSection, SettingsToggle } from "../settings/shared";
 
@@ -138,9 +139,7 @@ function LoginBanListPanel() {
           <UiText text={error} />
         </p>
       ) : !bans ? (
-        <p role="status">
-          <UiText text="正在读取…" />
-        </p>
+        <AccessListSkeleton />
       ) : bans.total === 0 ? (
         <p>
           <UiText text="当前没有被封禁的 IP。" />

@@ -103,7 +103,10 @@
   border-radius: 9px;
   background: var(--admin-subtle);
 }
-.preview span {
+.previewCount {
+  display: flex;
+  align-items: center;
+  min-block-size: 1lh;
   color: var(--admin-muted);
   font-size: 12px;
 }
@@ -111,6 +114,26 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   line-height: 1.8;
+}
+.previewPlaceholder {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+}
+.previewPlaceholder > span:first-child {
+  visibility: hidden;
+  font: inherit;
+}
+.previewLines {
+  position: absolute;
+  inset: 0;
+  font: inherit;
+  mask-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0 0.23lh,
+    black 0.23lh 0.77lh,
+    transparent 0.77lh 1lh
+  );
 }
 .preview mark {
   padding: 1px 2px;

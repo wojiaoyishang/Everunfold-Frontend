@@ -317,7 +317,7 @@ npm run check覆盖类型、格式、注册不变量和包完整性/回退检查
 
 ## 工作台卡片
 
-后台插件可通过 `workspaceCards.register` 贡献工作台卡片，参见[注册、组件和权限规范](workspace-cards.md)。SDK/client 提供 `AdminLoadingState` 与后台 `RouteLink`，避免插件重复实现加载动画或误用前台链接。
+后台插件可通过 `workspaceCards.register` 贡献工作台卡片，参见[注册、组件和权限规范](workspace-cards.md)。SDK/client 提供 `AdminLoadingState` 与后台 `RouteLink`，避免插件重复实现加载动画或误用前台链接。独立内容区域首次读取时可从同一入口使用 `<LoadingSkeleton label="正在读取文章分类…" variant="field" />`。单个选择器可直接使用 `field`。卡片、表格或复杂表单应给 `LoadingSkeleton` 传入子内容，沿用真实组件的网格、列宽、间距和断点，用同一 SDK 导出的 `SkeletonShape` 描出头像、文字或输入框。子内容仅用于展示，读屏器播报 `label` 的译文。
 
 
 ## 插件公开资源
