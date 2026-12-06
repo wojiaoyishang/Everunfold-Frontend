@@ -233,7 +233,7 @@
 
 .searchBar[data-regions] {
   display: grid;
-  grid-template-columns: minmax(10rem, 1fr) minmax(0, max-content);
+  grid-template-columns: minmax(min(16rem, 45%), 1fr) minmax(0, max-content);
   align-items: center;
   gap: 14px;
   padding: 6px;
@@ -261,7 +261,8 @@
   padding-inline-start: 12px;
   border-inline-start: 1px solid var(--admin-border);
 }
-.regionLinks :global(.ui-link) {
+.regionLinks > :global(.ui-link),
+.regionMore {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -275,7 +276,26 @@
   font-weight: 500;
   line-height: 1.4;
   text-align: center;
-  overflow-wrap: anywhere;
+}
+.regionLinks > :global(.ui-link) {
+  max-inline-size: 13rem;
+}
+.regionLinks > :global(.ui-link) > span,
+.regionMore > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.regionMore {
+  flex: 0 0 auto;
+  max-inline-size: 34%;
+  min-inline-size: 44px;
+}
+.regionMore :global(.icon) {
+  transform: rotate(90deg);
+}
+.regionMore[aria-expanded="true"] :global(.icon) {
+  transform: rotate(-90deg);
 }
 .regionLinks :global(.icon) {
   width: 16px;
@@ -283,19 +303,57 @@
   flex: none;
 }
 @media (hover: hover) {
-  .regionLinks :global(.ui-link):hover {
+  .regionLinks > :global(.ui-link):hover,
+  .regionMore:hover {
     background: var(--admin-subtle);
     color: var(--admin-text);
   }
 }
-.regionLinks :global(.ui-link)[aria-current="location"] {
+.regionLinks > :global(.ui-link)[aria-current="location"],
+.regionMoreCurrent {
   background: var(--admin-accent-soft);
   color: var(--admin-accent);
   font-weight: 650;
   box-shadow: inset 0 -2px var(--admin-accent);
 }
-.regionLinks :global(.ui-link):focus-visible {
+.regionLinks > :global(.ui-link):focus-visible,
+.regionMore:focus-visible,
+.regionOptions :global(.ui-link):focus-visible {
   outline-offset: -2px;
+}
+.regionPanel:global(.ui-anchored-panel) {
+  background: var(--admin-canvas);
+  border-color: var(--admin-border);
+  box-shadow: var(--admin-shadow);
+}
+.regionOptions {
+  display: grid;
+  gap: 2px;
+  max-height: min(48dvh, 22rem);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+.regionOptions :global(.ui-link) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: max(36px, var(--admin-touch-target, 0px));
+  padding: 6px 10px;
+  border-radius: 5px;
+  color: var(--admin-text);
+  overflow-wrap: anywhere;
+}
+.regionOptions :global(.ui-link)[aria-current="location"] {
+  background: var(--admin-accent-soft);
+  color: var(--admin-accent);
+  font-weight: 650;
+}
+@media (hover: hover) {
+  .regionOptions :global(.ui-link):hover {
+    background: var(--admin-subtle);
+  }
 }
 @media (max-width: 900px) {
   .searchBar[data-regions] {
@@ -308,14 +366,17 @@
     border-inline-start: 0;
     border-block-start: 1px solid var(--admin-border);
   }
-  .regionLinks :global(.ui-link) {
-    flex: 1 1 0;
+  .regionLinks > :global(.ui-link),
+  .regionMore {
     min-height: 44px;
-    padding-inline: 4px;
+    padding-inline: 5px;
+  }
+  .regionLinks > :global(.ui-link) {
+    flex: 1 1 0;
   }
 }
 @media (max-width: 520px) {
-  .regionLinks :global(.icon) {
+  .regionLinks > :global(.ui-link) :global(.icon) {
     display: none;
   }
 }

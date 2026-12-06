@@ -12,6 +12,7 @@ import {
 import { flushSync } from "react-dom";
 import { Icon, type IconName } from "../../components/icon";
 import { Button, TextLink } from "../../components/ui/primitives";
+import { ActionPopover } from "../../components/ui/action-popover";
 import { SettingsSearch } from "./settings-search";
 import styles from "./section-navigation.module.css";
 import { adminScrollBehavior } from "@/core/admin/scroll";
@@ -76,6 +77,76 @@ export function SettingsSectionLink({
         });
       }}
     />
+  );
+}
+
+function SettingsRegionLinks({
+  regions,
+  current,
+  onNavigate,
+}: {
+  regions: Map<string, string>;
+  current?: string;
+  onNavigate: () => void;
+}) {
+  const t = useT();
+  const entries = Array.from(regions);
+  const hasOverflow = entries.length > 4;
+  const direct = hasOverflow ? entries.slice(0, 3) : entries;
+  const overflow = hasOverflow ? entries.slice(3) : [];
+  const overflowActive = overflow.some(([title]) => title === current);
+
+  const renderLink = ([title, href]: [string, string], close?: () => void) => {
+    const icon = regionIcons.get(title);
+    return (
+      <SettingsSectionLink
+        key={title}
+        href={href}
+        title={t(title)}
+        aria-current={current === title ? "location" : undefined}
+        onNavigate={() => {
+          close?.();
+          onNavigate();
+        }}
+      >
+        {icon && <Icon name={icon} />}
+        <span>
+          <UiText text={title} />
+        </span>
+      </SettingsSectionLink>
+    );
+  };
+
+  return (
+    <nav className={styles.regionLinks} aria-label={t("主题设置分区")}>
+      {direct.map((entry) => renderLink(entry))}
+      {hasOverflow && (
+        <ActionPopover
+          label={t("更多分区")}
+          className={
+            overflowActive
+              ? `${styles.regionMore} ${styles.regionMoreCurrent}`
+              : styles.regionMore
+          }
+          panelClassName={styles.regionPanel}
+          panelWidth={276}
+          triggerContent={
+            <>
+              <span>
+                <UiText text="更多" />
+              </span>
+              <Icon name="chevron" />
+            </>
+          }
+        >
+          {(close) => (
+            <div className={styles.regionOptions}>
+              {overflow.map((entry) => renderLink(entry, close))}
+            </div>
+          )}
+        </ActionPopover>
+      )}
+    </nav>
   );
 }
 
@@ -274,26 +345,11 @@ export function SettingsLayout({
             }}
           />
           {regionLinks.size > 0 && (
-            <nav className={styles.regionLinks} aria-label={t("主题设置分区")}>
-              {Array.from(regionLinks, ([title, href]) => {
-                const icon = regionIcons.get(title);
-                return (
-                  <SettingsSectionLink
-                    key={title}
-                    href={href}
-                    aria-current={
-                      currentRegion === title ? "location" : undefined
-                    }
-                    onNavigate={collapseDirectory}
-                  >
-                    {icon && <Icon name={icon} />}
-                    <span>
-                      <UiText text={title} />
-                    </span>
-                  </SettingsSectionLink>
-                );
-              })}
-            </nav>
+            <SettingsRegionLinks
+              regions={regionLinks}
+              current={currentRegion}
+              onNavigate={collapseDirectory}
+            />
           )}
         </div>
       )}

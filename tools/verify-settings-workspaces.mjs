@@ -1,6 +1,17 @@
 import assert from "node:assert/strict";
 import { openBrowserFixture } from "./fixtures/browser.mjs";
 
+const regionNames = [
+  "已安装主题",
+  "Reading typography and publication presentation",
+  "站点部件",
+  "高级行为",
+  ...Array.from(
+    { length: 8 },
+    (_, index) =>
+      `Additional display configuration and internationalization region ${index + 5}`,
+  ),
+];
 const { browser, origin, close } = await openBrowserFixture(`
   import {createRoot} from "react-dom/client";
   import {AppRouterContext} from "next/dist/shared/lib/app-router-context.shared-runtime";
@@ -11,17 +22,31 @@ const { browser, origin, close } = await openBrowserFixture(`
   import {ThemeSettingsHost} from "./src/core/settings/theme-settings-host";
   import {GeneralSaveFrame} from "./src/core/admin/general-settings/save";
   import {NotificationPolicyPage} from "./src/themes/argon/admin/notifications/policy";
+  import {SettingsLayout} from "./src/themes/argon/admin/settings/section-navigation";
+  import {SettingsSectionCard} from "./src/themes/argon/admin/settings/settings-section-card";
   import "./src/app/globals.css";import "./src/themes/argon/shared.css";import "./src/themes/argon/admin/admin.css";
   const params = new URLSearchParams(location.search);
   const role = params.has("member") ? {role:"user",permissions:{"settings:read":"all","settings:write":"all"}} : {role:"admin"};
   const theme = <ManagedNodeProvider local="web-main" storageKey="fixture" preferences={defaultAdminPreferences}>
     <SettingsEditorProvider><ThemeSettingsHost instanceTheme={params.has("argon") ? "argon" : "paper"}/></SettingsEditorProvider>
   </ManagedNodeProvider>;
+  const manyRegions = <SettingsLayout searchable regionNavigation>
+    {${JSON.stringify(regionNames)}.map((label, index) => (
+      <div data-settings-region={label} key={label}>
+        <SettingsSectionCard id={"region-" + (index + 1)} title={"示例分区 " + (index + 1)}>
+          <div style={{ minBlockSize: "38vh" }}>
+            <label htmlFor={"setting-" + (index + 1)}>示例选项 {index + 1}</label>
+            <input id={"setting-" + (index + 1)} className="ui-input"/>
+          </div>
+        </SettingsSectionCard>
+      </div>
+    ))}
+  </SettingsLayout>;
   createRoot(document.getElementById("root")).render(<AppRouterContext.Provider value={{}}>
     <AdminRequestContext value={{baseUrl:location.origin,csrfToken:"test"}}><AdminAccountContext value={{id:"u",...role}}>
       <div className="admin-root" data-surface="admin">{!params.has("standalone") && <header className="admin-header"/>}
       <main className="admin-main"><GeneralSaveFrame>
-        {params.has("policy") ? <NotificationPolicyPage/> : theme}
+        {params.has("many-regions") ? manyRegions : params.has("policy") ? <NotificationPolicyPage/> : theme}
       </GeneralSaveFrame></main></div>
     </AdminAccountContext></AdminRequestContext>
   </AppRouterContext.Provider>);
@@ -277,6 +302,87 @@ async function themeChecks(page) {
   await selected("已安装主题");
   await checkToolbarClearance();
 }
+async function overflowChecks(page) {
+  await page.goto(origin + "/?many-regions");
+  const groups = page.getByRole("navigation", { name: "主题设置分区" });
+  const search = page.getByRole("combobox", { name: "搜索设置" });
+  const more = groups.getByRole("button", { name: "更多分区" });
+  const panel = page.getByRole("dialog", { name: "更多分区" });
+  const finalLink = panel.getByRole("link", { name: regionNames.at(-1) });
+  const firstOverflow = panel.getByRole("link", { name: regionNames[3] });
+  await more.waitFor();
+  const desktop = page.viewportSize().width === 1280;
+  const searchBounds = await search.boundingBox();
+  const toolbarBounds = await groups.locator("..").boundingBox();
+  const moreBounds = await more.boundingBox();
+  assert.ok(
+    searchBounds.width >= (desktop ? 140 : toolbarBounds.width - 32),
+    "long region names must leave space for the search",
+  );
+  assert.ok(
+    moreBounds.x >= toolbarBounds.x &&
+      moreBounds.x + moreBounds.width <= toolbarBounds.x + toolbarBounds.width,
+  );
+  assert.deepEqual(
+    await groups.getByRole("link").allTextContents(),
+    regionNames.slice(0, 3),
+  );
+  await search.fill("示例选项 12");
+  await page.getByRole("option", { name: /示例选项 12/ }).waitFor();
+  await search.press("Escape");
+  if (desktop) await more.press("Enter");
+  else await more.tap();
+  await panel.waitFor();
+  assert.deepEqual(
+    await panel.getByRole("link").allTextContents(),
+    regionNames.slice(3),
+  );
+  const panelBounds = await panel.boundingBox();
+  assert.ok(
+    panelBounds.x >= 0 &&
+      panelBounds.y >= 0 &&
+      panelBounds.x + panelBounds.width <= page.viewportSize().width + 1 &&
+      panelBounds.y + panelBounds.height <= page.viewportSize().height + 1,
+  );
+  await page.keyboard.press("Escape");
+  await panel.waitFor({ state: "hidden" });
+  assert.equal(
+    await more.evaluate((button) => button === document.activeElement),
+    true,
+  );
+  await more.press("Enter");
+  await firstOverflow.waitFor();
+  assert.equal(
+    await firstOverflow.evaluate((link) => link === document.activeElement),
+    true,
+  );
+  for (let index = 4; index < regionNames.length; index++)
+    await page.keyboard.press("Tab");
+  assert.ok(
+    await finalLink.evaluate((link) => {
+      const row = link.getBoundingClientRect();
+      const visibleNode = document.elementFromPoint(
+        row.x + row.width / 2,
+        row.y + row.height / 2,
+      );
+      return link === document.activeElement && link.contains(visibleNode);
+    }),
+    "keyboard focus should scroll the final overflow item into view",
+  );
+  await page.keyboard.press("Enter");
+  await panel.waitFor({ state: "hidden" });
+  await page.waitForFunction(() => document.activeElement?.id === "region-12");
+  assert.equal(new URL(page.url()).hash, "#region-12");
+  const destination = await page.locator("#region-12").boundingBox();
+  const stickySearch = await groups.locator("..").boundingBox();
+  assert.ok(
+    destination.y >= stickySearch.y + stickySearch.height - 1,
+    "the last region heading stays below the sticky toolbar",
+  );
+  await more.press("Enter");
+  await finalLink.waitFor();
+  assert.equal(await finalLink.getAttribute("aria-current"), "location");
+}
 const events = [
   {
     id: "security.email_verification",
@@ -429,9 +535,9 @@ async function policyChecks(page) {
 }
 try {
   for (const width of [1280, 390, 320]) {
-    for (const check of [themeChecks, policyChecks]) {
+    for (const check of [themeChecks, policyChecks, overflowChecks]) {
       const page = await browser.newPage({
-        viewport: { width, height: 800 },
+        viewport: { width, height: check === overflowChecks ? 570 : 800 },
         hasTouch: width < 480,
         reducedMotion: "reduce",
       });
