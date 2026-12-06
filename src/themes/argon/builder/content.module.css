@@ -341,10 +341,14 @@
   box-shadow: var(--admin-shadow);
   text-align: start;
 }
-.inlineEditorActions {
+.inlineEditorToolbar {
   position: sticky;
   z-index: 1;
   inset-block-start: 0;
+  background: var(--admin-surface);
+}
+
+.inlineEditorActions {
   display: flex;
   align-items: center;
   justify-content: space-between;

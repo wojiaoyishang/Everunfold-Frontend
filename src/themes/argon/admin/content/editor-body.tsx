@@ -160,11 +160,12 @@ export function EditorBody({
               );
             }}
           >
-            {(modeControls) => (
+            {(modeControls, toolbarTarget) => (
               <>
                 <RegisteredBlockEditor
                   shared={session?.binding(block.id)}
                   modeControls={modeControls}
+                  toolbarTarget={toolbarTarget}
                   format={block.type ?? "markdown"}
                   editorRef={(node) => {
                     if (node) {

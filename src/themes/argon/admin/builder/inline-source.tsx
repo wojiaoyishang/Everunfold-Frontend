@@ -35,6 +35,9 @@ export default function InlineSource({
   const applied = useRef(false);
   const panel = useRef<HTMLDivElement>(null);
   const [modeControls, setModeControls] = useState<HTMLDivElement | null>(null);
+  const [toolbarTarget, setToolbarTarget] = useState<HTMLDivElement | null>(
+    null,
+  );
   const [picked, setPicked] = useState<Record<string, MediaURL>>({});
   const mediaUrls = { ...media, ...picked };
   const output = host.parentElement?.querySelector(
@@ -158,26 +161,29 @@ export default function InlineSource({
             }
           }}
         >
-          <div className={styles.inlineEditorActions}>
-            <div ref={setModeControls} />
-            <div>
-              <Button
-                className="admin-icon-button"
-                title={t("应用到组件")}
-                aria-label={t("应用到组件")}
-                onClick={() => finish(true)}
-              >
-                <Icon name="check" />
-              </Button>
-              <Button
-                className="admin-icon-button"
-                title={t("取消")}
-                aria-label={t("取消")}
-                onClick={() => finish(false)}
-              >
-                <Icon name="close" />
-              </Button>
+          <div className={styles.inlineEditorToolbar} data-editor-block-toolbar>
+            <div className={styles.inlineEditorActions}>
+              <div ref={setModeControls} />
+              <div>
+                <Button
+                  className="admin-icon-button"
+                  title={t("应用到组件")}
+                  aria-label={t("应用到组件")}
+                  onClick={() => finish(true)}
+                >
+                  <Icon name="check" />
+                </Button>
+                <Button
+                  className="admin-icon-button"
+                  title={t("取消")}
+                  aria-label={t("取消")}
+                  onClick={() => finish(false)}
+                >
+                  <Icon name="close" />
+                </Button>
+              </div>
             </div>
+            <div ref={setToolbarTarget} />
           </div>
           <div className={styles.inlineBlockEditor}>
             <BuilderBlockSourceEditor
@@ -193,6 +199,7 @@ export default function InlineSource({
                 }))
               }
               modeControls={modeControls}
+              toolbarTarget={toolbarTarget}
               autoFocus
             />
           </div>

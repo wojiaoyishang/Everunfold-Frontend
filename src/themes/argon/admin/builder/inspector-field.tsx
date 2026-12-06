@@ -283,6 +283,9 @@ function SourceEditor({
 }) {
   const [draft, setDraft] = useState(value);
   const [modeControls, setModeControls] = useState<HTMLDivElement | null>(null);
+  const [toolbarTarget, setToolbarTarget] = useState<HTMLDivElement | null>(
+    null,
+  );
   return (
     <Modal
       className={styles.sourceDialog}
@@ -292,6 +295,11 @@ function SourceEditor({
       headerActions={<div ref={setModeControls} />}
     >
       <div className={styles.sourceEditor}>
+        <div
+          ref={setToolbarTarget}
+          className={styles.sourceToolbar}
+          data-editor-block-toolbar
+        />
         <BuilderBlockSourceEditor
           format={format}
           value={draft}
@@ -300,6 +308,7 @@ function SourceEditor({
           media={context.media}
           onMedia={onMedia}
           modeControls={modeControls}
+          toolbarTarget={toolbarTarget}
         />
       </div>
       <div className={styles.modalActions}>

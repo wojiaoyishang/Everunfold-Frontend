@@ -1,10 +1,13 @@
-.header {
+.toolbar {
   position: sticky;
   top: calc(
     var(--admin-header-height, 56px) + var(--admin-header-dock-height, 0px) +
       8px
   );
   z-index: 5;
+  background: var(--admin-surface);
+}
+.header {
   display: flex;
   align-items: center;
   gap: 9px;

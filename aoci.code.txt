@@ -364,7 +364,7 @@ render.py[XV5S]: F:将手册 JSON 中的步骤与分支生成可审阅 SVG | R:c
 
 ===/<repository>/docs/handoff/===
 AGENTS.md[SG7T]: F:保留跨仓协作规范、接手顺序与交付边界 | R:code:AGENTS.md,code:docs/handoff/STATUS.md,code:docs/development/protocol.md | A:- | S:根协作入口为本仓执行入口，后端规则不代表前端实现；不能用历史交接扩大当前授权
-STATUS.md[SG7L]: F:交接前端布局与交互的已落地行为和实测记录 | R:code:docs/handoff/optimization-todo.md,code:tools/verify-settings-workspaces.mjs,code:tools/verify-admin-entry-worker.mts,code:tools/verify-asset-libraries.mjs | A:- | S:记录主题工具栏的分区收纳、窄屏排版和键盘定位，以及工作空间加载和资源库读写的独立验收。
+STATUS.md[SG7L]: F:交接前端已落地行为与独立实测结果 | R:code:docs/handoff/optimization-todo.md,code:tools/verify-settings-workspaces.mjs,code:tools/verify-admin-entry-worker.mts,code:tools/verify-asset-libraries.mjs | A:- | S:区块工具栏以正文块、构建器就地面板或组件编辑弹窗为滚动边界，覆盖源码、可视化与 Markdown 分屏。
 accounts-verification.md[SQ6T]: F:记录账号、个人头像、API Key 及缓存授权的阶段验证 | R:code:docs/development/accounts.md,code:docs/development/api-key-applications.md | A:- | S:记录当期实测，不能外推未跑浏览器和容量组合
 admin-cloud-manual-verification.md[SQ5T]: F:记录标签词云、后台导航和手动调度的真实验证 | R:code:docs/development/runtime-tasks.md,code:docs/architecture/admin-navigation.md | A:- | S:词云只读跳转；并发任务入队证据来自隔离进程，未重复后端全套
 admin-glossary-menu-verification.md[SQ5T]: F:记录术语管理导航权限筛选修复及其定向检查 | R:code:docs/development/glossary.md,code:docs/architecture/admin-navigation.md | A:- | S:菜单可见性单独核验权限，不等同公开术语或后台写授权
@@ -1501,12 +1501,12 @@ page.tsx[AI7S]: F:列出并管理 API 应用 | R:code:src/themes/argon/admin/app
 scopes.tsx[AI6S]: F:选择应用授权范围 | R:code:src/themes/argon/admin/applications/editor.tsx | A:ApplicationScopes | S:用户 Key、查询密钥与回调密钥彼此独立
 
 ===/<repository>/src/themes/argon/admin/builder/===
-block-source-editor.tsx[AU7S]: F:为注册块编辑器提供媒体与短代码选择器 | R:code:src/core/editor/registry.ts | A:BuilderBlockSourceEditor | S:只提供选择，不执行块内脚本
-editor.module.css[FU4M]: F:构建器主界面样式 | R:code:src/themes/argon/admin/builder/editor.tsx | A:- | S:模块样式
+block-source-editor.tsx[AU7S]: F:为构建器的注册编辑器转接媒体与短代码选择及工具栏挂载点 | R:code:src/themes/argon/admin/content/plugins/registry.tsx,code:src/themes/argon/admin/builder/inline-source.tsx | A:BuilderBlockSourceEditor | S:打开选择器前捕获选区，关闭后将焦点还给编辑器；源码编辑不会执行区块脚本。
+editor.module.css[FU4M]: F:设置构建器面板、控件及组件编辑弹窗样式 | R:code:src/themes/argon/admin/builder/editor.tsx,code:src/themes/argon/admin/builder/inspector-field.tsx | A:- | S:组件弹窗工具栏贴合弹窗的滚动区域顶部。
 editor.tsx[AU8L]: F:编排实时编辑器的树与画布选择、文档更改、复制、撤销和源码分栏 | R:code:src/core/builder/document.ts,code:src/themes/argon/admin/builder/inspector.tsx,code:src/themes/argon/admin/builder/live-canvas.tsx | A:LiveEditorSurface | S:复制插入在原节点之后的同一父级，画布与检查器入口使用相同位置规则。
 inline-heading.tsx[AU5T]: F:在构建器内联编辑标题 | R:code:src/themes/argon/admin/builder/editor.tsx | A:InlineHeading | S:不重挂面板，局部提交
-inline-source.tsx[AU7M]: F:在构建器中内联编辑块源码 | R:code:src/themes/argon/admin/builder/block-source-editor.tsx | A:InlineSource | S:外部点击关闭，共享编辑器可开模态选择器
-inspector-field.tsx[AU7M]: F:将构建器字段映射为文本、颜色、源码、媒体及其他属性控件 | R:code:src/core/builder/types.ts,code:src/themes/argon/admin/builder/inspector-number.tsx | A:BuilderControl | S:媒体选择写入资源引用，源码字段可由外部编辑器接管。
+inline-source.tsx[AU7M]: F:在构建器预览内编辑 HTML 和 Markdown 块并反馈渲染结果 | R:code:src/themes/argon/admin/builder/block-source-editor.tsx,code:src/themes/argon/builder/content.module.css | A:InlineSource | S:模式切换、应用和排版工具共用预览帧内的吸顶区域。外部交互提交新值，原生模态选择器打开时继续保留编辑。
+inspector-field.tsx[AU7M]: F:将构建器字段映射为文本、颜色、源码、媒体及其他属性控件 | R:code:src/core/builder/types.ts,code:src/themes/argon/admin/builder/inspector-number.tsx,code:src/themes/argon/admin/builder/block-source-editor.tsx | A:BuilderControl | S:媒体选择写入资源引用。源码字段可由外部编辑器接管，弹窗编辑时通过独立挂载点固定排版工具。
 inspector-number.tsx[AU6S]: F:在构建器中用滑块或步进器编辑有范围、单位和默认值的数字 | R:code:src/themes/argon/components/ui/range-field.tsx,code:src/core/builder/types.ts | A:NumericControl,isNumeric | S:重置写回 null 以恢复继承，边界值禁止向外继续步进。
 inspector.module.css[FU4M]: F:构建器检查器样式 | R:code:src/themes/argon/admin/builder/inspector.tsx | A:- | S:模块样式
 inspector.tsx[AU9L]: F:协调选中节点的属性、布局、参数以及文档操作，向编辑器提交更改 | R:code:src/themes/argon/admin/builder/inspector-field.tsx,code:src/themes/argon/admin/builder/inspector-number.tsx,code:src/core/builder/document.ts | A:BuilderInspector | S:仅参数目录需要枚举全树参数；节点属性编辑与当前选中项保持一致。
@@ -1571,9 +1571,9 @@ warning.tsx[AU4T]: F:渲染后台警告条 | R:code:src/themes/argon/admin/compo
 
 ===/<repository>/src/themes/argon/admin/content/===
 batch-editor.tsx[AU7M]: F:批量编辑内容元数据 | R:code:src/core/content-management/use-draft-catalog.ts | A:BatchEditor | S:核验全部目标后才应用，不部分提交
-block-composer.module.css[FU4L]: F:区块组合器样式 | R:code:src/themes/argon/admin/content/block-composer.tsx | A:- | S:模块样式
+block-composer.module.css[FU4L]: F:定义正文区块头、工具栏、排序和组件库样式 | R:code:src/themes/argon/admin/content/block-frame.tsx | A:- | S:吸顶层按实测标题栏和动作停靠栏高度偏移，区块容器限定吸顶范围。
 block-composer.tsx[AU7S]: F:向正文插入、移动并排序区块 | R:code:src/core/editor/block-commands.ts | A:BlockComposer,useBlockComposer | S:插入位置变化即拒绝，不在未装配宿主调用
-block-frame.tsx[AU6S]: F:以稳定锚点包裹正文块 | R:code:src/core/content-management/draft-state.ts | A:BlockFrame,BlockPosition | S:按 ID 定位，不复活失效块
+block-frame.tsx[AU6S]: F:提供正文块的稳定锚点、拖放位置及吸顶控件容器 | R:code:src/themes/argon/admin/content/block-header.tsx,code:src/themes/argon/admin/content/block-composer.module.css | A:BlockFrame,BlockPosition | S:区块头和编辑器排版工具一起吸顶；两个独立挂载点分别接收模式切换和排版工具。
 block-header.tsx[AU6S]: F:渲染正文块头部与就地操作 | R:code:src/core/content-management/use-draft-editor.ts | A:BlockHeader | S:仅未保存块可删，持久删除走模态
 block-library.tsx[AU7M]: F:从区块库选择并插入块 | R:code:src/core/editor/registry.ts | A:BlockLibrary,BlockLibraryPicker | S:每个选择器携带自己的 before ID
 catalog-filters.tsx[AU6S]: F:筛选后台内容目录 | R:code:src/core/content-management/catalog-query.ts | A:CatalogFilters | S:只改查询，不读取正文
@@ -1593,7 +1593,7 @@ draft-list.module.css[FU4M]: F:排布文章和说说目录的表头、七列内�
 draft-list.tsx[AU8L]: F:按文章或说说类型组装草稿表格、筛选、批量操作和同步入口 | R:code:src/core/content-management/use-draft-catalog.ts,code:src/themes/argon/admin/content/draft-list-row.tsx,code:src/themes/argon/admin/content/draft-list.module.css,code:src/core/accounts/permissions.ts | A:DraftList | S:初读使用真实表头、封面和同一组响应式列。页脚只对已取得的目录显示数量；批量操作按选中对象的写权限开放。
 draft-preview.tsx[AU6T]: F:预览草稿字段的渲染结果 | R:code:src/core/rendering/content.ts | A:DraftPreview | S:运行时包替换时注册表原子更新
 editor-actions.tsx[AU7T]: F:提供草稿保存、发布与调度动作 | R:code:src/core/content-management/use-draft-editor.ts | A:EditorActions | S:上传中阻止撤回，不确定发布只可显式重试
-editor-body.tsx[AU8M]: F:装配草稿正文编辑会话与插入定位 | R:code:src/core/collaboration/session.ts | A:EditorBody | S:找不到输入或块不定位，不整篇重建
+editor-body.tsx[AU8M]: F:装配草稿正文块的编辑、协作定位与媒体和短代码插入 | R:code:src/core/collaboration/session.ts,code:src/themes/argon/admin/content/block-frame.tsx,code:src/themes/argon/admin/content/plugins/registry.tsx | A:EditorBody | S:通过区块 ID 查找选区，找不到有效输入即结束定位。宿主把各块头部的工具栏挂载点传给注册的编辑器。
 editor-languages.tsx[AU8L]: F:编辑内容翻译组与语言成员 | R:code:src/core/content-management/use-translations.ts | A:EditorLanguages | S:每组保存期望修订，密码不随复制
 editor-media-dialog.tsx[AU5T]: F:打开编辑器媒体选择 | R:code:src/themes/argon/admin/media/media-picker-dialog.tsx | A:EditorMediaDialog | S:只选择，确认才提交
 editor-panels.tsx[AU8L]: F:编排草稿编辑侧栏与面板 | R:code:src/themes/argon/admin/content/editor-body.tsx | A:EditorPanels | S:面板共享选择，不重复注册拖拽
@@ -1624,16 +1624,16 @@ versions.module.css[FU4L]: F:版本页样式 | R:code:src/themes/argon/admin/con
 ===/<repository>/src/themes/argon/admin/content/plugins/===
 editor-view-toggle.tsx[AU5T]: F:切换块编辑器视图 | R:code:src/themes/argon/admin/content/plugins/source-block-editor.tsx | A:EditorViewToggle | S:只改视图，不保存
 html-source.tsx[AU7S]: F:提供 HTML 源码块编辑 | R:code:src/themes/argon/admin/content/plugins/registry.tsx | A:HtmlSourceEditor | S:源码与预览分开，保存走持久流程
-html.tsx[AU7T]: F:提供 HTML 可视化块编辑 | R:code:src/themes/argon/admin/content/plugins/html-source.tsx | A:HtmlEditor | S:视觉与源码模式切换不重挂
+html.tsx[AU7T]: F:在 HTML 可视化和源码视图之间切换并提供排版和插入工具 | R:code:src/themes/argon/admin/content/plugins/html-source.tsx,code:src/themes/argon/components/ui/rich-text-editor.tsx | A:HtmlEditor | S:两种视图共用宿主工具栏挂载点，切换时交接选区。
 markdown-editor.module.css[FU4T]: F:Markdown 编辑器样式 | R:code:src/themes/argon/admin/content/plugins/markdown.tsx | A:- | S:模块样式
-markdown.tsx[AU8M]: F:提供 Markdown 块源码编辑 | R:code:src/core/editor/markdown-language.ts | A:MarkdownEditor | S:编辑着色不修改源文
+markdown.tsx[AU8M]: F:提供 Markdown 源码、可视化和双栏编辑 | R:code:src/core/editor/markdown-language.ts,code:src/themes/argon/admin/content/plugins/source-block-editor.tsx,code:src/themes/argon/admin/content/plugins/markdown-editor.module.css | A:MarkdownEditor | S:单栏仅让当前视图发布工具。双栏将共用栏挂入宿主位置，按当前编辑区域嵌入对应工具。窄屏回到单栏。
 registry.tsx[FE6T]: F:登记并解析块编辑器适配器 | R:code:src/core/editor/registry.ts | A:blockEditors,RegisteredBlockEditor | S:ID 与格式不得重复，未匹配不执行
 rich-editor.module.css[FU4M]: F:富文本编辑器样式 | R:code:src/themes/argon/admin/content/plugins/rich-toolbar.tsx | A:- | S:模块样式
 rich-toolbar.tsx[AU8L]: F:为富文本块提供工具栏动作 | R:code:src/core/editor/rich-extensions.ts | A:RichToolbar | S:以活动选区的字体 ID 加载资料，字体库新选择也可直接预览。失败时保留编辑器标记并显示可重试的原因。
 shortcode-button.module.css[FU4T]: F:短代码按钮样式 | R:code:src/themes/argon/admin/content/plugins/shortcode-button.tsx | A:- | S:模块样式
 shortcode-button.tsx[AU5T]: F:插入短代码按钮 | R:code:src/themes/argon/admin/content/plugins/source-toolbar.tsx | A:ShortcodeButton | S:插入在当前选区
 source-block-editor.module.css[FU4S]: F:源码块编辑器样式 | R:code:src/themes/argon/admin/content/plugins/source-block-editor.tsx | A:- | S:模块样式
-source-block-editor.tsx[AU8M]: F:为源码块提供编辑、查找与特性插入 | R:code:src/core/collaboration/editor-binding.ts | A:SourceBlockEditor | S:初始选区在编辑器视图建立后应用，不覆盖用户按键
+source-block-editor.tsx[AU8M]: F:为源码块提供文本编辑、查找和插入，支持宿主挂载工具栏 | R:code:src/core/collaboration/editor-binding.ts,code:src/themes/argon/admin/content/plugins/source-toolbar.tsx,code:src/themes/argon/components/ui/code-editor.tsx | A:SourceBlockEditor,BlockEditorProps | S:未传挂载点时在编辑器内渲染，显式空值隐藏工具，分屏模式可将工具作为共用栏的分组。初始选区在视图构建后应用。
 source-search-panel.tsx[LI4T]: F:复用源码查找面板 | R:code:src/themes/argon/admin/content/plugins/source-block-editor.tsx | A:SourceSearchPanel | S:单一转发
 source-toolbar.tsx[AU7M]: F:为源码块提供工具栏动作 | R:code:src/themes/argon/admin/content/plugins/source-block-editor.tsx | A:SourceToolbar | S:动作不整篇重建
 text-color-button.tsx[AU5S]: F:设置文字颜色 | R:code:src/core/editor/rich-extensions.ts | A:TextColorButton | S:颜色校验后应用
@@ -1896,7 +1896,7 @@ scene.css[FU4M]: F:认证场景样式 | R:code:src/themes/argon/auth/management-
 session-feedback.tsx[AU5T]: F:呈现管理会话的等待、失效和恢复操作，使状态说明与图形协调 | R:code:src/core/auth/session.ts,code:src/themes/argon/components/ui/loading-ring.tsx | A:SessionFeedback | S:失败使用离线图标和显式操作，等待显示装饰弧线。
 
 ===/<repository>/src/themes/argon/builder/===
-content.module.css[FU4M]: F:构建器内容样式 | R:code:src/themes/argon/builder/content.tsx | A:- | S:模块样式
+content.module.css[FU4M]: F:设置构建器内容和就地编辑面板样式 | R:code:src/themes/argon/builder/content.tsx,code:src/themes/argon/admin/builder/inline-source.tsx | A:- | S:就地编辑面板自身滚动，模式切换和排版共用一个吸顶层。
 content.tsx[AU9L]: F:把构建器文档渲染为公开内容 | R:code:src/core/builder/registry.ts | A:BuilderContent,BuilderElement,BuilderSource,builderIcon | S:预览不执行真实评论，空链接不渲染
 progress.module.css[FU4T]: F:构建器进度样式 | R:code:src/themes/argon/builder/progress.tsx | A:- | S:模块样式
 progress.tsx[AU5T]: F:展示构建器加载进度 | R:code:src/themes/argon/builder/content.tsx | A:BuilderProgress | S:进度不伪造
@@ -2079,7 +2079,7 @@ primitives.tsx[AU6T]: F:封装主题使用的原生按钮、单选、输入、�
 range-field.tsx[AU4T]: F:渲染范围输入 | R:code:src/themes/argon/components/ui/range-field.tsx | A:- | S:只做输入
 reorder-list.module.css[FU4T]: F:按可用宽度排列排序卡片，显示拖动把手、序号、移动按钮与命中目标 | R:code:src/themes/argon/components/ui/reorder-list.tsx | A:- | S:网格退至单列时仍能逐项前后移动；拖动来源与落点通过不同状态样式区分。
 reorder-list.tsx[AU6S]: F:以有序卡片显示条目，为拖放和逐位前移后移提供同一排序回调 | R:code:src/themes/argon/components/ui/drag-and-drop.tsx,code:src/themes/argon/admin/settings/article-presentation.tsx | A:ReorderList,moveBefore,ReorderButtons | S:提交顺序保持条目标识，首尾或拖动期间限制不可执行的按钮操作。其他调用者可保留纵向按钮语义。
-reveal-editor-selection.ts[AU5T]: F:等待替换视图与滚动后显示选区 | R:code:src/themes/argon/components/ui/code-editor.tsx | A:revealEditorSelection | S:避开吸顶栏
+reveal-editor-selection.ts[AU5T]: F:等待替换视图与滚动后显示编辑器选区 | R:code:src/themes/argon/components/ui/use-code-editor-handle.ts,code:src/themes/argon/admin/content/block-frame.tsx | A:revealEditorSelection | S:计算选区可见边界时计入完整区块工具栏。
 rich-text-editor.module.css[FU4M]: F:布局富文本编辑区，显示上传占位的处理动效、失败轮廓与禁用状态 | R:code:src/themes/argon/components/ui/rich-text-editor.tsx | A:- | S:等待服务器确认仍显示脉冲；后台减少动态设置可关闭占位动画。
 rich-text-editor.tsx[AU9L]: F:将 Tiptap 可视编辑与 HTML 或 Markdown 源码、协同选区和媒体占位绑定 | R:code:src/core/editor/visual-markdown.ts,code:src/core/editor/visual-presence.ts,code:src/core/media/upload-queue.ts,code:src/core/collaboration/editor-binding.ts | A:RichTextEditor | S:视图已销毁时跳过命令、选区和 Schema 访问。上传占位按队列项关联，确认中保持忙碌，暂时查不到结果时保留占位并更新辅助文本。
 route-link.tsx[AU6S]: F:为后台及其他代码路由生成可增量访问或按文档加载的链接 | R:code:src/core/admin/entry-preference.ts,code:src/core/navigation/document-mode.ts,code:src/core/admin/node-switch-guard.ts | A:RouteLink | S:在可信普通后台中，水合后为同源后台链接写入本标签页的节点；保留显式目标和隔离帧路径。链接本身携带标记，新标签页无需查源标签页的存储。

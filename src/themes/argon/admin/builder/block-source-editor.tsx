@@ -22,6 +22,7 @@ export function BuilderBlockSourceEditor({
   onMedia,
   media,
   modeControls,
+  toolbarTarget,
   autoFocus = false,
 }: {
   format: "html" | "markdown";
@@ -31,6 +32,7 @@ export function BuilderBlockSourceEditor({
   onMedia: (item: MediaItem) => void;
   media?: Record<string, MediaURL>;
   modeControls: HTMLElement | null;
+  toolbarTarget: HTMLElement | null;
   autoFocus?: boolean;
 }) {
   const [picker, setPicker] = useState<
@@ -70,6 +72,7 @@ export function BuilderBlockSourceEditor({
         editorRef={editor}
         media={media}
         modeControls={modeControls}
+        toolbarTarget={toolbarTarget}
         autoFocus={autoFocus}
         initialView={autoFocus ? "visual" : undefined}
         onMedia={openPicker}

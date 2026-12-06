@@ -110,9 +110,7 @@ export default function MarkdownEditor(props: BlockEditorProps) {
     props.initialView === "visual" ? "visual" : "write",
   );
   const [statusTarget, setStatusTarget] = useState<HTMLDivElement | null>(null);
-  const [toolbarTarget, setToolbarTarget] = useState<HTMLDivElement | null>(
-    null,
-  );
+  const [splitTarget, setSplitTarget] = useState<HTMLDivElement | null>(null);
   const [toolbarPane, setToolbarPane] = useState<Pane>("source");
   const owner = props.modeControls?.ownerDocument.defaultView;
   const subscribeSplitLayout = useCallback(
@@ -149,12 +147,12 @@ export default function MarkdownEditor(props: BlockEditorProps) {
     focused.current = pane;
     setToolbarPane(pane);
   };
-  const targetFor = (pane: Pane) =>
-    mode === "split"
-      ? toolbarPane === pane
-        ? toolbarTarget
-        : null
-      : undefined;
+  const targetFor = (pane: Pane) => {
+    if (mode === "split") return toolbarPane === pane ? splitTarget : null;
+    return pane === (mode === "write" ? "source" : "visual")
+      ? props.toolbarTarget
+      : null;
+  };
   const switchView = (next: typeof mode) => {
     if (next === mode) return;
     const range = active()?.selection();
@@ -201,6 +199,32 @@ export default function MarkdownEditor(props: BlockEditorProps) {
       scrolling.current = false;
     });
   };
+  const splitToolbar = mode === "split" && props.toolbarTarget !== null && (
+    <div
+      className={styles.toolbar}
+      role="toolbar"
+      aria-label={t("Markdown 共用工具栏")}
+      data-editor-local-control
+      data-shared-editor-toolbar
+    >
+      <div
+        className={styles.toolbarPanes}
+        role="group"
+        aria-label={t("工具栏操作区域")}
+      >
+        {(["source", "visual"] as const).map((pane) => (
+          <Button
+            key={pane}
+            aria-pressed={toolbarPane === pane}
+            onClick={() => activate(pane)}
+          >
+            <UiText text={paneLabels[pane]} />
+          </Button>
+        ))}
+      </div>
+      <div className={styles.toolbarTools} ref={setSplitTarget} />
+    </div>
+  );
   return (
     <FileDropZone
       capture
@@ -222,32 +246,9 @@ export default function MarkdownEditor(props: BlockEditorProps) {
           </div>,
           props.modeControls,
         )}
-      {mode === "split" && (
-        <div
-          className={styles.toolbar}
-          role="toolbar"
-          aria-label={t("Markdown 共用工具栏")}
-          data-editor-local-control
-          data-shared-editor-toolbar
-        >
-          <div
-            className={styles.toolbarPanes}
-            role="group"
-            aria-label={t("工具栏操作区域")}
-          >
-            {(["source", "visual"] as const).map((pane) => (
-              <Button
-                key={pane}
-                aria-pressed={toolbarPane === pane}
-                onClick={() => activate(pane)}
-              >
-                <UiText text={paneLabels[pane]} />
-              </Button>
-            ))}
-          </div>
-          <div className={styles.toolbarTools} ref={setToolbarTarget} />
-        </div>
-      )}
+      {props.toolbarTarget
+        ? createPortal(splitToolbar, props.toolbarTarget)
+        : splitToolbar}
       <div
         className={styles.panes}
         data-mode={mode}
@@ -268,6 +269,7 @@ export default function MarkdownEditor(props: BlockEditorProps) {
             autoFocus={props.autoFocus && mode === "write"}
             statusTarget={statusTarget}
             toolbarTarget={targetFor("source")}
+            groupedToolbar={mode === "split"}
             hideStatusBar={mode === "visual"}
             initialSelection={
               selection?.pane === "source" ? selection.range : undefined

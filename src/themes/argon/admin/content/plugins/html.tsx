@@ -83,6 +83,7 @@ export default function HtmlEditor(props: BlockEditorProps) {
               onUpload={props.onUpload}
             />
           )}
+          toolbarTarget={props.toolbarTarget}
         />
       ) : (
         <HtmlSourceEditor

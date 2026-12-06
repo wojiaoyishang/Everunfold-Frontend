@@ -65,7 +65,10 @@ export function BlockFrame({
 }: {
   block: DraftBlock;
   index: number;
-  children: (controls: HTMLElement | null) => ReactNode;
+  children: (
+    controls: HTMLElement | null,
+    toolbar: HTMLElement | null,
+  ) => ReactNode;
   formatDisabled: boolean;
   onFormat: (format: "markdown" | "html") => void;
   onDelete: () => void;
@@ -73,6 +76,7 @@ export function BlockFrame({
   disabled?: boolean;
 }) {
   const [controls, setControls] = useState<HTMLDivElement | null>(null);
+  const [toolbar, setToolbar] = useState<HTMLDivElement | null>(null);
   const host = useBlockComposer(),
     node = useRef<HTMLElement | null>(null);
   const video =
@@ -100,32 +104,37 @@ export function BlockFrame({
         data-block-id={block.id}
         aria-label={`正文块 ${index + 1}`}
       >
-        <BlockHeader
-          controlsRef={setControls}
-          formatDisabled={formatDisabled}
-          block={block}
-          index={index}
-          total={host.body.length}
-          disabled={host.disabled || disabled}
-          handle={drag.handle}
-          onFormat={onFormat}
-          onDelete={onDelete}
-          onVideoSettings={
-            video && onVideoSettings ? () => onVideoSettings(video) : undefined
-          }
-          onMove={(position) => {
-            const before =
-              position === "first"
-                ? host.body[0]?.id
-                : position === "last"
-                  ? null
-                  : position === "up"
-                    ? host.body[index - 1]?.id
-                    : (host.body[index + 2]?.id ?? null);
-            if (before !== undefined) host.move(block.id, before);
-          }}
-        />
-        {children(controls)}
+        <div className={styles.toolbar} data-editor-block-toolbar>
+          <BlockHeader
+            controlsRef={setControls}
+            formatDisabled={formatDisabled}
+            block={block}
+            index={index}
+            total={host.body.length}
+            disabled={host.disabled || disabled}
+            handle={drag.handle}
+            onFormat={onFormat}
+            onDelete={onDelete}
+            onVideoSettings={
+              video && onVideoSettings
+                ? () => onVideoSettings(video)
+                : undefined
+            }
+            onMove={(position) => {
+              const before =
+                position === "first"
+                  ? host.body[0]?.id
+                  : position === "last"
+                    ? null
+                    : position === "up"
+                      ? host.body[index - 1]?.id
+                      : (host.body[index + 2]?.id ?? null);
+              if (before !== undefined) host.move(block.id, before);
+            }}
+          />
+          <div ref={setToolbar} data-editor-local-control />
+        </div>
+        {children(controls, toolbar)}
       </section>
     </>
   );

@@ -24,7 +24,7 @@ export function revealEditorSelection(
       const header =
         root
           .closest("[data-block-id]")
-          ?.querySelector("[data-editor-block-header]")
+          ?.querySelector("[data-editor-block-toolbar]")
           ?.getBoundingClientRect().bottom ?? 0;
       const top = Math.max(nav, dock, header) + 20;
       const bottom = window.innerHeight - 32;

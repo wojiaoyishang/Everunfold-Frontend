@@ -45,6 +45,7 @@ export interface BlockEditorProps {
   editorRef?: Ref<CodeEditorHandle>;
   media?: Record<string, MediaURL>;
   modeControls?: HTMLElement | null;
+  toolbarTarget?: HTMLElement | null;
   initialSelection?: SourceSelection;
   autoFocus?: boolean;
   initialView?: "visual" | "source";
@@ -80,6 +81,7 @@ export function SourceBlockEditor({
   statusTarget,
   hideStatusBar,
   toolbarTarget,
+  groupedToolbar,
   ...props
 }: BlockEditorProps & {
   language: Extension;
@@ -87,7 +89,7 @@ export function SourceBlockEditor({
   actions: readonly SourceAction[];
   inserts: readonly SourceAction[];
   shortcuts: readonly SourceShortcut[];
-  toolbarTarget?: HTMLElement | null;
+  groupedToolbar?: boolean;
 }) {
   void _modeControls;
   const id = useId();
@@ -134,7 +136,7 @@ export function SourceBlockEditor({
   const toolbar = toolbarTarget !== null && (
     <SourceToolbar
       label={props.label}
-      grouped={Boolean(toolbarTarget)}
+      grouped={groupedToolbar}
       disabled={props.disabled}
       format={format}
       heading={heading}
