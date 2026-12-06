@@ -96,8 +96,9 @@ test("Markdown visual typing after a line break preserves the caret's source lin
     const raw = `开头\n\n第一行${lineBreak}第二行正文\n\n结尾`;
     const before = schema.nodeFromJSON(markdownRichSource(raw));
     const paragraph = before.child(1);
-    assert.equal(paragraph.child(1).type.name, "hardBreak");
-    assert.equal(paragraph.child(2).text, "第二行正文");
+    const hard = lineBreak.startsWith(" ") || lineBreak.startsWith("\\");
+    if (hard) assert.equal(paragraph.child(1).type.name, "hardBreak");
+    else assert.equal(paragraph.textContent, "第一行 第二行正文");
 
     const lineStart = before.child(0).nodeSize + 1 + "第一行".length + 1;
     const after = RichEditorState.create({ doc: before }).tr.insertText(
@@ -108,8 +109,63 @@ test("Markdown visual typing after a line break preserves the caret's source lin
       patchVisualMarkdown(raw, before, after),
       raw.replace("第二行正文", "第二修改行正文"),
     );
-    assert.match(renderMarkdownSource(raw), /第一行<br>\n第二行正文/);
+    assert.ok(
+      renderMarkdownSource(raw).includes(
+        hard ? "第一行<br>\n第二行正文" : "第一行 第二行正文",
+      ),
+    );
   }
+});
+
+test("Markdown paragraph breaks round trip as source blank lines while typing", () => {
+  const read = (raw: string) => schema.nodeFromJSON(markdownRichSource(raw));
+  for (const [raw, pos, split, typed] of [
+    ["正文", 3, "正文\n\n", "正文\n\n续"],
+    ["正文", 1, "\n\n正文", "\n\n续正文"],
+    ["", 1, "\n\n", "\n\n续"],
+    ["前\n文末", 4, "前\n文\n\n末", "前\n文\n\n续末"],
+    ["甲\r\n\r\n乙", 2, "甲\r\n\r\n\r\n\r\n乙", "甲\r\n\r\n续\r\n\r\n乙"],
+    ["甲\n\n", 4, "甲\n\n\n\n", "甲\n\n\n\n续"],
+  ] as const) {
+    const before = read(raw);
+    const state = RichEditorState.create({
+      doc: before,
+      selection: TextSelection.create(before, pos),
+    });
+    assert.ok(
+      splitBlock(state, (transaction) => {
+        const next = state.apply(transaction);
+        assert.equal(patchVisualMarkdown(raw, before, next.doc), split);
+        assert.ok(read(split).eq(next.doc));
+        assert.equal(
+          patchVisualMarkdown(split, next.doc, next.tr.insertText("续").doc),
+          typed,
+        );
+        assert.equal(patchVisualMarkdown(split, next.doc, before), raw);
+      }),
+    );
+  }
+  const end = "正文\n\n",
+    caret = read(end).content.size - 1;
+  assert.deepEqual(
+    richMarkdownSelection(read(end), end, { start: caret, end: caret }),
+    { start: end.length, end: end.length },
+  );
+  assert.deepEqual(
+    richMarkdownSelection(
+      read(end),
+      end,
+      { start: end.length, end: end.length },
+      true,
+    ),
+    { start: caret, end: caret },
+  );
+  assert.equal(
+    renderMarkdownSource("前\n文\n\n末\n\n"),
+    "<p>前 文</p>\n<p>末</p>\n",
+  );
+  assert.equal(renderMarkdownSource("前\\\n文"), "<p>前<br>\n文</p>\n");
+  assert.equal(renderMarkdownSource("前<br>文"), "<p>前<br>文</p>\n");
 });
 
 test("Markdown Enter keeps spaces at a split and preserves surrounding separators", () => {
@@ -137,12 +193,9 @@ test("Markdown Enter keeps spaces at a split and preserves surrounding separator
 
 test("Markdown Enter distinguishes visible Unicode spaces from source-only reference definitions", () => {
   for (const [raw, expected] of [
-    ["\u3000", "<p></p>\n\n\u3000"],
-    ["\u00a0", "<p></p>\n\n\u00a0"],
-    [
-      "[ref]: https://example.com",
-      "[ref]: https://example.com\n\n<p></p>\n\n<p></p>",
-    ],
+    ["\u3000", "\n\n\u3000"],
+    ["\u00a0", "\n\n\u00a0"],
+    ["[ref]: https://example.com", "[ref]: https://example.com\n\n\n\n"],
   ]) {
     const doc = schema.nodeFromJSON(markdownRichSource(raw));
     const state = RichEditorState.create({
@@ -162,7 +215,7 @@ test("Markdown Shift+Enter round-trips in empty paragraphs and next to existing 
     ["", 0, "<br>"],
     ["正文", 0, "<br>正文"],
     ["正文", 2, "正文<br>"],
-    ["第一行\n第二行", 4, "第一行<br><br>第二行"],
+    ["第一行\\\n第二行", 4, "第一行<br><br>第二行"],
     ["## 标题", 1, "## 标<br>题"],
   ] as const) {
     const doc = schema.nodeFromJSON(markdownRichSource(raw));

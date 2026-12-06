@@ -29,6 +29,32 @@ export function markdownRichSource(source: string) {
   );
 }
 
+function markdownBlocks(source: string) {
+  const spans = markdownSourceTokens(source, true).filter(
+    (token) => token.level === 0 && token.map,
+  );
+  const offsets = [
+    0,
+    ...Array.from(
+      source.matchAll(/\r\n|\n|\r/g),
+      (match) => match.index + match[0].length,
+    ),
+  ];
+  const lineStart = (index: number) => offsets[index] ?? source.length;
+  let projected = 0;
+  return spans.map(({ type, map }) => {
+    const low = lineStart(map![0]),
+      high = lineStart(map![1]);
+    const html = type === "html_block";
+    const first = projected;
+    // One Markdown HTML token may supply several sibling editor nodes.
+    projected += html
+      ? (markdownRichSource(source.slice(low, high)).content?.length ?? 0)
+      : 1;
+    return { low, high, first, last: projected, html };
+  });
+}
+
 export function richMarkdownSelection(
   doc: Node,
   source: string,
@@ -38,6 +64,32 @@ export function richMarkdownSelection(
 ) {
   if (doc.childCount === 1 && doc.firstChild?.type.name === "rawHtml")
     return reverse ? { start: 0, end: 1 } : { start: 0, end: source.length };
+  // Empty paragraphs have no text unit to anchor the caret on a mode switch.
+  if (
+    range.start === range.end &&
+    doc.content.size &&
+    (reverse
+      ? range.start === 0 || /[\r\n]/.test(source[range.start - 1])
+      : !doc.resolve(range.start).parent.content.size)
+  ) {
+    const blank = markdownBlocks(source).find((block) => {
+      if (
+        block.low !== block.high ||
+        block.first >= doc.childCount ||
+        doc.child(block.first).content.size
+      )
+        return false;
+      return reverse
+        ? range.start === block.low
+        : doc.resolve(range.start).index(0) === block.first;
+    });
+    if (blank) {
+      const point = reverse
+        ? doc.resolve(0).posAtIndex(blank.first) + 1
+        : blank.low;
+      return { start: point, end: point };
+    }
+  }
   const raw = markdownUnits(markdownSourceLanguage.language.parser, source);
   const rich = richTextUnits(doc);
   return reverse
@@ -158,7 +210,7 @@ function serialize(node: Node, lineStart = false, lineEnd = false): string {
     case "blockMath":
       return "$$\n" + String(node.attrs.latex) + "\n$$";
     case "hardBreak":
-      return "  \n";
+      return "\\\n";
     default:
       return renderMarkdownNode(node);
   }
@@ -182,6 +234,7 @@ export function patchVisualMarkdown(
   const expected = renderMarkdownNode(after);
   const matches = (value: string) =>
     renderRichNode(markdownRichSource(value), true) === expected;
+  const newline = source.includes("\r\n") ? "\r\n" : "\n";
   const start = before.content.findDiffStart(after.content);
   const end = before.content.findDiffEnd(after.content);
   if (start !== null && end && end.a >= start && end.b >= start) {
@@ -202,6 +255,18 @@ export function patchVisualMarkdown(
       inlineEmbeds,
     );
     if (mapped) {
+      if (
+        after.childCount === before.childCount + 1 &&
+        start === end.a &&
+        end.b === start + 2
+      ) {
+        const candidate =
+          source.slice(0, mapped.start) +
+          newline +
+          newline +
+          source.slice(mapped.end);
+        if (matches(candidate)) return candidate;
+      }
       const replacement =
         inlineEmbeds && (start === end.a || mapped.start < mapped.end)
           ? nodes
@@ -217,42 +282,28 @@ export function patchVisualMarkdown(
       if (matches(candidate)) return candidate;
     }
   }
-  const newline = source.includes("\r\n") ? "\r\n" : "\n";
+  const paragraphSource = (node: Node) =>
+    node.type.name === "paragraph" &&
+    !node.content.size &&
+    !node.attrs.textAlign &&
+    !node.attrs.sourceAttrs
+      ? ""
+      : serialize(node);
   if (
     before.childCount === 1 &&
     before.firstChild?.type.name === "paragraph" &&
     !before.firstChild.content.size
   ) {
     const content = children(after)
-      .map((node) => serialize(node))
+      .map(paragraphSource)
       .join(newline + newline);
-    const candidate = source + lineGap(source, content, newline) + content;
+    const candidate = source.trim()
+      ? source + lineGap(source, "paragraph", newline) + content
+      : content;
     if (matches(candidate)) return candidate;
   }
-  const spans = markdownSourceTokens(source).filter(
-    (token) => token.level === 0 && token.map,
-  );
-  const offsets = [
-    0,
-    ...Array.from(
-      source.matchAll(/\r\n|\n|\r/g),
-      (match) => match.index + match[0].length,
-    ),
-  ];
-  const lineStart = (index: number) => offsets[index] ?? source.length;
-  let projected = 0;
-  const blocks = spans.map(({ type, map }) => {
-    const low = lineStart(map![0]),
-      high = lineStart(map![1]);
-    const html = type === "html_block";
-    const first = projected;
-    // One Markdown HTML token may supply several sibling editor nodes.
-    projected += html
-      ? (markdownRichSource(source.slice(low, high)).content?.length ?? 0)
-      : 1;
-    return { low, high, first, last: projected, html };
-  });
-  if (projected !== before.childCount) return;
+  const blocks = markdownBlocks(source);
+  if (blocks.at(-1)?.last !== before.childCount) return;
   let first = 0,
     suffix = 0;
   while (
@@ -285,6 +336,14 @@ export function patchVisualMarkdown(
     from?.first ?? first,
     after.childCount - (before.childCount - (to?.last ?? last)),
   );
+  if (affected.length === 2 && updated.length === 1 && from && to) {
+    const left = source.slice(0, to.low);
+    const separator = left.match(/(?:\r\n|\n|\r){2}$/)?.[0];
+    if (separator) {
+      const joined = left.slice(0, -separator.length) + source.slice(to.low);
+      if (matches(joined)) return joined;
+    }
+  }
   if (from?.html && from === to) {
     const original = children(before).slice(from.first, from.last);
     const patched = patchVisualHtml(
@@ -311,8 +370,31 @@ export function patchVisualMarkdown(
       rest
     );
   };
+  // A blank editor paragraph has a zero-width source span. Insert or remove
+  // its own separator, keeping other blank lines and authored markup intact.
+  if (
+    !from &&
+    updated.length &&
+    updated.every((node) => paragraphSource(node) === "")
+  ) {
+    const candidate =
+      prefix + (newline + newline).repeat(updated.length) + rest;
+    if (matches(candidate)) return candidate;
+  }
+  if (
+    from &&
+    to &&
+    updated.length === 0 &&
+    affected.every((block) => block.low === block.high)
+  ) {
+    const gap = (newline + newline).repeat(affected.length);
+    if (prefix.endsWith(gap) && matches(prefix.slice(0, -gap.length) + rest))
+      return prefix.slice(0, -gap.length) + rest;
+    if (rest.startsWith(gap) && matches(prefix + rest.slice(gap.length)))
+      return prefix + rest.slice(gap.length);
+  }
   if (!from?.html || from !== to) {
-    const candidate = splice(updated.map((node) => serialize(node)));
+    const candidate = splice(updated.map(paragraphSource));
     if (matches(candidate)) return candidate;
   }
   // Keep unusual valid editor structure local when Markdown has no equivalent.

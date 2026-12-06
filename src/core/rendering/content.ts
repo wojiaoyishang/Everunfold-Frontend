@@ -33,18 +33,41 @@ export interface TableOfContentsItem {
 }
 type ContentShortcodeDiagnostic = ShortcodeDiagnostic & { block: number };
 
-const markdown = new MarkdownIt({ html: true, linkify: true, breaks: true });
+const markdown = new MarkdownIt({ html: true, linkify: true });
 markdown.use(markdownMath);
 markdown.use(markdownVideo);
-for (const name of ["softbreak", "hardbreak"]) {
-  const render = markdown.renderer.rules[name]!;
-  markdown.renderer.rules[name] = (tokens, index, options, env, renderer) => {
-    const html = render(tokens, index, options, env, renderer);
-    // The visual editor stores the break as a node. A following formatting
-    // newline would become text that ProseMirror drops on the first edit.
-    return env?.visualEditor ? html.replace(/\n$/, "") : html;
+markdown.renderer.rules.softbreak = () => " ";
+markdown.renderer.rules.hardbreak = (_tokens, _index, _options, env) =>
+  env?.visualEditor ? "<br>" : "<br>\n";
+
+// Ordinary Markdown omits empty paragraphs. In the editor a pair of newlines
+// also has to hold a caret until the author types the next paragraph.
+markdown.core.ruler.push("editor_blank_paragraphs", (state) => {
+  if (!state.env?.visualEditor) return;
+  const lines = state.src.split("\n");
+  const tokens: typeof state.tokens = [];
+  let previousEnd = 0;
+  const gap = (end: number, final: boolean) => {
+    let first = end;
+    while (first > previousEnd && /^[ \t]*$/.test(lines[first - 1])) first--;
+    const start = first > 0 ? first + 1 : 0;
+    const last = final ? end - 1 : end - 2;
+    for (let line = start; line <= last; line += 2) {
+      const open = new state.Token("paragraph_open", "p", 1);
+      open.map = [line, line];
+      tokens.push(open, new state.Token("paragraph_close", "p", -1));
+    }
   };
-}
+  for (const token of state.tokens) {
+    if (token.level === 0 && token.map) {
+      gap(token.map[0], false);
+      previousEnd = token.map[1];
+    }
+    tokens.push(token);
+  }
+  gap(lines.length, true);
+  state.tokens = tokens;
+});
 for (const name of ["paragraph_open", "paragraph_close"]) {
   markdown.renderer.rules[name] = (tokens, index, options, env, renderer) => {
     const token = tokens[index];
@@ -72,8 +95,8 @@ markdown.validateLink = (url: string) =>
 
 export const renderMarkdownSource = (source: string, visualEditor = false) =>
   markdown.render(source, { visualEditor });
-export const markdownSourceTokens = (source: string) =>
-  markdown.parse(source, {});
+export const markdownSourceTokens = (source: string, visualEditor = false) =>
+  markdown.parse(source, { visualEditor });
 
 const options: sanitizeHtml.IOptions = {
   allowedTags: [
