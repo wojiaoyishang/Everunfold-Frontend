@@ -225,6 +225,21 @@ try {
   ]) {
     await page.goto(origin + "/?" + new URLSearchParams(params));
     const hint = page.locator(".admin-route-state > p");
+    await hint.waitFor();
+    const centered = await hint.evaluate((description) => {
+      const card = description.parentElement;
+      const indicator = card.querySelector(".admin-status-indicator");
+      const spinner = indicator.getBoundingClientRect();
+      const panel = card.getBoundingClientRect();
+      return (
+        Math.abs(spinner.x + spinner.width / 2 - panel.x - panel.width / 2) <
+          1 && spinner.bottom < description.getBoundingClientRect().top
+      );
+    });
+    assert.ok(
+      centered,
+      "the workspace spinner is centered above the loading description",
+    );
     assert.equal(await hint.textContent(), text);
     const layout = await hint.evaluate((paragraph) => {
       const message = document

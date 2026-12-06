@@ -190,7 +190,6 @@
 }
 .admin-route-state-progress {
   margin-top: 20px;
-  color: var(--admin-accent);
 }
 .admin-route-state-actions {
   display: flex;

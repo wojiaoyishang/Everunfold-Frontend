@@ -113,6 +113,19 @@ body:has(> .admin-access) {
   color: var(--admin-muted);
   font-size: 13px;
 }
+.admin-access-status[role="status"] {
+  display: grid;
+  justify-items: center;
+}
+.admin-status-indicator {
+  display: grid;
+  place-items: center;
+  inline-size: 32px;
+  block-size: 32px;
+  border-radius: 50%;
+  background: var(--admin-subtle);
+  color: var(--admin-muted);
+}
 .admin-access-status p {
   min-width: 0;
   margin: 0;

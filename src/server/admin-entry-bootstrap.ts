@@ -23,7 +23,7 @@ function workspaceDocument(
   return `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
 <title>${title} · ${name}</title><style>body{margin:0}${gateStyles}</style>
-<noscript><style>.admin-access-status,#hint{display:none}</style></noscript></head><body>
+<noscript><style>.admin-access-status[role="status"],#hint{display:none}</style></noscript></head><body>
 <main class="admin-root admin-access" data-surface="admin" data-admin-mode="system">
 <section class="admin-access-card" aria-labelledby="access-title">
 <div class="admin-status-brand"><span class="admin-brand-mark" aria-hidden="true">
@@ -32,7 +32,7 @@ ${icon ? `<img id="brand-image" class="admin-brand-image" src="${escapeMarkup(ic
 <span class="admin-eyebrow" dir="auto">${name}</span></div>
 <h1 id="access-title">工作空间</h1>
 <div class="admin-access-status" role="status" aria-atomic="true">
-<svg id="spinner" class="admin-access-spinner" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" aria-hidden="true" focusable="false"><circle class="ui-loading-ring-line" cx="9" cy="9" r="7.5" pathLength="100"/></svg>
+<span id="spinner" class="admin-status-indicator" aria-hidden="true"><svg class="admin-access-spinner" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" aria-hidden="true" focusable="false"><circle class="ui-loading-ring-line" cx="9" cy="9" r="7.5" pathLength="100"/></svg></span>
 <p id="message">${message}</p></div>
 <p id="hint" class="admin-access-hint">${hint}</p>
 <noscript><p>请启用 JavaScript 后重新打开后台。</p></noscript>

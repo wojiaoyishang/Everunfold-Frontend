@@ -134,7 +134,16 @@ try {
         bounds.x > 0 && bounds.width <= 420 && bounds.x + bounds.width < width,
       );
       assert.ok(Math.abs(bounds.x * 2 + bounds.width - width) < 2);
-      assert.ok(await card.locator(".admin-access-spinner").isVisible());
+      const indicator = card.locator(".admin-status-indicator");
+      await indicator.waitFor();
+      const markBounds = (await indicator.boundingBox())!;
+      const statusBounds = (await card.locator("#message").boundingBox())!;
+      assert.ok(
+        Math.abs(
+          markBounds.x + markBounds.width / 2 - bounds.x - bounds.width / 2,
+        ) < 1 && markBounds.y + markBounds.height < statusBounds.y,
+        "the spinner is centered above the connection status",
+      );
       if (small) {
         assert.equal(
           await card
@@ -156,7 +165,7 @@ try {
       );
       response.resolve(503);
       await card.locator("#retry").waitFor();
-      assert.ok(!(await card.locator(".admin-access-spinner").isVisible()));
+      assert.ok(!(await indicator.isVisible()));
       await card.getByRole("alert").filter({ hasText: "remote" }).waitFor();
       const recovery = new URL(
         (await card.locator("#reset").getAttribute("href"))!,
@@ -179,13 +188,15 @@ try {
     }
   }
   console.log(
-    "PASS: branded and default workspace connection cards show the chosen node, failure actions, keyboard focus and reduced motion at desktop and mobile widths.",
+    "PASS: branded and default workspace connection cards show the chosen node and centered spinner, with failure actions, keyboard focus and reduced motion at desktop and mobile widths.",
   );
   const noScript = await browser.newContext({ javaScriptEnabled: false });
   const instructions = await noScript.newPage();
   await instructions.goto(origin + "/admin/branded");
   await instructions.getByText(/请启用 JavaScript/).waitFor();
-  assert.ok(!(await instructions.locator(".admin-access-spinner").isVisible()));
+  assert.ok(
+    !(await instructions.locator(".admin-status-indicator").isVisible()),
+  );
   assert.equal(
     await instructions
       .getByRole("link", { name: "返回站点" })

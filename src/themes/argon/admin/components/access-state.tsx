@@ -27,7 +27,9 @@ export function AdminAccessState({
           {error ? (
             <Icon name="cloud-off" />
           ) : (
-            <LoadingRing className="admin-access-spinner" size={18} />
+            <span className="admin-status-indicator" aria-hidden="true">
+              <LoadingRing className="admin-access-spinner" size={18} />
+            </span>
           )}
           <p>{error || <UiText text={status} />}</p>
         </div>
