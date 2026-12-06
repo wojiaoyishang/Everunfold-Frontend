@@ -30,7 +30,10 @@ import {
   bufferBlockSource,
   withBlockSources,
 } from "../src/core/content-management/block-sources";
-import { renderContent } from "../src/core/rendering/content";
+import {
+  renderContent,
+  renderMarkdownSource,
+} from "../src/core/rendering/content";
 
 const schema = getSchema(richExtensions(false));
 
@@ -81,6 +84,27 @@ test("Markdown visual typing patches a repeated occurrence and preserves Markdow
     start: at,
     end: at + 2,
   });
+});
+
+test("Markdown visual typing after a line break preserves the caret's source line", () => {
+  for (const lineBreak of ["\n", "  \n", "\\\n", "\r\n"]) {
+    const raw = `开头\n\n第一行${lineBreak}第二行正文\n\n结尾`;
+    const before = schema.nodeFromJSON(markdownRichSource(raw));
+    const paragraph = before.child(1);
+    assert.equal(paragraph.child(1).type.name, "hardBreak");
+    assert.equal(paragraph.child(2).text, "第二行正文");
+
+    const lineStart = before.child(0).nodeSize + 1 + "第一行".length + 1;
+    const after = RichEditorState.create({ doc: before }).tr.insertText(
+      "修改",
+      lineStart + "第二".length,
+    ).doc;
+    assert.equal(
+      patchVisualMarkdown(raw, before, after),
+      raw.replace("第二行正文", "第二修改行正文"),
+    );
+    assert.match(renderMarkdownSource(raw), /第一行<br>\n第二行正文/);
+  }
 });
 
 test("code-editor positions and partial changes retain mixed original newline sequences", () => {

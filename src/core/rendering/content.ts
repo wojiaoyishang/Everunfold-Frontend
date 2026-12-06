@@ -36,6 +36,15 @@ type ContentShortcodeDiagnostic = ShortcodeDiagnostic & { block: number };
 const markdown = new MarkdownIt({ html: true, linkify: true, breaks: true });
 markdown.use(markdownMath);
 markdown.use(markdownVideo);
+for (const name of ["softbreak", "hardbreak"]) {
+  const render = markdown.renderer.rules[name]!;
+  markdown.renderer.rules[name] = (tokens, index, options, env, renderer) => {
+    const html = render(tokens, index, options, env, renderer);
+    // The visual editor stores the break as a node. A following formatting
+    // newline would become text that ProseMirror drops on the first edit.
+    return env?.visualEditor ? html.replace(/\n$/, "") : html;
+  };
+}
 markdown.renderer.rules.fence = (tokens, index, _options, env) => {
   const token = tokens[index],
     info = parseCodeInfo(token.info);

@@ -22,9 +22,10 @@ import * as Y from "yjs";
 import type { SharedSource } from "@/core/collaboration/editor-binding";
 import { visualPresence } from "@/core/editor/visual-presence";
 import { Slice } from "@tiptap/pm/model";
+import { Mapping } from "@tiptap/pm/transform";
 import { NodeSelection, Plugin, TextSelection } from "@tiptap/pm/state";
 import { richExtensions } from "@/core/editor/rich-extensions";
-import { sourceDocument, renderRichNode } from "@/core/editor/rich-text";
+import { renderRichNode } from "@/core/editor/rich-text";
 import { htmlRichSource } from "@/core/editor/visual-document";
 import { isInlineVisualNode } from "@/core/editor/html-tags";
 import { visualSelection } from "@/core/editor/visual-selection";
@@ -217,7 +218,7 @@ export function RichTextEditor({
         "aria-label": label,
       },
     },
-    onUpdate: ({ editor, transaction }) => {
+    onUpdate: ({ editor, transaction, appendedTransactions }) => {
       if (!hasLiveEditor(editor)) return;
       if (transaction.getMeta("everunfoldSource")) return;
       const insertionSource: unknown = transaction.getMeta(
@@ -244,9 +245,22 @@ export function RichTextEditor({
             );
       if (next === undefined) {
         setProblem(true);
+        const rejected = editor.state.doc;
+        const mapping = new Mapping();
+        for (const change of [transaction, ...appendedTransactions])
+          mapping.appendMapping(change.mapping);
         queueMicrotask(() => {
-          if (hasLiveEditor(editor))
-            resetContent(editor, readSource(source.current));
+          if (!hasLiveEditor(editor) || editor.state.doc !== rejected) return;
+          const selection = editor.state.selection
+            .getBookmark()
+            .map(mapping.invert());
+          const rollback = editor.state.tr
+            .replaceWith(0, rejected.content.size, transaction.before.content)
+            .setMeta("everunfoldSource", true)
+            .setMeta("addToHistory", false);
+          editor.view.dispatch(
+            rollback.setSelection(selection.resolve(rollback.doc)),
+          );
         });
         return;
       }
@@ -692,18 +706,6 @@ export function RichTextEditor({
       </EditorStatusBar>
     </div>
   );
-}
-
-function resetContent(
-  editor: Editor,
-  value: ReturnType<typeof sourceDocument>,
-) {
-  editor
-    .chain()
-    .setMeta("everunfoldSource", true)
-    .setMeta("addToHistory", false)
-    .setContent(value, { emitUpdate: false })
-    .run();
 }
 
 function selectSource(
