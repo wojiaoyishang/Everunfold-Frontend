@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 export type ToastTone = "loading" | "success" | "error" | "info";
 export interface ToastAction {
   label: string;
@@ -7,6 +9,7 @@ export interface ToastMessage {
   id: string;
   title: string;
   description?: string;
+  details?: ReactNode;
   tone?: ToastTone;
   /** Undefined means no progress track; null means indeterminate. */
   progress?: number | null;

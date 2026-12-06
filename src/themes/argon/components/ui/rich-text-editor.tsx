@@ -38,7 +38,10 @@ import {
   type UploadState,
 } from "@/core/media/upload-queue";
 import type { MediaItem } from "@/core/contracts/settings";
-import { UPLOAD_SCHEME } from "@/core/editor/upload-placeholders";
+import {
+  UPLOAD_SCHEME,
+  uploadMarkers,
+} from "@/core/editor/upload-placeholders";
 import type { MediaURL } from "@/core/contracts/content-admin";
 import type {
   CodeEditorHandle,
@@ -536,7 +539,7 @@ export function RichTextEditor({
         }
       },
       captureInsertion: () => {
-        if (!hasLiveEditor(editor)) return () => {};
+        if (!hasLiveEditor(editor)) return () => false;
         const position = editor.state.selection.from;
         let range = { from: position, to: editor.state.selection.to };
         let valid = true;
@@ -563,29 +566,48 @@ export function RichTextEditor({
           dispose();
           if (!valid || !hasLiveEditor(editor) || !editor.isEditable)
             return false;
-          return editor
+          const pending = uploadMarkers(html);
+          const fragment = readSource(html).content ?? [];
+          const paragraph = fragment[0];
+          // Markdown images are inline. Insert upload atoms inside the current
+          // paragraph so a split cannot trim the text after the caret.
+          const content =
+            format === "markdown" &&
+            pending.length &&
+            fragment.length === 1 &&
+            paragraph.type === "paragraph"
+              ? (paragraph.content ?? fragment)
+              : fragment;
+          const { doc } = editor.state;
+          const from = Math.min(Math.max(range.from, 1), doc.content.size);
+          const to = Math.min(Math.max(range.to, from), doc.content.size);
+          const caret = doc.resolve(from);
+          // HTML images are blocks. A paste at a caret inside a paragraph
+          // inserts after it so removing a failed upload leaves that paragraph intact.
+          const position =
+            format === "html" &&
+            pending.length &&
+            from === to &&
+            caret.parent.isTextblock &&
+            caret.parentOffset > 0
+              ? caret.after()
+              : { from, to };
+          const didInsert = editor
             .chain()
             .focus()
-            .insertContentAt(
-              {
-                from: Math.min(
-                  Math.max(range.from, 1),
-                  editor.state.doc.content.size,
-                ),
-                to: Math.min(
-                  Math.max(range.to, range.from),
-                  editor.state.doc.content.size,
-                ),
-              },
-              readSource(html).content ?? [],
-            )
+            .insertContentAt(position, content)
             .run();
+          if (!didInsert || !pending.length) return didInsert;
+          const saved = new Set(
+            uploadMarkers(source.current).map(({ id }) => id),
+          );
+          return pending.every(({ id }) => saved.has(id));
         };
         insert.dispose = dispose;
         return insert;
       },
     }),
-    [editor, disabled, mapSelection, readSource],
+    [editor, disabled, format, mapSelection, readSource],
   );
   const tools = toolbarTarget !== null && hasLiveEditor(editor) && (
     <fieldset disabled={disabled} className={styles.tools}>

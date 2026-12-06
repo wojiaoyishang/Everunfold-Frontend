@@ -3,8 +3,16 @@ import { renderRichNode } from "./rich-text";
 import { htmlRichSource } from "./visual-document";
 import { parseDocument } from "htmlparser2";
 import { formatHtmlAddition } from "./format-html-addition";
+import { UPLOAD_SCHEME, uploadMarkers } from "./upload-placeholders";
 
 type Change = { from: number; to: number; start: number; end: number };
+
+function containsNewUpload(before: string, after: string) {
+  return (
+    after.includes(UPLOAD_SCHEME) &&
+    uploadMarkers(after).some(({ id }) => !before.includes(UPLOAD_SCHEME + id))
+  );
+}
 
 /** Produce token-level splices so a wrapping mark can retain the spelling of the selected text. */
 function changes(before: string[], after: string[]): Change[] {
@@ -103,7 +111,7 @@ export function patchVisualHtml(
           ? raw[last].end
           : undefined;
     if (start === undefined || end === undefined || end > limit || end < start)
-      return patchChangedTable(source, before, after, normalize);
+      return patchChangedContainer(source, before, after, normalize);
     result =
       result.slice(0, start) +
       right.slice(edit.start, edit.end).join("") +
@@ -123,16 +131,20 @@ export function patchVisualHtml(
   }
   // The visual model can normalize constructs it cannot round-trip. Do not
   // write a misleading splice if its new projection is different.
-  if (normalize(formatted) === normalize(after)) return formatted;
-  if (normalize(result) === normalize(after)) return result;
-  return patchChangedTable(source, before, after, normalize);
+  const expected = normalize(after);
+  // A temporary image should be removable without keeping added whitespace.
+  if (containsNewUpload(before, after) && normalize(result) === expected)
+    return result;
+  if (normalize(formatted) === expected) return formatted;
+  if (normalize(result) === expected) return result;
+  return patchChangedContainer(source, before, after, normalize);
 }
 
-/** Cell merges/splits can add schema-only paragraphs absent from the raw HTML.
- * Replace one changed top-level table after verifying both full projections;
- * all source outside that table remains byte-for-byte intact.
+/** Implicit paragraphs may be absent from the raw HTML for table edits and
+ * image insertion into a list or container. Verify the entire projection
+ * while replacing only the affected top-level element.
  */
-function patchChangedTable(
+function patchChangedContainer(
   source: string,
   before: string,
   after: string,
@@ -161,13 +173,11 @@ function patchChangedTable(
     .filter((index) => index >= 0);
   if (changed.length !== 1) return;
   const index = changed[0];
-  if (
-    [old[index], next[index], raw[index]].some((part) => part.tag !== "table")
-  )
-    return;
+  const tag = raw[index].tag;
+  if (!tag || old[index].tag !== tag || next[index].tag !== tag) return;
+  const updated = after.slice(next[index].start, next[index].end);
+  if (tag !== "table" && !containsNewUpload(before, updated)) return;
   const result =
-    source.slice(0, raw[index].start) +
-    after.slice(next[index].start, next[index].end) +
-    source.slice(raw[index].end);
+    source.slice(0, raw[index].start) + updated + source.slice(raw[index].end);
   if (normalize(result) === normalize(after)) return result;
 }

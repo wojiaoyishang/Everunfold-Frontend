@@ -180,7 +180,7 @@ export default function MarkdownEditor(props: BlockEditorProps) {
     select: (range) => active()?.select(range),
     reveal: (range) => active()?.reveal?.(range),
     insert: (before, after) => active()?.insert(before, after),
-    captureInsertion: () => active()?.captureInsertion() ?? (() => {}),
+    captureInsertion: () => active()?.captureInsertion() ?? (() => false),
   }));
   const syncScroll = (event: React.UIEvent<HTMLDivElement>) => {
     if (
@@ -323,6 +323,8 @@ export default function MarkdownEditor(props: BlockEditorProps) {
               hideStatusBar={mode === "split"}
               onSearchRequest={openSearch}
               media={props.media}
+              afterToolbar={mode === "visual" ? props.uploadStatus : undefined}
+              uploadEntries={props.uploadEntries}
               toolbar={(editor) => (
                 <RichToolbar
                   editor={editor}

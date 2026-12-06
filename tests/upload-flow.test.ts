@@ -458,6 +458,36 @@ test("completion callbacks keep block identity and clearing one queue group pres
   queue.dispose();
 });
 
+test("the upload queue starts an editor batch only after its placeholders are accepted", async () => {
+  const prepared: string[] = [];
+  const queue = new UploadQueue({
+    prepare: async (file: File) => {
+      prepared.push(file.name);
+      return file.name;
+    },
+    send: async (name: string) => name,
+    completed: () => {},
+    rejected: "bad",
+  });
+  const file = new File(["image"], "image.png");
+  assert.equal(
+    queue.add([file], "article", () => false),
+    undefined,
+  );
+  assert.deepEqual(queue.snapshot(), []);
+  assert.deepEqual(prepared, []);
+  let markerId = "";
+  queue.add([file], "article", ([entry]) => {
+    assert.deepEqual(prepared, []);
+    markerId = entry.id;
+    return true;
+  });
+  await tick();
+  assert.deepEqual(prepared, [file.name]);
+  assert.equal(queue.snapshot()[0].id, markerId);
+  assert.equal(queue.snapshot()[0].state, "done");
+});
+
 const mediaStored = {
   id: "store",
   label: "存入媒体库",

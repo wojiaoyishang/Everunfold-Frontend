@@ -8,7 +8,7 @@ import {
   uploadStages,
 } from "@/core/media/upload-queue";
 import { useToast } from "../../components/ui/toast/toast-provider";
-import { uploadStepDetail } from "../../components/ui/upload-queue";
+import { UploadProgress } from "../../components/ui/upload-progress";
 /** Adapts the existing queue; notifications never own transfer or write article content. */
 export function InlineUploadToasts({
   uploads,
@@ -33,57 +33,60 @@ export function InlineUploadToasts({
       const stages = uploadStages(entry);
       const step = currentUploadStep(entry.steps);
       const warning = stages.some((stage) => stage.status === "warning");
-      const message = entry.error || entry.workflowMessage || step?.message;
-      const description = [
-        entry.name,
-        stages
-          .map((stage) => `${t(stage.label)} (${uploadStepDetail(stage, t)})`)
-          .join(" · "),
-        message ? t(message) : undefined,
-        ...stages.flatMap((stage) =>
-          stage.status === "warning" && stage.message ? [t(stage.message)] : [],
-        ),
-      ]
-        .filter(Boolean)
-        .join(" · ");
+      const active = uploadInProgress(entry.state);
+      const done = entry.state === "done";
+      const headline = done
+        ? warning
+          ? "图片已插入，部分步骤失败"
+          : entry.result?.reused
+            ? "图片已复用"
+            : "图片已插入"
+        : entry.state === "confirming"
+          ? "等待服务器确认"
+          : entry.state === "unconfirmed"
+            ? "暂时无法确认上传结果"
+            : entry.state === "saving"
+              ? entry.workflowMessage ||
+                step?.label ||
+                (entry.steps ? "等待上传处理" : "等待服务器确认")
+              : entry.state === "queued"
+                ? "等待上传图片"
+                : entry.state === "failed"
+                  ? "图片上传失败"
+                  : entry.state === "cancelled"
+                    ? entry.transferred
+                      ? "已停止等待，可继续查询"
+                      : "图片上传已停止"
+                    : "正在上传图片";
+      const summary = entry.error || entry.workflowMessage;
+      const title = t(headline);
+      const description =
+        summary && summary !== headline
+          ? `${entry.name} · ${t(summary)}`
+          : entry.name;
       const signature = JSON.stringify([
         entry.state,
         entry.percent,
+        entry.retryable,
+        entry.transferred,
+        title,
         description,
-        entry.result?.reused,
+        stages,
       ]);
       if (previous.current.get(id) === signature) continue;
       previous.current.set(id, signature);
-      const active = uploadInProgress(entry.state);
-      const done = entry.state === "done";
       toast.show({
         id,
-        title: t(
-          done
-            ? warning
-              ? "图片已插入，部分步骤失败"
-              : entry.result?.reused
-                ? "图片已复用"
-                : "图片已插入"
-            : entry.state === "confirming"
-              ? "等待服务器确认"
-              : entry.state === "unconfirmed"
-                ? "暂时无法确认上传结果"
-                : entry.state === "saving"
-                  ? entry.workflowMessage ||
-                    step?.label ||
-                    (entry.steps ? "等待上传处理" : "等待服务器确认")
-                  : entry.state === "queued"
-                    ? "等待上传图片"
-                    : entry.state === "failed"
-                      ? "图片上传失败"
-                      : entry.state === "cancelled"
-                        ? entry.transferred
-                          ? "已停止等待，可继续查询"
-                          : "图片上传已停止"
-                        : "正在上传图片",
-        ),
+        title,
         description,
+        details: (
+          <UploadProgress
+            name={entry.name}
+            stages={stages}
+            summary={summary || headline}
+            percent={active ? entry.percent : undefined}
+          />
+        ),
         tone: active
           ? "loading"
           : done
@@ -93,7 +96,6 @@ export function InlineUploadToasts({
             : entry.state === "unconfirmed"
               ? "info"
               : "error",
-        progress: active ? entry.percent : undefined,
         duration: done ? (warning ? 9000 : 3500) : 0,
         dismissible: done,
         actions: active

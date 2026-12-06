@@ -7,6 +7,7 @@ import {
   uploadMarkers,
 } from "../src/core/editor/upload-placeholders";
 import { EditorState } from "@codemirror/state";
+import { EditorState as RichEditorState } from "@tiptap/pm/state";
 import { getSchema } from "@tiptap/core";
 import { richExtensions } from "../src/core/editor/rich-extensions";
 import { sourceDocument, renderRichNode } from "../src/core/editor/rich-text";
@@ -329,4 +330,47 @@ test("upload placeholders replace independently without replacing user edits", (
     replaceUploadMarker("用户已删除占位", first, "完成"),
     "用户已删除占位",
   );
+});
+
+test("Markdown visual uploads preserve surrounding source and placeholder positions", () => {
+  const imageSchema = getSchema(richExtensions(false, true));
+  const source = "前文 后文\n\n__下一段__。";
+  const marker = uploadMarker("first", "a.png");
+  const second = uploadMarker("second", "b.png");
+  const doc = (value: string) =>
+    imageSchema.nodeFromJSON(markdownRichSource(value));
+  const before = doc(source);
+  const images = doc(marker + "\n" + second).firstChild!.content;
+  const after = RichEditorState.create({ doc: before }).tr.insert(
+    3,
+    images,
+  ).doc;
+  const patched = patchVisualMarkdown(source, before, after);
+  assert.equal(patched, "前文" + marker + second + " 后文\n\n__下一段__。");
+  assert.equal(
+    replaceUploadMarker(
+      replaceUploadMarker(patched!, "first", ""),
+      "second",
+      "",
+    ),
+    source,
+  );
+});
+
+test("HTML visual upload placeholders can be removed from a compact list without reformatting it", () => {
+  const source = '<ul><li>列表项</li><li class="keep">下一个</li></ul>';
+  const marker = uploadMarker("first", "a.png");
+  const before = schema.nodeFromJSON(htmlRichSource(source));
+  const position = before.resolve(4).after();
+  const after = RichEditorState.create({ doc: before }).tr.insert(
+    position,
+    schema.nodeFromJSON(htmlRichSource(marker)).content,
+  ).doc;
+  const patched = patchVisualHtml(
+    source,
+    renderRichNode(before.toJSON()),
+    renderRichNode(after.toJSON()),
+  );
+  assert.equal(patched, source.replace("列表项", "列表项" + marker));
+  assert.equal(replaceUploadMarker(patched!, "first", ""), source);
 });

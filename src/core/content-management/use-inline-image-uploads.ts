@@ -48,7 +48,8 @@ export function useInlineImageUploads({
         replaceUploadMarker(
           block.content,
           entry.id,
-          mediaMarkup(item, block.type, item.title || item.label),
+          // Preserve the marker's HTML context, including raw HTML inside Markdown.
+          mediaMarkup(item, "html", item.title || item.label),
         ),
       );
     });
@@ -64,13 +65,19 @@ export function useInlineImageUploads({
     entries,
     items: (blockId: string) =>
       entries.filter((entry) => entry.context === blockId),
-    add: (files: File[], blockId: string, insert: (value: string) => void) => {
-      const added = queue.add(files, blockId) ?? [];
-      if (added.length)
-        insert(
-          added.map((entry) => uploadMarker(entry.id, entry.name)).join("\n"),
-        );
-    },
+    add: (
+      files: File[],
+      blockId: string,
+      insert: (value: string) => boolean | void,
+    ) =>
+      queue.add(
+        files,
+        blockId,
+        (added) =>
+          insert(
+            added.map((entry) => uploadMarker(entry.id, entry.name)).join("\n"),
+          ) !== false,
+      ),
     remove,
     clear: (blockId: string) => {
       for (const item of entries)

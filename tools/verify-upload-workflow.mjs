@@ -302,10 +302,47 @@ try {
     await page.goto(base + "/?editor");
     await upload(page, "warning.png");
     const toast = page.getByRole("region", { name: "通知" });
-    await toast.getByText(/同步媒体资源 \(进行中 1\/2\)/).waitFor();
+    const toastStages = toast.getByRole("list", { name: "上传步骤" });
+    const toastMirror = toastStages.getByRole("listitem").filter({
+      hasText: "同步媒体资源",
+    });
+    await toastMirror.getByText("进行中 1/2", { exact: true }).waitFor();
+    assert.equal(
+      await toast
+        .getByRole("progressbar", { name: "warning.png 上传进度" })
+        .getAttribute("aria-valuenow"),
+      "50",
+    );
+    await toast.getByRole("button", { name: "停止等待" }).waitFor();
     await page.getByRole("button", { name: "确认接收" }).click();
     await toast.getByText("图片已插入，部分步骤失败").waitFor();
-    await toast.getByText(/有节点没有确认，已保留原件。/).waitFor();
+    const toastWarning = await measureFeedback(
+      toastMirror,
+      "有节点没有确认，已保留原件。",
+      "--admin-warning",
+    );
+    assert.equal(toastWarning.color, toastWarning.expectedColor);
+    assert.ok(toastWarning.contained);
+    assert.equal(await toast.getByRole("progressbar").count(), 0);
+    await toast.getByRole("button", { name: /^关闭通知/ }).click();
+    await toast.waitFor({ state: "hidden" });
+
+    await upload(page, "sync.png");
+    await toast.getByText("图片已插入", { exact: true }).waitFor();
+    assert.deepEqual(
+      await toastStages
+        .getByRole("listitem")
+        .locator(":scope > span:first-child")
+        .allTextContents(),
+      ["上传文件", "存入媒体库", "同步媒体资源", "生成资源链接"],
+    );
+    const toastSuccess = await measureFeedback(
+      toastMirror,
+      "接收节点均已确认此文件",
+      "--admin-positive",
+    );
+    assert.equal(toastSuccess.color, toastSuccess.expectedColor);
+    assert.ok(toastSuccess.inline && toastSuccess.contained);
     assert.deepEqual(errors, []);
     await page.close();
     console.log(

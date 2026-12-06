@@ -154,12 +154,20 @@ export function patchVisualMarkdown(
   if (start !== null && end && end.a >= start && end.b >= start) {
     const mapped = richMarkdownSelection(before, source, { start, end: end.a });
     if (mapped) {
-      const image = after.nodeAt(start);
+      const inserted = after.slice(start, end.b);
+      const images = inserted.content.content;
+      const onlyImages =
+        images.length > 0 &&
+        !inserted.openStart &&
+        !inserted.openEnd &&
+        images.every((node) => node.type.name === "image");
       const replacement =
-        image?.type.name === "image" &&
-        start + image.nodeSize === end.b &&
-        mapped.start < mapped.end
-          ? renderRichNode({ ...image.toJSON(), marks: undefined }, true)
+        onlyImages && (start === end.a || mapped.start < mapped.end)
+          ? images
+              .map((image) =>
+                renderRichNode({ ...image.toJSON(), marks: undefined }, true),
+              )
+              .join("")
           : escape(after.textBetween(start, end.b));
       const candidate =
         source.slice(0, mapped.start) + replacement + source.slice(mapped.end);

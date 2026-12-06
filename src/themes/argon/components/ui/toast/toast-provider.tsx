@@ -203,6 +203,7 @@ function Toast({ entry, store }: { entry: ToastEntry; store: ToastStore }) {
         <div role={tone === "error" ? "alert" : "status"} aria-atomic="true">
           <strong>{entry.title}</strong>
           {entry.description && <p>{entry.description}</p>}
+          {entry.details}
         </div>
         {!!entry.actions?.length && (
           <div className={styles.actions}>

@@ -9,30 +9,11 @@ import {
   type UploadQueue,
 } from "@/core/media/upload-queue";
 import { Button } from "./primitives";
+import { UploadProgress } from "./upload-progress";
 import { Icon } from "../icon";
 import { formatBytes } from "@/core/media/image-editor";
 export type UploadSelectionState =
   "selected" | "excluded" | "limit" | undefined;
-
-const stepStatusLabels = {
-  pending: "待开始",
-  running: "进行中",
-  succeeded: "已完成",
-  failed: "失败",
-  warning: "失败，已继续",
-  skipped: "未执行",
-};
-
-export function uploadStepDetail(
-  step: ReturnType<typeof uploadStages>[number],
-  t: ReturnType<typeof useT>,
-) {
-  const count =
-    step.completed != null && step.total != null && step.total > 0
-      ? ` ${step.completed}/${step.total}`
-      : "";
-  return t(stepStatusLabels[step.status]) + count;
-}
 
 export function UploadQueueView<T extends object>({
   items,
@@ -140,42 +121,12 @@ export function UploadQueueView<T extends object>({
                 <span className="admin-upload-status" role="status">
                   {label && <UiText text={label} />}
                 </span>
-                {!!stages.length && (
-                  <ol aria-label={t("上传步骤")} className="admin-upload-steps">
-                    {stages.map((stage) => (
-                      <li key={stage.id} data-status={stage.status}>
-                        <span>
-                          <UiText text={stage.label} />
-                        </span>
-                        <small>{uploadStepDetail(stage, t)}</small>
-                        {stage.message && stage.message !== label && (
-                          <span className="admin-upload-step-message">
-                            <UiText text={stage.message} />
-                          </span>
-                        )}
-                      </li>
-                    ))}
-                  </ol>
-                )}
-                {active && (
-                  <div
-                    className="admin-upload-progress"
-                    role="progressbar"
-                    aria-label={t("{name} 上传进度", { name: item.name })}
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-valuenow={item.percent ?? undefined}
-                    data-indeterminate={item.percent === null}
-                  >
-                    <span
-                      style={
-                        item.percent === null
-                          ? undefined
-                          : { width: `${item.percent}%` }
-                      }
-                    />
-                  </div>
-                )}
+                <UploadProgress
+                  name={item.name}
+                  stages={stages}
+                  summary={label}
+                  percent={active ? item.percent : undefined}
+                />
               </div>
               <div className="admin-upload-entry-meta">
                 <small>{formatBytes(item.size)}</small>

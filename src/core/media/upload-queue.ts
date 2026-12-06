@@ -162,11 +162,14 @@ export class UploadQueue<T, P> {
     );
     this.emit();
   }
-  add(files: File[], context: string) {
+  add(
+    files: File[],
+    context: string,
+    accept?: (entries: readonly UploadEntry<T>[]) => boolean,
+  ) {
     if (this.disposed) return;
     const added = files.map((file) => {
       const id = randomUUID();
-      this.jobs.set(id, { file, context });
       return {
         id,
         name: file.name,
@@ -177,6 +180,11 @@ export class UploadQueue<T, P> {
         workflow: this.handler.workflow,
       };
     });
+    if (!added.length) return added;
+    if (accept?.(added) === false) return;
+    added.forEach(({ id }, index) =>
+      this.jobs.set(id, { file: files[index], context }),
+    );
     this.entries = [...this.entries, ...added];
     this.emit();
     this.pump();

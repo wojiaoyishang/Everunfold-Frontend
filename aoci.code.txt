@@ -364,7 +364,7 @@ render.py[XV5S]: F:将手册 JSON 中的步骤与分支生成可审阅 SVG | R:c
 
 ===/<repository>/docs/handoff/===
 AGENTS.md[SG7T]: F:保留跨仓协作规范、接手顺序与交付边界 | R:code:AGENTS.md,code:docs/handoff/STATUS.md,code:docs/development/protocol.md | A:- | S:根协作入口为本仓执行入口，后端规则不代表前端实现；不能用历史交接扩大当前授权
-STATUS.md[SG7L]: F:交接前端已落地行为与独立实测结果 | R:code:docs/handoff/optimization-todo.md,code:tools/verify-settings-workspaces.mjs,code:tools/verify-admin-entry-worker.mts | A:- | S:记录当前正文区块内的查找替换范围、可视化进入源码、Markdown 分屏，以及正则和焦点验证。
+STATUS.md[SG7L]: F:交接前端已落地行为与独立实测结果 | R:code:docs/handoff/optimization-todo.md,code:tools/verify-upload-workflow.mjs,code:tests/source-view-sync.test.ts | A:- | S:记录上传步骤通知的共用布局、富文本图片占位保留和完成时的逐项替换。
 accounts-verification.md[SQ6T]: F:记录账号、个人头像、API Key 及缓存授权的阶段验证 | R:code:docs/development/accounts.md,code:docs/development/api-key-applications.md | A:- | S:记录当期实测，不能外推未跑浏览器和容量组合
 admin-cloud-manual-verification.md[SQ5T]: F:记录标签词云、后台导航和手动调度的真实验证 | R:code:docs/development/runtime-tasks.md,code:docs/architecture/admin-navigation.md | A:- | S:词云只读跳转；并发任务入队证据来自隔离进程，未重复后端全套
 admin-glossary-menu-verification.md[SQ5T]: F:记录术语管理导航权限筛选修复及其定向检查 | R:code:docs/development/glossary.md,code:docs/architecture/admin-navigation.md | A:- | S:菜单可见性单独核验权限，不等同公开术语或后台写授权
@@ -961,7 +961,7 @@ use-draft-editor.ts[AB9L]: F:组装文章草稿的协作状态、私有字段、
 use-draft-versions.ts[AR9L]: F:协调线上版本与本地分支、历史恢复、合并选项和完成回执 | R:code:src/core/content-management/merge-resume.ts,code:src/core/collaboration/branches.ts,code:src/core/collaboration/session.ts | A:useDraftVersions | S:合并完成后才清对应本地分支并依据 result_revision 刷新；当前正在编辑的分支不能直接删除
 use-editor-navigation.ts[AU6T]: F:拦截编辑或操作忙碌期间的普通页面离开并联动切换节点守卫 | R:code:src/core/admin/node-switch-guard.ts,code:src/core/preview/bridge.ts | A:useEditorNavigation | S:即使无脏草稿，忙碌也阻止离开；放过同页锚点、下载、新标签及修饰键操作，嵌入成功委托父级时不重复请求
 use-editor-resources.ts[AB6T]: F:加载编辑器选项与已应用设置并按规范名称解释分类标签输入 | R:code:src/core/contracts/content-admin.ts,code:src/core/content-management/taxonomy-options.ts | A:useEditorResources | S:资源分开读取，离开取消，按规范字面匹配已有项目
-use-inline-image-uploads.ts[AU6T]: F:在编辑块插入图片占位，借用媒体适配器准备稳定文件并将就绪结果替换为正文引用 | R:code:src/core/media/media-library.ts,code:src/core/editor/upload-placeholders.ts,code:src/core/media/upload-queue.ts | A:useInlineImageUploads | S:重试使用准备过的图片。删除或清理某个内容块的占位时按上传项编号匹配，避免完成回调覆盖编辑者的其他内容。
+use-inline-image-uploads.ts[AU6T]: F:为编辑区块插入占位并借用媒体适配器排队和替换图片 | R:code:src/core/media/media-library.ts,code:src/core/editor/upload-placeholders.ts,code:src/core/media/upload-queue.ts | A:useInlineImageUploads | S:占位插入成功才入队。按上传项编号替换 HTML 标记，可在 Markdown 原始 HTML 中渲染。
 use-taxonomies.ts[AB6T]: F:按种类与筛选条件读取并刷新私有分类词条目录 | R:code:src/core/contracts/content-admin.ts,code:src/core/content-management/taxonomy-options.ts | A:useTaxonomies | S:延迟读取可取消，不把旧筛选响应写进新列表
 use-translation-candidates.ts[AL6T]: F:分页搜索指定语言的可关联翻译稿候选 | R:code:src/core/contracts/content-admin.ts,code:src/core/content-management/use-translations.ts | A:useTranslationCandidates | S:切换语言、查询或页码清除前次请求，迟到结果不入新候选
 use-translations.ts[AL8S]: F:加载目标内容翻译组并编排创建、复制和关联译文 | R:code:src/core/contracts/content-admin.ts,code:src/core/content-management/use-translation-candidates.ts | A:useTranslations | S:提交带组期望修订，失败重试维持原操作身份，过期响应不冒用新目标
@@ -1030,7 +1030,7 @@ html-tags.ts[DU6T]: F:为富文本导入、回写及可视化投影定义标签�
 local-embedded-nodes.ts[AU6T]: F:在本地 HTML 富文本投影中提供短代码与视频原子节点 | R:code:src/core/editor/visual-document.ts,code:src/core/collaboration/document.ts | A:localEmbeddedNodes | S:不可在共享协同 Schema 中登记；视频不预载，短代码原文保留
 markdown-language.ts[LU5T]: F:在编辑器 Markdown 语法上接入延迟加载的围栏语法 | R:code:src/core/editor/code-language.ts,code:src/core/editor/markdown-selection.ts | A:markdownEditorLanguage | S:只增强编辑着色，不更改源码与可视化选区映射
 markdown-selection.ts[KU7S]: F:投影 Markdown 语法树及其媒体、实体和短代码的源码坐标 | R:code:src/core/editor/source-positions.ts,code:src/core/editor/shortcode-source.ts | A:markdownUnits | S:原生 Markdown 图片和行内 HTML img 均按单个图像原子定位，以便反复修改图片属性而保留同行其他源码。
-patch-visual-html.ts[KU8S]: F:从可视化变更计算受限的 HTML 源码局部拼接 | R:code:src/core/editor/format-html-addition.ts,code:src/core/editor/source-positions.ts | A:patchVisualHtml | S:新旧投影须经归一验证；表格降级仅允许一个顶层变更且其他字节不动
+patch-visual-html.ts[KU8S]: F:从富文本变化计算经过校验的 HTML 源码局部拼接 | R:code:src/core/editor/format-html-addition.ts,code:src/core/editor/source-positions.ts,code:src/core/editor/upload-placeholders.ts | A:patchVisualHtml | S:新增上传占位优先使用不附加空白的拼接，单一容器降级只用于表格或新增占位，须验证整份文档投影。
 preserved-html-extensions.ts[AS7S]: F:在本地富文本表示保留 HTML 属性、容器及不透明节点 | R:code:src/core/editor/preserved-html.ts,code:src/core/editor/visual-document.ts | A:PreservedHtmlAttributes,preservedHtmlNodes | S:留存原属性不等于渲染特权，视觉只输出清洗的显示字段
 preserved-html.ts[AU8S]: F:复用节点树，将含未知元素或属性的 HTML 投影到本地可视化文档 | R:code:src/core/editor/html-tags.ts,code:src/core/editor/rich-text.ts,code:src/core/editor/preserved-html-extensions.ts | A:preservedHtmlDocument | S:保留图片其他属性时也读取有效图片对齐值；不安全或无法表示的片段仍保留源码字面值。
 registry.ts[LE7T]: F:登记可信编辑器适配器并按源码格式提供唯一选择 | R:code:docs/development/editor-plugins.md,code:src/core/editor/rich-extensions.ts | A:createBlockEditorRegistry | S:ID 与格式不得重复；持久内容类型不能携带实现代码
@@ -1046,7 +1046,7 @@ use-code-language.ts[AU5T]: F:为当前选择语言接入延迟解析的 CodeMir
 version-diff.ts[KB7S]: F:按块 ID 比对两版草稿并在派生 HTML 中标记差异 | R:code:src/core/contracts/content-admin.ts,code:src/core/editor/rich-text.ts | A:compareBlocks,textDiff,highlightRenderedDiff | S:用共享块的最长公共子序列识别移动；差异装饰只用于已清洗显示，不能入原文
 visual-document.ts[DU7T]: F:将可视化 HTML 文档中的块与连续行内内容调整为编辑器接受的结构 | R:code:src/core/editor/html-tags.ts,code:src/core/editor/preserved-html.ts,code:src/core/editor/shortcode-source.ts | A:normalizeVisualDocument,htmlRichSource | S:表格单元格与紧凑列表的段落是可视化结构，不改动原始文档。
 visual-feature-insertion.ts[AU7T]: F:为可视化代码段与公式弹窗捕获并随事务映射插入范围 | R:code:src/core/editor/content-feature-source.ts,code:src/core/editor/feature-extensions.ts | A:prepareVisualFeature | S:销毁、只读或范围失效时不应用，提交或取消应释放监听
-visual-markdown.ts[KU8M]: F:将 Markdown 源映射到富文本并把视觉操作转回局部源码 | R:code:src/core/editor/markdown-selection.ts,code:src/core/editor/visual-document.ts,code:src/core/editor/rich-text.ts | A:markdownRichSource,richMarkdownSelection,patchVisualMarkdown | S:优先替换选中的图像原子或文本范围并比较重新投影。必要时仅重建变动块，显式段落左对齐也必须参与往返校验。
+visual-markdown.ts[KU8M]: F:将 Markdown 映射到富文本并反写局部源码 | R:code:src/core/editor/markdown-selection.ts,code:src/core/editor/visual-document.ts,code:src/core/editor/rich-text.ts | A:markdownRichSource,richMarkdownSelection,patchVisualMarkdown | S:连续图片原子可合并成同一次源码拼接，保留周边空白与符号。候选须与修改后的视觉投影相等，失败才考虑重建受影响块。
 visual-presence.ts[AU7T]: F:把协同相对光标映射到当前可视化正文的无持久装饰 | R:code:src/core/collaboration/editor-binding.ts,code:src/core/editor/source-positions.ts | A:visualPresence | S:仅共享模式且同区块同文本有效；本机、失效位置或映射失败不显示
 
 ===/<repository>/src/core/editor/formula/===
@@ -1121,7 +1121,7 @@ media-removal.ts[DR8S]: F:预检媒体移除或恢复范围并按确认执行 | 
 references.ts[DR5T]: F:在 media: 与 site://media/ 引用间转换并校验 ID | R:code:src/core/media/media-library.ts | A:mediaReferenceId,siteMediaReference,parseSiteMediaReference | S:公开 URL 不是媒体身份，稳定 ID 才参与存储
 upload-diagnostics.ts[IO6T]: F:将上传观测转换为回执查询参数，并在图片无法读取时向对应的账号或管理回执接口上报一次 | R:code:src/core/http/request.ts,code:src/core/contracts/accounts.ts,code:src/core/contracts/settings.ts | A:uploadReceiptQuery,reportImageReadFailure | S:只编码有限的错误类别和合法字节计数。没有传输观测的轮询只含编号；本地读失败的查询不发送文件，不因诊断请求失败延迟用户重选。
 upload-limits.ts[IU6T]: F:读取媒体大小策略与插件步骤，向设置表单及文件准备阶段提供分类型限额 | R:code:src/core/contracts/settings.ts,code:src/core/media/image-upload-file.ts,code:src/themes/argon/admin/settings/site.tsx | A:defaultUploadLimits,maximumUploadLimits,UploadLimits,useMediaUploadLimits,checkUploadSize | S:每种策略至少允许 1 MiB，小文件跳过远端查询。同一后台并行请求共用结果；限额请求失败时服务端仍校验实际字节。
-upload-queue.ts[AW8M]: F:调度逐文件上传，记录传输和回执进度，按失败类型处理重试和文件清理 | R:code:src/core/media/upload-workflow.ts,code:src/core/media/image-upload-file.ts,code:tests/image-upload-file.test.ts,code:tests/upload-flow.test.ts | A:UploadQueue,uploadStages,uploadInProgress,currentUploadStep,InvalidUpload | S:网络重试沿用已准备的载荷。服务端明确报告工作流失败后才能清空载荷重新准备，优先保留适配器提供的稳定文件。永久拒绝后释放文件，进度面板仍保留错误。
+upload-queue.ts[AW8M]: F:调度逐文件上传，提供各阶段、进度、回执、重试和取消 | R:code:src/core/media/upload-workflow.ts,code:src/core/media/image-upload-file.ts,code:tests/image-upload-file.test.ts,code:tests/upload-flow.test.ts | A:UploadQueue,uploadStages,uploadInProgress,currentUploadStep,InvalidUpload | S:需要正文占位的调用方可在真正入队前确认整个批次，拒绝时不准备载荷。网络重试沿用稳定载荷，明确工作流失败才重新准备。
 upload-timing.ts[CC6T]: F:给浏览器和工作区中继提供同一个媒体上传空闲时限 | R:code:src/core/media/media-library.ts,code:src/server/workspace-relay.ts | A:mediaUploadIdleMs | S:120 秒同时用于有进度的传输和发完后的回执等待，入口另有接收整个请求的上限。
 upload-workflow.ts[AW8S]: F:按上传编号协调首次传输、带故障观测的回执查询、受限重传与处理进度轮询 | R:code:src/core/http/request.ts,code:src/core/media/upload-queue.ts,code:src/core/media/upload-diagnostics.ts,code:tests/upload-flow.test.ts | A:awaitUploadWorkflow,UploadWorkflowFailed,UploadStatusUnavailable | S:发现阶段连续三次收到后端 40432 才允许重传原 ID 一次。后端首次明确回执缺失后停止附带诊断；受理后只查回执，编号匹配且 ready 含资源才算成功。
 use-file-drop.ts[AU6T]: F:把文件拖放路由到选择器回调并拒绝文件夹 | R:code:src/core/media/upload-queue.ts | A:useFileDrop | S:只处理纯文件拖放，文本与块拖放原样放行
@@ -1601,7 +1601,7 @@ editor-registry.tsx[FE5T]: F:登记可执行的内容编辑器 | R:code:src/them
 editor-title.tsx[AU6T]: F:编辑草稿标题与语言路径 | R:code:src/core/content-management/use-draft-editor.ts | A:EditorTitle | S:标题派生固定链接，冲突由后端说明
 editor-workspace.module.css[FU4L]: F:编辑工作区样式 | R:code:src/themes/argon/admin/content/editor-body.tsx | A:- | S:正文默认字体仅落到可视化画布、Markdown 正文源码和草稿预览正文；标题、控件和 HTML 源码不在选择器内。
 frontend-preview-button.tsx[AU6T]: F:打开指定版本的前台预览、实时编辑或保存后预览 | R:code:src/core/content-management/use-draft-editor.ts | A:FrontendPreviewButton | S:点击时预留标签页，只读动作直接使用已保存版本，需要写入时等待确认，失败关闭占位窗口。
-inline-upload-toasts.tsx[AU6S]: F:在编辑器通知中呈现逐图上传、回执确认与插件处理进展并提供重试和移除操作 | R:code:src/core/media/upload-queue.ts,code:src/core/content-management/use-inline-image-uploads.ts | A:InlineUploadToasts | S:回执尚不可查时保留占位并用信息提示。通知依附队列项，移除队列项或卸载时会移除对应通知。
+inline-upload-toasts.tsx[AU6S]: F:用媒体库同款步骤和进度把编辑器上传项投影成可操作通知 | R:code:src/core/media/upload-queue.ts,code:src/core/content-management/use-inline-image-uploads.ts,code:src/themes/argon/components/ui/upload-progress.tsx | A:InlineUploadToasts | S:通知附着于队列项，更新使用稳定 ID；回执不可查时可继续查询，插件步骤状态及其回执通过结构化详情渲染。
 language-trigger.tsx[AU5T]: F:切换编辑语言 | R:code:src/themes/argon/admin/content/editor-languages.tsx | A:LanguageTrigger | S:只跳转真实成员路径
 local-recovery.tsx[AU6T]: F:恢复已授权打开的本地草稿 | R:code:src/core/collaboration/recovery.ts | A:LocalDraftRecovery | S:只匹配原账号与当前路径
 management.module.css[FU4M]: F:内容管理样式 | R:code:src/themes/argon/admin/content/batch-editor.tsx | A:- | S:模块样式
@@ -1624,9 +1624,9 @@ versions.module.css[FU4L]: F:版本页样式 | R:code:src/themes/argon/admin/con
 ===/<repository>/src/themes/argon/admin/content/plugins/===
 editor-view-toggle.tsx[AU5T]: F:切换块编辑器视图 | R:code:src/themes/argon/admin/content/plugins/source-block-editor.tsx | A:EditorViewToggle | S:只改视图，不保存
 html-source.tsx[AU7S]: F:提供 HTML 源码块编辑 | R:code:src/themes/argon/admin/content/plugins/registry.tsx | A:HtmlSourceEditor | S:源码与预览分开，保存走持久流程
-html.tsx[AU7S]: F:在 HTML 可视化和源码视图之间切换并提供排版和插入工具 | R:code:src/themes/argon/admin/content/plugins/html-source.tsx,code:src/themes/argon/components/ui/rich-text-editor.tsx | A:HtmlEditor | S:可视化发出查找请求时保留对应选区并打开本区块源码，两种视图共用宿主工具栏挂载点。
+html.tsx[AU7S]: F:提供 HTML 源码与可视化块编辑，转接查找和上传状态 | R:code:src/themes/argon/admin/content/plugins/html-source.tsx,code:src/themes/argon/components/ui/rich-text-editor.tsx | A:HtmlEditor | S:查找进入源码时交接选区；编辑器未就绪时插入返回失败，避免上传从未挂入正文的图片。
 markdown-editor.module.css[FU4T]: F:Markdown 编辑器样式 | R:code:src/themes/argon/admin/content/plugins/markdown.tsx | A:- | S:模块样式
-markdown.tsx[AU8M]: F:提供 Markdown 源码、可视化和双栏编辑 | R:code:src/core/editor/markdown-language.ts,code:src/themes/argon/admin/content/plugins/source-block-editor.tsx,code:src/themes/argon/admin/content/plugins/markdown-editor.module.css | A:MarkdownEditor | S:可视化查找进入当前块源码。分屏时保持两栏并将工具操作区域指向源码，窄屏根据视口约束使用单栏。
+markdown.tsx[AU8M]: F:提供 Markdown 源码、可视化和双栏编辑 | R:code:src/core/editor/markdown-language.ts,code:src/themes/argon/admin/content/plugins/source-block-editor.tsx,code:src/themes/argon/components/ui/rich-text-editor.tsx | A:MarkdownEditor | S:可视化视图读取同一上传队列项以呈现占位状态，恢复操作仅在当前布局显示一次。分屏查找保留两栏并定位源码。
 registry.tsx[FE6T]: F:登记并解析块编辑器适配器 | R:code:src/core/editor/registry.ts | A:blockEditors,RegisteredBlockEditor | S:ID 与格式不得重复，未匹配不执行
 rich-editor.module.css[FU4M]: F:富文本编辑器样式 | R:code:src/themes/argon/admin/content/plugins/rich-toolbar.tsx | A:- | S:模块样式
 rich-toolbar.tsx[AU8L]: F:为富文本块提供格式、图片、插入及宿主提供的查找入口 | R:code:src/core/editor/rich-extensions.ts,code:src/core/editor/visual-markdown.ts | A:RichToolbar | S:Markdown 快速对齐只作用于图片节点选区，更新后恢复该节点选中状态。查找入口由区块宿主决定如何定位源码。
@@ -2081,7 +2081,7 @@ reorder-list.module.css[FU4T]: F:按可用宽度排列排序卡片，显示拖�
 reorder-list.tsx[AU6S]: F:以有序卡片显示条目，为拖放和逐位前移后移提供同一排序回调 | R:code:src/themes/argon/components/ui/drag-and-drop.tsx,code:src/themes/argon/admin/settings/article-presentation.tsx | A:ReorderList,moveBefore,ReorderButtons | S:提交顺序保持条目标识，首尾或拖动期间限制不可执行的按钮操作。其他调用者可保留纵向按钮语义。
 reveal-editor-selection.ts[AU5T]: F:等待替换视图与滚动后显示编辑器选区 | R:code:src/themes/argon/components/ui/use-code-editor-handle.ts,code:src/themes/argon/admin/content/block-frame.tsx | A:revealEditorSelection | S:计算选区可见边界时计入完整区块工具栏。
 rich-text-editor.module.css[FU4M]: F:布局富文本编辑区，显示上传占位的处理动效、失败轮廓与禁用状态 | R:code:src/themes/argon/components/ui/rich-text-editor.tsx | A:- | S:等待服务器确认仍显示脉冲；后台减少动态设置可关闭占位动画。
-rich-text-editor.tsx[AU9L]: F:将 Tiptap 可视编辑与 HTML 或 Markdown 源码、协同选区和媒体占位绑定 | R:code:src/core/editor/visual-markdown.ts,code:src/core/editor/visual-presence.ts,code:src/core/media/upload-queue.ts,code:src/core/collaboration/editor-binding.ts,code:src/core/editor/source-search.ts | A:RichTextEditor | S:只捕获真实编辑区内且有宿主回调的查找快捷键，门户弹窗自行处理。视图已销毁时跳过命令和选区访问。上传确认暂时没有结果时保留原占位。
+rich-text-editor.tsx[AU9L]: F:将 Tiptap 可视化、源码和协同选区绑定，管理插入和媒体占位 | R:code:src/core/editor/visual-markdown.ts,code:src/core/editor/visual-presence.ts,code:src/core/media/upload-queue.ts,code:src/core/collaboration/editor-binding.ts,code:src/core/editor/upload-placeholders.ts | A:RichTextEditor | S:Markdown 上传在当前段落插入行内节点，HTML 折叠选区插到段落边界。插入只有在所有占位写入正文源码后才确认成功。编辑器销毁后不再触发命令。
 route-link.tsx[AU6S]: F:为后台及其他代码路由生成可增量访问或按文档加载的链接 | R:code:src/core/admin/entry-preference.ts,code:src/core/navigation/document-mode.ts,code:src/core/admin/node-switch-guard.ts | A:RouteLink | S:在可信普通后台中，水合后为同源后台链接写入本标签页的节点；保留显式目标和隔离帧路径。链接本身携带标记，新标签页无需查源标签页的存储。
 select-model.ts[AU6T]: F:选择框选项模型与弹出定位 | R:code:src/themes/argon/components/ui/select.tsx | A:moveOption,matchOption,placePopover | S:只算定位，不写 DOM
 select.tsx[AU6M]: F:实现可控或非受控的选择器及列表、网格键盘导航 | R:code:src/themes/argon/components/ui/select-model.ts,code:src/themes/argon/components/ui/use-anchored-popover.ts,code:src/themes/argon/styles/ui-controls.css | A:Select | S:按值跟踪键盘焦点，异步刷新后重算行号。未指定焦点时回到选中项，指针经过不改变它。
@@ -2092,7 +2092,8 @@ split-handle.tsx[AU5T]: F:拖拽分栏把手 | R:code:src/themes/argon/component
 switch.tsx[AU4T]: F:渲染开关 | R:code:src/themes/argon/components/ui/switch.tsx | A:Switch | S:只做开关
 token-field.module.css[FU4T]: F:令牌字段样式 | R:code:src/themes/argon/components/ui/token-field.tsx | A:- | S:模块样式
 token-field.tsx[AU5S]: F:编辑令牌字段 | R:code:src/themes/argon/components/ui/primitives.tsx | A:TokenField | S:值去首尾空白
-upload-queue.tsx[AU7M]: F:按队列和服务器步骤显示传输、待确认和处理状态，并提供重试、取消、清理与选择 | R:code:src/core/media/upload-queue.ts,code:src/core/media/upload-workflow.ts | A:UploadQueueView,uploadStepDetail | S:字节传完只显示等待确认；回执不可查保留重试入口，仅已完成且有结果的项目可选择。可按调用方范围清理。
+upload-progress.tsx[AU6T]: F:给上传通知与媒体队列呈现统一步骤、状态、回执和进度条 | R:code:src/core/media/upload-queue.ts,code:src/themes/argon/admin/styles/uploads.css | A:UploadProgress | S:概览已显示的阶段回执不再重复。空进度表示不定量。
+upload-queue.tsx[AU7S]: F:编排媒体上传队列的总体状态、进度、取消、重试、清理及完成结果的选择 | R:code:src/core/media/upload-queue.ts,code:src/themes/argon/components/ui/upload-progress.tsx | A:UploadQueueView,UploadSelectionState | S:字节发送完成后先等待回执。仅上传完成且有结果的项目可选择。共用进度组件避免与主状态重复的步骤回执。
 use-anchored-popover.ts[AU6S]: F:有界定位的锚定弹出 | R:code:src/themes/argon/components/ui/select.tsx | A:useAnchoredPopover | S:原生顶层与轻量关闭，在对话框内定位
 use-code-editor-handle.ts[AU7S]: F:封装源码视图的命令、选区、查找替换和插入 | R:code:src/themes/argon/components/ui/code-editor.tsx,code:src/core/editor/source-search.ts | A:useCodeEditorHandle | S:无效查询不触发 CodeMirror 内建面板。单次替换在需要时先定位再替换，协同撤销边界不跨操作。
 
@@ -2107,8 +2108,8 @@ math-field.tsx[AU8M]: F:管理 MathLive 编辑区的载入、输入同步、选�
 
 ===/<repository>/src/themes/argon/components/ui/toast/===
 feedback.ts[AU5T]: F:把动作结果接入吐司 | R:code:src/themes/argon/components/ui/toast/toast-provider.tsx | A:useToastFeedback,useToastAction | S:失败分类提示
-store.ts[AU6T]: F:内存吐司状态 | R:code:src/themes/argon/components/ui/toast/toast-provider.tsx | A:ToastStore | S:稳定 ID 更新而非堆叠
-toast-provider.tsx[AU7M]: F:订阅通知队列并按优先级、状态和用户交互展示可关闭的顶部通知 | R:code:src/themes/argon/components/ui/toast/store.ts,code:src/themes/argon/components/ui/loading-ring.tsx | A:ToastProvider,useToast | S:处理中使用统一弧线，原生对话框退出后仍可通过通知报告操作结果。
+store.ts[AU6T]: F:维护可含结构化详情的内存通知状态 | R:code:src/themes/argon/components/ui/toast/toast-provider.tsx | A:ToastStore,ToastMessage | S:稳定 ID 更新原通知而不叠加。
+toast-provider.tsx[AU7M]: F:订阅通知队列并呈现状态、结构化详情与操作 | R:code:src/themes/argon/components/ui/toast/store.ts,code:src/themes/argon/components/ui/loading-ring.tsx | A:ToastProvider,useToast | S:自定义详情在原通知状态区展示，仍沿用主题进出场、操作和关闭计时。
 toast.module.css[FU4M]: F:布局通知、状态标记与操作项，控制进出效果和减少动态时的反馈 | R:code:src/themes/argon/components/ui/toast/toast-provider.tsx,code:src/themes/argon/styles/ui-controls.css | A:- | S:进度弧线样式由共享控件提供，通知容器管理自身的过渡。
 
 ===/<repository>/src/themes/argon/failure/===
@@ -2259,7 +2260,7 @@ verify-settings-workspaces.mjs[TE7L]: F:验证主题工作区搜索、分区过�
 verify-theme-settings.mjs[TE7M]: F:在三档视口验证主题草稿、吸顶搜索和分页字体选择 | R:code:tools/fixtures/browser.mjs,code:src/themes/argon/admin/fonts/font-field.tsx,code:src/themes/argon/admin/settings/settings-search.tsx | A:- | S:用非整除的服务端批次检测预览请求仅覆盖当前卡片页，测试跨批次翻页、失败重试、取消、搜索保留选中项与保存重读。
 verify-translation-publish.mjs[TL7L]: F:验证翻译分批发布、进度口径、筛选和详情导航的浏览器行为 | R:code:src/core/settings/use-translations.ts,code:src/core/settings/use-translation-drafts.ts,code:src/themes/argon/admin/settings/translations.tsx | A:- | S:覆盖无站点译文时零填充、内置与跨语言回退、未翻译筛选；部分提交仅重试未完成项，沙箱详情切换保留草稿。
 verify-upload-source.mjs[TR6S]: F:用移动视口 Chromium 验证磁盘图片变化、断线重传与丢失回执的恢复 | R:code:tools/fixtures/browser.mjs,code:src/core/media/media-library.ts,code:src/core/media/image-upload-file.ts,code:src/core/media/upload-workflow.ts | A:- | S:夹具使用临时磁盘文件和拦截的接口，分别在读取前与传输期间删除文件，逐字节比较两次 POST 并核对上传编号。
-verify-upload-workflow.mjs[TW7M]: F:在桌面和移动 Chromium 验证上传队列、编辑器通知、回执丢失恢复与插件反馈 | R:code:tools/fixtures/browser.mjs,code:src/core/media/media-library.ts,code:src/themes/argon/components/ui/upload-queue.tsx | A:- | S:模拟原 POST 响应丢失并检查同编号查询确认；测量同步成功回执的同行位置和主题颜色，覆盖长错误文本的换行、取消、回滚、警告和键盘选择。
+verify-upload-workflow.mjs[TW7M]: F:在桌面和窄屏 Chromium 验证媒体队列与正文上传通知的交互、回执恢复和插件反馈 | R:code:tools/fixtures/browser.mjs,code:src/core/media/media-library.ts,code:src/themes/argon/components/ui/upload-queue.tsx,code:src/themes/argon/admin/content/inline-upload-toasts.tsx | A:- | S:模拟初始响应丢失并核对回执查询使用同一编号。核对通知的逐步状态、同排节点回执颜色、进行中百分比、停止和关闭操作以及完成后隐藏进度条。
 verify-workspace-queues.mjs[TQ6M]: F:使用隔离 Chromium 验证工作台真实目录请求、个人布局、只读权限与长品牌名 | R:code:tools/fixtures/browser.mjs,code:src/themes/argon/admin/workspace/workspace.tsx,code:src/themes/argon/admin/workspace/queues.tsx | A:- | S:只在回环地址提供数据，校验桌面和窄屏、逐语言混合归属、评论返回历史与工作区授权参数
 verify-workspace-relay.mts[TN7L]: F:以双节点浏览器夹具及可选生产构建验证工作区授权、菜单、资源、草稿和协作 | R:code:src/server/workspace-relay.ts,code:public/workspace-frame.js,code:src/core/admin/frontend-identity.ts,code:src/core/plugins/asset-urls.ts | A:--production | S:测试浏览器不能直达后端，远端菜单未返回时不得展示可导航的本地条目；加载行与随后返回的真实链接等高，受权资源不能作为顶层文档访问。
 write-artifact.mjs[PV4T]: F:保留未变 mtime 并原子写产物 | R:code:tools/generate-failure-pages.mts | A:writeArtifact | S:内容不变不重写
