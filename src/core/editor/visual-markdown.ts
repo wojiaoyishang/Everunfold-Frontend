@@ -19,6 +19,7 @@ export const markdownSourceLanguage = markdown({ base: markdownLanguage });
 const escape = (text: string) => text.replace(/[\\`*_~\[\]<>#!|]/g, "\\$&");
 const children = (node: Node) =>
   Array.from({ length: node.childCount }, (_, index) => node.child(index));
+const renderMarkdownNode = (node: Node) => renderRichNode(node.toJSON(), true);
 
 export function markdownRichSource(source: string) {
   return htmlRichSource(
@@ -66,7 +67,7 @@ function serialize(node: Node): string {
           ? " " + JSON.stringify(mark.attrs.title)
           : "";
         text = `[${text}](<${target}>${title})`;
-      } else return renderRichNode(node.toJSON());
+      } else return renderMarkdownNode(node);
     }
     return text;
   }
@@ -83,8 +84,7 @@ function serialize(node: Node): string {
       );
     }
     case "paragraph":
-      if (node.attrs.textAlign && node.attrs.textAlign !== "left")
-        return renderRichNode(node.toJSON());
+      if (node.attrs.textAlign) return renderMarkdownNode(node);
       return content || "<p></p>";
     case "heading":
       return "#".repeat(Number(node.attrs.level)) + " " + content;
@@ -135,7 +135,7 @@ function serialize(node: Node): string {
     case "hardBreak":
       return "  \n";
     default:
-      return renderRichNode(node.toJSON());
+      return renderMarkdownNode(node);
   }
 }
 
@@ -146,15 +146,21 @@ export function patchVisualMarkdown(
   after: Node,
 ): string | undefined {
   if (before.eq(after)) return source;
-  const expected = renderRichNode(after.toJSON());
+  const expected = renderMarkdownNode(after);
   const matches = (value: string) =>
-    renderRichNode(markdownRichSource(value)) === expected;
+    renderRichNode(markdownRichSource(value), true) === expected;
   const start = before.content.findDiffStart(after.content);
   const end = before.content.findDiffEnd(after.content);
   if (start !== null && end && end.a >= start && end.b >= start) {
     const mapped = richMarkdownSelection(before, source, { start, end: end.a });
     if (mapped) {
-      const replacement = escape(after.textBetween(start, end.b));
+      const image = after.nodeAt(start);
+      const replacement =
+        image?.type.name === "image" &&
+        start + image.nodeSize === end.b &&
+        mapped.start < mapped.end
+          ? renderRichNode({ ...image.toJSON(), marks: undefined }, true)
+          : escape(after.textBetween(start, end.b));
       const candidate =
         source.slice(0, mapped.start) + replacement + source.slice(mapped.end);
       if (matches(candidate)) return candidate;

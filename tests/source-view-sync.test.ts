@@ -29,6 +29,7 @@ import {
   bufferBlockSource,
   withBlockSources,
 } from "../src/core/content-management/block-sources";
+import { renderContent } from "../src/core/rendering/content";
 
 const schema = getSchema(richExtensions(false));
 
@@ -138,22 +139,59 @@ test("HTML view changes preserve the exact text caret and selection instead of s
   }
 });
 
-test("Markdown image alignment is represented in the source paragraph", () => {
+test("Markdown alignment changes only the selected image and survives a source round trip", () => {
+  const imageSchema = getSchema(richExtensions(false, true));
+  const read = (source: string) =>
+    imageSchema.nodeFromJSON(markdownRichSource(source));
+  const originalImage = '![说明](https://example.com/a.png "标题")';
+  const original = `## 图片\r\n\r\n前面 __原样__ ${originalImage} 后面 ![另一张](/b.png)。\r\n\r\n下一段。\r\n`;
+  let source = original;
+  for (const alignment of ["center", "right", "left"]) {
+    const before = read(source);
+    const value = structuredClone(before.toJSON());
+    const images = value.content[1].content.filter(
+      (node: { type: string }) => node.type === "image",
+    );
+    assert.equal(images.length, 2);
+    images[0].attrs.alignment = alignment;
+    const after = imageSchema.nodeFromJSON(value);
+    const result = patchVisualMarkdown(source, before, after);
+    const expected = original.replace(
+      originalImage,
+      `<img src="https://example.com/a.png" alt="说明" title="标题" data-image-align="${alignment}">`,
+    );
+    assert.equal(result, expected);
+    assert.ok(read(expected).eq(after));
+    const html = renderContent({
+      id: "aligned-image",
+      content: [{ id: "body", type: "markdown", content: expected }],
+      media_urls: {},
+    }).html;
+    assert.ok(html.includes(`data-image-align="${alignment}"`));
+    assert.ok(!html.includes("text-align"));
+    source = expected;
+  }
+});
+
+test("Markdown can align a legacy image left without changing an authored paragraph alignment", () => {
   const imageSchema = getSchema(richExtensions(false, true));
   const source =
-    "## 图片\n\n![说明](https://example.com/a.png)\n\n后面原样。\n";
+    '\n<p style="text-align:center">原文 <img src="/a.png" alt="旧图" loading="eager"> 原样</p>\n\n下一段。\n';
   const before = imageSchema.nodeFromJSON(markdownRichSource(source));
   const value = structuredClone(before.toJSON());
-  value.content[1].attrs.textAlign = "right";
-  const after = imageSchema.nodeFromJSON(value);
-  const result = patchVisualMarkdown(source, before, after);
-  assert.ok(result);
-  assert.match(
-    result,
-    /<p style="text-align:right"><img src="https:\/\/example.com\/a.png" alt="说明"><\/p>/,
+  value.content[0].content[1].attrs.alignment = "left";
+  const result = patchVisualMarkdown(
+    source,
+    before,
+    imageSchema.nodeFromJSON(value),
   );
-  assert.ok(result.startsWith("## 图片\n\n"));
-  assert.ok(result.endsWith("\n后面原样。\n"));
+  const expected = source.replace(
+    'loading="eager"',
+    'loading="eager" data-image-align="left"',
+  );
+  assert.equal(result, expected);
+  const reopened = imageSchema.nodeFromJSON(markdownRichSource(expected));
+  assert.equal(reopened.child(0).child(1).attrs.alignment, "left");
 });
 
 test("Markdown visual lists and blockquotes import as schema-valid block content", () => {

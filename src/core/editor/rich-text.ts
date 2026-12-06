@@ -235,6 +235,11 @@ export function richDocumentFromHtmlNodes(
         else if (props.style) throw new Error("自定义样式");
         for (const [key, value] of Object.entries(props)) {
           if (key === "style") continue;
+          if (type === "image" && key === "data-image-align") {
+            if (["left", "center", "right"].includes(value))
+              attrs.alignment = value;
+            continue;
+          }
           if (!attributes[type]?.includes(key)) throw new Error("自定义属性");
           attrs[key] =
             ["start", "colspan", "rowspan", "width", "height"].includes(key) &&
@@ -355,7 +360,10 @@ function renderMarkedHtml(html: string, marks: JSONContent["marks"]) {
 }
 
 /** Stable HTML projection shared with the backend, independent of a live DOM/editor. */
-export function renderRichNode(node: JSONContent): string {
+export function renderRichNode(
+  node: JSONContent,
+  inlineImages = false,
+): string {
   const type = node.type ?? "",
     attrs = node.attrs ?? {};
   if (type === "text")
@@ -366,7 +374,9 @@ export function renderRichNode(node: JSONContent): string {
   if (type === "localVideo") return String(attrs.html ?? "");
   if (type === "inlineMath" || type === "blockMath")
     return formulaHtml(String(attrs.latex ?? ""), type === "blockMath");
-  const content = (node.content ?? []).map(renderRichNode).join("");
+  const content = (node.content ?? [])
+    .map((child) => renderRichNode(child, inlineImages))
+    .join("");
   if (type === "doc") return content;
   if (["htmlContainer", "htmlTextblock", "htmlInline"].includes(type)) {
     const tag = String(attrs.tag ?? "div");
@@ -413,13 +423,18 @@ export function renderRichNode(node: JSONContent): string {
       !(["start", "colspan", "rowspan"].includes(key) && attrs[key] === 1)
     )
       values[key] = attrs[key];
-  if (type === "image" && (attrs.caption || attrs.alignment)) {
+  if (type === "image") {
     if (
       attrs.alignment &&
       !["left", "center", "right"].includes(attrs.alignment)
     )
       throw new Error("图片对齐");
-    return `<figure${attrs.alignment ? attrsHtml({ style: "text-align:" + attrs.alignment }) : ""}><img${attrsHtml(values)}>${attrs.caption ? `<figcaption>${escapeText(attrs.caption)}</figcaption>` : ""}</figure>`;
+    if (inlineImages && !attrs.caption) {
+      if (attrs.alignment) values["data-image-align"] = attrs.alignment;
+      return renderMarkedHtml(`<img${attrsHtml(values)}>`, node.marks);
+    }
+    if (attrs.caption || attrs.alignment)
+      return `<figure${attrs.alignment ? attrsHtml({ style: "text-align:" + attrs.alignment }) : ""}><img${attrsHtml(values)}>${attrs.caption ? `<figcaption>${escapeText(attrs.caption)}</figcaption>` : ""}</figure>`;
   }
   return (
     `<${tag}${attrsHtml(values)}>` +

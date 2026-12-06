@@ -77,13 +77,16 @@ export const RichImage = Image.extend({
       alignment: { default: null },
     };
   },
-  renderHTML: ({ HTMLAttributes }) => {
+  renderHTML: ({ HTMLAttributes, node }) => {
     const { caption, alignment, ...rest } = HTMLAttributes;
     const pending = String(rest.src).startsWith(UPLOAD_SCHEME);
     const image: [string, Record<string, unknown>] = [
       "img",
       mergeAttributes(rest, {
         "data-media-source": rest.src,
+        ...(node.isInline && !caption && alignment
+          ? { "data-image-align": alignment }
+          : {}),
         ...(pending
           ? {
               src: uploadPlaceholderImage,
@@ -94,7 +97,7 @@ export const RichImage = Image.extend({
           : {}),
       }),
     ];
-    return caption || alignment
+    return caption || (alignment && !node.isInline)
       ? [
           "figure",
           {

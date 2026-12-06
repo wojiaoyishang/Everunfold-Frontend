@@ -139,6 +139,12 @@ export function preservedHtmlDocument(
           props.style ?? "",
         )?.[1];
       if (align) attrs.textAlign = align.toLowerCase();
+      const imageAlignment = props["data-image-align"];
+      if (
+        type === "image" &&
+        ["left", "center", "right"].includes(imageAlignment)
+      )
+        attrs.alignment = imageAlignment;
       for (const key of [
         "src",
         "alt",

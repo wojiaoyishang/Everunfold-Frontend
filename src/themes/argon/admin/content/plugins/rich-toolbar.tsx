@@ -3,6 +3,7 @@ import { UiText } from "@/core/i18n/provider";
 
 import { useState } from "react";
 import { useEditorState, type Editor } from "@tiptap/react";
+import { NodeSelection } from "@tiptap/pm/state";
 import type { FontAsset } from "@/core/contracts/settings";
 import { FontPreviewFeedback } from "../../fonts/preview-feedback";
 import { useFontPreview } from "@/core/fonts/preview";
@@ -42,32 +43,41 @@ export function RichToolbar({
 }) {
   const state = useEditorState({
     editor,
-    selector: ({ editor: e }) => ({
-      bold: e.isActive("bold"),
-      italic: e.isActive("italic"),
-      underline: e.isActive("underline"),
-      strike: e.isActive("strike"),
-      link: String(e.getAttributes("link").href ?? ""),
-      table: e.isActive("table"),
-      image: e.isActive("image"),
-      imageSettings: JSON.stringify(e.getAttributes("image")),
-      imageAlignment: String(
-        (markdown
-          ? e.getAttributes("paragraph").textAlign
-          : e.getAttributes("image").alignment) || "left",
-      ),
-      heading: e.isActive("heading")
-        ? String(e.getAttributes("heading").level)
-        : "0",
-      font: String(e.getAttributes("textStyle").fontId ?? ""),
-      size: String(e.getAttributes("textStyle").fontSize ?? ""),
-      color: String(e.getAttributes("textStyle").color ?? ""),
-      alignment: String(
-        e.getAttributes("paragraph").textAlign ??
-          e.getAttributes("heading").textAlign ??
-          "left",
-      ),
-    }),
+    selector: ({ editor: e }) => {
+      const selection = e.state.selection;
+      const selectedImage =
+        selection instanceof NodeSelection &&
+        selection.node.type.name === "image"
+          ? selection.node
+          : null;
+      return {
+        bold: e.isActive("bold"),
+        italic: e.isActive("italic"),
+        underline: e.isActive("underline"),
+        strike: e.isActive("strike"),
+        link: String(e.getAttributes("link").href ?? ""),
+        table: e.isActive("table"),
+        image: markdown ? Boolean(selectedImage) : e.isActive("image"),
+        imageSettings: JSON.stringify(e.getAttributes("image")),
+        imageAlignment: String(
+          (markdown
+            ? (selectedImage?.attrs.alignment ??
+              selection.$from.parent.attrs.textAlign)
+            : e.getAttributes("image").alignment) || "left",
+        ),
+        heading: e.isActive("heading")
+          ? String(e.getAttributes("heading").level)
+          : "0",
+        font: String(e.getAttributes("textStyle").fontId ?? ""),
+        size: String(e.getAttributes("textStyle").fontSize ?? ""),
+        color: String(e.getAttributes("textStyle").color ?? ""),
+        alignment: String(
+          e.getAttributes("paragraph").textAlign ??
+            e.getAttributes("heading").textAlign ??
+            "left",
+        ),
+      };
+    },
   });
   const [chosenFont, setChosenFont] = useState<FontAsset>();
   const preview = useFontPreview(
@@ -265,18 +275,20 @@ export function RichToolbar({
                 label,
                 icon,
                 () => {
-                  if (markdown)
-                    editor
-                      .chain()
-                      .focus()
-                      .updateAttributes("paragraph", { textAlign: alignment })
-                      .run();
-                  else
-                    editor
-                      .chain()
-                      .focus()
-                      .updateAttributes("image", { alignment })
-                      .run();
+                  const command = editor
+                    .chain()
+                    .focus()
+                    .updateAttributes("image", { alignment });
+                  if (markdown) {
+                    const selection = editor.state.selection;
+                    if (
+                      !(selection instanceof NodeSelection) ||
+                      selection.node.type.name !== "image"
+                    )
+                      return;
+                    command.setNodeSelection(selection.from);
+                  }
+                  command.run();
                 },
                 state.imageAlignment === alignment,
               ),

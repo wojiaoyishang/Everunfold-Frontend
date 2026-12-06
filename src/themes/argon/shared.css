@@ -8,6 +8,22 @@
 @import "./styles/confirm-dialog.css";
 @import "./styles/video-player.css";
 
+/* Markdown stores alignment on the image, so adjacent text keeps its alignment. */
+:is(.article-content, [data-editor-visual-canvas]) img[data-image-align] {
+  display: block;
+  margin-inline: auto;
+}
+
+:is(.article-content, [data-editor-visual-canvas])
+  img[data-image-align="left"] {
+  margin-left: 0;
+}
+
+:is(.article-content, [data-editor-visual-canvas])
+  img[data-image-align="right"] {
+  margin-right: 0;
+}
+
 /* Shared language mark: stable slot, with overflow panning instead of layout shift. */
 .language-flag {
   --language-flag-width: 1.5em;

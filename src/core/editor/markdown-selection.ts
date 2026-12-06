@@ -29,9 +29,14 @@ export function markdownUnits(parser: Language["parser"], source: string) {
       if (node.to <= at) return false;
       const video =
         node.name === "Image" && source.startsWith("{type=video}", node.to);
+      const inlineImage =
+        node.name === "HTMLTag" &&
+        /^<img[\s/>]/i.test(source.slice(node.from, node.to));
       const tag = video
         ? "video"
-        : { Image: "img", HardBreak: "br", HorizontalRule: "hr" }[node.name];
+        : inlineImage
+          ? "img"
+          : { Image: "img", HardBreak: "br", HorizontalRule: "hr" }[node.name];
       if (tag) {
         copy(node.from);
         parts.push({

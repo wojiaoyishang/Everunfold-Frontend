@@ -258,7 +258,9 @@
 }
 .article-body
   .article-content
-  img:where(:not([width], [style*="width"], [data-sticker])) {
+  img:where(
+    :not([width], [style*="width"], [data-sticker], [data-image-align])
+  ) {
   width: 100%;
 }
 .article-content figure {
