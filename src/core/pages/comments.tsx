@@ -13,7 +13,7 @@ import type { PublicManagedPage } from "@/core/contracts/pages";
 import type { PublicComment } from "@/core/content/types";
 import { ExtensionComponent } from "@/core/extensions/components";
 import { usePluginRuntime } from "@/core/plugins/runtime/context";
-import { pluginRegistry } from "@/core/plugins/registry";
+import { availablePageDefinitions, pageImplementation } from "./registry";
 import { ShortcodeRegionBoundary } from "@/themes/argon/components/shortcode-regions";
 import { useReaderData } from "@/themes/argon/components/reader-data";
 import { useSiteCommentsDisabled } from "@/themes/argon/components/comments/availability";
@@ -69,18 +69,10 @@ export function PageCommentsBoundary({
   const { store } = useReaderData();
   const disabled = useSiteCommentsDisabled();
   const runtime = usePluginRuntime();
-  const definitions =
-    runtime.catalog?.plugins
-      .filter((plugin) => !runtime.catalog?.disabled.includes(plugin.id))
-      .flatMap((plugin) => plugin.pages) ?? pluginRegistry.pages;
-  const options =
-    page.source === "registered"
-      ? definitions.find(
-          ({ registration }) =>
-            registration.id === page.implementation_id &&
-            registration.version === page.implementation_version,
-        )?.comments
-      : undefined;
+  const options = pageImplementation(
+    page,
+    availablePageDefinitions(runtime.catalog),
+  )?.comments;
   const placement = options?.placement;
   const selector = options?.selector;
   const scope = useRef<HTMLDivElement>(null);

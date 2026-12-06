@@ -135,6 +135,11 @@ export function siteNavigation(
   site: Site,
   position: "header" | "sidebar" = "header",
 ): NavigationItem[] {
+  const unavailable = new Set(site.unavailablePluginPagePaths);
+  const hidden = (href: string) =>
+    href.startsWith("/") &&
+    !href.startsWith("//") &&
+    unavailable.has(normalizePath(href.split(/[?#]/, 1)[0]));
   if (site.settings) {
     const map = (item: MenuItem): NavigationItem[] => {
       const href = item.reference
@@ -143,6 +148,7 @@ export function siteNavigation(
           ]
         : item.href;
       if (!href) return [];
+      if (hidden(href)) return item.children?.flatMap(map) ?? [];
       return [
         {
           id: item.id,
@@ -174,7 +180,7 @@ export function siteNavigation(
       ];
   return items.flatMap((item) => {
     const href = publicHref(item.href);
-    if (!href) return [];
+    if (!href || hidden(href)) return [];
     const reference = known[href.replace(/\/$/, "") || "/"];
     return [
       {

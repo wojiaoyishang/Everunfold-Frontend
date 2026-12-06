@@ -23,11 +23,7 @@ export function hasPublicRoute(
 ): boolean {
   const path = normalizePath(requestedPath);
   const managed = resolveManagedPage(snapshot, path);
-  if (managed) {
-    if (!hasPageImplementation(managed))
-      throw new Error("Unavailable registered page implementation");
-    return true;
-  }
+  if (managed) return hasPageImplementation(managed);
   if (publicCodePaths.has(path)) return true;
   if (/^\/glossary\/[^/]+$/.test(path)) return true;
   const taxonomy = /^\/(category|tag)\/([^/]+)$/.exec(

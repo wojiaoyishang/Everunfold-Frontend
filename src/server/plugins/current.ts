@@ -21,6 +21,7 @@ import type { RuntimeCatalog } from "@/core/plugins/runtime/types";
 import {
   scopePluginCatalog,
   publicPluginOptions,
+  unconfirmedSharedPlugins,
 } from "@/core/plugins/runtime/catalog-scope";
 import { pluginEnabled } from "@/core/settings/plugin-activation";
 
@@ -80,6 +81,13 @@ export const readRuntimeCatalog = cache(
       { packages: installedForSurface, errors: scopeErrors },
       (manifest) => !disabledForSurface.includes(manifest.id),
     );
+    const sharedBuilds =
+      !surface && managed
+        ? (applied.publicSettings?.shared_frontend_plugins ?? {})
+        : undefined;
+    const sharedDisabled = sharedBuilds
+      ? unconfirmedSharedPlugins(active, sharedBuilds)
+      : [];
     const activeById = new Map(active.map((item) => [item.manifest.id, item]));
     const plugins = installedForSurface.flatMap(({ manifest }) => {
       const item = activeById.get(manifest.id);
@@ -103,6 +111,8 @@ export const readRuntimeCatalog = cache(
         assetOrigins,
         builds: plugins.map((item) => item.build),
         disabled: disabledForSurface,
+        sharedDisabled,
+        sharedBuilds,
         theme,
         errors,
       }),
@@ -110,7 +120,7 @@ export const readRuntimeCatalog = cache(
     if (!surface)
       installRuntimePlugins(
         active.map((item) => item.plugin),
-        disabledForSurface,
+        [...disabledForSurface, ...sharedDisabled],
         revision,
         assetOrigins,
       );
@@ -121,6 +131,8 @@ export const readRuntimeCatalog = cache(
       revision,
       theme,
       disabled: disabledForSurface,
+      sharedDisabled,
+      sharedBuilds,
       plugins,
       errors,
       development: process.env.NODE_ENV !== "production",

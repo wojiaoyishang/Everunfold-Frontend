@@ -23,6 +23,7 @@ import {
 import type { PublicPluginPackage, RuntimeCatalog } from "./types";
 import { RuntimeComponent } from "./view";
 import { isPluginEditingRoute, packageSetChanged } from "./update-policy";
+import { publicPluginAvailable } from "./catalog-scope";
 import { activateBrowserComponents } from "./browser-components";
 import { resolvePackageFonts } from "./manifest";
 import { packageRegistryKey, stagePackageBatch } from "./package-batch";
@@ -169,6 +170,7 @@ function usePackageRuntime(initial: RuntimeCatalog | null, surface?: "admin") {
       }
     }
     let accepted = "";
+    let suspended = "";
     let declaredBuilds: Map<string, string> | undefined;
     const apply = async (catalog: RuntimeCatalog) => {
       if (
@@ -180,11 +182,11 @@ function usePackageRuntime(initial: RuntimeCatalog | null, surface?: "admin") {
         )
       )
         throw new Error("插件目录与当前运行时不兼容");
-      if (catalog.revision === accepted) {
+      if (catalog.revision === accepted && !suspended) {
         setUpdatePending(false);
         return;
       }
-      const enabled = catalog.plugins.filter(
+      const local = catalog.plugins.filter(
         (item) =>
           item.surface === surface && !catalog.disabled.includes(item.id),
       );
@@ -192,11 +194,45 @@ function usePackageRuntime(initial: RuntimeCatalog | null, surface?: "admin") {
         declaredBuilds &&
         !catalog.development &&
         isPluginEditingRoute(location.pathname) &&
-        packageSetChanged(declaredBuilds, enabled)
+        packageSetChanged(declaredBuilds, local)
       ) {
+        if (!surface && suspended !== catalog.revision) {
+          // Keep local editor modules mounted, but do not offer a contribution
+          // that has been disabled or no longer matches the confirmed package.
+          const available = new Map(
+            local
+              .filter((item) => publicPluginAvailable(catalog, item.id))
+              .map(({ id, build }) => [id, build]),
+          );
+          const blocked = [...loaded].flatMap(([id, item]) =>
+            available.get(id) === item.build ? [] : [id],
+          );
+          installRuntimePlugins(
+            [...loaded.values()].map((item) => item.plugin),
+            blocked,
+            catalog.revision + ":editor",
+            catalog.assetOrigins,
+          );
+          setValue((current) =>
+            current.catalog
+              ? {
+                  ...current,
+                  catalog: {
+                    ...current.catalog,
+                    sharedDisabled: blocked,
+                  },
+                }
+              : current,
+          );
+          suspended = catalog.revision;
+        }
         setUpdatePending(true);
         return;
       }
+      suspended = "";
+      const enabled = surface
+        ? local
+        : local.filter((item) => publicPluginAvailable(catalog, item.id));
       if (enabled.some((item) => item.entries.browser))
         await prepareSDK(catalog.development);
       const next = new Map<string, Loaded>();
@@ -217,11 +253,12 @@ function usePackageRuntime(initial: RuntimeCatalog | null, surface?: "admin") {
                 link.remove();
             }
           },
+          surface ? undefined : catalog.sharedBuilds,
         );
         if (!surface && !stopped)
           installRuntimePlugins(
             [...next.values()].map((item) => item.plugin),
-            catalog.disabled,
+            [...catalog.disabled, ...(catalog.sharedDisabled ?? [])],
             packageRegistryKey(catalog.revision, next, complete),
             catalog.assetOrigins,
           );
@@ -317,7 +354,7 @@ function usePackageRuntime(initial: RuntimeCatalog | null, surface?: "admin") {
         if (!css || link.getAttribute("href") !== css) link.remove();
       }
       // A failed import is still declared in this catalog and may succeed on the next poll.
-      declaredBuilds = new Map(enabled.map(({ id, build }) => [id, build]));
+      declaredBuilds = new Map(local.map(({ id, build }) => [id, build]));
       if (complete) accepted = catalog.revision;
       else accepted = "";
       setError(

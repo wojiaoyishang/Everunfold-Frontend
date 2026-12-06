@@ -171,7 +171,7 @@ try {
         "activation must not scan content usage",
       );
       assert.equal(req.method(), "PATCH");
-      const plugin = plugins[writes.length];
+      const plugin = plugins.find(({ id }) => path.endsWith("/plugins/" + id));
       assert.equal(
         path,
         `/v1/admin/frontend-nodes/${nodeId}/plugins/${plugin.id}`,
@@ -207,12 +207,33 @@ try {
     await page.route("**/fixture-other", (route) =>
       route.fulfill({ body: "Other fixture page" }),
     );
+    await page.route("**/__plugins/catalog?*", (route) =>
+      route.fulfill({
+        headers: { "x-everunfold-admin-node": nodeId },
+        json: {
+          protocol: "plugin-catalog-2",
+          revision: "theme-fixture",
+          theme: "argon",
+        },
+      }),
+    );
     const url = origin + "/";
     await page.goto(url);
     const details = page.getByRole("dialog");
     async function openDetails(title) {
-      await page.getByRole("button", { name: "查看详情 · " + title }).click();
-      await details.waitFor();
+      if (width < 540) {
+        const menuName = "更多操作 · " + title;
+        await page.getByRole("button", { name: menuName, exact: true }).click();
+        await details
+          .filter({
+            has: page.getByRole("button", { name: "详情", exact: true }),
+          })
+          .getByRole("button", { name: "详情", exact: true })
+          .click();
+      } else {
+        await page.getByRole("button", { name: "查看详情 · " + title }).click();
+      }
+      await details.getByRole("button", { name: "关闭插件详情" }).waitFor();
     }
     async function closeDetails() {
       await details.getByRole("button", { name: "关闭插件详情" }).click();
@@ -264,7 +285,18 @@ try {
       }
       await closeDetails();
     }
-    let trigger = page.getByRole("button", { name: /启用推荐插件/ });
+    assert.equal(await page.getByText("节点部署记录").count(), 0);
+    let trigger = page.getByRole("button", { name: "启用主题推荐插件" });
+    if (scenario === "bulk") {
+      await page.getByRole("button", { name: "多选", exact: true }).click();
+      await page
+        .getByRole("checkbox", { name: "选择 Gallery", exact: true })
+        .check();
+      await page
+        .getByRole("checkbox", { name: "选择 Search", exact: true })
+        .check();
+      trigger = page.getByRole("button", { name: "批量启用", exact: true });
+    }
     if (single) {
       await page.getByRole("button", { name: "启用范围 · Gallery" }).click();
       trigger = page.getByRole("switch", { name: `Gallery · ${nodeId}` });
@@ -299,16 +331,31 @@ try {
     // Hold the PATCH open until the confirmation has released the page.
     await confirmation.waitFor({ state: "hidden" });
     const toast = page.getByRole("region", { name: "通知" });
-    await toast.getByText("正在保存插件设置…").waitFor();
+    const progress = single ? toast : page;
+    await progress.getByText("正在保存插件设置…", { exact: true }).waitFor();
     assert.equal(await page.locator("dialog[open]").count(), 0);
     await page.getByRole("searchbox").focus();
     await page.getByRole("searchbox").and(page.locator(":focus")).waitFor();
     save.resolve();
-    if (scenario === "partial failure") {
-      await toast
-        .getByRole("alert")
-        .filter({ hasText: /已保存 1 项。/ })
-        .waitFor();
+    if (!single) {
+      await progress.getByText("正在等待插件应用…", { exact: true }).waitFor();
+      readyWorkers = totalWorkers;
+      const summary = page
+        .locator("summary")
+        .filter({ hasText: "插件操作结果" });
+      await summary.waitFor();
+      assert.match(
+        await summary.innerText(),
+        scenario === "partial failure" ? /已应用 1.*失败 1/ : /已应用 2/,
+      );
+      await summary.click();
+      if (scenario === "partial failure") {
+        await page.getByRole("button", { name: "重试失败项" }).waitFor();
+        await page
+          .getByRole("listitem")
+          .filter({ hasText: "配置或插件版本已更改。请核对最新状态后重试。" })
+          .waitFor();
+      }
     } else {
       const workers = (ready) =>
         toast.getByText(`已确认 ${ready}/${totalWorkers} 个工作进程`);
@@ -328,6 +375,17 @@ try {
     assert.equal(await page.locator("dialog[open]").count(), 0);
     assert.equal(await page.evaluate(() => window.refreshes), 1);
     assert.deepEqual(writes, single ? ids.slice(0, 1) : ids);
+    if (scenario === "partial failure") {
+      await page.getByRole("button", { name: "重试失败项" }).click();
+      await confirm.and(page.locator(":enabled")).click();
+      await confirmation.waitFor({ state: "hidden" });
+      await page
+        .locator("summary")
+        .filter({ hasText: /插件操作结果.*已应用 2/ })
+        .waitFor();
+      assert.deepEqual(writes, [...ids, ids[1]]);
+      assert.equal(await page.evaluate(() => window.refreshes), 2);
+    }
     const navigate = page.getByRole("link", { name: "其他管理页" });
     if (scenario === "single" || scenario === "bulk") {
       await openDetails("Gallery");

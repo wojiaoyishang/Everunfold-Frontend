@@ -84,3 +84,25 @@ test("aborted effect does not treat cancellation as a recoverable package failur
     { name: "AbortError" },
   );
 });
+
+test("a failed shared upgrade does not expose the previously confirmed build", async () => {
+  const previous = pkg("test.shared", "old");
+  const confirmed = pkg(previous.id, "new");
+  const next = new Map<string, PublicPluginPackage>();
+  const complete = await stagePackageBatch(
+    [confirmed],
+    new Map([[previous.id, previous]]),
+    next,
+    async () => {
+      throw new Error("package unavailable");
+    },
+    new AbortController().signal,
+    (id, fallback) => {
+      assert.equal(id, previous.id);
+      assert.equal(fallback, undefined);
+    },
+    { [confirmed.id]: confirmed.build },
+  );
+  assert.equal(complete, false);
+  assert.equal(next.has(previous.id), false);
+});

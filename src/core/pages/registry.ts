@@ -1,5 +1,7 @@
 import type { PageManifest, PublicManagedPage } from "@/core/contracts/pages";
 import { pluginRegistry } from "@/core/plugins/registry";
+import { publicPluginAvailable } from "@/core/plugins/runtime/catalog-scope";
+import type { RuntimeCatalog } from "@/core/plugins/runtime/types";
 import { collectCustomPages, type CustomPageDefinition } from "./registration";
 
 /** Component identities are deployed code; database data cannot import a module or URL. */
@@ -16,6 +18,14 @@ export const localizedPageImplementations = {
     return registered().localized.has(id);
   },
 };
+export function availablePageDefinitions(catalog: RuntimeCatalog | null) {
+  return catalog
+    ? catalog.plugins
+        .filter((plugin) => publicPluginAvailable(catalog, plugin.id))
+        .flatMap((plugin) => plugin.pages)
+    : pluginRegistry.pages;
+}
+
 export function pageImplementation(
   page: Pick<
     PublicManagedPage,
@@ -36,6 +46,9 @@ export function hasPageImplementation(
     PublicManagedPage,
     "source" | "implementation_id" | "implementation_version"
   >,
+  definitions?: readonly CustomPageDefinition[],
 ): boolean {
-  return page.source === "custom" || Boolean(pageImplementation(page));
+  return (
+    page.source === "custom" || Boolean(pageImplementation(page, definitions))
+  );
 }

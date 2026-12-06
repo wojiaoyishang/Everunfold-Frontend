@@ -1,8 +1,6 @@
 "use client";
-import { UiText } from "@/core/i18n/provider";
-
-import { Fragment, useState } from "react";
-import { useLanguageCatalog, useT } from "@/core/i18n/provider";
+import { Fragment, useRef, useState } from "react";
+import { UiText, useT } from "@/core/i18n/provider";
 import type {
   ContentTypeDefinition,
   DraftListItem,
@@ -21,20 +19,30 @@ import { RouteLink } from "../../components/ui/route-link";
 import { BatchEditor } from "./batch-editor";
 import { Checkbox } from "../../components/ui/checkbox";
 import { AdminActionButton } from "../components/action-button";
-import management from "./management.module.css";
 import { QuickEditor } from "./quick-editor";
-import { CatalogFilters } from "./catalog-filters";
+import {
+  CatalogFilters,
+  CatalogLanguageSelect,
+  draftStatuses,
+} from "./catalog-filters";
 import { ContentSync } from "./content-sync";
 import { DraftActionDialog } from "./draft-action-dialog";
 import { DraftListRow } from "./draft-list-row";
 import styles from "./draft-list.module.css";
-import { Select } from "../../components/ui/select";
 import { useAdminAccount } from "@/core/admin/account-context";
 import { can, canEditDraft } from "@/core/accounts/permissions";
 
 const columns = ["标题", "作者", "分类", "标签", "评论", "日期", "操作"];
 
-function DraftRowsSkeleton({ writable }: { writable: boolean }) {
+function DraftRowsSkeleton({
+  writable,
+  selecting,
+  isNote,
+}: {
+  writable: boolean;
+  selecting: boolean;
+  isNote: boolean;
+}) {
   return (
     <LoadingSkeleton
       label="正在读取内容…"
@@ -49,19 +57,28 @@ function DraftRowsSkeleton({ writable }: { writable: boolean }) {
         ))}
       </div>
       {[0, 1, 2].map((row) => (
-        <div key={row} className={styles.row}>
+        <div
+          key={row}
+          className={styles.row}
+          data-note={isNote || undefined}
+          data-selecting={selecting || undefined}
+        >
           <div className={styles.titleCell}>
             {writable && (
-              <SkeletonShape kind="block" style={{ width: 16, height: 16 }} />
+              <span className={styles.rowCheckbox}>
+                <SkeletonShape kind="block" style={{ width: 18, height: 18 }} />
+              </span>
             )}
             <SkeletonShape kind="block" className={styles.cover} />
             <div className={styles.titleText}>
               <SkeletonShape kind="line" style={{ width: "62%" }} />
-              <SkeletonShape
-                kind="line"
-                className={styles.excerpt}
-                style={{ width: "83%" }}
-              />
+              {!isNote && (
+                <SkeletonShape
+                  kind="line"
+                  className={styles.excerpt}
+                  style={{ width: "83%" }}
+                />
+              )}
             </div>
           </div>
           {[
@@ -96,10 +113,12 @@ function DraftRowsSkeleton({ writable }: { writable: boolean }) {
 export function DraftList({ type }: { type: ContentTypeDefinition }) {
   const catalog = useDraftCatalog(type);
   const user = useAdminAccount();
-  const languages = useLanguageCatalog();
+  const writable = can(user, "content:write");
   const t = useT();
   const [action, setAction] = useState<DraftListItem | null>(null);
   const [quick, setQuick] = useState<string | null>(null);
+  const quickTrigger = useRef<HTMLElement | null>(null);
+  const [multiSelect, setMultiSelect] = useState(false);
   const [notice, setNotice] = useState("");
   const data = catalog.result;
   const trash = catalog.status === "trash";
@@ -114,10 +133,21 @@ export function DraftList({ type }: { type: ContentTypeDefinition }) {
     ids: string[];
   }>({ signature, ids: [] });
   if (selection.signature !== signature) setSelection({ signature, ids: [] });
-  const selected = selection.signature === signature ? selection.ids : [];
   const selectable =
     data?.items.filter((item) => canEditDraft(user, item)) ?? [];
+  const selected =
+    selection.signature === signature
+      ? selection.ids.filter((id) => selectable.some((item) => item.id === id))
+      : [];
+  const selecting = writable && (multiSelect || selected.length > 0);
+  const allSelected =
+    !!selectable.length && selected.length === selectable.length;
+  const unavailable = catalog.loading || !catalog.compatible;
   const select = (ids: string[]) => setSelection({ signature, ids });
+  const closeQuick = () => {
+    setQuick(null);
+    quickTrigger.current?.focus();
+  };
   const [batch, setBatch] = useState<{
     rows: DraftListItem[];
     mode: "edit" | "trash" | "restore";
@@ -127,12 +157,40 @@ export function DraftList({ type }: { type: ContentTypeDefinition }) {
       rows: selectable.filter((item) => selected.includes(item.id)),
       mode,
     });
+  const selectionCount = (
+    <span role="status">
+      <UiText text="已选 {count} 组" values={{ count: selected.length }} />
+    </span>
+  );
+  const batchActions = (
+    <div className={styles.batchActions}>
+      {selectionCount}
+      {!trash && (
+        <AdminActionButton
+          icon="edit"
+          tone="accent"
+          disabled={unavailable}
+          onClick={() => openBatch("edit")}
+        >
+          <UiText text="批量编辑" />
+        </AdminActionButton>
+      )}
+      <AdminActionButton
+        icon={trash ? "undo" : "trash"}
+        tone={trash ? "neutral" : "danger"}
+        disabled={unavailable}
+        onClick={() => openBatch(trash ? "restore" : "trash")}
+      >
+        <UiText text={trash ? "恢复草稿" : "移至回收站"} />
+      </AdminActionButton>
+    </div>
+  );
   return (
     <>
       <AdminPageHeading
         title={type.label}
         action={
-          can(user, "content:write") && (
+          writable && (
             <RouteLink
               className="admin-button admin-button-primary"
               href={`/admin/content/${type.id}/new`}
@@ -146,35 +204,24 @@ export function DraftList({ type }: { type: ContentTypeDefinition }) {
         }
       />
       <section
-        className="admin-draft-collection"
+        className={`admin-draft-collection ${styles.collection}`}
         aria-label={`${type.label}列表`}
       >
-        <div className="admin-draft-list-toolbar">
-          <div className="admin-draft-tabs" aria-label="内容状态">
-            {(
-              [
-                ["all", "全部"],
-                ["draft", "草稿"],
-                ["published", "已发布"],
-                ["scheduled", "待定时发布"],
-                ["failed", "定时失败"],
-              ] as const
-            ).map(([value, label]) => (
+        <div className={`admin-draft-list-toolbar ${styles.toolbar}`}>
+          <div
+            className={`admin-draft-tabs ${styles.statusTabs}`}
+            aria-label={t("内容状态")}
+          >
+            {draftStatuses.map(({ value, label }) => (
               <Button
                 key={value}
                 aria-pressed={catalog.status === value}
                 onClick={() => catalog.setStatus(value)}
               >
+                {value === "trash" && <Icon name="trash" />}
                 <UiText text={label} />
               </Button>
             ))}
-            <Button
-              aria-pressed={trash}
-              onClick={() => catalog.setStatus("trash")}
-            >
-              <Icon name="trash" />
-              <UiText text="回收站" />
-            </Button>
           </div>
           <Form
             className={`admin-draft-search ${styles.search}`}
@@ -184,24 +231,17 @@ export function DraftList({ type }: { type: ContentTypeDefinition }) {
               catalog.submitSearch();
             }}
           >
-            <Select
-              name="content-list-language"
-              label="内容语言筛选"
-              value={catalog.language}
-              options={[
-                { value: "__all", label: t("全部语言") },
-                ...languages.languages.map((item) => ({
-                  value: item.code,
-                  label: item.name,
-                })),
-              ]}
-              onValueChange={(value) => catalog.setLanguage(value)}
-            />
+            <div className={styles.searchLanguage}>
+              <CatalogLanguageSelect
+                language={catalog.language}
+                onChange={catalog.setLanguage}
+              />
+            </div>
             <TextField
               type="search"
-              aria-label={`搜索${type.label}`}
+              aria-label={t("搜索")}
               value={catalog.search}
-              placeholder="标题、正文、作者、分类或标签"
+              placeholder={t("标题、正文、作者、分类或标签")}
               maxLength={200}
               onChange={(event) => catalog.setSearch(event.target.value)}
             />
@@ -209,7 +249,7 @@ export function DraftList({ type }: { type: ContentTypeDefinition }) {
               <UiText text="搜索" />
             </Button>
             <Button
-              className="admin-icon-button"
+              className={`admin-icon-button ${styles.refresh}`}
               title="刷新列表"
               aria-label="刷新列表"
               disabled={catalog.loading}
@@ -219,59 +259,49 @@ export function DraftList({ type }: { type: ContentTypeDefinition }) {
             </Button>
           </Form>
         </div>
-        <CatalogFilters catalog={catalog} />
-        {can(user, "content:write") && (
-          <div className={management.batchToolbar}>
+        <CatalogFilters
+          catalog={catalog}
+          selectionAction={
+            writable && (
+              <div className={styles.selectionToggle}>
+                <Button
+                  className="admin-button"
+                  aria-pressed={selecting}
+                  disabled={!selecting && (unavailable || !selectable.length)}
+                  onClick={() => {
+                    setMultiSelect(!selecting);
+                    if (selecting) select([]);
+                  }}
+                >
+                  <Icon name={selecting ? "check" : "checklist"} />
+                  <UiText text={selecting ? "完成" : "多选"} />
+                </Button>
+              </div>
+            )
+          }
+        />
+        {writable && (
+          <div
+            className={styles.batchToolbar}
+            data-selecting={selecting || undefined}
+          >
             <label>
               <Checkbox
-                aria-label="选择本页"
-                checked={
-                  !!selectable.length && selected.length === selectable.length
-                }
-                disabled={
-                  catalog.loading || !catalog.compatible || !selectable.length
-                }
+                aria-label={t("选择本页")}
+                checked={allSelected}
+                ref={(input) => {
+                  if (input)
+                    input.indeterminate = selected.length > 0 && !allSelected;
+                }}
+                disabled={unavailable || !selectable.length}
                 onChange={() =>
-                  select(
-                    selected.length === selectable.length
-                      ? []
-                      : selectable.map((item) => item.id),
-                  )
+                  select(allSelected ? [] : selectable.map((item) => item.id))
                 }
               />
               <UiText text="选择本页" />
             </label>
             {selected.length > 0 && (
-              <>
-                <span>
-                  <UiText
-                    text="已选 {count} 组"
-                    values={{ count: selected.length }}
-                  />
-                </span>
-                {!trash && (
-                  <AdminActionButton
-                    icon="edit"
-                    tone="accent"
-                    disabled={
-                      !selected.length || catalog.loading || !catalog.compatible
-                    }
-                    onClick={() => openBatch("edit")}
-                  >
-                    <UiText text="批量编辑" />
-                  </AdminActionButton>
-                )}
-                <AdminActionButton
-                  icon={trash ? "undo" : "trash"}
-                  tone={trash ? "neutral" : "danger"}
-                  disabled={
-                    !selected.length || catalog.loading || !catalog.compatible
-                  }
-                  onClick={() => openBatch(trash ? "restore" : "trash")}
-                >
-                  <UiText text={trash ? "恢复草稿" : "移至回收站"} />
-                </AdminActionButton>
-              </>
+              <div className={styles.desktopBatch}>{batchActions}</div>
             )}
           </div>
         )}
@@ -296,7 +326,11 @@ export function DraftList({ type }: { type: ContentTypeDefinition }) {
           aria-busy={Boolean(data) && catalog.loading}
         >
           {!data && catalog.loading && !catalog.error ? (
-            <DraftRowsSkeleton writable={can(user, "content:write")} />
+            <DraftRowsSkeleton
+              writable={writable}
+              selecting={selecting}
+              isNote={type.id === "shuoshuo"}
+            />
           ) : !data ? (
             <div className="admin-draft-empty" role="status">
               <Icon name="cloud-off" />
@@ -331,7 +365,6 @@ export function DraftList({ type }: { type: ContentTypeDefinition }) {
               className={styles.table}
               role="table"
               aria-label={`${type.label}条目`}
-              aria-colcount={7}
             >
               <div className={styles.headers} role="row">
                 {columns.map((label) => (
@@ -346,8 +379,9 @@ export function DraftList({ type }: { type: ContentTypeDefinition }) {
                     item={item}
                     type={type}
                     trash={trash}
-                    disabled={catalog.loading || !catalog.compatible}
+                    disabled={unavailable}
                     selected={selected.includes(item.id)}
+                    selecting={selecting}
                     onSelect={() =>
                       select(
                         selected.includes(item.id)
@@ -355,7 +389,10 @@ export function DraftList({ type }: { type: ContentTypeDefinition }) {
                           : [...selected, item.id],
                       )
                     }
-                    onQuick={() => setQuick(item.id)}
+                    onQuick={(trigger) => {
+                      quickTrigger.current = trigger;
+                      setQuick(item.id);
+                    }}
                     onAction={() =>
                       trash
                         ? setBatch({ rows: [item], mode: "restore" })
@@ -367,16 +404,9 @@ export function DraftList({ type }: { type: ContentTypeDefinition }) {
                       item={item}
                       type={type}
                       terms={catalog.terms?.terms ?? []}
-                      onClose={() => {
-                        setQuick(null);
-                        document
-                          .querySelector<HTMLButtonElement>(
-                            `button[aria-label="快速编辑 ${CSS.escape(item.title || "说说")}"]`,
-                          )
-                          ?.focus();
-                      }}
+                      onClose={closeQuick}
                       onSaved={() => {
-                        setQuick(null);
+                        closeQuick();
                         setNotice("修改已保存到草稿，前台保持已发布版本。");
                         catalog.refresh();
                       }}
@@ -387,7 +417,10 @@ export function DraftList({ type }: { type: ContentTypeDefinition }) {
             </div>
           )}
         </div>
-        <footer className="admin-draft-list-footer">
+        {selected.length > 0 && (
+          <div className={styles.compactBatch}>{batchActions}</div>
+        )}
+        <footer className={`admin-draft-list-footer ${styles.listFooter}`}>
           <AdminPageSize size={catalog.pageSize} onChange={catalog.setPageSize}>
             <span className={styles.footerLabel} role="status">
               {data && `${data.total} 份${trash ? "已回收内容" : "内容"}`}

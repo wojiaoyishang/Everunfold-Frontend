@@ -2,7 +2,6 @@ import { siteShortcodes } from "@/core/shortcodes/configuration";
 import { ExtensionComponent } from "@/core/extensions/components";
 import { ThemeTemplate, ThemeSlot } from "@/core/themes/presentation";
 import type { PublicManagedPage } from "@/core/contracts/pages";
-import { hasPageImplementation } from "@/core/pages/registry";
 import type { PageArticleData } from "@/core/pages/articles";
 import {
   RegisteredPageView,
@@ -37,8 +36,6 @@ export function ManagedPageView({
   comments?: PublicComment[];
   articleData?: PageArticleData;
 }) {
-  if (!hasPageImplementation(page))
-    throw new Error("Unavailable registered page implementation");
   return (
     <ThemeTemplate
       name="page"

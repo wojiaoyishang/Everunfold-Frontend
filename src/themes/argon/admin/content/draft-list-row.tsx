@@ -7,23 +7,23 @@ import type {
   DraftListItem,
 } from "@/core/contracts/content-admin";
 import { resourceUrl } from "@/core/content/urls";
+import { ActionPopover } from "../../components/ui/action-popover";
 import { Checkbox } from "../../components/ui/checkbox";
 import { Button } from "../../components/ui/primitives";
 import { RouteLink } from "../../components/ui/route-link";
 import { Icon } from "../../components/icon";
 import { MediaPreview } from "../media/media-preview";
 import styles from "./draft-list.module.css";
-import { TranslationMenu } from "./translation-menu";
+import { TranslationMenu, TranslationOptions } from "./translation-menu";
 import { useAdminAccount } from "@/core/admin/account-context";
 import { canEditDraft } from "@/core/accounts/permissions";
 
 function Terms({ label, values }: { label: string; values: string[] }) {
   return (
     <div role="cell" className={styles.terms} title={values.join("、")}>
-      <span className={styles.mobileLabel}>
-        <UiText text={label} />
+      <span aria-label={values.length ? undefined : label}>
+        {values.join("、") || "—"}
       </span>
-      <span>{values.join("、") || "—"}</span>
     </div>
   );
 }
@@ -36,6 +36,7 @@ export function DraftListRow({
   onAction,
   onQuick,
   selected,
+  selecting,
   onSelect,
 }: {
   item: DraftListItem;
@@ -43,15 +44,35 @@ export function DraftListRow({
   trash: boolean;
   disabled: boolean;
   onAction: () => void;
-  onQuick: () => void;
+  onQuick: (trigger: HTMLElement | null) => void;
   selected: boolean;
+  selecting: boolean;
   onSelect: () => void;
 }) {
   const t = useT();
   const icon = type.icon === "leaf" ? "leaf" : "book";
   const editable = canEditDraft(useAdminAccount(), item);
   const destination = `/admin/content/${type.id}/${item.id}/${editable ? "edit" : "preview"}`;
+  const isNote = type.id === "shuoshuo";
   const cover = resourceUrl(item.cover_url);
+  const preview = item.preview.slice(0, 120);
+  const title =
+    (isNote ? preview || item.title : item.title || preview) || t("未命名说说");
+  const publicPath =
+    !trash && item.published_revision ? item.public_path : undefined;
+  const translationOptions = {
+    type: type.id,
+    current: item.id,
+    original: item.id,
+    readOnly: !editable,
+    publicLinks: true,
+  };
+  const labels = {
+    public: t("在前台打开"),
+    quick: t("快速编辑"),
+    delete: t("移至回收站"),
+    restore: t("恢复草稿"),
+  };
   const date =
     item.scheduled_for ??
     (item.published_revision
@@ -71,17 +92,29 @@ export function DraftListRow({
           ? "已发布"
           : "草稿";
   return (
-    <article role="row" className={styles.row}>
+    <article
+      role="row"
+      className={styles.row}
+      data-note={isNote || undefined}
+      data-selected={selected || undefined}
+      data-selecting={selecting || undefined}
+    >
       <div role="rowheader" className={styles.titleCell}>
         {editable && (
-          <Checkbox
-            aria-label={`选择 ${item.title || "说说"}`}
-            checked={selected}
-            disabled={disabled}
-            onChange={onSelect}
-          />
+          <label className={styles.rowCheckbox}>
+            <Checkbox
+              aria-label={`${t("选择")} ${title}`}
+              checked={selected}
+              disabled={disabled}
+              onChange={onSelect}
+            />
+          </label>
         )}
-        <span className={styles.cover} aria-hidden="true">
+        <span
+          className={styles.cover}
+          aria-hidden="true"
+          data-placeholder={!cover || undefined}
+        >
           {cover ? (
             <MediaPreview
               key={cover}
@@ -97,18 +130,16 @@ export function DraftListRow({
         <div className={styles.titleText}>
           <div className={styles.titleLine}>
             <RouteLink className={styles.title} href={destination} showPending>
-              {item.title || item.preview.slice(0, 60) || (
-                <UiText text="未命名说说" />
-              )}
+              {title}
             </RouteLink>
-            {!trash && item.published_revision && item.public_path ? (
+            {publicPath ? (
               <RouteLink
                 className={styles.publicLink}
-                href={item.public_path}
+                href={publicPath}
                 target="_blank"
                 rel="noopener noreferrer"
-                title="在前台打开"
-                aria-label={`${t("在前台打开")} ${item.title || t("说说")}`}
+                title={labels.public}
+                aria-label={`${labels.public} ${title}`}
               >
                 <Icon name="external" />
               </RouteLink>
@@ -124,26 +155,26 @@ export function DraftListRow({
               </span>
             )}
             {item.translations?.length ? (
-              <TranslationMenu
-                members={item.translations}
-                type={type.id}
-                current={item.id}
-                original={item.id}
-                disabled={disabled}
-                readOnly={!editable}
-                publicLinks
-              />
+              <span className={styles.desktopTranslation}>
+                <TranslationMenu
+                  members={item.translations}
+                  {...translationOptions}
+                  disabled={disabled}
+                />
+              </span>
             ) : null}
           </div>
-          <p className={styles.excerpt}>
-            {item.excerpt ||
-              (item.title ? item.preview : "") ||
-              (type.supports_excerpt ? (
-                <UiText text="还没有填写摘要" />
-              ) : (
-                <UiText text="记录此刻" />
-              ))}
-          </p>
+          {!isNote && (
+            <p className={styles.excerpt}>
+              {item.excerpt ||
+                (item.title ? item.preview : "") ||
+                (type.supports_excerpt ? (
+                  <UiText text="还没有填写摘要" />
+                ) : (
+                  <UiText text="记录此刻" />
+                ))}
+            </p>
+          )}
           {item.published_revision &&
             item.published_revision < item.revision && (
               <small className={styles.unpublished}>
@@ -153,9 +184,6 @@ export function DraftListRow({
         </div>
       </div>
       <div role="cell" className={styles.author}>
-        <span className={styles.mobileLabel}>
-          <UiText text="作者" />
-        </span>
         {item.author}
       </div>
       <Terms label="分类" values={item.categories ?? []} />
@@ -170,40 +198,141 @@ export function DraftListRow({
         <span>{item.comment_count ?? 0}</span>
       </div>
       <div role="cell" className={styles.date}>
-        <span>
+        <span
+          className={styles.status}
+          data-tone={
+            trash
+              ? undefined
+              : item.scheduled_for
+                ? "warning"
+                : item.schedule_error
+                  ? "danger"
+                  : item.published_revision
+                    ? "positive"
+                    : undefined
+          }
+        >
           <UiText text={status} />
         </span>
-        <time dateTime={date}>{adminDateTime(date)}</time>
+        <time dateTime={date} title={adminDateTime(date)}>
+          <span className={styles.fullDate}>{adminDateTime(date)}</span>
+          <span className={styles.shortDate}>
+            {adminDateTime(date, { dateOnly: !item.scheduled_for })}
+          </span>
+        </time>
       </div>
       <div role="cell" className={styles.actions}>
         {!trash && (
-          <RouteLink className="admin-button" href={destination} showPending>
+          <RouteLink
+            className={`admin-button ${styles.primaryAction}`}
+            href={destination}
+            showPending
+          >
             <Icon name={editable ? "edit" : "eye"} />
             <UiText text={editable ? "编辑" : "查看"} />
           </RouteLink>
         )}
         {editable && !trash && (
           <Button
-            className="admin-icon-button"
-            title="快速编辑"
-            aria-label={`快速编辑 ${item.title || "说说"}`}
+            className={`admin-icon-button ${styles.desktopAction}`}
+            title={labels.quick}
+            aria-label={`${labels.quick} ${title}`}
             disabled={disabled}
-            onClick={onQuick}
+            onClick={(event) => onQuick(event.currentTarget)}
           >
             <Icon name="settings" />
           </Button>
         )}
         {editable && (
           <Button
-            className="admin-icon-button"
+            className={`admin-icon-button ${styles.desktopAction}`}
             disabled={disabled}
-            title={trash ? "恢复草稿" : "移至回收站"}
-            aria-label={`${trash ? "恢复" : "删除"} ${item.title || "说说"}`}
+            title={trash ? labels.restore : labels.delete}
+            aria-label={`${trash ? labels.restore : labels.delete} ${title}`}
             onClick={onAction}
           >
             <Icon name={trash ? "undo" : "trash"} />
           </Button>
         )}
+        <div className={styles.more}>
+          <ActionPopover
+            label={`${t("更多操作")} ${title}`}
+            className="admin-icon-button"
+            panelWidth={300}
+            panelClassName={styles.morePanel}
+            triggerContent={<Icon name="more" />}
+          >
+            {(close) => (
+              <>
+                <dl className={styles.moreDetails}>
+                  <dt>
+                    <UiText text="作者" />
+                  </dt>
+                  <dd>{item.author || "—"}</dd>
+                  <dt>
+                    <UiText text="分类" />
+                  </dt>
+                  <dd>{item.categories?.join("、") || "—"}</dd>
+                  <dt>
+                    <UiText text="标签" />
+                  </dt>
+                  <dd>{item.tags?.join("、") || "—"}</dd>
+                  <dt>
+                    <UiText text="评论" />
+                  </dt>
+                  <dd>{item.comment_count ?? 0}</dd>
+                </dl>
+                {publicPath && (
+                  <RouteLink
+                    href={publicPath}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={close}
+                    className={styles.moreAction}
+                  >
+                    <Icon name="external" />
+                    {labels.public}
+                  </RouteLink>
+                )}
+                {editable && !trash && (
+                  <Button
+                    className={styles.moreAction}
+                    disabled={disabled}
+                    onClick={() => {
+                      close();
+                      onQuick(document.activeElement as HTMLElement | null);
+                    }}
+                  >
+                    <Icon name="settings" />
+                    {labels.quick}
+                  </Button>
+                )}
+                {item.translations?.length ? (
+                  <TranslationOptions
+                    members={item.translations}
+                    {...translationOptions}
+                    readOnly={!editable || disabled}
+                    close={close}
+                  />
+                ) : null}
+                {editable && (
+                  <Button
+                    className={styles.moreAction}
+                    data-danger={!trash || undefined}
+                    disabled={disabled}
+                    onClick={() => {
+                      close();
+                      onAction();
+                    }}
+                  >
+                    <Icon name={trash ? "undo" : "trash"} />
+                    {trash ? labels.restore : labels.delete}
+                  </Button>
+                )}
+              </>
+            )}
+          </ActionPopover>
+        </div>
       </div>
     </article>
   );

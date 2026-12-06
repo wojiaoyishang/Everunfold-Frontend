@@ -19,16 +19,7 @@ export const translationStatus = (item: TranslationMember) =>
         ? "已发布 · 待检查"
         : "已发布"
       : "草稿";
-export function TranslationMenu({
-  members,
-  type,
-  current,
-  original,
-  disabled,
-  onNavigate,
-  readOnly = false,
-  publicLinks = false,
-}: {
+type TranslationMenuProps = {
   members: TranslationMember[];
   type: string;
   current: string;
@@ -37,8 +28,106 @@ export function TranslationMenu({
   onNavigate?: (href: string) => void;
   readOnly?: boolean;
   publicLinks?: boolean;
-}) {
+};
+
+export function TranslationOptions({
+  members,
+  type,
+  current,
+  original,
+  onNavigate,
+  readOnly = false,
+  publicLinks = false,
+  close,
+}: Omit<TranslationMenuProps, "disabled"> & { close: () => void }) {
   const t = useT();
+  return (
+    <div className={styles.menu}>
+      <strong>
+        <UiText text="语言版本" />
+      </strong>
+      {members.map((item) => {
+        const href = `/admin/content/${type}/${item.id}/${readOnly ? "preview" : "edit"}`;
+        const body = (
+          <>
+            <span>
+              <LanguageLabel code={item.language} />
+              {item.is_original ? <UiText text=" · 原文" /> : ""}
+            </span>
+            <small>
+              <UiText text={translationStatus(item)} />
+            </small>
+          </>
+        );
+        const editorLink = onNavigate ? (
+          <Button
+            key={item.id}
+            className={styles.member}
+            aria-current={item.id === current ? "page" : undefined}
+            onClick={() => {
+              close();
+              onNavigate(href);
+            }}
+          >
+            {body}
+          </Button>
+        ) : (
+          <RouteLink
+            key={item.id}
+            className={styles.member}
+            href={href}
+            aria-current={item.id === current ? "page" : undefined}
+            onClick={close}
+          >
+            {body}
+          </RouteLink>
+        );
+        return publicLinks ? (
+          <div key={item.id} className={styles.memberRow}>
+            {editorLink}
+            {item.status !== "trash" &&
+            item.published_revision &&
+            item.public_path ? (
+              <RouteLink
+                className={styles.viewPublished}
+                href={item.public_path}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={t("在前台打开")}
+                aria-label={`${t("在前台打开")} ${item.language}`}
+                onClick={close}
+              >
+                <Icon name="external" />
+              </RouteLink>
+            ) : null}
+          </div>
+        ) : (
+          editorLink
+        );
+      })}
+      {!readOnly && (
+        <RouteLink
+          href={`/admin/content/${type}/${original}/edit#content-languages`}
+          className={styles.manage}
+          onClick={(event) => {
+            close();
+            if (onNavigate) {
+              event.preventDefault();
+              onNavigate(
+                `/admin/content/${type}/${original}/edit#content-languages`,
+              );
+            }
+          }}
+        >
+          <UiText text="管理语言与译文" />
+        </RouteLink>
+      )}
+    </div>
+  );
+}
+
+export function TranslationMenu(props: TranslationMenuProps) {
+  const { members, current, disabled } = props;
   return (
     <ActionPopover
       label="切换编辑语言"
@@ -53,89 +142,7 @@ export function TranslationMenu({
         />
       }
     >
-      {(close) => (
-        <div className={styles.menu}>
-          <strong>
-            <UiText text="语言版本" />
-          </strong>
-          {members.map((item) => {
-            const href = `/admin/content/${type}/${item.id}/${readOnly ? "preview" : "edit"}`;
-            const body = (
-              <>
-                <span>
-                  <LanguageLabel code={item.language} />
-                  {item.is_original ? <UiText text=" · 原文" /> : ""}
-                </span>
-                <small>
-                  <UiText text={translationStatus(item)} />
-                </small>
-              </>
-            );
-            const editorLink = onNavigate ? (
-              <Button
-                key={item.id}
-                className={styles.member}
-                aria-current={item.id === current ? "page" : undefined}
-                onClick={() => {
-                  close();
-                  onNavigate(href);
-                }}
-              >
-                {body}
-              </Button>
-            ) : (
-              <RouteLink
-                key={item.id}
-                className={styles.member}
-                href={href}
-                aria-current={item.id === current ? "page" : undefined}
-                onClick={close}
-              >
-                {body}
-              </RouteLink>
-            );
-            return publicLinks ? (
-              <div key={item.id} className={styles.memberRow}>
-                {editorLink}
-                {item.status !== "trash" &&
-                item.published_revision &&
-                item.public_path ? (
-                  <RouteLink
-                    className={styles.viewPublished}
-                    href={item.public_path}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    title={t("在前台打开")}
-                    aria-label={`${t("在前台打开")} ${item.language}`}
-                    onClick={close}
-                  >
-                    <Icon name="external" />
-                  </RouteLink>
-                ) : null}
-              </div>
-            ) : (
-              editorLink
-            );
-          })}
-          {!readOnly && (
-            <RouteLink
-              href={`/admin/content/${type}/${original}/edit#content-languages`}
-              className={styles.manage}
-              onClick={(event) => {
-                close();
-                if (onNavigate) {
-                  event.preventDefault();
-                  onNavigate(
-                    `/admin/content/${type}/${original}/edit#content-languages`,
-                  );
-                }
-              }}
-            >
-              <UiText text="管理语言与译文" />
-            </RouteLink>
-          )}
-        </div>
-      )}
+      {(close) => <TranslationOptions {...props} close={close} />}
     </ActionPopover>
   );
 }

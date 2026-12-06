@@ -25,6 +25,7 @@ import {
 import type { MediaURL } from "@/core/contracts/content-admin";
 import type { GlossaryRuntimeOptions } from "@/core/glossary/runtime";
 import { usePluginRuntime } from "@/core/plugins/runtime/context";
+import { publicPluginAvailable } from "@/core/plugins/runtime/catalog-scope";
 import { RuntimeComponent } from "@/core/plugins/runtime/view";
 import { pluginRegistry } from "@/core/plugins/registry";
 import { renderContent } from "@/core/rendering/content";
@@ -90,7 +91,7 @@ export function useBuilderComponents() {
         [
           ...coreBuilderComponents,
           ...(catalog?.plugins
-            .filter((plugin) => !catalog.disabled.includes(plugin.id))
+            .filter((plugin) => publicPluginAvailable(catalog, plugin.id))
             .flatMap((plugin) => plugin.builderComponents ?? []) ?? []),
         ].map((definition) => [definition.type, definition]),
       ),

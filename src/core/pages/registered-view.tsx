@@ -5,7 +5,6 @@ import {
   ExtensionProgress,
 } from "@/themes/argon/components/extension-placeholder";
 import type { PublicManagedPage } from "@/core/contracts/pages";
-import { pluginRegistry } from "@/core/plugins/registry";
 import { ExtensionComponent } from "@/core/extensions/components";
 import {
   RegisteredPageLocale,
@@ -20,7 +19,7 @@ import {
   type PageArticleCollection,
   type PageArticleData,
 } from "./articles";
-import { pageImplementation } from "./registry";
+import { availablePageDefinitions, pageImplementation } from "./registry";
 import styles from "@/themes/argon/pages/registered-view.module.css";
 
 export interface CustomPageProps {
@@ -32,12 +31,8 @@ export interface CustomPageProps {
 
 export function useRegisteredPageImplementation(page: PublicManagedPage) {
   const runtime = usePluginRuntime();
-  const definitions =
-    runtime.catalog?.plugins
-      .filter((p) => !runtime.catalog?.disabled.includes(p.id))
-      .flatMap((p) => p.pages) ?? pluginRegistry.pages;
   return {
-    entry: pageImplementation(page, definitions),
+    entry: pageImplementation(page, availablePageDefinitions(runtime.catalog)),
     loading: runtime.loading,
   };
 }

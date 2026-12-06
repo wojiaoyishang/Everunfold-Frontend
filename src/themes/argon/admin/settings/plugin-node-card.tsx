@@ -17,14 +17,19 @@ import {
 import { useManagedNode } from "@/core/admin/managed-node";
 import type { WorkspacePluginAction } from "@/core/admin/workspace-plugin-actions";
 import { useAdminAccount } from "@/core/admin/account-context";
+import { can } from "@/core/accounts/permissions";
+import { useAvailablePluginAdminSettings } from "@/core/plugins/admin-settings";
 import type { usePluginChange } from "@/core/plugins/use-plugin-change";
 import { Button } from "../../components/ui/primitives";
+import { ActionPopover } from "../../components/ui/action-popover";
+import { Checkbox } from "../../components/ui/checkbox";
 import { Switch } from "../../components/ui/switch";
 import { UiText, useT } from "@/core/i18n/provider";
 import { Icon } from "../../components/icon";
 import { MediaPreview } from "../media/media-preview";
 import styles from "./plugins.module.css";
 import { PluginDetails } from "./plugin-details";
+import { PluginConfiguration } from "./plugin-configuration";
 import { presenceLabels } from "./node-status-dots";
 
 export const kinds = {
@@ -47,7 +52,7 @@ type Props = {
   configure: (node: NodeExtensionInventory, plugin: FrontendPluginInfo) => void;
   retry: (node: string) => void;
   recommended: boolean;
-  siteSettings: React.ReactNode;
+  selection?: { checked: boolean; toggle: () => void };
 };
 export function focusPluginScope(
   groupId: string,
@@ -83,14 +88,22 @@ export function PluginNodeCard({
   configure,
   retry,
   recommended,
-  siteSettings,
+  selection,
 }: Props) {
   const t = useT();
   const management = useManagedNode(),
     user = useAdminAccount();
   const [details, setDetails] = useState(false),
     panel = useId();
+  const [configurationId, setConfigurationId] = useState<string>();
   const front = [...group.frontend.values()];
+  const configurations = useAvailablePluginAdminSettings(
+    front.filter((pkg) => !hasDeliverySettings(pkg)),
+  );
+  const writable = can(user, "settings:write");
+  const configuration = writable
+    ? configurations.find((pkg) => pkg.id === configurationId)
+    : undefined;
   const nodes = front.length
     ? [...catalog.nodes].sort(
         (a, b) =>
@@ -145,48 +158,118 @@ export function PluginNodeCard({
     .filter(Boolean)
     .join(" · ");
   return (
-    <section className={styles.row} data-plugin-scope-group={group.id}>
+    <section
+      className={styles.row}
+      data-plugin-scope-group={group.id}
+      data-selected={selection?.checked || undefined}
+    >
       <div className={styles.cardHeader}>
-        <div className={styles.summary}>
-          <div className={styles.preview}>
-            {preview ? (
-              <MediaPreview
-                url={preview}
-                kind="image"
-                label={plugin.title}
-                fallback={<Icon name="puzzle" />}
+        <div className={styles.headerContent}>
+          {selection && (
+            <label className={styles.selectionMark}>
+              <Checkbox
+                aria-label={t("选择 {name}", { name: plugin.title })}
+                checked={selection.checked}
+                disabled={busy}
+                onChange={selection.toggle}
               />
-            ) : (
-              <Icon name="puzzle" />
-            )}
-          </div>
-          <div>
-            <div className={styles.cardTitle}>
-              <strong>
-                {group.id === "core.media-mirror-sender" && front.length
-                  ? t("媒体镜像")
-                  : plugin.title}
-              </strong>
-              <span className={styles.origin}>
-                <UiText text={kinds[group.kind]} />
-              </span>
-              {recommended && (
-                <span className={styles.recommended}>
-                  <UiText text="主题推荐" />
-                </span>
+            </label>
+          )}
+          <div className={styles.summary}>
+            <div className={styles.preview}>
+              {preview ? (
+                <MediaPreview
+                  url={preview}
+                  kind="image"
+                  label={plugin.title}
+                  fallback={<Icon name="puzzle" />}
+                />
+              ) : (
+                <Icon name="puzzle" />
               )}
             </div>
-            <small>{plugin.description || plugin.id}</small>
+            <div>
+              <div className={styles.cardTitle}>
+                <strong>
+                  {group.id === "core.media-mirror-sender" && front.length
+                    ? t("媒体镜像")
+                    : plugin.title}
+                </strong>
+                <span className={styles.origin}>
+                  <UiText text={kinds[group.kind]} />
+                </span>
+                {recommended && (
+                  <span className={styles.recommended}>
+                    <UiText text="主题推荐" />
+                  </span>
+                )}
+              </div>
+              <small>{plugin.description || plugin.id}</small>
+            </div>
           </div>
         </div>
         <div className={styles.cardActions}>
-          <Button
-            className={styles.detailButton}
-            aria-label={t("查看详情") + " · " + plugin.title}
-            onClick={() => setDetails(true)}
-          >
-            <UiText text="详情" />
-          </Button>
+          <div className={styles.wideActions}>
+            {writable &&
+              configurations.map((pkg) => (
+                <Button
+                  key={pkg.id}
+                  className={styles.detailButton}
+                  aria-label={t("站点配置") + " · " + pkg.title}
+                  disabled={busy}
+                  onClick={() => setConfigurationId(pkg.id)}
+                >
+                  <Icon name="settings" />
+                  <UiText text="站点配置" />
+                </Button>
+              ))}
+            <Button
+              className={styles.detailButton}
+              aria-label={t("查看详情") + " · " + plugin.title}
+              onClick={() => setDetails(true)}
+            >
+              <UiText text="详情" />
+            </Button>
+          </div>
+          <div className={styles.moreActions}>
+            <ActionPopover
+              label={t("更多操作") + " · " + plugin.title}
+              className="admin-icon-button"
+              panelClassName={styles.actionMenu}
+              triggerContent={<Icon name="more" />}
+            >
+              {(close) => (
+                <>
+                  {writable &&
+                    configurations.map((pkg) => (
+                      <Button
+                        key={pkg.id}
+                        className="admin-button"
+                        disabled={busy}
+                        onClick={() => {
+                          close();
+                          setConfigurationId(pkg.id);
+                        }}
+                      >
+                        <Icon name="settings" />
+                        <UiText text="站点配置" />
+                        {configurations.length > 1 && " · " + pkg.title}
+                      </Button>
+                    ))}
+                  <Button
+                    className="admin-button"
+                    onClick={() => {
+                      close();
+                      setDetails(true);
+                    }}
+                  >
+                    <Icon name="eye" />
+                    <UiText text="详情" />
+                  </Button>
+                </>
+              )}
+            </ActionPopover>
+          </div>
           <Button
             className={styles.scopeButton}
             aria-expanded={expanded}
@@ -420,7 +503,14 @@ export function PluginNodeCard({
           <UiText text="后端配套插件尚未安装" />
         </small>
       )}
-      {siteSettings}
+      {configuration && (
+        <PluginConfiguration
+          key={configuration.id}
+          id={configuration.id}
+          title={configuration.title}
+          onClose={() => setConfigurationId(undefined)}
+        />
+      )}
       {details && (
         <PluginDetails
           plugin={plugin}

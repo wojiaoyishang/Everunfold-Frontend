@@ -7,6 +7,7 @@ export async function stagePackageBatch<T extends { build: string }>(
   load: (plugin: PublicPluginPackage) => Promise<T>,
   signal: AbortSignal,
   onFailure: (id: string, previous: T | undefined) => void,
+  sharedBuilds?: Readonly<Record<string, string>>,
 ) {
   for (const plugin of packages) {
     signal.throwIfAborted();
@@ -19,8 +20,9 @@ export async function stagePackageBatch<T extends { build: string }>(
       next.set(plugin.id, await load(plugin));
     } catch (error) {
       if (signal.aborted) throw error;
-      if (previous) next.set(plugin.id, previous);
-      onFailure(plugin.id, previous);
+      const fallback = sharedBuilds?.[plugin.id] ? undefined : previous;
+      if (fallback) next.set(plugin.id, fallback);
+      onFailure(plugin.id, fallback);
     }
   }
   signal.throwIfAborted();

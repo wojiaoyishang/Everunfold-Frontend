@@ -18,6 +18,72 @@
   margin-inline-start: auto;
 }
 
+.batchToolbar,
+.batchBar,
+.batchReport {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--admin-border);
+  border-radius: 8px;
+  background: var(--admin-subtle);
+}
+
+.batchToolbar,
+.batchReport {
+  margin-block-start: 12px;
+}
+
+.batchBar {
+  position: sticky;
+  inset-block-end: max(12px, env(safe-area-inset-bottom));
+  margin-block-start: 12px;
+  z-index: 1;
+  background: var(--admin-surface);
+}
+
+.batchBar .toolbarActions {
+  width: auto;
+}
+
+.batchFields,
+.actionMenu {
+  display: grid;
+  gap: 8px;
+}
+
+.selectAll,
+.selectionMark {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: max(32px, var(--admin-touch-target));
+}
+
+.selectionMark {
+  min-inline-size: max(28px, var(--admin-touch-target));
+  justify-content: center;
+  flex: none;
+}
+
+.batchReport details {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.batchReport summary {
+  cursor: pointer;
+}
+
+.batchReport ul {
+  margin-block: 8px 0;
+  padding-inline-start: 20px;
+  color: var(--admin-muted);
+}
+
 .recommendationStatus {
   margin: 0;
   color: var(--admin-muted);
@@ -77,6 +143,10 @@
   border-bottom: 1px solid var(--line);
   display: grid;
   gap: 12px;
+  container-type: inline-size;
+}
+.row[data-selected] {
+  background: var(--admin-subtle);
 }
 .row:last-child {
   border-bottom: 0;
@@ -286,11 +356,17 @@
   color: var(--accent);
 }
 .cardHeader,
+.headerContent,
 .cardTitle,
 .nodeRow {
   display: flex;
   align-items: center;
   gap: 12px;
+}
+.headerContent {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  gap: 8px;
 }
 .cardHeader,
 .nodeRow {
@@ -303,11 +379,25 @@
 .cardTitle strong {
   font-size: 1.05rem;
 }
-.cardActions {
+.cardActions,
+.wideActions {
   display: flex;
   align-items: center;
   gap: 4px;
   flex: none;
+}
+.wideActions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.moreActions {
+  display: none;
+}
+.actionMenu:not(:popover-open) {
+  display: none;
+}
+.actionMenu :global(.admin-button) {
+  justify-content: flex-start;
 }
 .cardActions button {
   display: inline-flex;
@@ -477,15 +567,24 @@
 .row > button {
   justify-self: start;
 }
-@media (max-width: 700px) {
+@container (max-width: 560px) {
   .cardHeader {
     flex-wrap: wrap;
+  }
+  .headerContent {
+    flex-basis: 100%;
   }
   .cardActions {
     flex-wrap: wrap;
     justify-content: flex-end;
     margin-inline-start: auto;
     max-inline-size: 100%;
+  }
+  .wideActions {
+    display: none;
+  }
+  .moreActions {
+    display: block;
   }
 }
 @media (max-width: 580px) {

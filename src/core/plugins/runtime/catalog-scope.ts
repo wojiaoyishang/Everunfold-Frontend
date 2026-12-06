@@ -3,6 +3,34 @@ import { nodePluginFields } from "../node-management";
 import type { CdnFrontend, NodePluginPolicy } from "@/core/contracts/settings";
 import type { PluginPackage, RuntimeCatalog } from "./types";
 
+export function publicPluginAvailable(catalog: RuntimeCatalog, id: string) {
+  return (
+    !catalog.disabled.includes(id) && !catalog.sharedDisabled?.includes(id)
+  );
+}
+
+export function unconfirmedSharedPlugins(
+  packages: readonly {
+    manifest: Pick<PluginPackage, "id" | "build">;
+    registry: {
+      pages: readonly unknown[];
+      shortcodes: readonly unknown[];
+      componentNames: readonly unknown[];
+    };
+  }[],
+  builds: Readonly<Record<string, string>>,
+) {
+  return packages
+    .filter(
+      ({ manifest, registry }) =>
+        (registry.pages.length ||
+          registry.shortcodes.length ||
+          registry.componentNames.length) &&
+        builds[manifest.id] !== manifest.build,
+    )
+    .map(({ manifest }) => manifest.id);
+}
+
 export function scopePluginCatalog<T extends { manifest: PluginPackage }>(
   installed: { packages: T[]; errors: RuntimeCatalog["errors"] },
   disabled: readonly string[],

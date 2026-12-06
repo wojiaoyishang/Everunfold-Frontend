@@ -45,6 +45,8 @@ export interface RuntimeCatalog {
   revision: string;
   theme: string;
   disabled: readonly string[];
+  sharedDisabled?: readonly string[];
+  sharedBuilds?: Readonly<Record<string, string>>;
   plugins: readonly PublicPluginPackage[];
   errors: readonly { directory: string; message: string }[];
   development: boolean;

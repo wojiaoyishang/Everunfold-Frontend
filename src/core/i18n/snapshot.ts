@@ -80,6 +80,16 @@ export function localizedSnapshot(
       ...snapshot.site,
       locale,
       navigationResources: resources,
+      unavailablePluginPagePaths: [
+        ...new Set(
+          (snapshot.site.unavailablePluginPagePaths ?? []).flatMap((path) => [
+            normalizePath(path),
+            ...catalog.languages
+              .filter((language) => language.enabled && language.prefix)
+              .map((language) => normalizePath(language.prefix + path)),
+          ]),
+        ),
+      ].filter((path) => !occupied.has(path)),
       registeredPagePaths: (snapshot.pages ?? [])
         .filter((page) => page.source === "registered")
         .flatMap((page) => [

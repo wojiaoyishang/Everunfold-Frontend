@@ -4,8 +4,10 @@ import { createElement, type ComponentType } from "react";
 import type { PluginAdminSettingsProps } from "@/core/forms/admin-field-types";
 import { useAdminPluginRuntime } from "./runtime/context";
 
-function usePluginAdminSettings(pluginId: string) {
-  const { catalog, components } = useAdminPluginRuntime();
+function pluginAdminSettings(
+  { catalog, components }: ReturnType<typeof useAdminPluginRuntime>,
+  pluginId: string,
+) {
   const name = `${pluginId}.settings`;
   const plugin = catalog?.plugins.find((item) => item.id === pluginId);
   if (
@@ -19,11 +21,14 @@ function usePluginAdminSettings(pluginId: string) {
   );
 }
 
-export function useHasPluginAdminSettings(pluginId: string) {
-  return Boolean(usePluginAdminSettings(pluginId));
+export function useAvailablePluginAdminSettings<T extends { id: string }>(
+  plugins: readonly T[],
+) {
+  const runtime = useAdminPluginRuntime();
+  return plugins.filter(({ id }) => pluginAdminSettings(runtime, id));
 }
 
 export function PluginAdminSettings(props: PluginAdminSettingsProps) {
-  const Settings = usePluginAdminSettings(props.pluginId);
+  const Settings = pluginAdminSettings(useAdminPluginRuntime(), props.pluginId);
   return Settings ? createElement(Settings, props) : null;
 }

@@ -3,7 +3,10 @@
 import { createContext, useContext, type ReactNode } from "react";
 import type { PublicManagedPage } from "@/core/contracts/pages";
 import { usePluginRuntime } from "@/core/plugins/runtime/context";
-import { pluginRegistry } from "@/core/plugins/registry";
+import {
+  availablePageDefinitions,
+  pageImplementation,
+} from "@/core/pages/registry";
 import { pageImageViewerSettings } from "@/core/pages/image-viewer";
 import { ArticleMedia } from "../components/article-media";
 import styles from "./pages.module.css";
@@ -22,18 +25,10 @@ export function PageImageViewerBoundary({
   children: ReactNode;
 }) {
   const runtime = usePluginRuntime();
-  const definitions =
-    runtime.catalog?.plugins
-      .filter((plugin) => !runtime.catalog?.disabled.includes(plugin.id))
-      .flatMap((plugin) => plugin.pages) ?? pluginRegistry.pages;
-  const declaration =
-    page.source === "registered"
-      ? definitions.find(
-          ({ registration }) =>
-            registration.id === page.implementation_id &&
-            registration.version === page.implementation_version,
-        )?.imageViewer
-      : undefined;
+  const declaration = pageImplementation(
+    page,
+    availablePageDefinitions(runtime.catalog),
+  )?.imageViewer;
   const { enabled, selector } = pageImageViewerSettings(page, declaration);
   return (
     <PageImageViewerContext.Provider value={{ enabled }}>

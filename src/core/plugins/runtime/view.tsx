@@ -1,6 +1,7 @@
 "use client";
 import { Component, createElement, useEffect, type ReactNode } from "react";
 import { usePluginRuntime } from "./context";
+import { publicPluginAvailable } from "./catalog-scope";
 import { ExtensionPlaceholder } from "@/themes/argon/components/extension-placeholder";
 export class RuntimeBoundary extends Component<
   {
@@ -50,7 +51,8 @@ export function RuntimeComponent({
   const { catalog, components, loading } = usePluginRuntime();
   const owner = catalog?.plugins.find(
     (plugin) =>
-      plugin.components.includes(name) && !catalog.disabled.includes(plugin.id),
+      plugin.components.includes(name) &&
+      publicPluginAvailable(catalog, plugin.id),
   );
   const implementation = owner ? components.get(owner.id)?.[name] : undefined;
   const waiting = Boolean(owner && loading && !implementation);

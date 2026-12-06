@@ -6,6 +6,7 @@ export default definePlugin({
   title: "仓库文章同步",
   description: "将 Gitee 和 GitHub 仓库中匹配的 Markdown 文件同步到文章草稿。",
   author: "Everunfold",
+  preview: "@assets/preview.webp",
   surface: "admin",
   setup({ components, adminPages }) {
     components.register("core.git-blog-sync.rules");

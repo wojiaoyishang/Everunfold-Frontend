@@ -5,6 +5,7 @@ export type Site = StoredSnapshot["site"] & {
   locale?: string;
   contentLocales?: Record<string, string>;
   registeredPagePaths?: string[];
+  unavailablePluginPagePaths?: string[];
   contentTranslations?: Record<
     string,
     NonNullable<StoredSnapshot["contents"][number]["translations"]>

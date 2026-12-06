@@ -17,6 +17,10 @@ import { glossaryEnabled } from "@/core/glossary/activation";
 import { originResourceUrl } from "@/core/assets/urls";
 import { readPublicResourceResolver } from "@/server/assets/current";
 import { projectPublicResources } from "./public-resources";
+import {
+  availablePageDefinitions,
+  hasPageImplementation,
+} from "@/core/pages/registry";
 
 export class SnapshotUnavailable extends Error {
   constructor(
@@ -80,16 +84,17 @@ export const readPublicSnapshot = cache(async (): Promise<PublicSnapshot> => {
     settingsRevision = applied.revision;
     contentRevision = snapshot?.generation;
     if (!snapshot) throw new SnapshotUnavailable("unsynced");
-    const disabledPages = new Set(
-      catalog.plugins
-        .filter((plugin) => catalog.disabled.includes(plugin.id))
-        .flatMap((plugin) => plugin.pages.map((page) => page.registration.id)),
+    const availablePages = availablePageDefinitions(catalog);
+    const pages = snapshot.pages?.filter((page) =>
+      hasPageImplementation(page, availablePages),
     );
-    const localPageIds = new Set(
-      catalog.plugins
-        .filter((p) => !catalog.disabled.includes(p.id))
-        .flatMap((p) => p.pages.map((page) => page.registration.id)),
-    );
+    const visible = new Set(pages);
+    const unavailablePluginPagePaths = [
+      ...(snapshot.unavailable_plugin_page_paths ?? []),
+      ...(snapshot.pages ?? [])
+        .filter((page) => !visible.has(page))
+        .map((page) => page.path),
+    ];
     const cachePolicy = applied.policy ? { ...applied.policy } : null;
     if (cachePolicy) delete cachePolicy.plugins;
     const value = applied.publicSettings;
@@ -99,16 +104,11 @@ export const readPublicSnapshot = cache(async (): Promise<PublicSnapshot> => {
         const excerpt = publicShortcodeExcerpt(item, value);
         return excerpt === item.excerpt ? item : { ...item, excerpt };
       }),
-      pages: snapshot.pages?.filter(
-        (page) =>
-          !page.implementation_id ||
-          (applied.policy?.plugins
-            ? localPageIds.has(page.implementation_id)
-            : !disabledPages.has(page.implementation_id)),
-      ),
+      pages,
       glossary: glossaryEnabled(value ?? undefined) ? snapshot.glossary : [],
       site: {
         ...snapshot.site,
+        unavailablePluginPagePaths,
         ...(value
           ? {
               name: value.site.name,

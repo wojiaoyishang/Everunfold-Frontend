@@ -1,5 +1,4 @@
 "use client";
-import { adminDateTime } from "@/core/date-time";
 import { useNodeSwitchGuard } from "@/core/admin/node-switch-guard";
 import { useLayoutEffect, useRef, useState } from "react";
 import { useAdminAccount, useAdminRequest } from "@/core/admin/account-context";
@@ -12,14 +11,16 @@ import {
   type NodeExtensionInventory,
 } from "@/core/contracts/settings";
 import { useExtensionCatalog } from "@/core/plugins/use-catalog";
-import {
-  hasDeliverySettings,
-  pluginGroups,
-  type PluginKind,
-} from "@/core/plugins/node-management";
+import { pluginGroups, type PluginKind } from "@/core/plugins/node-management";
 import { usePluginChange } from "@/core/plugins/use-plugin-change";
 import { themePluginRecommendations } from "@/core/plugins/recommendations";
 import { usePluginRuntime } from "@/core/plugins/runtime/context";
+import {
+  applyPluginBatch,
+  pluginBatchKey,
+  type PluginBatch,
+  type PluginBatchResult,
+} from "@/core/plugins/plugin-batch";
 import { pluginMatchesSearch } from "@/core/plugins/search";
 import {
   assetUrl,
@@ -29,6 +30,7 @@ import {
 import { resourceUrl } from "@/core/content/urls";
 import { UiText, useT } from "@/core/i18n/provider";
 import { Button, TextField } from "../../components/ui/primitives";
+import { Checkbox } from "../../components/ui/checkbox";
 import { ConfirmDialog } from "../../components/ui/confirm-dialog";
 import { Icon } from "../../components/icon";
 import { AdminPageHeading } from "../components/page-heading";
@@ -36,10 +38,20 @@ import { AdminLoadingState } from "../components/loading-state";
 import { SettingsLayout } from "./section-navigation";
 import { SettingsSection } from "./shared";
 import { focusPluginScope, PluginNodeCard, kinds } from "./plugin-node-card";
-import { PluginConfiguration } from "./plugin-configuration";
+import {
+  PluginBatchDialog,
+  type PluginBatchRequest,
+} from "./plugin-batch-dialog";
 import { NodePluginSettings, type PluginDraft } from "./node-plugin-settings";
 import { usePluginChangeToast } from "./use-plugin-change-toast";
 import styles from "./plugins.module.css";
+
+const batchLabels = {
+  applied: "已应用",
+  pending: "等待同步",
+  skipped: "已跳过",
+  failed: "失败",
+} as const;
 
 export function PluginsSettingsPage() {
   const { catalog, error, loading, reload } = useExtensionCatalog();
@@ -48,7 +60,8 @@ export function PluginsSettingsPage() {
     { baseUrl, csrfToken } = useAdminRequest(),
     user = useAdminAccount();
   const runtimeCatalog = usePluginRuntime().catalog;
-  const active = runtimeCatalog?.theme ?? "argon";
+  const localTheme =
+    runtimeCatalog?.revision !== "repair" ? runtimeCatalog?.theme : undefined;
   const change = usePluginChange(catalog, reload);
   const applyWithToast = usePluginChangeToast();
   const { request: requestRemoteAction, busy: entryBusy } =
@@ -57,7 +70,18 @@ export function PluginsSettingsPage() {
       management?.parentOrigin,
       reload,
     );
-  const busy = change.busy || entryBusy;
+  const batchRun = useRef<AbortController | null>(null);
+  const [batchPhase, setBatchPhase] = useState("");
+  const [batchRequest, setBatchRequest] = useState<PluginBatchRequest>();
+  const [batchResult, setBatchResult] = useState<{
+    request: PluginBatchRequest;
+    results: PluginBatchResult[];
+  }>();
+  const [selecting, setSelecting] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  useLayoutEffect(() => () => batchRun.current?.abort(), [baseUrl]);
+  const busy = change.busy || entryBusy || !!batchPhase;
+  const mutable = user.role === "admin" && !user.must_change_password;
   const [filter, setFilter] = useState<PluginKind | "all">("all"),
     [search, setSearch] = useState("");
   const [settings, setSettings] = useState<{
@@ -65,7 +89,7 @@ export function PluginsSettingsPage() {
     plugin: FrontendPluginInfo;
   }>();
   const [drafts, setDrafts] = useState(() => new Map<string, PluginDraft>());
-  useNodeSwitchGuard(drafts.size > 0);
+  useNodeSwitchGuard(drafts.size > 0, busy);
   useEditorNavigation(false, busy);
   const [notice, setNotice] = useState("");
   const restoreAfterChange = useRef(false);
@@ -78,19 +102,17 @@ export function PluginsSettingsPage() {
   const groups = catalog ? pluginGroups(catalog) : [];
   const nodes = catalog?.nodes ?? [];
   const node = nodes.find((n) => n.node_id === management?.selected);
-  const online =
-    management?.nodes.some(
-      (n) => n.node_id === node?.node_id && n.state === "online",
-    ) && !management?.error;
+  const online = new Set(
+    management?.error
+      ? []
+      : management?.nodes
+          .filter((n) => n.state === "online")
+          .map((n) => n.node_id),
+  );
   const recommended = themePluginRecommendations(
     node?.inventory?.themes ?? [],
-    active,
+    node?.node_id === management?.local ? (localTheme ?? "") : "",
   );
-  const suggested =
-    node?.inventory?.plugins?.filter(
-      (p) =>
-        recommended.includes(p.id) && !node.policy?.enabled?.includes(p.id),
-    ) ?? [];
   const visible = groups.filter(
     (g) =>
       (filter === "all" || g.kind === filter) &&
@@ -100,6 +122,79 @@ export function PluginsSettingsPage() {
   );
   const pending = change.pending;
   const returnFocus = change.returnFocus;
+  const selected = visible.filter(({ id }) => selectedIds.has(id));
+  const allSelected = selected.length > 0 && selected.length === visible.length;
+
+  function toggleSelection(id: string) {
+    setSelectedIds((previous) => {
+      const next = new Set(previous);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+  function openBatch(action: PluginBatchRequest["action"]) {
+    const selectedGroups = action === "recommended" ? [] : selected;
+    setBatchRequest({
+      action,
+      groups: selectedGroups,
+      scope:
+        node &&
+        (action === "recommended" ||
+          selectedGroups.some((group) => group.frontend.size > 0))
+          ? "current"
+          : "backend",
+    });
+  }
+  function applyBatch(batch: PluginBatch, request: PluginBatchRequest) {
+    if (!catalog || busy || batchRun.current || !mutable || error) return false;
+    const retries = request.retries;
+    const report = (results: PluginBatchResult[]) =>
+      setBatchResult((previous) => ({
+        request,
+        results:
+          retries && previous
+            ? [
+                ...previous.results.filter(
+                  (item) => !retries.has(pluginBatchKey(item)),
+                ),
+                ...results,
+              ]
+            : results,
+      }));
+    if (!batch.entries.length) {
+      report(batch.skipped);
+      return true;
+    }
+    const controller = new AbortController();
+    batchRun.current = controller;
+    const { signal } = controller;
+    setBatchPhase("正在保存插件设置…");
+    setNotice("");
+    void applyPluginBatch(
+      batch,
+      catalog,
+      baseUrl,
+      csrfToken,
+      signal,
+      () => setBatchPhase("正在等待插件应用…"),
+      () => window.dispatchEvent(new Event("everunfold:workspace-updated")),
+    )
+      .then((results) => {
+        if (!signal.aborted) report(results);
+      })
+      .catch(() => {
+        if (!signal.aborted) setNotice(t("操作未完成，请稍后重试。"));
+      })
+      .finally(async () => {
+        if (!signal.aborted) await reload(signal);
+        if (batchRun.current === controller) {
+          batchRun.current = null;
+          setBatchPhase("");
+        }
+      });
+    return true;
+  }
   useLayoutEffect(() => {
     if (pending || !restoreAfterChange.current) return;
     restoreAfterChange.current = false;
@@ -188,7 +283,10 @@ export function PluginsSettingsPage() {
             <Button
               key={key}
               aria-pressed={filter === key}
-              onClick={() => setFilter(key)}
+              onClick={() => {
+                setFilter(key);
+                setSelectedIds(new Set());
+              }}
             >
               <UiText text={key === "all" ? "全部" : kinds[key]} />
             </Button>
@@ -202,24 +300,35 @@ export function PluginsSettingsPage() {
               aria-label="搜索插件"
               placeholder="搜索插件"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setSelectedIds(new Set());
+              }}
             />
           </label>
           <div className={styles.toolbarActions}>
-            {node && suggested.length > 0 && (
+            {node && mutable && (
               <Button
                 className="admin-button"
-                disabled={
-                  !online || !node.policy || user.role !== "admin" || busy
-                }
-                onClick={() =>
-                  void change.prepare("主题推荐插件", true, {
-                    node,
-                    packages: suggested,
-                  })
-                }
+                disabled={busy || !!error}
+                onClick={() => openBatch("recommended")}
               >
-                <UiText text="启用推荐插件" /> · {node.node_id}
+                <Icon name="plus" />
+                <UiText text="启用主题推荐插件" />
+              </Button>
+            )}
+            {catalog && mutable && (
+              <Button
+                className="admin-button"
+                aria-pressed={selecting}
+                disabled={busy}
+                onClick={() => {
+                  setSelecting(!selecting);
+                  setSelectedIds(new Set());
+                }}
+              >
+                <Icon name={selecting ? "check" : "checklist"} />
+                <UiText text={selecting ? "完成" : "多选"} />
               </Button>
             )}
             <Button
@@ -235,6 +344,90 @@ export function PluginsSettingsPage() {
         {loading && <AdminLoadingState label="正在读取插件清单…" />}
         {error && <p role="alert">{error}</p>}
         {notice && <p role="status">{notice}</p>}
+        {selecting && mutable && (
+          <div className={styles.batchToolbar}>
+            <label className={styles.selectAll}>
+              <Checkbox
+                checked={allSelected}
+                ref={(input) => {
+                  if (input)
+                    input.indeterminate = !allSelected && selected.length > 0;
+                }}
+                disabled={busy || visible.length === 0}
+                onChange={() =>
+                  setSelectedIds(
+                    new Set(allSelected ? [] : visible.map(({ id }) => id)),
+                  )
+                }
+              />
+              <UiText text="选择本页" />
+            </label>
+            <span role="status" className={styles.recommendationStatus}>
+              <UiText
+                text="已选 {count} 个插件"
+                values={{ count: selected.length }}
+              />
+            </span>
+          </div>
+        )}
+        {!!batchPhase && (
+          <AdminLoadingState label={batchPhase} compact showLabel />
+        )}
+        {!batchPhase && batchResult && (
+          <div className={styles.batchReport}>
+            <details>
+              <summary>
+                <UiText text="插件操作结果" />
+                {" · "}
+                {Object.entries(batchLabels)
+                  .map(([state, label]) => {
+                    const count = batchResult.results.filter(
+                      (item) => item.state === state,
+                    ).length;
+                    return count ? t(label) + " " + count : "";
+                  })
+                  .filter(Boolean)
+                  .join(" · ")}
+              </summary>
+              <ul>
+                {batchResult.results.map((result) => (
+                  <li key={pluginBatchKey(result)}>
+                    <bdi>{result.title}</bdi>
+                    {" · "}
+                    <bdi>{result.node?.node_id ?? t("后端全站")}</bdi>
+                    {" · "}
+                    <UiText text={batchLabels[result.state]} />
+                    {result.reason && (
+                      <>
+                        {" · "}
+                        <UiText text={result.reason} />
+                      </>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </details>
+            {mutable &&
+              batchResult.results.some((item) => item.state === "failed") && (
+                <Button
+                  className="admin-button"
+                  disabled={busy || !!error}
+                  onClick={() =>
+                    setBatchRequest({
+                      ...batchResult.request,
+                      retries: new Set(
+                        batchResult.results
+                          .filter((item) => item.state === "failed")
+                          .map(pluginBatchKey),
+                      ),
+                    })
+                  }
+                >
+                  <UiText text="重试失败项" />
+                </Button>
+              )}
+          </div>
+        )}
         {catalog && !catalog.backend_in_sync && (
           <p role="status">
             <UiText text="后端插件目录有变更，请完成部署登记。" />
@@ -316,42 +509,48 @@ export function PluginsSettingsPage() {
                 node={node}
                 configure={(node, plugin) => setSettings({ node, plugin })}
                 retry={(id) => void retry(id)}
-                recommended={[...group.frontend.keys()].some((id) =>
-                  recommended.includes(id),
-                )}
-                siteSettings={[...group.frontend.values()]
-                  .filter((p) => !hasDeliverySettings(p))
-                  .map((p) => (
-                    <PluginConfiguration
-                      key={p.id}
-                      id={p.id}
-                      title={p.title}
-                      disabled={busy}
-                    />
-                  ))}
+                recommended={
+                  recommended.includes(group.id) ||
+                  [...group.frontend.keys()].some((id) =>
+                    recommended.includes(id),
+                  )
+                }
+                selection={
+                  selecting && mutable
+                    ? {
+                        checked: selectedIds.has(group.id),
+                        toggle: () => toggleSelection(group.id),
+                      }
+                    : undefined
+                }
               />
             );
           })}
-        {nodes.length > 0 && (
-          <details>
-            <summary>
-              <UiText text="节点部署记录" />
-            </summary>
-            {nodes.map((n) => (
-              <p key={n.node_id}>
-                <bdi>{n.node_id}</bdi> ·{" "}
-                {n.inventory
-                  ? t("{plugins} 个插件、{themes} 个主题", {
-                      plugins: n.inventory.plugins?.length ?? 0,
-                      themes: n.inventory.themes?.length ?? 0,
-                    })
-                  : t("尚未登记")}
-                {n.reported_at &&
-                  " · " + adminDateTime(n.reported_at, { zone: true })}
-                {!n.enabled && " · " + t("节点已停用")}
-              </p>
-            ))}
-          </details>
+        {selecting && mutable && selected.length > 0 && (
+          <div className={styles.batchBar}>
+            <span>
+              <UiText
+                text="已选 {count} 个插件"
+                values={{ count: selected.length }}
+              />
+            </span>
+            <div className={styles.toolbarActions}>
+              <Button
+                className="admin-button admin-button-primary"
+                disabled={busy || !!error}
+                onClick={() => openBatch("enable")}
+              >
+                <UiText text="批量启用" />
+              </Button>
+              <Button
+                className="admin-button"
+                disabled={busy || !!error}
+                onClick={() => openBatch("disable")}
+              >
+                <UiText text="批量停用" />
+              </Button>
+            </div>
+          </div>
         )}
         {!loading && !error && !visible.length && (
           <p className={styles.empty}>
@@ -359,6 +558,19 @@ export function PluginsSettingsPage() {
           </p>
         )}
       </SettingsSection>
+      {catalog && batchRequest && (
+        <PluginBatchDialog
+          request={batchRequest}
+          catalog={catalog}
+          currentNode={node}
+          localNode={management?.local}
+          localTheme={localTheme}
+          online={online}
+          pinned={!!management?.pinned}
+          onClose={() => setBatchRequest(undefined)}
+          onApply={applyBatch}
+        />
+      )}
       {settings && (
         <NodePluginSettings
           key={draftKey}
