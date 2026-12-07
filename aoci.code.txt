@@ -364,7 +364,7 @@ render.py[XV5S]: F:将手册 JSON 中的步骤与分支生成可审阅 SVG | R:c
 
 ===/<repository>/docs/handoff/===
 AGENTS.md[SG7T]: F:保留跨仓协作规范、接手顺序与交付边界 | R:code:AGENTS.md,code:docs/handoff/STATUS.md,code:docs/development/protocol.md | A:- | S:根协作入口为本仓执行入口，后端规则不代表前端实现；不能用历史交接扩大当前授权
-STATUS.md[SG7L]: F:记录前端功能、契约变化和已验证的交互范围 | R:code:docs/handoff/optimization-todo.md,code:docs/architecture/shortcodes.md,code:tools/verify-plugin-activation.mjs,code:tools/verify-admin-entry-worker.mts | A:- | S:空正文可居中提示、补加区块及协同保存重开。PDF 在编辑区复用阅读版式并可独立滚动。
+STATUS.md[SG7L]: F:记录前端已交付行为、契约版本和验收范围 | R:code:docs/handoff/optimization-todo.md,code:tools/verify-page-injection-settings.mjs,code:docs/architecture/shortcodes.md,code:tools/verify-plugin-activation.mjs | A:- | S:页面注入表单复用后台控件并检查窄屏触控尺寸。文档保留编辑器空正文协同保存和 PDF 原位预览的验收记录。
 accounts-verification.md[SQ6T]: F:记录账号、个人头像、API Key 及缓存授权的阶段验证 | R:code:docs/development/accounts.md,code:docs/development/api-key-applications.md | A:- | S:记录当期实测，不能外推未跑浏览器和容量组合
 admin-cloud-manual-verification.md[SQ5T]: F:记录标签词云、后台导航和手动调度的真实验证 | R:code:docs/development/runtime-tasks.md,code:docs/architecture/admin-navigation.md | A:- | S:词云只读跳转；并发任务入队证据来自隔离进程，未重复后端全套
 admin-glossary-menu-verification.md[SQ5T]: F:记录术语管理导航权限筛选修复及其定向检查 | R:code:docs/development/glossary.md,code:docs/architecture/admin-navigation.md | A:- | S:菜单可见性单独核验权限，不等同公开术语或后台写授权
@@ -1399,9 +1399,9 @@ widgets.module.css[FU4M]: F:示例组件局部样式 | R:code:src/plugins/more-c
 
 ===/<repository>/src/plugins/page-injections/===
 components.tsx[FE4T]: F:登记页面注入设置组件 | R:code:src/plugins/page-injections/settings.tsx | A:components | S:只声明组件映射
-plugin.ts[FE6T]: F:登记页面代码注入插件的通用设置页、内容图标和具名配置组件 | R:code:src/plugins/page-injections/settings.tsx,code:src/core/admin/navigation.ts | A:core.page-injections | S:后台设置页要求 settings:page-code，沿用宿主默认“插件”分组并指定次序 40。预览引用本包 @assets 资源。
-rule-detail.tsx[AU6S]: F:编辑单条规则的范围、路径、状态与分语言源码 | R:code:src/plugins/page-injections/settings.tsx,code:src/sdk/admin-source-editor.tsx | A:RuleDetail,scopes,types,languages,codeTabs | S:范围变更时清除不适用的页面类型，编辑仅通知父层更新草稿。
-settings.module.css[FU4S]: F:排版可键盘打开的规则摘要行、单条详情及源码控件，窄屏按匹配条件分行 | R:code:src/plugins/page-injections/settings.tsx | A:- | S:-
+plugin.ts[FE6T]: F:发布页面代码注入的通用后台设置页及配置组件登记 | R:code:src/plugins/page-injections/settings.tsx,code:src/core/admin/navigation.ts | A:core.page-injections | S:1.0.1 包含共用表单布局。管理入口检查 settings:page-code，采用默认插件分组和顺序 40，预览引用包内资源。
+rule-detail.tsx[AU6S]: F:通过 SDK 表单控制编辑一条注入规则的匹配条件、状态和多语言代码 | R:code:src/plugins/page-injections/settings.tsx,code:src/plugins/page-injections/settings.module.css,code:src/sdk/client.ts,code:src/sdk/admin-source-editor.tsx | A:RuleDetail,scopes,types,languages,codeTabs | S:文本和下拉标签关联各自控件，路径字段关联通配提示。切换范围清除不适用的类型，编辑只提交局部草稿改动。
+settings.module.css[FU4S]: F:排版规则列表、详情字段和代码编辑器 | R:code:src/plugins/page-injections/settings.tsx,code:src/plugins/page-injections/rule-detail.tsx,code:src/themes/argon/admin/styles/settings.css | A:- | S:双列字段顶部对齐，窄屏转单列。桌面指针下拉匹配共享输入字号，触控字体和尺寸由管理后台密度规则控制。
 settings.tsx[AS8M]: F:以列表汇总匹配条件，维护规则集合草稿、单条详情切换、撤销与修订确认保存 | R:code:src/plugins/page-injections/rule-detail.tsx,code:src/core/admin/general-settings/save.tsx,code:src/sdk/client.ts | A:PageInjectionSettings | S:返回列表保留整组草稿，切换服务地址重读；拒绝错误路径或超限内容，实际保存须确认。
 
 ===/<repository>/src/plugins/people/===
@@ -1834,7 +1834,7 @@ media-details.css[FU4M]: F:后台媒体详情样式 | R:code:src/themes/argon/ad
 media.css[FU4M]: F:后台媒体样式 | R:code:src/themes/argon/admin/media/media-browser.tsx | A:- | S:主题样式
 motion.css[FU4M]: F:按后台动效偏好控制页面进出、操作反馈、菜单与侧栏抽屉过渡 | R:code:src/themes/argon/admin/layout/scroll-header-actions.tsx,code:src/themes/argon/styles/ui-controls.css | A:- | S:减少动态时取消抽屉背景过渡，路由等待弧线由公共控件单独处理。
 pages.css[FU4M]: F:布局工作台、快捷入口和后台页面状态卡，定义加载图标与标题的间距 | R:code:src/themes/argon/admin/components/route-state.tsx,code:src/themes/argon/admin/pages/page.tsx,code:src/themes/argon/admin/styles/access.css | A:- | S:中文说明优先按分句换行，过窄时允许拆行；加载底座复用入口样式。
-settings.css[FU4L]: F:定义共享设置分区、字段、操作反馈、保存条及安全管理列表的响应式排版 | R:code:src/themes/argon/admin/settings/shared.tsx,code:src/themes/argon/admin/users/access-list-skeleton.tsx | A:- | S:安全列表的占位文字保留实际行高，窄屏换行时动作位置与详情一致；保存栏吸底留出系统安全区。
+settings.css[FU4L]: F:定义后台设置卡、字段、操作反馈、保存条及安全管理列表的响应式规则 | R:code:src/themes/argon/admin/settings/shared.tsx,code:src/plugins/page-injections/rule-detail.tsx | A:- | S:标准设置字段在独立插件表单内也复用输入高度、留白和焦点样式。保存栏预留系统安全区。
 tokens.css[FU4S]: F:后台设计令牌 | R:code:src/themes/argon/admin/styles/components.css | A:- | S:主题样式
 uploads.css[FU4M]: F:排版后台上传队列的步骤、状态、回执、文件名与操作按钮并适配窄屏 | R:code:src/themes/argon/components/ui/upload-queue.tsx | A:- | S:步骤回执与状态同排并可换行；成功、警告、失败回执分别使用管理主题正向、警告和错误颜色。
 
@@ -2252,7 +2252,7 @@ verify-not-found.mjs[TU7T]: F:在生产构建的两种视口验证缺失上传�
 verify-notification-savebar.mjs[TU6S]: F:使用真实模板编辑组件验证托管与独立保存栏的操作和草稿状态 | R:code:src/themes/argon/admin/notifications/templates.tsx,code:src/core/admin/general-settings/save.tsx | A:- | S:在桌面与手机视口检查单一操作栏，验证载入新版和撤销后按钮状态。
 verify-opaque-navigation.mjs[TQ7M]: F:用本地生产构建验证节点品牌标题和普通或沙箱环境中的导航 | R:code:src/server/settings/store.ts,code:src/app/(management)/admin/layout.tsx,code:tools/fixtures/chromium.mjs | A:- | S:从缺少设置开始，连续应用两个新版本验证工作台和媒体库标题，另校验登录回跳、退出与公开预取。
 verify-page-directory.mjs[TU6T]: F:用本地 Chromium 验证页面管理和新建选型的可见状态 | R:code:tools/fixtures/browser.mjs,code:src/themes/argon/admin/pages/page.tsx,code:src/themes/argon/admin/pages/page-types.tsx | A:- | S:模拟读取延迟、失败与重试，验证只在成功后显示零计数并区分模板管理与新建页面。
-verify-page-injection-settings.mjs[TU6S]: F:用浏览器验证规则列表、单条编辑与共用保存栏的间距、撤销和提交 | R:code:tools/fixtures/browser.mjs,code:src/plugins/page-injections/settings.tsx | A:- | S:以模拟接口检查草稿切换无请求、修订提交与 CSRF 请求头；分别覆盖桌面与窄屏。
+verify-page-injection-settings.mjs[TU6S]: F:在 Chromium 验证注入规则表单、列表导航、撤销与确认保存 | R:code:tools/fixtures/browser.mjs,code:src/plugins/page-injections/settings.tsx,code:src/plugins/page-injections/rule-detail.tsx | A:- | S:桌面断言双列控件几何和标签焦点，窄屏断言单列及触控高度。模拟接口核对修订和 CSRF，保留保存栏间距检查。
 verify-plugin-activation.mjs[TE8L]: F:在 Chromium 验证插件启用范围、主题推荐、批量进度和失败重试 | R:code:src/core/plugins/use-plugin-change.ts,code:src/core/plugins/plugin-batch.ts,code:src/themes/argon/admin/settings/plugin-node-card.tsx,code:src/themes/argon/admin/settings/plugins.tsx,code:tools/fixtures/backend-plugin-activation.mjs | A:- | S:模拟两节点采用不同主题，已有推荐插件的节点不重复写入。分别阻挡保存、进程回执和目录刷新，验证进度及两台节点都启用的最终状态。
 verify-plugin-runtime.mjs[TQ6S]: F:验证已构建宿主中的浏览器包后装、更新、卸载和单包错误隔离 | R:code:src/core/plugins/runtime/provider.tsx,code:tools/verify-admin-runtime.mjs | A:verifyRuntimePlugins | S:先等受管节点报告启用，再用浏览器时钟触发正常轮询；不导入停用包，编辑器有草稿时保留旧实现。
 verify-plugin-sdk.mjs[TE7S]: F:在浏览器中校验指定清单下的按需加载、组件注册和不同页面的 SDK 资源路径 | R:code:tools/fixtures/browser.mjs,code:src/core/plugins/runtime/provider.tsx,code:src/sdk/protocol.ts | A:- | S:停用包应零请求，纯声明包无需浏览器运行桥。普通后台的公开插件使用专属资源入口，模拟工作区按授权地址加载，并轮询其逻辑清单。

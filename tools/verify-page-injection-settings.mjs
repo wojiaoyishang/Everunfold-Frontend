@@ -78,6 +78,36 @@ try {
       });
     assert.ok((await gap()) >= 12);
     await row.press("Enter");
+    const path = page.getByRole("textbox", { name: /URL 路径/ });
+    const scope = page.getByRole("combobox", { name: "页面范围" });
+    const pageType = page.getByRole("combobox", { name: "页面类型" });
+    const [nameBox, scopeBox, typeBox, pathBox] = await Promise.all(
+      [name, scope, pageType, path].map((control) => control.boundingBox()),
+    );
+    for (const box of [scopeBox, typeBox, pathBox]) {
+      assert.ok(
+        Math.abs(box.height - nameBox.height) <= 1,
+        `${width}px: expected matching heights, got ${nameBox.height}px and ${box.height}px`,
+      );
+    }
+    if (width > 620) {
+      assert.ok(Math.abs(nameBox.y - scopeBox.y) <= 1);
+      assert.ok(Math.abs(typeBox.y - pathBox.y) <= 1);
+    } else {
+      assert.ok(nameBox.y < scopeBox.y && scopeBox.y < typeBox.y);
+      assert.ok(typeBox.y < pathBox.y);
+      assert.ok(nameBox.height >= 44);
+    }
+    assert.ok(
+      await name.evaluate(
+        (input) => parseFloat(getComputedStyle(input).paddingInlineStart) >= 10,
+      ),
+    );
+    await page.locator("label").filter({ hasText: "规则名称" }).click();
+    assert.equal(
+      await name.evaluate((el) => el === document.activeElement),
+      true,
+    );
     await page.getByRole("button", { name: "CSS", exact: true }).click();
     await page.locator(".cm-content").filter({ hasText: "margin" }).waitFor();
     assert.ok((await gap()) >= 12);

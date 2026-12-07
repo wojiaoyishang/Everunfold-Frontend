@@ -58,6 +58,11 @@ export function RuleDetail({
   onRemove: () => void;
 }) {
   const editorId = useId();
+  const nameId = editorId + "-name";
+  const scopeId = editorId + "-scope";
+  const typeId = editorId + "-type";
+  const pathId = editorId + "-path";
+  const pathHintId = editorId + "-path-hint";
   const t = useT();
   const [language, setLanguage] = useState<Language>("html");
   return (
@@ -77,21 +82,27 @@ export function RuleDetail({
           <UiText text="移除规则" />
         </Button>
       </div>
-      <div className={styles.fields}>
-        <label>
-          <UiText text="规则名称" />
+      <div className={`admin-density-controls ${styles.fields}`}>
+        <div className="admin-settings-field">
+          <label htmlFor={nameId}>
+            <UiText text="规则名称" />
+          </label>
           <TextField
+            id={nameId}
             value={rule.name}
             maxLength={120}
             disabled={saving}
             onChange={(event) => patch({ name: event.target.value })}
           />
-        </label>
-        <div className="admin-field">
-          <UiText text="页面范围" />
+        </div>
+        <div className="admin-settings-field">
+          <label htmlFor={scopeId}>
+            <UiText text="页面范围" />
+          </label>
           <Select
-            label={t("页面范围")}
-            name={editorId + "-scope"}
+            id={scopeId}
+            label="页面范围"
+            name={scopeId}
             programOptions
             disabled={saving}
             options={scopes}
@@ -110,11 +121,14 @@ export function RuleDetail({
             }}
           />
         </div>
-        <div className="admin-field">
-          <UiText text="页面类型" />
+        <div className="admin-settings-field">
+          <label htmlFor={typeId}>
+            <UiText text="页面类型" />
+          </label>
           <Select
-            label={t("页面类型")}
-            name={editorId + "-type"}
+            id={typeId}
+            label="页面类型"
+            name={typeId}
             programOptions
             disabled={saving}
             options={allowedTypes(rule.scope)}
@@ -127,18 +141,24 @@ export function RuleDetail({
             }}
           />
         </div>
-        <label>
-          <UiText text="URL 路径（可选）" />
+        <div className="admin-settings-field">
+          <label htmlFor={pathId}>
+            <UiText text="URL 路径（可选）" />
+          </label>
           <TextField
+            id={pathId}
             value={rule.path ?? ""}
             placeholder="/archives 或 /articles/**"
+            aria-describedby={pathHintId}
+            autoCapitalize="none"
+            spellCheck={false}
             maxLength={512}
             disabled={saving}
             onChange={(event) => patch({ path: event.target.value })}
           />
-        </label>
+        </div>
       </div>
-      <p className="admin-settings-hint">
+      <p id={pathHintId} className="admin-settings-hint">
         <UiText text="* 匹配一层路径，** 可跨层。全部已填写的条件须同时满足。" />
       </p>
       <div className={styles.codeTabs} role="group" aria-label={t("代码类型")}>

@@ -108,8 +108,8 @@
   line-height: 1.7;
   color: var(--admin-muted);
 }
-:is(.admin-settings-page, .admin-settings-section) .ui-input,
-:is(.admin-settings-page, .admin-settings-section) .ui-textarea {
+:is(.admin-settings-page, .admin-settings-section, .admin-settings-field)
+  :is(.ui-input, .ui-textarea) {
   width: 100%;
   min-block-size: max(var(--admin-control-height), var(--admin-touch-target));
   padding: var(--admin-control-padding-block) 11px;
@@ -123,16 +123,17 @@
     border-color 160ms,
     box-shadow 160ms;
 }
-:is(.admin-settings-page, .admin-settings-section) .ui-input:focus-visible,
-:is(.admin-settings-page, .admin-settings-section) .ui-textarea:focus-visible {
+:is(.admin-settings-page, .admin-settings-section, .admin-settings-field)
+  :is(.ui-input, .ui-textarea):focus-visible {
   border-color: var(--admin-accent);
   box-shadow: 0 0 0 3px var(--admin-accent-soft);
   outline: none;
 }
-:is(.admin-settings-page, .admin-settings-section) .ui-input[type="number"] {
+:is(.admin-settings-page, .admin-settings-section, .admin-settings-field)
+  .ui-input[type="number"] {
   appearance: textfield;
 }
-:is(.admin-settings-page, .admin-settings-section)
+:is(.admin-settings-page, .admin-settings-section, .admin-settings-field)
   .ui-input::-webkit-inner-spin-button {
   appearance: none;
 }

@@ -2,7 +2,7 @@ import { definePlugin } from "@everunfold/plugin-sdk";
 
 export default definePlugin({
   id: "core.page-injections",
-  version: "1.0.0",
+  version: "1.0.1",
   title: "页面代码注入",
   description: "按页面类型和 URL 配置 HTML、CSS 与 JavaScript。",
   surface: "admin",
