@@ -689,6 +689,17 @@ export function useDraftEditor(
       const active = sessionRef.current;
       if (active?.state.ready) {
         if (!active.canEdit && active.state.mode === "shared") return;
+        const nextIds = new Set(next.body.map((block) => block.id));
+        const buffered = { ...sourceRef.current };
+        let removedSource = false;
+        for (const { id } of fields.body) {
+          const entry = buffered[id];
+          if (!nextIds.has(id) && entry && !entry.locallyRemoved) {
+            buffered[id] = { ...entry, locallyRemoved: true };
+            removedSource = true;
+          }
+        }
+        if (removedSource) keepSources(buffered);
         if (
           JSON.stringify(fields.body.map((b) => [b.id, b.type])) !==
           JSON.stringify(next.body.map((b) => [b.id, b.type]))

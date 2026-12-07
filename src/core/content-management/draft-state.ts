@@ -46,8 +46,7 @@ export function validateDraft(
     return "请填写有效的自动开放时间。";
   if (fields.access_password && fields.access_password.length > 200)
     return "文章密码不能超过 200 字符。";
-  if (fields.body.length < 1 || fields.body.length > 128)
-    return "正文需要 1 至 128 个块。";
+  if (fields.body.length > 128) return "正文不能超过 128 个区块。";
   if (
     fields.body.some((block) => block.content.length > 100_000) ||
     fields.body.reduce((n, b) => n + b.content.length, 0) > 200_000
@@ -82,6 +81,7 @@ export function draftError(error: unknown): string {
       return "正文或封面引用的文件已删除或尚未上传完成，请重新选择。";
     if (error.code === 40954)
       return "这个访问路径已被其他内容使用，请换一个路径。";
+    if (error.code === 42255) return "请填写正文后再发布。";
     if (error.code === 42258)
       return "显示时间不能晚于实际发布时间；延后发布请设置定时发布。";
     if (error.code === 42257) return "请选择晚于当前时间的定时发布时间。";

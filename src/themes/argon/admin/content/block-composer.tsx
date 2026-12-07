@@ -66,6 +66,7 @@ export function BlockComposer({
     [moved, setMoved] = useState<string | null>(null),
     [message, setMessage] = useState("");
   const focus = useRef<string | null>(null);
+  const insertionAnchor = body.length ? anchor : null;
   const [mediaInsertion, setMediaInsertion] =
     useState<Composer["mediaInsertion"]>(null);
   const configureMedia = (preset: MediaBlockPreset, before: string | null) => {
@@ -84,12 +85,15 @@ export function BlockComposer({
     setMessage(
       commandValue.kind === "insert" ? "已添加区块" : "已调整区块顺序",
     );
-    if (commandValue.kind === "insert") focus.current = id;
+    if (commandValue.kind === "insert") {
+      focus.current = id;
+      if (!body.length) setAnchor(null);
+    }
     return true;
   };
   const insert = (
     format: DraftBlock["type"],
-    before = anchor,
+    before = insertionAnchor,
     content = "",
   ) => {
     if (!blockEditors.get(format ?? "markdown")) return false;
@@ -114,7 +118,7 @@ export function BlockComposer({
         disabled,
         tab,
         setTab,
-        anchor,
+        anchor: insertionAnchor,
         choose: (before) => {
           setAnchor(before);
           setTab("blocks");

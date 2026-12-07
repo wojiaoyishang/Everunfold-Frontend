@@ -99,6 +99,10 @@ test("editing preserves stable block identity and registered title requirements"
   const empty = draftFields();
   assert.ok(validateDraft(empty, registeredContentTypes[0]));
   assert.equal(validateDraft(empty, registeredContentTypes[1]), "");
+  const cleared = { ...draftFields(detail), body: [] };
+  assert.equal(validateDraft(cleared, registeredContentTypes[0]), "");
+  assert.equal(validateDraft(cleared, registeredContentTypes[1]), "");
+  assert.deepEqual(draftFields({ ...detail, body: [] }).body, []);
   assert.notEqual(draftFields().body[0].id, empty.body[0].id);
   assert.match(draftError(new RequestError("http", 409, 40951)), /输入已保留/);
   assert.equal(uncertainWrite(new RequestError("timeout")), true);

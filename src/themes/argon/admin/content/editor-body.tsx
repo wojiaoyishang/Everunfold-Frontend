@@ -1,7 +1,7 @@
 "use client";
 import { UiText } from "@/core/i18n/provider";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type {
   ContentTypeDefinition,
   DraftFields,
@@ -66,6 +66,9 @@ export function EditorBody({
     insert: CapturedInsertion;
   } | null>(null);
   const inputs = useRef(new Map<string, CodeEditorHandle>());
+  const emptyBody = useRef<HTMLParagraphElement>(null);
+  const focusEmptyBody = useRef(false);
+  const isEmpty = value.body.length === 0;
   const [shortcodeTarget, setShortcodeTarget] = useState<{
     id: string;
     insert: CapturedInsertion;
@@ -83,6 +86,11 @@ export function EditorBody({
   const mediaSettings = composer.mediaInsertion ?? mediaEdit;
   const [announcement, setAnnouncement] = useState("");
   const toast = useToast();
+  useLayoutEffect(() => {
+    if (!isEmpty || !focusEmptyBody.current) return;
+    focusEmptyBody.current = false;
+    emptyBody.current?.focus({ preventScroll: true });
+  }, [isEmpty]);
   useEffect(() => {
     if (!session) return;
     return session.registerLocator((range) => {
@@ -191,24 +199,24 @@ export function EditorBody({
               })
             }
             onDelete={() => {
+              const neighbor = value.body[index + 1] ?? value.body[index - 1];
+              focusEmptyBody.current = !neighbor;
               onChange({
                 ...value,
                 body: value.body.filter((b) => b.id !== block.id),
               });
               setAnnouncement(`已删除第 ${index + 1} 块`);
-              const neighbor = value.body[index + 1] ?? value.body[index - 1];
-              if (neighbor) {
-                requestAnimationFrame(() => {
-                  const input = inputs.current.get(neighbor.id);
-                  if (input) input.focus();
-                  else
-                    document
-                      .querySelector<HTMLElement>(
-                        `[data-block-id="${CSS.escape(neighbor.id)}"] [data-block-settings]`,
-                      )
-                      ?.focus();
-                });
-              }
+              if (!neighbor) return;
+              requestAnimationFrame(() => {
+                const input = inputs.current.get(neighbor.id);
+                if (input) input.focus();
+                else
+                  document
+                    .querySelector<HTMLElement>(
+                      `[data-block-id="${CSS.escape(neighbor.id)}"] [data-block-settings]`,
+                    )
+                    ?.focus();
+              });
             }}
           >
             {(modeControls, toolbarTarget) => (
@@ -300,6 +308,11 @@ export function EditorBody({
             )}
           </BlockFrame>
         ))}
+        {isEmpty && (
+          <p className={styles.emptyBody} ref={emptyBody} tabIndex={-1}>
+            <UiText text="目前尚未添加区块" />
+          </p>
+        )}
         <BlockPosition end />
       </div>
       {type.supports_excerpt && (

@@ -163,7 +163,7 @@ export function BlockHeader({
               title="删除这个正文块？"
               description="从草稿中移除，可以通过撤销恢复。"
               triggerClassName={styles.delete}
-              disabled={disabled || total === 1}
+              disabled={disabled}
               onConfirmed={() => {
                 close();
                 onDelete();
