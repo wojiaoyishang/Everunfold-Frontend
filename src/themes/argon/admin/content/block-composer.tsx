@@ -16,7 +16,11 @@ import { Icon } from "../../components/icon";
 import { blockEditors } from "./plugins/registry";
 import styles from "./block-composer.module.css";
 
-export const videoBlockPreset = "video";
+export type MediaBlockPreset = "video" | "pdf";
+
+function isMediaBlockPreset(value: string): value is MediaBlockPreset {
+  return value === "video" || value === "pdf";
+}
 
 type Composer = {
   body: DraftBlock[];
@@ -31,12 +35,12 @@ type Composer = {
     content?: string,
   ) => boolean;
   move: (id: string, before: string | null) => void;
-  focus: React.RefObject<string | null>;
+  consumeFocus: (id: string) => boolean;
   moved: string | null;
   message: string;
-  videoInsertion: { before: string | null } | null;
-  configureVideo: (before: string | null) => void;
-  closeVideo: () => void;
+  mediaInsertion: { preset: MediaBlockPreset; before: string | null } | null;
+  configureMedia: (preset: MediaBlockPreset, before: string | null) => void;
+  closeMedia: () => void;
 };
 const ComposerContext = createContext<Composer | null>(null);
 export const useBlockComposer = () => {
@@ -62,10 +66,10 @@ export function BlockComposer({
     [moved, setMoved] = useState<string | null>(null),
     [message, setMessage] = useState("");
   const focus = useRef<string | null>(null);
-  const [videoInsertion, setVideoInsertion] =
-    useState<Composer["videoInsertion"]>(null);
-  const configureVideo = (before: string | null) => {
-    if (!disabled && body.length < 128) setVideoInsertion({ before });
+  const [mediaInsertion, setMediaInsertion] =
+    useState<Composer["mediaInsertion"]>(null);
+  const configureMedia = (preset: MediaBlockPreset, before: string | null) => {
+    if (!disabled && body.length < 128) setMediaInsertion({ preset, before });
   };
   const finish = (commandValue: BlockCommand) => {
     if (disabled) return false;
@@ -97,7 +101,7 @@ export function BlockComposer({
   };
   const drop = (item: DragItem, before: string | null) => {
     if (item.kind === "block") finish({ kind: "move", id: item.id, before });
-    else if (item.id === videoBlockPreset) configureVideo(before);
+    else if (isMediaBlockPreset(item.id)) configureMedia(item.id, before);
     else {
       const plugin = blockEditors.entries.find((p) => p.id === item.id);
       if (plugin) insert(plugin.format, before);
@@ -117,12 +121,16 @@ export function BlockComposer({
         },
         insert,
         move: (id, before) => finish({ kind: "move", id, before }),
-        focus,
+        consumeFocus(id) {
+          if (focus.current !== id) return false;
+          focus.current = null;
+          return true;
+        },
         moved,
         message,
-        videoInsertion,
-        configureVideo,
-        closeVideo: () => setVideoInsertion(null),
+        mediaInsertion,
+        configureMedia,
+        closeMedia: () => setMediaInsertion(null),
       }}
     >
       <DragAndDrop

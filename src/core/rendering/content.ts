@@ -200,7 +200,7 @@ const options: sanitizeHtml.IOptions = {
       "data-shortcode-instance",
       "data-shortcode-region",
       "data-shortcode-region-kind",
-      "data-ef-video",
+      "data-ef-embed",
     ],
     strong: ["class"],
     span: [
@@ -311,6 +311,7 @@ export function renderContent(
         {
           maxDepth: configuration.maxDepth,
           missingTemplateLabel: configuration.missingTemplateLabel,
+          pdfLabels: configuration.pdfLabels,
           formatMarkdown: renderMarkdownSource,
           videoPreview: rendering.videoPreview,
         },
@@ -432,10 +433,10 @@ export function renderContent(
             blockOptions,
           ),
         );
-        // Embed markup is generated only by the registered video shortcodes.
+        // Interactive embed markup is generated only by registered native renderers.
         return sanitized.replace(
-          /<div data-ef-video="([\w-]+)"><\/div>/g,
-          (_, id: string) => expanded.videos.get(id) ?? "",
+          /<div data-ef-embed="([\w-]+)"><\/div>/g,
+          (_, id: string) => expanded.embeds.get(id) ?? "",
         );
       }
       if (!rendering.omitGlossaryPopups) {

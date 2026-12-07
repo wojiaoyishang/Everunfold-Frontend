@@ -11,8 +11,12 @@ import { FileDropZone } from "../../components/ui/file-drop-zone";
 import { UiText } from "@/core/i18n/provider";
 
 import { useState } from "react";
-import { useMediaLibrary } from "@/core/media/media-library";
-import type { MediaItem, MediaQuery } from "@/core/contracts/settings";
+import {
+  isPdfMedia,
+  useMediaLibrary,
+  type MediaPickerKind,
+} from "@/core/media/media-library";
+import type { MediaItem } from "@/core/contracts/settings";
 import { Button, TextField } from "../../components/ui/primitives";
 import { UploadQueueView } from "../../components/ui/upload-queue";
 import { FilePicker } from "../../components/ui/file-picker";
@@ -36,7 +40,7 @@ export function MediaBrowser({
   pickerTab,
   selection,
 }: {
-  kind?: NonNullable<MediaQuery["kind"]>;
+  kind?: MediaPickerKind;
   value?: string;
   pinnedIds?: readonly string[];
   onSelect?: (item: MediaItem) => void;
@@ -56,6 +60,7 @@ export function MediaBrowser({
   const library = useMediaLibrary(requestKind, trash, pinnedIds);
   const [selected, setSelected] = useState<MediaItem | null>(null);
   const pick = (item: MediaItem) => {
+    if (kind === "pdf" && !isPdfMedia(item)) return;
     if (onSelect) onSelect(item);
     else setSelected(item);
   };
@@ -65,15 +70,19 @@ export function MediaBrowser({
       return "excluded";
     if (selection?.full) return "limit";
   };
-  const items = library.items.filter(
-    (item) => filter === "all" || item.kind === filter,
+  const items = library.items.filter((item) =>
+    filter === "pdf"
+      ? isPdfMedia(item)
+      : filter === "all" || item.kind === filter,
   );
   const accept =
-    requestKind === "video"
-      ? ".mp4,.webm,video/mp4,video/webm"
-      : requestKind === "image"
-        ? ".svg,.png,.jpg,.jpeg,.webp,image/svg+xml,image/png,image/jpeg,image/webp"
-        : "";
+    requestKind === "pdf"
+      ? ".pdf,application/pdf"
+      : requestKind === "video"
+        ? ".mp4,.webm,video/mp4,video/webm"
+        : requestKind === "image"
+          ? ".svg,.png,.jpg,.jpeg,.webp,image/svg+xml,image/png,image/jpeg,image/webp"
+          : "";
   return (
     <FileDropZone
       className="admin-media-browser"
@@ -179,12 +188,13 @@ export function MediaBrowser({
         <>
           <div className="admin-media-library-summary">
             <span>
-              {(items.length > 0 || (!library.loading && !library.error)) && (
-                <UiText
-                  text="共 {count} 个文件"
-                  values={{ count: library.total }}
-                />
-              )}
+              {kind !== "pdf" &&
+                (items.length > 0 || (!library.loading && !library.error)) && (
+                  <UiText
+                    text="共 {count} 个文件"
+                    values={{ count: library.total }}
+                  />
+                )}
             </span>
             <div aria-label="媒体展示方式">
               <Button
@@ -272,6 +282,8 @@ export function MediaBrowser({
                         <UiText text="图片" />
                       ) : item.kind === "video" ? (
                         <UiText text="视频" />
+                      ) : kind === "pdf" ? (
+                        "PDF"
                       ) : (
                         <UiText text="文件" />
                       )}{" "}

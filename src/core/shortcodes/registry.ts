@@ -5,13 +5,14 @@ import { regionKind, regionNames } from "./region-definitions";
 import { glossaryPopupName, glossaryShortcode } from "./glossary";
 import { parseShortcodes } from "./parser";
 import { videoShortcode } from "@/core/video/shortcode";
+import { pdfShortcode } from "@/core/pdf/shortcode";
 
 export { regionKind } from "./region-definitions";
 
 export type CatalogItem = Omit<ShortcodeItem, "origin"> & {
   origin: "backend" | "frontend" | "custom";
 };
-export const coreShortcodes = [glossaryShortcode, videoShortcode];
+export const coreShortcodes = [glossaryShortcode, videoShortcode, pdfShortcode];
 const claimsBuiltinName = (definition: PublicShortcode) =>
   coreShortcodes.some(
     ({ id, name }) => id === definition.id || name === definition.name,

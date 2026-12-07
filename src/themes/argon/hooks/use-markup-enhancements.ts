@@ -2,6 +2,8 @@
 
 import { useEffect, type RefObject } from "react";
 import type { ContentFeatures } from "@/core/rendering/features/model";
+import { useT } from "@/core/i18n/provider";
+import "./inline-pdf.module.css";
 
 async function highlightBlock(node: HTMLElement) {
   const frame = node.closest<HTMLElement>("[data-code-frame]");
@@ -42,6 +44,52 @@ export function useMarkupEnhancements(
   revision: string | undefined,
   { code, math }: ContentFeatures,
 ) {
+  const t = useT();
+  const pdfLoading = t("正在加载 PDF…");
+  const pdfUnavailable = t("无法在正文中显示 PDF，请打开原件。");
+  const pdfInvalidPages = t("所选页码超出 PDF 的页数，请打开原件。");
+
+  useEffect(() => {
+    const nodes = root.current?.querySelectorAll<HTMLElement>(
+      "[data-inline-pdf][data-pdf-src]",
+    );
+    if (!nodes?.length) return;
+    let active = true;
+    const mounted = new Set<() => void>();
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const { target, isIntersecting } of entries) {
+          if (!isIntersecting || !(target instanceof HTMLElement)) continue;
+          observer.unobserve(target);
+          void import("./inline-pdf")
+            .then(({ mountInlinePdf }) => {
+              if (!active || !target.isConnected) return;
+              const dispose = mountInlinePdf(target, {
+                loading: pdfLoading,
+                unavailable: pdfUnavailable,
+                invalidPages: pdfInvalidPages,
+              });
+              if (dispose) mounted.add(dispose);
+            })
+            .catch(() => {
+              if (!active || !target.isConnected) return;
+              const placeholder = target.querySelector("[data-pdf-loading]");
+              const message = placeholder?.querySelector('[role="status"]');
+              if (message) message.textContent = pdfUnavailable;
+              placeholder?.setAttribute("data-pdf-load-error", "");
+            });
+        }
+      },
+      { rootMargin: "350px 0px" },
+    );
+    nodes.forEach((node) => observer.observe(node));
+    return () => {
+      active = false;
+      observer.disconnect();
+      mounted.forEach((dispose) => dispose());
+    };
+  }, [root, revision, pdfLoading, pdfUnavailable, pdfInvalidPages]);
+
   useEffect(() => {
     const container = root.current;
     if (!container) return;

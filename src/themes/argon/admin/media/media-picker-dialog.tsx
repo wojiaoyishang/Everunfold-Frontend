@@ -2,7 +2,8 @@
 import { UiText, useT } from "@/core/i18n/provider";
 
 import { useId, useState } from "react";
-import type { MediaItem, MediaQuery } from "@/core/contracts/settings";
+import type { MediaItem } from "@/core/contracts/settings";
+import type { MediaPickerKind } from "@/core/media/media-library";
 import { Modal } from "../../components/ui/modal";
 import { Button } from "../../components/ui/primitives";
 import { Icon } from "../../components/icon";
@@ -14,7 +15,7 @@ import styles from "./media-picker.module.css";
 
 type MediaPickerProps = {
   title?: string;
-  kind?: NonNullable<MediaQuery["kind"]>;
+  kind?: MediaPickerKind;
   confirmLabel?: string;
   onClose: () => void;
 } & (

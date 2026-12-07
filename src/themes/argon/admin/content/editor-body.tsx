@@ -18,6 +18,8 @@ import { RegisteredBlockEditor } from "./plugins/registry";
 import { ShortcodePicker } from "../shortcodes/picker";
 import { VideoEditorDialog } from "../shortcodes/video-editor";
 import type { VideoOptions } from "@/core/video/player";
+import type { PdfEmbed } from "@/core/pdf/shortcode";
+import { PdfEditorDialog } from "./pdf-editor";
 import { useToast } from "../../components/ui/toast/toast-provider";
 import type {
   CodeEditorHandle,
@@ -70,12 +72,15 @@ export function EditorBody({
     body?: string;
     video?: boolean;
   } | null>(null);
-  const [videoEdit, setVideoEdit] = useState<{
-    id: string;
-    source: string;
-    initial: VideoOptions;
-  } | null>(null);
+  const [mediaEdit, setMediaEdit] = useState<
+    | ({ id: string; source: string } & (
+        | { preset: "video"; initial: VideoOptions }
+        | { preset: "pdf"; initial: PdfEmbed }
+      ))
+    | null
+  >(null);
   const composer = useBlockComposer();
+  const mediaSettings = composer.mediaInsertion ?? mediaEdit;
   const [announcement, setAnnouncement] = useState("");
   const toast = useToast();
   useEffect(() => {
@@ -102,6 +107,29 @@ export function EditorBody({
       tone: "info",
     });
     return false;
+  };
+  const closeMediaSettings = () => {
+    if (composer.mediaInsertion) composer.closeMedia();
+    else setMediaEdit(null);
+  };
+  const saveMediaSettings = (source: string) => {
+    if (composer.mediaInsertion) {
+      composer.insert("html", composer.mediaInsertion.before, source);
+      return;
+    }
+    if (!mediaEdit || disabled || locked(mediaEdit.id)) return;
+    const current = value.body.find(({ id }) => id === mediaEdit.id);
+    if (current?.content === mediaEdit.source)
+      onBlockChange(mediaEdit.id, source, mediaEdit.source);
+    else
+      toast.show({
+        id: `content:${mediaEdit.preset}`,
+        title:
+          mediaEdit.preset === "pdf"
+            ? "区块内容已变化，请重新打开 PDF 设置。"
+            : "区块内容已变化，请重新打开视频设置。",
+        tone: "info",
+      });
   };
   return (
     <fieldset
@@ -138,7 +166,20 @@ export function EditorBody({
             disabled={locked(block.id)}
             formatDisabled={stagedBlocks.includes(block.id)}
             onVideoSettings={(initial) =>
-              setVideoEdit({ id: block.id, source: block.content, initial })
+              setMediaEdit({
+                preset: "video",
+                id: block.id,
+                source: block.content,
+                initial,
+              })
+            }
+            onPdfSettings={(initial) =>
+              setMediaEdit({
+                preset: "pdf",
+                id: block.id,
+                source: block.content,
+                initial,
+              })
             }
             onFormat={(format) =>
               onChange({
@@ -155,9 +196,18 @@ export function EditorBody({
               });
               setAnnouncement(`已删除第 ${index + 1} 块`);
               const neighbor = value.body[index + 1] ?? value.body[index - 1];
-              requestAnimationFrame(() =>
-                inputs.current.get(neighbor.id)?.focus(),
-              );
+              if (neighbor) {
+                requestAnimationFrame(() => {
+                  const input = inputs.current.get(neighbor.id);
+                  if (input) input.focus();
+                  else
+                    document
+                      .querySelector<HTMLElement>(
+                        `[data-block-id="${CSS.escape(neighbor.id)}"] [data-block-settings]`,
+                      )
+                      ?.focus();
+                });
+              }
             }}
           >
             {(modeControls, toolbarTarget) => (
@@ -170,8 +220,7 @@ export function EditorBody({
                   editorRef={(node) => {
                     if (node) {
                       inputs.current.set(block.id, node);
-                      if (composer.focus.current === block.id) {
-                        composer.focus.current = null;
+                      if (composer.consumeFocus(block.id)) {
                         requestAnimationFrame(() => node.focus());
                       }
                     } else inputs.current.delete(block.id);
@@ -340,34 +389,25 @@ export function EditorBody({
           />
         )
       )}
-      {composer.videoInsertion && (
+      {mediaSettings?.preset === "video" && (
         <VideoEditorDialog
+          initial={
+            "initial" in mediaSettings ? mediaSettings.initial : undefined
+          }
           media={media}
           onMedia={onMedia}
-          onClose={composer.closeVideo}
-          onConfirm={(source) =>
-            composer.insert("html", composer.videoInsertion!.before, source)
-          }
+          onClose={closeMediaSettings}
+          onConfirm={saveMediaSettings}
         />
       )}
-      {videoEdit && (
-        <VideoEditorDialog
-          initial={videoEdit.initial}
-          media={media}
+      {mediaSettings?.preset === "pdf" && (
+        <PdfEditorDialog
+          initial={
+            "initial" in mediaSettings ? mediaSettings.initial : undefined
+          }
           onMedia={onMedia}
-          onClose={() => setVideoEdit(null)}
-          onConfirm={(source) => {
-            if (disabled || locked(videoEdit.id)) return;
-            const current = value.body.find(({ id }) => id === videoEdit.id);
-            if (current?.content === videoEdit.source)
-              onBlockChange(videoEdit.id, source, videoEdit.source);
-            else
-              toast.show({
-                id: "content:video",
-                title: "区块内容已变化，请重新打开视频设置。",
-                tone: "info",
-              });
-          }}
+          onClose={closeMediaSettings}
+          onConfirm={saveMediaSettings}
         />
       )}
     </fieldset>

@@ -1,0 +1,117 @@
+.summary {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 12px;
+  padding: 16px;
+}
+
+.summary > svg {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  color: var(--admin-muted);
+}
+
+.summaryText {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.summaryText > small,
+.hint {
+  color: var(--admin-muted);
+}
+
+.file {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--admin-border);
+  border-radius: 6px;
+  background: var(--admin-subtle);
+}
+
+.file > .summary {
+  flex: 1 1 180px;
+  padding: 0;
+}
+
+.details,
+.backgroundSummary,
+.layoutControl,
+.backgroundControl {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.details,
+.backgroundControl {
+  flex-wrap: wrap;
+}
+
+.backgroundSummary > span {
+  width: 10px;
+  height: 10px;
+  border: 1px solid var(--admin-border);
+  border-radius: 3px;
+}
+
+.layoutFields {
+  display: grid;
+  align-items: start;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 20px;
+}
+
+.layoutControl,
+.backgroundControl {
+  min-height: 40px;
+}
+
+.layoutControl > input {
+  min-width: 0;
+}
+
+.rangeValue {
+  min-width: 4ch;
+  color: var(--admin-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.backgroundField {
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+
+.backgroundField > legend {
+  margin-bottom: 9px;
+  padding: 0;
+  color: var(--text);
+  font-size: calc(13px * var(--public-font-scale, 1));
+  font-weight: 550;
+}
+
+.backgroundControl > span:not(:first-child) {
+  font-size: 13px;
+}
+
+.backgroundField > .hint {
+  display: block;
+}
+
+@media (max-width: 560px) {
+  .layoutFields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

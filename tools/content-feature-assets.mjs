@@ -4,6 +4,7 @@ import {
   mkdir,
   writeFile,
   copyFile,
+  cp,
 } from "node:fs/promises";
 import path from "node:path";
 const root = path.resolve(import.meta.dirname, "..");
@@ -56,4 +57,33 @@ for (const file of await readdir(path.join(editorSource, "fonts")))
     );
 console.log(
   "Prepared local MathLive " + editorPackage.version + " authoring fonts.",
+);
+
+const pdfSource = path.join(root, "node_modules/pdfjs-dist");
+const pdfPackage = JSON.parse(
+  await readFile(path.join(pdfSource, "package.json"), "utf8"),
+);
+const pdfTarget = path.join(
+  root,
+  "public/content-features",
+  "pdfjs-" + pdfPackage.version,
+);
+await mkdir(pdfTarget, { recursive: true });
+await Promise.all([
+  copyFile(
+    path.join(pdfSource, "build/pdf.worker.min.mjs"),
+    path.join(pdfTarget, "pdf.worker.min.mjs"),
+  ),
+  copyFile(
+    path.join(pdfSource, "LICENSE"),
+    path.join(pdfTarget, "LICENSE.txt"),
+  ),
+  ...["cmaps", "iccs", "standard_fonts", "wasm"].map((directory) =>
+    cp(path.join(pdfSource, directory), path.join(pdfTarget, directory), {
+      recursive: true,
+    }),
+  ),
+]);
+console.log(
+  "Prepared local PDF.js " + pdfPackage.version + " worker and resources.",
 );

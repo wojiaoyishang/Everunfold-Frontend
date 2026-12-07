@@ -1,0 +1,347 @@
+:global(.ef-inline-pdf) {
+  inline-size: var(--pdf-reading-width, 100%);
+  max-inline-size: 100%;
+  --pdf-left-margin: auto;
+  --pdf-right-margin: auto;
+  --pdf-skeleton-ink: color-mix(
+    in srgb,
+    var(--muted, #686e79) 15%,
+    transparent
+  );
+}
+
+:global(.ef-inline-pdf),
+:global(.article-content figure.ef-inline-pdf) {
+  margin-left: var(--pdf-left-margin);
+  margin-right: var(--pdf-right-margin);
+}
+
+:global(.ef-inline-pdf[data-pdf-align="left"]) {
+  --pdf-left-margin: 0;
+}
+
+:global(.ef-inline-pdf[data-pdf-align="right"]) {
+  --pdf-right-margin: 0;
+}
+
+@media (max-width: 767px) {
+  :global(.ef-inline-pdf) {
+    inline-size: 100%;
+  }
+}
+
+:global(.ef-inline-pdf) > figcaption {
+  /* Keep the viewport on the first page as pages are inserted above the link. */
+  overflow-anchor: none;
+}
+
+:global(.ef-inline-pdf) > :global(.ef-pdf-source) {
+  border-block-start: 1px solid var(--line);
+  margin-block-start: 0.65em;
+}
+
+:global(.ef-inline-pdf[data-pdf-link="top"]) > :global(.ef-pdf-source) {
+  border-block-start: 0;
+  border-block-end: 1px solid var(--line);
+  margin-block: 0 0.65em;
+}
+
+:global(.ef-inline-pdf[data-pdf-link="hidden"]):has(> .pages):not(
+    :has([data-pdf-load-error], [data-pdf-page-error])
+  )
+  > :global(.ef-pdf-source) {
+  display: none;
+}
+
+:global(.ef-inline-pdf) > :global(.ef-pdf-source) > a {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-block-size: 2.75rem;
+  gap: 0.8em;
+  padding-inline: 0.25em;
+  border: 0;
+  color: var(--muted, #686e79);
+  text-align: start;
+}
+
+:global(.ef-pdf-source-title) {
+  min-inline-size: 0;
+  margin-inline-end: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:global(.ef-pdf-source-action) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+:global(.ef-inline-pdf) :global(.ef-pdf-source) > a:hover,
+:global(.ef-inline-pdf) :global(.ef-pdf-source) > a:focus-visible {
+  color: var(--accent);
+}
+
+:global(.ef-pdf-source) > a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+:global(.ef-pdf-source-arrow) {
+  font-size: 1.1em;
+  line-height: 1;
+  flex: none;
+}
+
+.pages {
+  display: grid;
+  gap: var(--pdf-page-gap, clamp(10px, 2vw, 18px));
+  min-inline-size: 0;
+}
+
+.page {
+  position: relative;
+  min-inline-size: 0;
+  overflow: clip;
+  background: var(--pdf-background, transparent);
+}
+
+:global(.ef-pdf-loading) {
+  position: relative;
+  display: grid;
+  align-items: start;
+  justify-items: center;
+  aspect-ratio: 210 / 297;
+  overflow: clip;
+  overflow-anchor: none;
+}
+
+.page > :global(.ef-pdf-loading) {
+  position: absolute;
+  inset: 0;
+  aspect-ratio: auto;
+}
+
+:global(.ef-pdf-loading):not([data-pdf-load-error]),
+.page:not(
+  [data-pdf-rendered],
+  [data-pdf-page-error],
+  :has([data-pdf-loading])
+) {
+  background:
+    linear-gradient(var(--pdf-skeleton-ink) 0 0) 15% 19% / 42% 1.25% no-repeat,
+    repeating-linear-gradient(
+        to bottom,
+        var(--pdf-skeleton-ink) 0 0.44rem,
+        transparent 0.44rem clamp(0.65rem, 2.9cqw, 0.94rem)
+      )
+      50% 33% / 74% 19% no-repeat,
+    repeating-linear-gradient(
+        to bottom,
+        var(--pdf-skeleton-ink) 0 0.4rem,
+        transparent 0.4rem clamp(0.65rem, 2.9cqw, 0.94rem)
+      )
+      50% 66% / 74% 19% no-repeat,
+    var(--surface-soft, #f4f5f7);
+}
+
+:global(.ef-pdf-loading):where(:not([data-pdf-load-error]))::before,
+.page:where(
+    [data-pdf-page-pending]:not([data-pdf-rendered], :has([data-pdf-loading]))
+  )::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    106deg,
+    transparent 20%,
+    color-mix(in srgb, var(--surface, #fff) 68%, transparent) 50%,
+    transparent 80%
+  );
+  transform: translateX(-100%);
+  animation: pdf-sweep 1.7s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes pdf-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+:global(.ef-pdf-loading-indicator) {
+  position: relative;
+  display: grid;
+  gap: 0.5em;
+  inline-size: min(18rem, 84%);
+  margin-block-start: clamp(0.9rem, 4%, 1.75rem);
+  color: var(--muted, #686e79);
+  font-size: 0.8em;
+  text-align: center;
+}
+
+:global(.ef-pdf-loading-indicator) progress {
+  appearance: none;
+  inline-size: 100%;
+  block-size: 0.32rem;
+  overflow: hidden;
+  border: 0;
+  border-radius: 1rem;
+  background-color: var(--line, #dde1e7);
+}
+
+:global(.ef-pdf-loading-indicator) progress::-webkit-progress-bar {
+  background: transparent;
+}
+
+:global(.ef-pdf-loading-indicator) progress::-webkit-progress-value {
+  border-radius: inherit;
+  background: var(--accent, #673bb7);
+}
+
+:global(.ef-pdf-loading-indicator) progress::-moz-progress-bar {
+  border-radius: inherit;
+  background: var(--accent, #673bb7);
+}
+
+:global(.ef-pdf-loading-indicator) progress:where(:indeterminate) {
+  background-image: linear-gradient(
+    90deg,
+    transparent,
+    var(--accent, #673bb7),
+    transparent
+  );
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 38% 100%;
+  animation: pdf-progress 1.55s ease-in-out infinite alternate;
+}
+
+@keyframes pdf-progress {
+  from {
+    background-position: left;
+  }
+  to {
+    background-position: right;
+  }
+}
+
+:global(.ef-pdf-loading)[data-pdf-load-error] {
+  min-block-size: 5rem;
+  aspect-ratio: auto;
+}
+
+:global(.ef-pdf-loading)[data-pdf-load-error] progress {
+  display: none;
+}
+
+:global([data-admin-motion="reduced"]) :global(.ef-pdf-loading)::before,
+:global([data-admin-motion="reduced"]) .page::before,
+:global([data-admin-motion="reduced"])
+  :global(.ef-pdf-loading-indicator)
+  progress,
+:global(html[data-motion="reduced"]) :global(.ef-pdf-loading)::before,
+:global(html[data-motion="reduced"]) .page::before,
+:global(html[data-motion="reduced"])
+  :global(.ef-pdf-loading-indicator)
+  progress {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :global(.ef-pdf-loading)::before,
+  .page::before,
+  :global(.ef-pdf-loading-indicator) progress {
+    animation: none;
+  }
+}
+
+.page canvas {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  display: block;
+}
+
+.status {
+  display: grid;
+  place-items: center;
+  min-block-size: 5rem;
+  margin-block: 0;
+  color: var(--muted);
+  font-size: 0.875em;
+  text-align: center;
+}
+
+.page .status {
+  position: absolute;
+  inset: 0;
+}
+
+/* Positioning and rotation follow the PDF.js text layer's coordinate system. */
+.text {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: clip;
+  text-align: initial;
+  line-height: 1;
+  letter-spacing: normal;
+  word-spacing: normal;
+  -webkit-text-size-adjust: none;
+  text-size-adjust: none;
+  forced-color-adjust: none;
+  transform-origin: 0 0;
+  --scale-round-x: 1px;
+  --scale-round-y: 1px;
+  --text-scale-factor: calc(
+    var(--total-scale-factor) * var(--min-font-size, 1)
+  );
+  z-index: 1;
+}
+
+.text :is(span, br) {
+  position: absolute;
+  white-space: pre;
+  color: transparent;
+  cursor: text;
+  transform-origin: 0 0;
+  user-select: text;
+}
+
+.text > :not(:global(.markedContent)),
+.text :global(.markedContent) span:not(:global(.markedContent)) {
+  z-index: 1;
+  font-size: calc(var(--text-scale-factor) * var(--font-height, 0));
+  transform: rotate(var(--rotate, 0deg)) scaleX(var(--scale-x, 1))
+    scale(calc(1 / var(--min-font-size, 1)));
+}
+
+.text :global(.markedContent) {
+  display: contents;
+}
+
+.text[data-main-rotation="90"] {
+  transform: rotate(90deg) translateY(-100%);
+}
+
+.text[data-main-rotation="180"] {
+  transform: rotate(180deg) translate(-100%, -100%);
+}
+
+.text[data-main-rotation="270"] {
+  transform: rotate(270deg) translateX(-100%);
+}
+
+.text ::selection {
+  background: color-mix(in srgb, var(--accent, #673bb7), transparent 66%);
+  color: transparent;
+}

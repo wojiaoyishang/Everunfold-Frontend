@@ -25,6 +25,14 @@ import {
   type WorkflowRequestOptions,
 } from "./upload-workflow";
 export type MediaUploadPayload = { metadata: MediaUpload; file: File };
+export type MediaPickerKind = NonNullable<MediaQuery["kind"]> | "pdf";
+
+export function isPdfMedia(item: MediaItem) {
+  return (
+    item.kind === "file" &&
+    (item.mime === "application/pdf" || /\.pdf$/i.test(item.label))
+  );
+}
 
 export function uploadMediaResource(
   base: string,
@@ -72,9 +80,9 @@ async function readMediaCatalog(
     await queryMedia(
       base,
       {
-        query,
+        query: kind === "pdf" ? query.trim() || ".pdf" : query,
         page,
-        kind: kind as MediaQuery["kind"],
+        kind: kind === "pdf" ? "file" : (kind as MediaQuery["kind"]),
         trash: state === "trash",
         ...(pinnedIds?.length ? { pinned_ids: [...pinnedIds] } : {}),
       },
@@ -93,6 +101,20 @@ export const mediaLibraryAdapter: LibraryAdapter<
     const kind = context.split(":")[0];
     const video = /\.(mp4|webm)$/i.test(file.name);
     const image = /\.(svg|png|jpe?g|webp)$/i.test(file.name);
+    if (kind === "pdf") {
+      if (!/\.pdf$/i.test(file.name))
+        throw new InvalidUpload("请选择 PDF 文件");
+      await checkUploadSize(baseUrl, file, "file_mb");
+      const header = new TextDecoder().decode(
+        await file.slice(0, 1024).arrayBuffer(),
+      );
+      if (!header.includes("%PDF-"))
+        throw new InvalidUpload("该文件没有有效的 PDF 文件头");
+      return {
+        metadata: { filename: file.name, upload_id: randomUUID() },
+        file,
+      };
+    }
     if ((kind === "image" && !image) || (kind === "video" && !video))
       throw new InvalidUpload(
         kind === "video"
@@ -121,7 +143,7 @@ export const mediaLibraryAdapter: LibraryAdapter<
   rejected: "文件格式或大小不符合要求，请检查后重新选择。",
 };
 export function useMediaLibrary(
-  kind: NonNullable<MediaQuery["kind"]>,
+  kind: MediaPickerKind,
   trash = false,
   pinnedIds?: readonly string[],
 ) {

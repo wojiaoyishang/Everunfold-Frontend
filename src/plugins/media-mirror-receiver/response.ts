@@ -60,6 +60,8 @@ export async function sendMedia(
         "default-src 'none'; style-src 'none'; sandbox",
       "Cross-Origin-Resource-Policy": "cross-origin",
       "Access-Control-Allow-Origin": "*",
+      "Access-Control-Expose-Headers":
+        "Accept-Ranges, Content-Range, Content-Encoding",
       "Accept-Ranges": "bytes",
       ETag: etag,
     };

@@ -1,5 +1,5 @@
 "use client";
-import { UiText } from "@/core/i18n/provider";
+import { UiText, useT } from "@/core/i18n/provider";
 
 import { useId, useSyncExternalStore, type ReactNode } from "react";
 import { Button } from "../../components/ui/primitives";
@@ -7,7 +7,7 @@ import { ActionPopover } from "../../components/ui/action-popover";
 import { useDragItem } from "../../components/ui/drag-and-drop";
 import { Icon } from "../../components/icon";
 import { blockEditors } from "./plugins/registry";
-import { useBlockComposer, videoBlockPreset } from "./block-composer";
+import { useBlockComposer } from "./block-composer";
 import styles from "./block-composer.module.css";
 import { EditorInspector } from "../components/editor-inspector";
 import type { IconName } from "../../components/icon";
@@ -21,11 +21,20 @@ const libraryChoices = [
     icon: (plugin.format === "html" ? "code" : "book") as IconName,
   })),
   {
-    id: videoBlockPreset,
+    id: "video",
     label: "视频",
     description: "媒体库、Bilibili 或 YouTube",
     format: "html" as const,
+    preset: "video" as const,
     icon: "video" as const,
+  },
+  {
+    id: "pdf",
+    label: "PDF",
+    description: "将媒体库中的 PDF 嵌入正文。",
+    format: "html" as const,
+    preset: "pdf" as const,
+    icon: "file" as const,
   },
 ];
 
@@ -115,6 +124,8 @@ function LibraryChoice({
   drag?: ReturnType<typeof useDragItem>;
 }) {
   const host = useBlockComposer();
+  const t = useT();
+  const preset = "preset" in plugin ? plugin.preset : undefined;
   return (
     <Button
       {...drag?.handle}
@@ -125,15 +136,17 @@ function LibraryChoice({
       className={styles.libraryCard}
       disabled={host.disabled || host.body.length >= 128}
       aria-label={
-        plugin.id === videoBlockPreset
-          ? "添加视频区块"
-          : `添加 ${plugin.label} 区块`
+        preset === "video"
+          ? t("添加视频区块")
+          : preset === "pdf"
+            ? t("添加 PDF 区块")
+            : `添加 ${plugin.label} 区块`
       }
       data-dragging={drag?.dragging}
       onClick={() => {
-        if (plugin.id === videoBlockPreset) {
+        if (preset) {
           onInsert?.();
-          host.configureVideo(before);
+          host.configureMedia(preset, before);
         } else if (host.insert(plugin.format, before)) onInsert?.();
       }}
       onKeyDown={(event) => {

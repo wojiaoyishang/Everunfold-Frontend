@@ -3,6 +3,7 @@ import { UiText } from "@/core/i18n/provider";
 
 import { useRef, useState, type ReactNode } from "react";
 import type { DraftBlock } from "@/core/contracts/content-admin";
+import { parsePdfShortcode, type PdfEmbed } from "@/core/pdf/shortcode";
 import type { VideoOptions } from "@/core/video/player";
 import { standaloneVideo } from "@/core/video/shortcode";
 import {
@@ -10,9 +11,10 @@ import {
   useDropPosition,
   useReorderMotion,
 } from "../../components/ui/drag-and-drop";
-import { BlockHeader } from "./block-header";
+import { BlockHeader, type BlockSettings } from "./block-header";
 import { BlockLibraryPicker } from "./block-library";
 import { useBlockComposer } from "./block-composer";
+import { PdfBlockSummary } from "./pdf-editor";
 import styles from "./block-composer.module.css";
 import workspace from "./editor-workspace.module.css";
 
@@ -62,6 +64,7 @@ export function BlockFrame({
   disabled = false,
   formatDisabled,
   onVideoSettings,
+  onPdfSettings,
 }: {
   block: DraftBlock;
   index: number;
@@ -73,19 +76,35 @@ export function BlockFrame({
   onFormat: (format: "markdown" | "html") => void;
   onDelete: () => void;
   onVideoSettings?: (options: VideoOptions) => void;
+  onPdfSettings?: (embed: PdfEmbed) => void;
   disabled?: boolean;
 }) {
   const [controls, setControls] = useState<HTMLDivElement | null>(null);
   const [toolbar, setToolbar] = useState<HTMLDivElement | null>(null);
   const host = useBlockComposer(),
     node = useRef<HTMLElement | null>(null);
+  const pdf = onPdfSettings ? parsePdfShortcode(block.content) : null;
   const video =
-    onVideoSettings && standaloneVideo(block.content, block.type !== "html");
+    !pdf &&
+    onVideoSettings &&
+    standaloneVideo(block.content, block.type !== "html");
+  const settings: BlockSettings | undefined =
+    pdf && onPdfSettings
+      ? { kind: "pdf", open: () => onPdfSettings(pdf) }
+      : video && onVideoSettings
+        ? { kind: "video", open: () => onVideoSettings(video) }
+        : undefined;
   const drag = useDragItem(
     {
       kind: "block",
       id: block.id,
-      label: video ? "视频" : block.type === "html" ? "HTML" : "Markdown",
+      label: pdf
+        ? "PDF"
+        : video
+          ? "视频"
+          : block.type === "html"
+            ? "HTML"
+            : "Markdown",
     },
     host.disabled || disabled,
   );
@@ -107,7 +126,7 @@ export function BlockFrame({
         <div className={styles.toolbar} data-editor-block-toolbar>
           <BlockHeader
             controlsRef={setControls}
-            formatDisabled={formatDisabled}
+            formatDisabled={formatDisabled || Boolean(pdf)}
             block={block}
             index={index}
             total={host.body.length}
@@ -115,9 +134,14 @@ export function BlockFrame({
             handle={drag.handle}
             onFormat={onFormat}
             onDelete={onDelete}
-            onVideoSettings={
-              video && onVideoSettings
-                ? () => onVideoSettings(video)
+            settings={settings}
+            settingsRef={
+              pdf
+                ? (button) => {
+                    if (button && host.consumeFocus(block.id)) {
+                      requestAnimationFrame(() => button.focus());
+                    }
+                  }
                 : undefined
             }
             onMove={(position) => {
@@ -134,7 +158,7 @@ export function BlockFrame({
           />
           <div ref={setToolbar} data-editor-local-control />
         </div>
-        {children(controls, toolbar)}
+        {pdf ? <PdfBlockSummary pdf={pdf} /> : children(controls, toolbar)}
       </section>
     </>
   );

@@ -44,6 +44,7 @@ Thumbs.db
 # Installed plugin packages and all derived artifacts are local.
 /plugins/
 /public/themes/
+/public/content-features/pdfjs-*/
 
 # Bundled extension sources. Use separate directories for local extensions.
 /src/plugins/*

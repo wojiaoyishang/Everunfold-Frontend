@@ -3,6 +3,13 @@ import { DomUtils, parseDocument } from "htmlparser2";
 import { assetUrl } from "@/core/plugins/asset-urls";
 import { runtimeStore } from "@/core/plugins/runtime/store";
 import type { Content } from "@/core/content/types";
+import { resourceUrl } from "@/core/content/urls";
+import { defaultPdfLabels } from "@/core/shortcodes/configuration";
+import {
+  normalizePdfEmbed,
+  pdfShortcode,
+  type PdfEmbed,
+} from "@/core/pdf/shortcode";
 import {
   parseShortcodes,
   type ShortcodeNode,
@@ -33,6 +40,44 @@ const escape = (value: string) =>
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&#39;");
+
+function pdfMarkup(
+  pdf: PdfEmbed,
+  media: Content["media_urls"],
+  labels = defaultPdfLabels,
+) {
+  const url = resourceUrl(
+    media?.[pdf.src.slice("site://media/".length)]?.original,
+  );
+  const title = escape(pdf.title || "PDF");
+  if (!url)
+    return `<figure class="ef-inline-pdf"><figcaption>${title} · ${escape(labels.missing)}</figcaption></figure>`;
+  const source = escape(url);
+  const pages = pdf.pages ? ` data-pdf-pages="${escape(pdf.pages)}"` : "";
+  const margin = pdf.margin ? ` data-pdf-margin="${pdf.margin}"` : "";
+  const background = pdf.background
+    ? ` data-pdf-background="${escape(pdf.background)}"`
+    : "";
+  const layout = [
+    pdf.gap !== undefined && `--pdf-page-gap:${pdf.gap}px`,
+    pdf.width && `--pdf-reading-width:${pdf.width}%`,
+  ]
+    .filter(Boolean)
+    .join(";");
+  const align = pdf.align ? ` data-pdf-align="${pdf.align}"` : "";
+  const link = pdf.link ? ` data-pdf-link="${pdf.link}"` : "";
+  const linkTitle = pdf.title
+    ? `<span class="ef-pdf-source-title">${title}</span>`
+    : "";
+  const loading = escape(labels.loading);
+  const placeholder = `<div class="ef-pdf-loading" data-pdf-loading><div class="ef-pdf-loading-indicator"><span role="status">${loading}</span><progress aria-label="${loading}" max="100"></progress></div></div>`;
+  const caption = `<figcaption class="ef-pdf-source"><a href="${source}" target="_blank" rel="noopener noreferrer">${linkTitle}<span class="ef-pdf-source-action">${escape(labels.open)} <span aria-hidden="true" class="ef-pdf-source-arrow">↗</span></span></a></figcaption>`;
+  return (
+    `<figure class="ef-inline-pdf" data-inline-pdf data-pdf-src="${source}" data-pdf-title="${title}"${pages}${margin}${background}${align}${link}${layout ? ` style="${layout}"` : ""}>` +
+    (pdf.link === "top" ? caption + placeholder : placeholder + caption) +
+    "</figure>"
+  );
+}
 function projectPluginMarkup(
   html: string,
   resolve: (reference: string) => string | null,
@@ -136,6 +181,7 @@ export function renderNativeShortcodes(
     missingTemplateLabel?: string;
     formatMarkdown?: (source: string) => string;
     videoPreview?: boolean;
+    pdfLabels?: typeof defaultPdfLabels;
   } = {},
 ) {
   const definitions = new Map(
@@ -174,7 +220,7 @@ export function renderNativeShortcodes(
     { javascript: string; title: string; css: string }
   >();
   const popups = new Map<string, GlossaryPopup>();
-  const videos = new Map<string, string>();
+  const embeds = new Map<string, string>();
   let prefix = instancePrefix;
   while (source.includes(prefix)) prefix += "x";
   let counter = 0;
@@ -217,21 +263,33 @@ export function renderNativeShortcodes(
           throw new Error("弹窗内容区须直接放在术语弹窗中");
         const definition = definitions.get(node.name)!;
         if (node.error) throw new Error(node.error);
-        if (definition.id === videoShortcode.id) {
+        if (
+          definition.id === videoShortcode.id ||
+          definition.id === pdfShortcode.id
+        ) {
           const params = values(definition, node.attributes);
-          const settings = videoOptions(params);
-          if (!videoSource(settings.source))
-            throw new Error("请输入有效的视频地址");
-          if (!settings.max_width && Number(params.max_width) !== 0)
-            throw new Error("视频最大宽度超出范围");
+          let markup: string;
+          if (definition.id === pdfShortcode.id) {
+            const pdf = normalizePdfEmbed(params);
+            if (!pdf) throw new Error("请检查 PDF 文件、页码或页面样式");
+            markup = pdfMarkup(pdf, media, options.pdfLabels);
+          } else {
+            const settings = videoOptions(params);
+            if (!videoSource(settings.source))
+              throw new Error("请输入有效的视频地址");
+            if (!settings.max_width && Number(params.max_width) !== 0)
+              throw new Error("视频最大宽度超出范围");
+            markup = videoMarkup(
+              settings,
+              media,
+              preview || options.videoPreview,
+            );
+          }
           const instance = `${prefix}-${counter++}`;
           const key = `<!--${instance}-->`;
-          videos.set(
-            instance,
-            videoMarkup(settings, media, preview || options.videoPreview),
-          );
+          embeds.set(instance, markup);
           holes.set(key, {
-            html: `<div data-ef-video="${instance}"></div>`,
+            html: `<div data-ef-embed="${instance}"></div>`,
           });
           text += key;
           continue;
@@ -405,7 +463,7 @@ export function renderNativeShortcodes(
     diagnostics,
     scripts,
     popups,
-    videos,
+    embeds,
     hasShortcodes: counter > 0,
   };
 }

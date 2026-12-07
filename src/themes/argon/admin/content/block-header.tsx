@@ -1,5 +1,5 @@
 "use client";
-import { UiText } from "@/core/i18n/provider";
+import { UiText, useT } from "@/core/i18n/provider";
 
 import type { ComponentProps, ReactNode, Ref } from "react";
 import type { DraftBlock } from "@/core/contracts/content-admin";
@@ -9,6 +9,11 @@ import { ActionPopover } from "../../components/ui/action-popover";
 import { ConfirmPopover } from "../../components/ui/confirm-popover";
 import { blockEditors } from "./plugins/registry";
 import styles from "./block-composer.module.css";
+
+export type BlockSettings = {
+  kind: "video" | "pdf";
+  open: () => void;
+};
 
 export function BlockHeader({
   block,
@@ -21,7 +26,8 @@ export function BlockHeader({
   handle,
   controlsRef,
   formatDisabled,
-  onVideoSettings,
+  settings,
+  settingsRef,
 }: {
   block: DraftBlock;
   index: number;
@@ -32,10 +38,22 @@ export function BlockHeader({
   onDelete: () => void;
   controlsRef: Ref<HTMLDivElement>;
   formatDisabled: boolean;
-  onVideoSettings?: () => void;
+  settings?: BlockSettings;
+  settingsRef?: Ref<HTMLButtonElement>;
   handle?: ComponentProps<typeof Button>;
 }) {
   const label = blockEditors.get(block.type ?? "markdown")?.label ?? block.type;
+  const t = useT();
+  const icon =
+    settings?.kind === "pdf"
+      ? "file"
+      : settings
+        ? "video"
+        : block.type === "html"
+          ? "code"
+          : "book";
+  const settingsLabel =
+    settings?.kind === "pdf" ? "设置 PDF 区块" : "设置视频区块";
   return (
     <header className={styles.header} data-editor-block-header>
       <Button
@@ -48,23 +66,27 @@ export function BlockHeader({
         <Icon name="grip" />
       </Button>
       <span className={styles.format}>
-        <Icon
-          name={
-            onVideoSettings ? "video" : block.type === "html" ? "code" : "book"
-          }
-        />
-        {onVideoSettings ? <UiText text="视频" /> : label}
+        <Icon name={icon} />
+        {settings?.kind === "pdf" ? (
+          "PDF"
+        ) : settings ? (
+          <UiText text="视频" />
+        ) : (
+          label
+        )}
       </span>
       <span className={styles.number}>
         {String(index + 1).padStart(2, "0")}
       </span>
       <div ref={controlsRef} className={styles.modeControls} />
-      {onVideoSettings && (
+      {settings && (
         <Button
-          aria-label="设置视频区块"
-          title="设置视频区块"
+          aria-label={t(settingsLabel)}
+          title={t(settingsLabel)}
           disabled={disabled}
-          onClick={onVideoSettings}
+          onClick={settings.open}
+          ref={settingsRef}
+          data-block-settings
         >
           <Icon name="settings" />
         </Button>
