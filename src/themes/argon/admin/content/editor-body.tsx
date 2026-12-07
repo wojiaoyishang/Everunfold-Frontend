@@ -163,6 +163,7 @@ export function EditorBody({
             key={block.id}
             block={block}
             index={index}
+            media={media}
             disabled={locked(block.id)}
             formatDisabled={stagedBlocks.includes(block.id)}
             onVideoSettings={(initial) =>

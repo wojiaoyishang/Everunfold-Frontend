@@ -364,7 +364,7 @@ render.py[XV5S]: F:将手册 JSON 中的步骤与分支生成可审阅 SVG | R:c
 
 ===/<repository>/docs/handoff/===
 AGENTS.md[SG7T]: F:保留跨仓协作规范、接手顺序与交付边界 | R:code:AGENTS.md,code:docs/handoff/STATUS.md,code:docs/development/protocol.md | A:- | S:根协作入口为本仓执行入口，后端规则不代表前端实现；不能用历史交接扩大当前授权
-STATUS.md[SG7L]: F:记录前端已落实的功能和独立验收范围 | R:code:docs/handoff/optimization-todo.md,code:docs/architecture/shortcodes.md,code:tools/verify-plugin-activation.mjs,code:tools/verify-admin-entry-worker.mts | A:- | S:PDF 侧栏示例覆盖无缝页间距、桌面缩放、窄屏全宽和读取失败回退。
+STATUS.md[SG7L]: F:记录前端当前功能交接和独立验收范围 | R:code:docs/handoff/optimization-todo.md,code:docs/architecture/shortcodes.md,code:tools/verify-plugin-activation.mjs,code:tools/verify-admin-entry-worker.mts | A:- | S:PDF 编辑区块直接预览已应用的版式，长文档在区块内滚动。侧栏示例覆盖无缝页间距、桌面缩放、窄屏全宽和加载失败回退。
 accounts-verification.md[SQ6T]: F:记录账号、个人头像、API Key 及缓存授权的阶段验证 | R:code:docs/development/accounts.md,code:docs/development/api-key-applications.md | A:- | S:记录当期实测，不能外推未跑浏览器和容量组合
 admin-cloud-manual-verification.md[SQ5T]: F:记录标签词云、后台导航和手动调度的真实验证 | R:code:docs/development/runtime-tasks.md,code:docs/architecture/admin-navigation.md | A:- | S:词云只读跳转；并发任务入队证据来自隔离进程，未重复后端全套
 admin-glossary-menu-verification.md[SQ5T]: F:记录术语管理导航权限筛选修复及其定向检查 | R:code:docs/development/glossary.md,code:docs/architecture/admin-navigation.md | A:- | S:菜单可见性单独核验权限，不等同公开术语或后台写授权
@@ -1094,7 +1094,7 @@ upload-transport.ts[IN7T]: F:选择支持进度事件的 XHR 或 fetch 发送文
 admin-languages.tsx[AL6T]: F:为已授权后台加载并更新语言目录上下文 | R:code:src/core/i18n/provider.tsx,code:src/core/i18n/catalog.ts | A:AdminLanguageCatalog | S:切换或卸载取消旧请求，初始化目录不等于已确认运行配置
 catalog.ts[CL7T]: F:规范站点内容语言目录、缺省地区旗帜与活动语种 | R:code:src/core/contracts/language-regions.ts,code:src/core/i18n/locale.ts | A:normalizeCatalog,activeLanguage,normalizedFlag | S:内置目录仅为初始化或离线回退，运行选择来自站点设置
 choices.ts[CL6T]: F:将 Unicode 旗帜和地区数据映射为可搜索的旗帜与预设语言选项 | R:code:src/core/i18n/data/flags.json,code:src/core/i18n/catalog.ts | A:flagChoices,presetLanguages,customLanguage | S:能本地化时用 Intl 地区名，未知保留源名称；自定义语言先规范代码
-en.json[FL5L]: F:维护正文、区块设置和工作区的英文界面消息 | R:code:src/core/i18n/messages.ts,code:src/core/shortcodes/configuration.ts,code:src/themes/argon/admin/content/pdf-editor.tsx | A:- | S:阅读宽度与页码提示保留占位输入。
+en.json[FL5L]: F:维护前台、编辑器和工作区的英文界面消息 | R:code:src/core/i18n/messages.ts,code:src/core/shortcodes/configuration.ts,code:src/themes/argon/admin/content/pdf-editor.tsx | A:- | S:保留 PDF 预览无障碍标签的可选标题占位符，以及阅读宽度和页码设置的动态提示。
 locale.ts[CL8T]: F:区分内容语言与程序界面语言，并规范已知本地页面路径 | R:code:src/core/i18n/catalog.ts,code:src/core/http/request.ts | A:localeOf,messageLocale,localePath,localizeHref | S:仅重写允许的本地内置路径并保留查询锚点；浏览器内容语种和界面语种分别读取
 messages.ts[CL7T]: F:解析程序文案的作用域覆盖、内置译文与占位符，并返回最终文案的语言 | R:code:src/core/i18n/locale.ts,code:src/core/i18n/en.json | A:resolveMessage,translate | S:自定义覆盖优先。未命中的文案沿用中文原文，既有字符串调用仍取得纯文本。
 provider.tsx[AL8S]: F:提供客户端界面语言、偏好、翻译上下文和可标注译文语言的段落 | R:code:src/core/i18n/catalog.ts,code:src/core/i18n/locale.ts,code:src/core/i18n/messages.ts,code:tools/verify-render-recovery.mjs | A:LocaleProvider,useLocale,useT,RegisteredPageLocale,UiText | S:公共首屏随 URL，偏好在客户端恢复。受限 Cookie 可回退页内偏好。段落语言随实际译文，区别于界面首选语言。
@@ -1575,7 +1575,7 @@ warning.tsx[AU4T]: F:渲染后台警告条 | R:code:src/themes/argon/admin/compo
 batch-editor.tsx[AU7M]: F:批量编辑内容元数据 | R:code:src/core/content-management/use-draft-catalog.ts | A:BatchEditor | S:核验全部目标后才应用，不部分提交
 block-composer.module.css[FU4L]: F:定义正文区块头、工具栏、排序和组件库样式 | R:code:src/themes/argon/admin/content/block-frame.tsx | A:- | S:吸顶层按实测标题栏和动作停靠栏高度偏移，区块容器限定吸顶范围。
 block-composer.tsx[AU7S]: F:管理区块插入、移动和排序，保存视频及 PDF 的独立区块配置 | R:code:src/core/editor/block-commands.ts,code:src/core/pdf/shortcode.ts | A:BlockComposer,useBlockComposer,pdfBlockPreset,videoBlockPreset | S:锚点消失时拒绝插入，PDF 确认后仍保存为现有 HTML 区块。
-block-frame.tsx[AU6S]: F:装配正文块的稳定锚点、拖放位置、吸顶控件和独立 PDF 摘要 | R:code:src/themes/argon/admin/content/block-header.tsx,code:src/themes/argon/admin/content/block-composer.module.css,code:src/core/pdf/shortcode.ts,code:src/themes/argon/admin/content/pdf-editor.tsx | A:BlockFrame,BlockPosition | S:区块头与排版工具共同吸顶，模式和工具栏各有挂载点。完整独立的 PDF 调用进入设置和摘要视图，保留块锚点并将新增焦点交给设置按钮。
+block-frame.tsx[AU6S]: F:装配正文块定位、拖放、吸顶工具栏和独立 PDF 预览 | R:code:src/themes/argon/admin/content/block-header.tsx,code:src/themes/argon/admin/content/block-composer.module.css,code:src/core/pdf/shortcode.ts,code:src/themes/argon/admin/content/pdf-editor.tsx | A:BlockFrame,BlockPosition | S:仅独立 PDF 调用进入专用预览，并从草稿媒体映射读取附件。保留块锚点与设置入口，新增后将焦点交给设置按钮。
 block-header.tsx[AU6S]: F:渲染正文块标题、拖动把手、就地排序和删除菜单，并提供视频或 PDF 设置入口 | R:code:src/themes/argon/admin/content/block-frame.tsx,code:src/themes/argon/admin/content/block-composer.module.css | A:BlockHeader,BlockSettings | S:唯一正文块禁删，删除先经确认。格式切换的禁用状态由上层区块传入，媒体设置沿用区块的禁用状态。
 block-library.tsx[AU7M]: F:展示注册编辑器和媒体预设，提供键盘选择、拖动或就地插入入口 | R:code:src/core/editor/registry.ts,code:src/themes/argon/admin/content/block-composer.tsx,code:src/themes/argon/components/ui/drag-and-drop.tsx | A:BlockLibrary,BlockLibraryPicker,ComposerSidebar | S:各选择器保留自己的 before 块 ID；视频和 PDF 在该锚点先打开媒体配置。弹出菜单的紧凑选项不注册第二个可拖动实例。
 catalog-filters.tsx[AU6M]: F:组装内容目录条件、语言选择与排序字段和方向 | R:code:src/core/content-management/use-draft-catalog.ts,code:src/themes/argon/admin/content/draft-list.module.css,code:src/themes/argon/components/ui/action-popover.tsx | A:CatalogFilters,CatalogLanguageSelect,draftStatuses | S:窄栏把语言和内容状态移入条件区，与桌面入口共用目录查询；折叠区域不参与焦点导航。
@@ -1595,7 +1595,7 @@ draft-list.module.css[FU4L]: F:按列表容器宽度排布工具栏、桌面表�
 draft-list.tsx[AU8L]: F:组装文章与说说目录、筛选排序、草稿批量操作、分页、加载与同步入口 | R:code:src/core/content-management/use-draft-catalog.ts,code:src/themes/argon/admin/content/draft-list-row.tsx,code:src/core/accounts/permissions.ts,code:src/themes/argon/admin/content/catalog-filters.tsx | A:DraftList | S:已选对象绑定当前查询、页码及结果的修订和协作序列，变化时清空，批量动作仅包含有写权限的项。快速编辑关闭后将焦点还给触发元素。
 draft-preview.tsx[AU6T]: F:预览草稿字段的渲染结果 | R:code:src/core/rendering/content.ts | A:DraftPreview | S:运行时包替换时注册表原子更新
 editor-actions.tsx[AU7T]: F:提供草稿保存、发布与调度动作 | R:code:src/core/content-management/use-draft-editor.ts | A:EditorActions | S:上传中阻止撤回，不确定发布只可显式重试
-editor-body.tsx[AU8L]: F:串联草稿正文块编辑、协作定位、媒体设置、附件上传和短代码插入 | R:code:src/core/collaboration/session.ts,code:src/themes/argon/admin/content/block-frame.tsx,code:src/themes/argon/admin/content/plugins/registry.tsx,code:src/themes/argon/admin/content/pdf-editor.tsx,code:src/themes/argon/admin/shortcodes/video-editor.tsx | A:EditorBody,EditorProps | S:协作选区按块 ID 定位；媒体预设新增使用原插入锚点，编辑只有在当前内容仍等于打开弹窗时的源码且可写时才交给块协作更新。插图和短代码沿用点击工具前捕获的选区。
+editor-body.tsx[AU8L]: F:协调草稿正文块编辑、协作定位、媒体预览与设置、附件上传和短代码插入 | R:code:src/core/collaboration/session.ts,code:src/themes/argon/admin/content/block-frame.tsx,code:src/themes/argon/admin/content/plugins/registry.tsx,code:src/themes/argon/admin/content/pdf-editor.tsx,code:src/themes/argon/admin/shortcodes/video-editor.tsx | A:EditorBody,EditorProps | S:PDF 预览与正文编辑器读取同一草稿媒体映射。预设新增沿用原插入锚点。编辑提交需原源码仍匹配且区块可写，协作定位按稳定块 ID。
 editor-languages.tsx[AU8L]: F:编辑内容翻译组与语言成员 | R:code:src/core/content-management/use-translations.ts | A:EditorLanguages | S:每组保存期望修订，密码不随复制
 editor-media-dialog.tsx[AU5T]: F:打开编辑器媒体选择 | R:code:src/themes/argon/admin/media/media-picker-dialog.tsx | A:EditorMediaDialog | S:只选择，确认才提交
 editor-panels.tsx[AU8L]: F:编排草稿编辑侧栏与面板 | R:code:src/themes/argon/admin/content/editor-body.tsx | A:EditorPanels | S:面板共享选择，不重复注册拖拽
@@ -1609,8 +1609,8 @@ local-recovery.tsx[AU6T]: F:恢复已授权打开的本地草稿 | R:code:src/co
 management.module.css[FU4S]: F:排布内容快速编辑和批量编辑的字段、目标列表及弹窗动作 | R:code:src/themes/argon/admin/content/batch-editor.tsx,code:src/themes/argon/admin/content/quick-editor.tsx | A:- | S:批量弹窗只滚动表单正文，标题与提交区留在可见区域。
 merge-conflict-card.tsx[AU7S]: F:展示合并冲突并让用户选择 | R:code:src/core/content-management/use-draft-versions.ts | A:MergeConflictCard | S:冲突内容改变后不复用旧选择
 merge-result-editor.tsx[AU7S]: F:编辑合并结果并完成 | R:code:src/core/content-management/merge-resume.ts | A:MergeResultEditor | S:完成回执才清分支
-pdf-editor.module.css[AU4S]: F:排版 PDF 附件摘要、外观与阅读布局设置 | R:code:src/themes/argon/admin/content/pdf-editor.tsx | A:- | S:窄对话框按可用宽度换行，显示可辨的页间距单位和宽度数值。
-pdf-editor.tsx[AU6M]: F:使用共用控件编辑 PDF 附件、页码、裁切、底色、页间距、宽度、对齐与原件入口 | R:code:src/core/pdf/shortcode.ts,code:src/themes/argon/admin/media/media-picker-dialog.tsx,code:src/themes/argon/components/ui/modal.tsx,code:src/themes/argon/admin/content/pdf-editor.module.css | A:PdfBlockSummary,PdfEditorDialog | S:更换附件时重置页码。空页间距沿用主题且可保存 0；恢复默认清除版式选项。规范化的内容在退出弹窗时写回。
+pdf-editor.module.css[AU4S]: F:定义编辑器 PDF 滚动预览以及附件与版式设置的布局 | R:code:src/themes/argon/admin/content/pdf-editor.tsx,code:src/themes/argon/hooks/inline-pdf.module.css | A:- | S:限制编辑页内预览的高度，给滚动容器保留可见的键盘焦点。窄屏设置表单换行，正文的页面间距和宽度仍由共享 PDF 样式控制。
+pdf-editor.tsx[AU6M]: F:渲染草稿 PDF 区块并编辑来源、页码及阅读版式 | R:code:src/core/pdf/shortcode.ts,code:src/core/rendering/content.ts,code:src/themes/argon/components/content-markup-view.tsx,code:src/themes/argon/admin/media/media-picker-dialog.tsx,code:src/themes/argon/admin/content/pdf-editor.module.css | A:PdfBlockPreview,PdfEditorDialog | S:按草稿媒体 ID 复用正文渲染并关闭短代码脚本。更换附件清除页码，空页间距沿用主题且可保存零，应用后按新草稿更新预览。
 publication-schedule.tsx[AU6S]: F:选择定时发布并按明确时区展示当前预约 | R:code:src/core/date-time.ts,code:src/core/content-management/use-draft-editor.ts | A:PublicationSchedule | S:预约发布与内容访问的定时开放分开处理。
 quick-editor.tsx[AU7M]: F:快编草稿元数据 | R:code:src/core/content-management/use-draft-catalog.ts | A:QuickEditor | S:不提交正文
 tag-selector.tsx[AU6T]: F:选择或新建标签 | R:code:src/core/content-management/use-taxonomies.ts | A:TagSelector | S:创建成功才加入
@@ -2138,7 +2138,7 @@ glossary.module.css[FU4M]: F:排布术语目录卡片、缩略图、条目详情
 ===/<repository>/src/themes/argon/hooks/===
 dialog-motion.ts[AU5T]: F:在对话框退场后完成一次 | R:code:src/themes/argon/components/ui/modal.tsx | A:afterDialogMotion | S:子 spinner 不阻止关闭
 inline-pdf.module.css[AU6M]: F:按配置排列 PDF 页面、页间距、纸面加载和原件链接 | R:code:src/themes/argon/hooks/inline-pdf.ts,code:src/core/rendering/native-shortcodes.ts | A:- | S:窄屏宽度覆盖桌面设定。隐藏模式仅在阅读器已挂载且无文档或页面读取错误时隐藏原件。选择高亮继承主题，减少动态模式停用动画。
-inline-pdf.ts[AP8M]: F:随视口渲染正文 PDF，同步字节进度、裁切坐标、背景和可选字层 | R:code:src/core/pdf/shortcode.ts,code:src/themes/argon/hooks/inline-pdf.module.css,code:src/themes/argon/hooks/use-markup-enhancements.ts,code:tools/content-feature-assets.mjs | A:mountInlinePdf | S:以骨架原位置挂载来保留置顶或置底链接，读取失败标记恢复原件链接。进度基于实际字节；允许复制时字层沿用画布裁切。离屏释放画布并保留文字。
+inline-pdf.ts[AP8M]: F:随视口渲染阅读和编辑预览的 PDF 页面、字层及加载进度 | R:code:src/core/pdf/shortcode.ts,code:src/themes/argon/hooks/inline-pdf.module.css,code:src/themes/argon/hooks/use-markup-enhancements.ts,code:public/workspace-frame.js,code:tools/content-feature-assets.mjs | A:mountInlinePdf | S:按需绘制并离屏释放画布，文字层遵循复制权限。远程工作区使用现有租约读取规范媒体路径和引擎资源，顺序下载且保留原件链接，读取失败恢复链接入口。
 use-appearance.ts[AU5T]: F:读取主题外观 | R:code:src/core/browser/appearance-policy.ts | A:useAppearance | S:只读
 use-code-tools.tsx[AU7S]: F:为清洗正文门控代码工具 | R:code:src/themes/argon/components/reader/code-tools.tsx | A:useCodeTools | S:只增强不透明正文 HTML，不增强编辑器
 use-deferred-glossary.ts[CU6T]: F:为空闲时启用术语组件生成与当前内容修订绑定的就绪状态 | R:- | A:useDeferredGlossary | S:关闭功能、切换文章或卸载会清理调度；重新启用相同修订也须等待本次回调。

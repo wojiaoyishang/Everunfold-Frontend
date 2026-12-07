@@ -1,9 +1,15 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useMemo, useState } from "react";
+import type { DraftBlock, MediaURL } from "@/core/contracts/content-admin";
 import type { MediaItem } from "@/core/contracts/settings";
 import { UiText, useT } from "@/core/i18n/provider";
-import { siteMediaReference } from "@/core/media/references";
+import {
+  parseSiteMediaReference,
+  siteMediaReference,
+} from "@/core/media/references";
+import { renderContent } from "@/core/rendering/content";
+import { defaultPdfLabels } from "@/core/shortcodes/configuration";
 import {
   compilePdfShortcode,
   maxPdfMargin,
@@ -15,6 +21,7 @@ import {
   pdfLinkPositions,
   type PdfEmbed,
 } from "@/core/pdf/shortcode";
+import { ContentMarkupView } from "../../components/content-markup-view";
 import { Icon } from "../../components/icon";
 import { ColorPicker } from "../../components/ui/color-picker";
 import { FormField } from "../../components/ui/form-field";
@@ -38,47 +45,49 @@ const sourceLinkOptions = [
   { value: "hidden", label: "仅加载失败时显示" },
 ];
 
-export function PdfBlockSummary({ pdf }: { pdf: PdfEmbed }) {
+export function PdfBlockPreview({
+  block: { id, content, type },
+  pdf,
+  media,
+}: {
+  block: DraftBlock;
+  pdf: PdfEmbed;
+  media?: Record<string, MediaURL>;
+}) {
+  const t = useT();
+  const mediaId = parseSiteMediaReference(pdf.src);
+  const original = mediaId ? media?.[mediaId]?.original : undefined;
+  const open = t(defaultPdfLabels.open);
+  const missing = t(defaultPdfLabels.missing);
+  const loading = t(defaultPdfLabels.loading);
+  const rendered = useMemo(
+    () =>
+      renderContent(
+        {
+          id,
+          content: [{ id, content, type: type ?? "markdown" }],
+          media_urls: mediaId && original ? { [mediaId]: { original } } : {},
+        },
+        { definitions: [], pdfLabels: { open, missing, loading } },
+        { shortcodePreview: true, disableShortcodeScripts: true },
+      ),
+    [id, content, type, mediaId, original, open, missing, loading],
+  );
   return (
-    <div className={styles.summary}>
-      <Icon name="file" />
-      <div className={styles.summaryText}>
-        <strong>{pdf.title || <UiText text="PDF 文件" />}</strong>
-        <small className={styles.details}>
-          <span>
-            {pdf.pages ? (
-              <UiText text="页码 {pages}" values={{ pages: pdf.pages }} />
-            ) : (
-              <UiText text="全部页" />
-            )}
-          </span>
-          {pdf.margin ? (
-            <span>
-              <UiText text="裁切 {margin}%" values={{ margin: pdf.margin }} />
-            </span>
-          ) : null}
-          {pdf.gap !== undefined && (
-            <span>
-              <UiText text="页间距 {gap} px" values={{ gap: pdf.gap }} />
-            </span>
-          )}
-          {pdf.width && (
-            <span>
-              <UiText text="桌面宽度 {width}%" values={{ width: pdf.width }} />
-            </span>
-          )}
-          {pdf.background && (
-            <span className={styles.backgroundSummary}>
-              <span
-                style={{ backgroundColor: pdf.background }}
-                aria-hidden="true"
-              />
-              {pdf.background}
-            </span>
-          )}
-        </small>
-      </div>
-    </div>
+    <ContentMarkupView
+      className={`article-content ${styles.preview}`}
+      role="region"
+      aria-label={
+        pdf.title
+          ? t("PDF 预览 · {title}", { title: pdf.title })
+          : t("PDF 预览")
+      }
+      tabIndex={original ? 0 : undefined}
+      html={rendered.html}
+      features={rendered.features}
+      preview
+      codeTools={false}
+    />
   );
 }
 

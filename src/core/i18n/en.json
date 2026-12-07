@@ -87,6 +87,8 @@
   "所选页码超出 PDF 的页数，请打开原件。": "The selected pages are outside the PDF’s page range. Open the original file.",
   "PDF 文件": "PDF file",
   "PDF 区块": "PDF block",
+  "PDF 预览": "PDF preview",
+  "PDF 预览 · {title}": "PDF preview · {title}",
   "将媒体库中的 PDF 嵌入正文。": "Embed a PDF from the media library in the article.",
   "添加 PDF 区块": "Add PDF block",
   "设置 PDF 区块": "PDF block settings",

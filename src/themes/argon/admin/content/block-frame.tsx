@@ -2,7 +2,7 @@
 import { UiText } from "@/core/i18n/provider";
 
 import { useRef, useState, type ReactNode } from "react";
-import type { DraftBlock } from "@/core/contracts/content-admin";
+import type { DraftBlock, MediaURL } from "@/core/contracts/content-admin";
 import { parsePdfShortcode, type PdfEmbed } from "@/core/pdf/shortcode";
 import type { VideoOptions } from "@/core/video/player";
 import { standaloneVideo } from "@/core/video/shortcode";
@@ -14,7 +14,7 @@ import {
 import { BlockHeader, type BlockSettings } from "./block-header";
 import { BlockLibraryPicker } from "./block-library";
 import { useBlockComposer } from "./block-composer";
-import { PdfBlockSummary } from "./pdf-editor";
+import { PdfBlockPreview } from "./pdf-editor";
 import styles from "./block-composer.module.css";
 import workspace from "./editor-workspace.module.css";
 
@@ -63,6 +63,7 @@ export function BlockFrame({
   onDelete,
   disabled = false,
   formatDisabled,
+  media,
   onVideoSettings,
   onPdfSettings,
 }: {
@@ -73,6 +74,7 @@ export function BlockFrame({
     toolbar: HTMLElement | null,
   ) => ReactNode;
   formatDisabled: boolean;
+  media?: Record<string, MediaURL>;
   onFormat: (format: "markdown" | "html") => void;
   onDelete: () => void;
   onVideoSettings?: (options: VideoOptions) => void;
@@ -158,7 +160,11 @@ export function BlockFrame({
           />
           <div ref={setToolbar} data-editor-local-control />
         </div>
-        {pdf ? <PdfBlockSummary pdf={pdf} /> : children(controls, toolbar)}
+        {pdf ? (
+          <PdfBlockPreview block={block} pdf={pdf} media={media} />
+        ) : (
+          children(controls, toolbar)
+        )}
       </section>
     </>
   );

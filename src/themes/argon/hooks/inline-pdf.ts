@@ -13,7 +13,8 @@ import { maxPdfMargin, parsePdfPageRange } from "@/core/pdf/shortcode";
 import styles from "./inline-pdf.module.css";
 
 const assets = `/content-features/pdfjs-${version}/`;
-GlobalWorkerOptions.workerSrc = assets + "pdf.worker.min.mjs";
+const originalPdfPath =
+  /\/\d{4}\/(?:0[1-9]|1[0-2])\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\/original\.pdf$/i;
 
 interface PageSlot {
   number: number;
@@ -87,15 +88,27 @@ export function mountInlinePdf(figure: HTMLElement, messages: PdfMessages) {
     content.replaceChildren(status(message));
   }
 
+  // The remote workspace's opaque frame can read same-site files through its asset lease.
+  const leaseAsset = (
+    window as Window & { __ewAsset?: (path: string) => string }
+  ).__ewAsset;
+  const storedPath = originalPdfPath.exec(source.pathname)?.[0];
+  const readerAssets = leaseAsset?.(assets) ?? assets;
+  GlobalWorkerOptions.workerSrc = readerAssets + "pdf.worker.min.mjs";
   const task = getDocument({
-    url: source.href,
+    url:
+      leaseAsset && storedPath
+        ? leaseAsset("/media" + storedPath)
+        : source.href,
     withCredentials: false,
-    cMapUrl: assets + "cmaps/",
-    iccUrl: assets + "iccs/",
-    standardFontDataUrl: assets + "standard_fonts/",
-    wasmUrl: assets + "wasm/",
+    cMapUrl: readerAssets + "cmaps/",
+    iccUrl: readerAssets + "iccs/",
+    standardFontDataUrl: readerAssets + "standard_fonts/",
+    wasmUrl: readerAssets + "wasm/",
     disableAutoFetch: true,
-    disableStream: true,
+    disableRange: Boolean(leaseAsset),
+    disableStream: !leaseAsset,
+    useWorkerFetch: leaseAsset ? false : undefined,
   });
   const slots = new Map<Element, PageSlot>();
   let disposed = false;
