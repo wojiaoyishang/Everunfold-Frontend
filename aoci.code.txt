@@ -12,7 +12,7 @@ README.md[SG6T]: F:介绍前端公开阅读、编辑工作台、主题插件、�
 backend-node.example.toml[FC5T]: F:演示独立配置的活动后端档案、来源 UUID、浏览器 API 与服务端连接 | R:code:config.example.toml,code:deploy/README.md | A:active,profiles | S:发布地址与服务端目的地址各有独立用途；双向令牌字段仅保存对环境的引用
 config.example.toml[FC6T]: F:示例说明独立前端的节点身份、后端连接、快照、设置、主题和插件配置 | R:code:backend-node.example.toml,code:src/core/config/files.ts,code:src/core/config/schema.ts | A:- | S:样例不自动加载。发布地址不从请求推断；未绑定来源世代不启用接收。媒体接收复用配对，不需要插件专用监听
 contracts.lock.json[FV8S]: F:固定各 API 客户端的权威后端版本、源码修订和摘要 | R:code:tools/prepare-contracts.mjs,code:tools/pinned-contract.mjs,code:tools/sync-contract.mjs | A:version,contracts | S:术语 3.10.0 支持零正文区块。公开快照 0.22.0、设置 1.81.0 和后台内容 1.30.0 共同描述跨节点插件能力。
-eslint.config.mjs[FQ6T]: F:配置 Next、TypeScript 与共享交互组件及客户端导航的静态检查 | R:code:package.json,code:src/core/navigation/document-mode.ts | A:- | S:源码中的 useRouter 只能在识别沙箱的路由适配器内导入，UI 封装层有单独的原生控件例外。
+eslint.config.mjs[FQ6T]: F:配置 Next、TypeScript、交互组件及安全路由适配器的源码检查 | R:code:package.json,code:src/core/navigation/document-mode.ts,code:tools/content-feature-assets.mjs | A:- | S:导航源码经适配器识别沙箱。PDF.js 构建复制的版本目录由全局忽略排除，保留对宿主渲染与构建源码的规则。
 next.config.ts[FV7T]: F:配置 Next.js 首屏元数据、构建 Worker 和开发资源来源 | R:code:package.json,code:src/proxy.ts | A:nextConfig | S:Worker 数须正整数；不强制重定向旧尾斜杠，开发来源显式允许
 package.json[FV8S]: F:锁定工具链、应用依赖和宿主、契约、插件的构建与检查入口 | R:code:package-lock.json,code:tools/plugins/run.mts,code:tools/prepare-contracts.mjs,code:tools/content-feature-assets.mjs | A:scripts,engines | S:宿主预处理与插件构建独立。PDF.js 的 Worker 和字体源由锁定运行依赖生成。
 setup.sh[OV6T]: F:选择原生或 Docker 方式并转交单仓部署启动器 | R:code:deploy/launcher.sh,code:deploy/README.md | A:- | S:无参数交互只在终端；自动化需显式选模式，保留子进程退出状态

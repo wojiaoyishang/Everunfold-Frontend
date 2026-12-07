@@ -53,6 +53,7 @@ export default defineConfig([
     "out/**",
     "coverage/**",
     "var/**",
+    "public/content-features/pdfjs-*/**",
     "next-env.d.ts",
   ]),
 ]);
