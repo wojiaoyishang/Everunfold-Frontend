@@ -16,7 +16,11 @@ import { splitListItem } from "@tiptap/pm/schema-list";
 import { getSchema } from "@tiptap/core";
 import { richExtensions } from "../src/core/editor/rich-extensions";
 import { sourceDocument, renderRichNode } from "../src/core/editor/rich-text";
-import { htmlRichSource } from "../src/core/editor/visual-document";
+import {
+  htmlBlockRichSource,
+  htmlRichSource,
+} from "../src/core/editor/visual-document";
+import { materializeHtmlProseBreaks } from "../src/core/editor/html-prose-breaks";
 import { patchVisualHtml } from "../src/core/editor/patch-visual-html";
 import { richSourceSelection } from "../src/core/editor/source-positions";
 import {
@@ -41,6 +45,52 @@ import {
 } from "../src/core/rendering/content";
 
 const schema = getSchema(richExtensions(false));
+
+test("visual HTML materializes unwrapped prose breaks and preserves explicit markup", () => {
+  const source =
+    '首段 &amp; 英文。\r\n\r\n第二段。\r第三行 <span title="a\nb">行内</span>' +
+    "\r\n<p>排版换行\n保留源码</p>\n<pre>代码\r\n下一行</pre>\n";
+  const html = source
+    .replace("\r\n\r\n", "<br><br>")
+    .replace("\r第三", "<br>第三");
+  assert.equal(materializeHtmlProseBreaks(source), html);
+  assert.equal(materializeHtmlProseBreaks(html), html);
+  const visual = renderRichNode(htmlBlockRichSource(source));
+  assert.match(visual, /首段 &amp; 英文。<br><br>第二段。<br>第三行/);
+  const edited = html.replace("第二段", "修改第二段");
+  assert.equal(
+    patchVisualHtml(html, visual, visual.replace("第二段", "修改第二段")),
+    edited,
+  );
+});
+
+test("visual HTML leaves indentation, standalone elements, and shortcode bodies intact", () => {
+  const source =
+    "第一行\r\n  缩进\r\n\t缩进\r\n<p>已分段</p>\r\n" +
+    "{{< note >}}第一行\r\n\r\n第二行{{< /note >}}\n" +
+    '<script>const content = "a";\r\nconst next = "b";</script>';
+  assert.equal(materializeHtmlProseBreaks(source), source);
+});
+
+test("Enter can split an implicit HTML paragraph without rewriting its markup", () => {
+  const source = "甲。<br><br>乙。<span class=note>保留</span>\r\n<p>尾段</p>";
+  const doc = schema.nodeFromJSON(htmlBlockRichSource(source));
+  const state = RichEditorState.create({
+    doc,
+    selection: TextSelection.create(doc, 2),
+  });
+  let after = "";
+  assert.equal(
+    splitBlock(state, ({ doc }) => {
+      after = renderRichNode(doc.toJSON());
+    }),
+    true,
+  );
+  assert.equal(
+    patchVisualHtml(source, renderRichNode(doc.toJSON()), after),
+    "<p>甲</p>\r\n<p>。<br><br>乙。<span class=note>保留</span></p>\r\n<p>尾段</p>",
+  );
+});
 
 test("HTML patches preserve raw spelling, mixed quoting, entities, and surrounding whitespace", () => {
   const raw = "<P>开头 &amp; 原样</P>\r\n\r\n<p><b>原样</b>  结束</p>\r\n";

@@ -26,7 +26,11 @@ import { Mapping } from "@tiptap/pm/transform";
 import { NodeSelection, Plugin, TextSelection } from "@tiptap/pm/state";
 import { richExtensions } from "@/core/editor/rich-extensions";
 import { renderRichNode } from "@/core/editor/rich-text";
-import { htmlRichSource } from "@/core/editor/visual-document";
+import {
+  htmlBlockRichSource,
+  htmlRichSource,
+} from "@/core/editor/visual-document";
+import { materializeHtmlProseBreaks } from "@/core/editor/html-prose-breaks";
 import { isInlineVisualNode } from "@/core/editor/html-tags";
 import { visualSelection } from "@/core/editor/visual-selection";
 import { renderContent } from "@/core/rendering/content";
@@ -124,6 +128,7 @@ interface RichTextEditorProps {
   hideStatusBar?: boolean;
   onSearchRequest?: (mode: SourceSearchMode) => void;
   template?: boolean;
+  preserveProseBreaks?: boolean;
 }
 
 const uploadAltText: Record<UploadState, string> = {
@@ -162,10 +167,15 @@ export function RichTextEditor({
   hideStatusBar,
   onSearchRequest,
   template = false,
+  preserveProseBreaks = false,
 }: RichTextEditorProps) {
   const t = useT();
   const readSource =
-    format === "markdown" ? markdownRichSource : htmlRichSource;
+    format === "markdown"
+      ? markdownRichSource
+      : preserveProseBreaks
+        ? htmlBlockRichSource
+        : htmlRichSource;
   const mapSelection =
     format === "markdown" ? richMarkdownSelection : richSourceSelection;
   const latest = useRef({ onChange, media, shared });
@@ -202,9 +212,9 @@ export function RichTextEditor({
         const html = event.clipboardData?.getData("text/html");
         if (!html) return false;
         event.preventDefault();
-        const fragment = view.state.schema.nodeFromJSON(
-          htmlRichSource(html, format === "markdown"),
-        ).content;
+        const pasted =
+          format === "markdown" ? htmlRichSource(html, true) : readSource(html);
+        const fragment = view.state.schema.nodeFromJSON(pasted).content;
         view.dispatch(
           view.state.tr
             .replaceSelection(new Slice(fragment, 0, 0))
@@ -232,7 +242,9 @@ export function RichTextEditor({
               editor.state.doc,
             )
           : patchVisualHtml(
-              source.current,
+              preserveProseBreaks
+                ? materializeHtmlProseBreaks(source.current)
+                : source.current,
               renderRichNode(transaction.before.toJSON()),
               renderRichNode(editor.getJSON()),
               template
@@ -241,7 +253,11 @@ export function RichTextEditor({
                       editor.schema.nodeFromJSON(readSource(html)).toJSON(),
                     )
                 : undefined,
-              typeof insertionSource === "string" ? insertionSource : undefined,
+              typeof insertionSource === "string"
+                ? preserveProseBreaks
+                  ? materializeHtmlProseBreaks(insertionSource)
+                  : insertionSource
+                : undefined,
             );
       if (next === undefined) {
         setProblem(true);

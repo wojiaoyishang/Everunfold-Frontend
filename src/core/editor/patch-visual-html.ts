@@ -67,6 +67,17 @@ export function patchVisualHtml(
   normalize = (value: string) => renderRichNode(htmlRichSource(value)),
   preferred?: string,
 ): string | undefined {
+  return patchHtmlSource(source, before, after, normalize, preferred, true);
+}
+
+function patchHtmlSource(
+  source: string,
+  before: string,
+  after: string,
+  normalize: (value: string) => string,
+  preferred: string | undefined,
+  allowImplicitParagraph: boolean,
+): string | undefined {
   if (before === after) return source;
   const expected = normalize(after);
   if (preferred !== undefined && normalize(preferred) === expected)
@@ -91,10 +102,66 @@ export function patchVisualHtml(
   const right = rawText(after, next);
   const edits = changes(rawText(before, old), right);
   const map = alignUnits(old, raw);
+  const fallback = () => {
+    const container = patchChangedContainer(source, before, after, normalize);
+    if (container !== undefined || !allowImplicitParagraph) return container;
+    const paragraphTag = ({ key }: (typeof old)[number]) =>
+      key === "<p>" || key === "</p>";
+    if (
+      !edits.some(
+        ({ from, to, start, end }) =>
+          old.slice(from, to).some(paragraphTag) ||
+          next.slice(start, end).some(paragraphTag),
+      )
+    )
+      return;
+
+    // Enter can split a visual paragraph whose outer tags were implicit in
+    // the source. Add only the wrappers touched by the structural edit.
+    let wrapped = source;
+    const root = parseDocument(before, {
+      withStartIndices: true,
+      withEndIndices: true,
+    });
+    for (const node of root.children.reverse()) {
+      if (!("name" in node) || node.name !== "p" || node.endIndex === null)
+        continue;
+      const open = old.findIndex(
+        (unit) => unit.start === node.startIndex && unit.key === "<p>",
+      );
+      const endIndex = node.endIndex + 1;
+      const close = old.findIndex(
+        (unit) => unit.end === endIndex && unit.key === "</p>",
+      );
+      if (open < 0 || close <= open + 1 || map.has(open) || map.has(close))
+        continue;
+      if (!edits.some((edit) => edit.from <= close && edit.to > open)) continue;
+      const first = map.get(open + 1);
+      const last = map.get(close - 1);
+      if (first === undefined || last === undefined || first > last) continue;
+      const start = raw[first].start;
+      const end = raw[last].end;
+      wrapped =
+        wrapped.slice(0, start) +
+        "<p>" +
+        wrapped.slice(start, end) +
+        "</p>" +
+        wrapped.slice(end);
+    }
+    if (wrapped !== source && normalize(wrapped) === normalize(before))
+      return patchHtmlSource(
+        wrapped,
+        before,
+        after,
+        normalize,
+        undefined,
+        false,
+      );
+  };
   let result = source,
     formatted = source,
     limit = source.length;
-  for (const edit of edits.reverse()) {
+  for (const edit of edits.toReversed()) {
     const first = map.get(edit.from);
     const last = map.get(edit.to - 1);
     const prior = map.get(edit.from - 1);
@@ -115,7 +182,7 @@ export function patchVisualHtml(
           ? raw[last].end
           : undefined;
     if (start === undefined || end === undefined || end > limit || end < start)
-      return patchChangedContainer(source, before, after, normalize);
+      return fallback();
     result =
       result.slice(0, start) +
       right.slice(edit.start, edit.end).join("") +
@@ -140,7 +207,7 @@ export function patchVisualHtml(
     return result;
   if (normalize(formatted) === expected) return formatted;
   if (normalize(result) === expected) return result;
-  return patchChangedContainer(source, before, after, normalize);
+  return fallback();
 }
 
 /** Implicit paragraphs may be absent from the raw HTML for table edits and

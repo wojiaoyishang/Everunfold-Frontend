@@ -1,5 +1,6 @@
 import type { JSONContent } from "@tiptap/core";
 import { isInlineVisualNode } from "./html-tags";
+import { materializeHtmlProseBreaks } from "./html-prose-breaks";
 import { preservedHtmlDocument } from "./preserved-html";
 import { protectVisualShortcodes } from "./shortcode-source";
 
@@ -84,4 +85,8 @@ export function htmlRichSource(source: string, inlineImages = false) {
     preservedHtmlDocument(protectVisualShortcodes(source), inlineImages),
     inlineImages,
   );
+}
+
+export function htmlBlockRichSource(source: string) {
+  return htmlRichSource(materializeHtmlProseBreaks(source));
 }

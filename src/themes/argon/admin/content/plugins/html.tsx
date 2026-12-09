@@ -3,6 +3,8 @@ import { FileDropZone } from "../../../components/ui/file-drop-zone";
 import { useImperativeHandle, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useFontLibrary } from "@/core/fonts/library";
+import { materializeHtmlProseBreaks } from "@/core/editor/html-prose-breaks";
+import { htmlUnits, transferRange } from "@/core/editor/source-positions";
 import type { SourceSearchMode } from "@/core/editor/source-search";
 import { EditorViewToggle } from "./editor-view-toggle";
 import { RichTextEditor } from "../../../components/ui/rich-text-editor";
@@ -25,7 +27,19 @@ export default function HtmlEditor(props: BlockEditorProps) {
   const changeMode = (next: typeof mode) => {
     if (next === mode) return;
     search.close();
-    const selected = active.current?.selection();
+    let selected = active.current?.selection();
+    if (next === "visual" && !props.disabled) {
+      const html = materializeHtmlProseBreaks(props.value);
+      if (html !== props.value) {
+        if (selected)
+          selected = transferRange(
+            htmlUnits(props.value),
+            htmlUnits(html),
+            selected,
+          );
+        props.onChange(html, props.value);
+      }
+    }
     setSelection(selected);
     setMode(next);
   };
@@ -71,6 +85,7 @@ export default function HtmlEditor(props: BlockEditorProps) {
         )}
       {mode === "visual" ? (
         <RichTextEditor
+          preserveProseBreaks
           shared={props.shared}
           value={props.value}
           label={props.label}
