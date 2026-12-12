@@ -188,13 +188,12 @@ export function MediaBrowser({
         <>
           <div className="admin-media-library-summary">
             <span>
-              {kind !== "pdf" &&
-                (items.length > 0 || (!library.loading && !library.error)) && (
-                  <UiText
-                    text="共 {count} 个文件"
-                    values={{ count: library.total }}
-                  />
-                )}
+              {(items.length > 0 || (!library.loading && !library.error)) && (
+                <UiText
+                  text="共 {count} 个文件"
+                  values={{ count: library.total }}
+                />
+              )}
             </span>
             <div aria-label="媒体展示方式">
               <Button

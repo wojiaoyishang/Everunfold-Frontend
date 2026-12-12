@@ -25,7 +25,7 @@ import {
   type WorkflowRequestOptions,
 } from "./upload-workflow";
 export type MediaUploadPayload = { metadata: MediaUpload; file: File };
-export type MediaPickerKind = NonNullable<MediaQuery["kind"]> | "pdf";
+export type MediaPickerKind = NonNullable<MediaQuery["kind"]>;
 
 export function isPdfMedia(item: MediaItem) {
   return (
@@ -80,9 +80,9 @@ async function readMediaCatalog(
     await queryMedia(
       base,
       {
-        query: kind === "pdf" ? query.trim() || ".pdf" : query,
+        query,
         page,
-        kind: kind === "pdf" ? "file" : (kind as MediaQuery["kind"]),
+        kind: kind as MediaPickerKind,
         trash: state === "trash",
         ...(pinnedIds?.length ? { pinned_ids: [...pinnedIds] } : {}),
       },

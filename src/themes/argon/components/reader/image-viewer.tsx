@@ -31,6 +31,7 @@ export function ImageViewer({
   const [attempt, setAttempt] = useState(0);
   const [notice, setNotice] = useState("");
   const stage = useRef<HTMLDivElement>(null);
+  const selectedThumbnail = useRef<HTMLButtonElement>(null);
   const pointer = useRef<{
     x: number;
     y: number;
@@ -45,6 +46,13 @@ export function ImageViewer({
   useEffect(() => {
     open();
   }, [open]);
+  useEffect(() => {
+    if (thumbs)
+      selectedThumbnail.current?.scrollIntoView({
+        block: "nearest",
+        inline: "nearest",
+      });
+  }, [thumbs, index]);
   function select(next: number) {
     const destination = (next + items.length) % items.length;
     if (destination === index) return;
@@ -232,6 +240,7 @@ export function ImageViewer({
           {items.map((item, i) => (
             <Button
               key={`${i}-${item.src}`}
+              ref={i === index ? selectedThumbnail : undefined}
               aria-label={`查看第 ${i + 1} 张图片`}
               aria-pressed={i === index}
               onClick={() => select(i)}

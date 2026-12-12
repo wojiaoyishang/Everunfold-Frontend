@@ -135,7 +135,7 @@
 }
 .viewer-thumbnails {
   display: flex;
-  justify-content: center;
+  justify-content: safe center;
   flex-shrink: 0;
   gap: 8px;
   overflow: auto;
