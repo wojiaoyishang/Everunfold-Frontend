@@ -237,7 +237,7 @@ const options: sanitizeHtml.IOptions = {
         /^(?:[8-9]|[1-6][0-9]|7[0-2])px$/,
         /^calc\((?:[8-9]|[1-6][0-9]|7[0-2])px \* var\(--public-font-scale, 1\)\)$/,
       ],
-      color: [/^#[a-fA-F0-9]{6}$/],
+      color: [/^(?:#[a-fA-F0-9]{6}|transparent)$/i],
     },
   },
   allowProtocolRelative: false,

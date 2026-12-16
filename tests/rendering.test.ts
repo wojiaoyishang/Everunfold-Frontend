@@ -33,6 +33,26 @@ test("mixed HTML and Markdown are sanitized without executing legacy active cont
   );
 });
 
+test("inline spans preserve transparent text in HTML and Markdown", () => {
+  for (const type of ["html", "markdown"] as const) {
+    const { html } = renderContent(
+      content({
+        content: [
+          {
+            id: type,
+            type,
+            content:
+              '<span style="color: TrAnSpArEnT; position: fixed">透明文字</span> <span style="color: #123ABC">普通颜色</span> <span style="color: var(--some-color)">不支持的颜色</span>',
+          },
+        ],
+      }),
+    );
+    assert.match(html, /<span style="color:transparent">透明文字<\/span>/i);
+    assert.match(html, /<span style="color:#123ABC">普通颜色<\/span>/);
+    assert.match(html, /<span>不支持的颜色<\/span>/);
+  }
+});
+
 test("virtual media mapping changes resource nodes but never code or plain text", () => {
   const result = renderContent(
     content({
