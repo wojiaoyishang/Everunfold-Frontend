@@ -22,6 +22,26 @@ import {
 } from "@/core/glossary/runtime";
 import { readProtectedGlossaryMatches } from "@/core/contracts/glossary";
 import { filterGlossaryTerms } from "@/core/glossary/search";
+import {
+  decodeGlossarySlug,
+  glossarySlug,
+  glossaryTermPath,
+} from "@/core/glossary/routes";
+import { initialCatalog } from "@/core/i18n/catalog";
+
+test("glossary routes decode a term once across direct and localized links", () => {
+  for (const slug of ["示例词条", "campfire"]) {
+    assert.equal(decodeGlossarySlug(slug), slug);
+    assert.equal(decodeGlossarySlug(encodeURIComponent(slug)), slug);
+    for (const language of ["*", "en"]) {
+      const path = glossaryTermPath({ slug, language }, initialCatalog);
+      assert.ok(path);
+      assert.equal(glossarySlug(path, initialCatalog), slug);
+    }
+  }
+  for (const segment of ["", "%E9", "%2F", "%25E9", "%2E%2E", "word%C2%A0"])
+    assert.equal(decodeGlossarySlug(segment), undefined);
+});
 
 test("reader glossary enhancements follow the applied backend plugin selection", () => {
   const site = snapshot().site;

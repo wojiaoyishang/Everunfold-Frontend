@@ -4,9 +4,12 @@ import { unprefixedPath } from "@/core/i18n/locale";
 
 export function glossarySlug(path: string, catalog: LanguageCatalog) {
   const match = /^\/glossary\/([^/]+)\/?$/.exec(unprefixedPath(path, catalog));
-  if (!match) return undefined;
+  return match ? decodeGlossarySlug(match[1]) : undefined;
+}
+
+export function decodeGlossarySlug(segment: string): string | undefined {
   try {
-    const slug = decodeURIComponent(match[1]);
+    const slug = decodeURIComponent(segment);
     if (slug && !/[\s/?#%<>\\]/.test(slug) && slug !== "." && slug !== "..")
       return slug;
   } catch {
