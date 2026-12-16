@@ -130,8 +130,9 @@ export async function proxy(request: NextRequest) {
       if (result.status !== "ready") return publicFailure(503);
       const target = glossaryTermPath(result.term, catalog);
       if (!target) return publicFailure(404);
-      if (target !== new URL(path, request.url).pathname) {
-        const redirect = request.nextUrl.clone();
+      const redirect = new URL(request.url);
+      if (target !== redirect.pathname) {
+        // NextURL preserves the incoming trailing slash when serializing.
         redirect.pathname = target;
         const response = NextResponse.redirect(redirect, 307);
         response.headers.set("Cache-Control", "no-store");
