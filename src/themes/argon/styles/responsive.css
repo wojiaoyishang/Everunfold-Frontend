@@ -187,7 +187,15 @@
   }
   .tools-grip,
   .floating-tools {
-    --dock-y: max(calc(128px + env(safe-area-inset-bottom)), 24dvh);
+    --dock-default: max(calc(128px + env(safe-area-inset-bottom)), 24dvh);
+    --dock-top: calc(var(--header-block-size, 56px) + 12px);
+    --dock-base: calc(env(safe-area-inset-bottom) + 12px);
+    --dock-half: min(116px, (100dvh - var(--dock-top) - var(--dock-base)) / 2);
+    --dock-y: clamp(
+      var(--dock-base) + var(--dock-half),
+      var(--drag-bottom, var(--dock-position, var(--dock-default))),
+      100dvh - var(--dock-top) - var(--dock-half)
+    );
     bottom: var(--dock-y);
     position: fixed;
     z-index: 60;
@@ -196,17 +204,35 @@
       opacity 160ms ease;
   }
   .tools-grip {
+    --dock-half: 32px;
     display: grid;
     place-items: center end;
     width: 44px;
     height: 64px;
     right: 0;
-    transform: translateY(50%);
+    transform: translate(var(--drag-x, 0px), 50%);
     padding: 0;
     color: var(--accent);
     border: 0;
     background: transparent;
-    touch-action: pan-y pinch-zoom;
+    touch-action: none;
+    transition: opacity 160ms ease;
+    user-select: none;
+    -webkit-touch-callout: none;
+    cursor: grab;
+  }
+  .tools-grip[data-dragging] {
+    transition: none;
+    cursor: grabbing;
+  }
+  .tools-grip[data-side="left"] {
+    right: auto;
+    left: 0;
+    justify-items: start;
+  }
+  .tools-grip[data-side="left"] .icon {
+    padding-right: env(safe-area-inset-left);
+    transform: rotate(180deg);
   }
   .tools-grip .icon {
     box-sizing: content-box;
@@ -218,7 +244,6 @@
     box-shadow: -1px 1px 6px #20143a18;
   }
   .tools-grip[aria-expanded="true"] {
-    transform: translate(100%, 50%);
     opacity: 0;
     visibility: hidden;
   }
@@ -252,6 +277,19 @@
       opacity 150ms ease,
       visibility 0s 200ms;
   }
+  .floating-tools[data-side="left"] {
+    right: auto;
+    left: max(9px, env(safe-area-inset-left));
+  }
+  .floating-tools[data-side="left"][data-expanded="false"] {
+    transform: translate(
+      calc(-100% - max(12px, env(safe-area-inset-left))),
+      50%
+    );
+  }
+  .floating-tools[data-side="left"] .tools-fold .icon {
+    transform: rotate(180deg);
+  }
   .floating-tools .tool-slot {
     margin-top: 0;
   }
@@ -282,7 +320,7 @@
 @media (max-width: 900px) and (max-height: 400px) {
   .floating-tools,
   .tools-grip {
-    --dock-y: calc(
+    --dock-default: calc(
       (100dvh - var(--header-block-size, 56px) + env(safe-area-inset-bottom)) /
         2
     );

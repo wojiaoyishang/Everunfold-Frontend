@@ -121,6 +121,37 @@ try {
               .transform === "none",
         );
         assert.equal(await progress.inputValue(), "0");
+        await progress.press("End");
+        const last = Number(await progress.getAttribute("max"));
+        const checkColumn = async (expected) => {
+          await page.waitForFunction(
+            () =>
+              !document.querySelector(".reader-pages").getAnimations().length,
+          );
+          assert.equal(Number(await progress.inputValue()), expected);
+          const offset = await view.evaluate((v) => {
+            const p = v.querySelector(".reader-pages");
+            const r = p.getBoundingClientRect();
+            const step = r.width + parseFloat(getComputedStyle(p).columnGap);
+            return (v.getBoundingClientRect().left - r.left) / step;
+          });
+          assert.ok(
+            Math.abs(offset - expected) < 0.003,
+            "misaligned column: " + offset,
+          );
+        };
+        const swipe = async (a, b) => {
+          await touch("touchStart", a);
+          await touch("touchMove", b);
+          await touch("touchEnd");
+        };
+        await checkColumn(last);
+        await swipe(325, 75);
+        await checkColumn(last);
+        await swipe(325, 75);
+        await swipe(75, 325);
+        await checkColumn(last - 1);
+        await progress.press("Home");
       }
       for (const [type, x] of [
         ["touchStart", width - 40],
@@ -197,6 +228,52 @@ try {
       await page.keyboard.press("Escape");
       await fold.tap();
       await grip.waitFor();
+      const session = await page.context().newCDPSession(page);
+      const dragGrip = async (x, y, end = "touchEnd") => {
+        const box = await grip.boundingBox();
+        await session.send("Input.dispatchTouchEvent", {
+          type: "touchStart",
+          touchPoints: [{ x: box.x + 22, y: box.y + 32 }],
+        });
+        await session.send("Input.dispatchTouchEvent", {
+          type: "touchMove",
+          touchPoints: [{ x, y }],
+        });
+        await session.send("Input.dispatchTouchEvent", {
+          type: end,
+          touchPoints: [],
+        });
+        await page.waitForFunction(
+          () =>
+            !document
+              .querySelector(".tools-grip")
+              .hasAttribute("data-dragging"),
+        );
+        assert.equal(await grip.getAttribute("aria-expanded"), "false");
+      };
+      await dragGrip(45, 185);
+      const expectLeft = async () => {
+        const pos = await grip.boundingBox();
+        assert.ok(
+          pos.x === 0 && Math.abs(pos.y + 32 - 185) < 2,
+          JSON.stringify(pos),
+        );
+      };
+      await expectLeft();
+      await dragGrip(width - 30, 490, "touchCancel");
+      await expectLeft();
+      await page.reload();
+      await grip.waitFor();
+      await expectLeft();
+      await grip.tap();
+      await fold.waitFor();
+      assert.ok((await fold.boundingBox()).x < 30);
+      await page.keyboard.press("Escape");
+      await grip.waitFor();
+      await dragGrip(width - 35, 775);
+      const right = await grip.boundingBox();
+      assert.ok(right.x === width - 44 && right.y + 64 <= 780);
+      await session.detach();
     } else {
       await page.locator(".reading-progress").waitFor();
       assert.equal(await grip.isVisible(), false);

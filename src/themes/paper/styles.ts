@@ -329,6 +329,9 @@ const css = `
     padding: 4px 2px;
     right: max(9px, env(safe-area-inset-right));
   }
+  .public-theme[data-theme-chain~="paper"] .floating-tools[data-side="left"] {
+    right: auto;
+  }
   .public-theme[data-theme-chain~="paper"] .floating-button {
     width: 44px;
     height: 44px;

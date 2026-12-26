@@ -2,9 +2,9 @@
 import { Button } from "@/themes/argon/components/ui/primitives";
 
 import {
+  useCallback,
   useEffect,
   useId,
-  useRef,
   useState,
   type CSSProperties,
   type ReactNode,
@@ -20,6 +20,7 @@ import { useWheelScrollPreference } from "@/core/browser/wheel-scroll-preference
 import { themeProfile } from "@/core/settings/theme-options";
 import { useRouteState } from "./route-state";
 import { useScrollPosition } from "../hooks/use-scroll-position";
+import { useToolDock } from "../hooks/use-tool-dock";
 import { useReadingState } from "./reading-state";
 import { ThemeToggle } from "./controls";
 import { ReadingSettings } from "./reading-settings";
@@ -50,13 +51,12 @@ function ToolSlot({
 export function FloatingTools() {
   const t = useT();
   const [expanded, setExpanded] = useState(false);
-  const rail = useRef<HTMLDivElement>(null);
-  const grip = useRef<HTMLButtonElement>(null);
+  const { grip, rail, moved, handlers } = useToolDock();
   const id = useId();
-  function collapse() {
+  const collapse = useCallback(() => {
     setExpanded(false);
     grip.current?.focus({ preventScroll: true });
-  }
+  }, [grip]);
   useEffect(() => {
     if (!expanded) return;
     const media = matchMedia("(max-width: 900px)");
@@ -91,7 +91,7 @@ export function FloatingTools() {
       window.removeEventListener("scroll", close);
       media.removeEventListener("change", close);
     };
-  }, [expanded]);
+  }, [expanded, collapse, rail, grip]);
   const scroll = useScrollPosition();
   const reading = useReadingState();
   const { site } = useRouteState();
@@ -117,7 +117,9 @@ export function FloatingTools() {
         aria-label={t("展开阅读工具")}
         aria-expanded={expanded}
         aria-controls={id}
-        onClick={() => {
+        {...handlers}
+        onClick={(event) => {
+          if (moved.current && event.detail > 0) return;
           setExpanded(true);
           requestAnimationFrame(() =>
             rail.current

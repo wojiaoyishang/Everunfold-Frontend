@@ -83,6 +83,17 @@
   scrollbar-width: none;
   touch-action: pan-y pinch-zoom;
 }
+/* Keep the last page reachable even when its contents move to the left
+   during overscroll. Also reserves the empty half of an odd spread. */
+.book:not([data-paging="scroll"]) :global(.reader-viewport)::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: var(--book-end, 0px);
+  width: 100%;
+  height: 1px;
+  pointer-events: none;
+}
 .book :global(.reader-pages) {
   display: block;
   height: 100%;
@@ -337,15 +348,6 @@
   }
 }
 @media (min-width: 1000px) {
-  .book[data-paging="spread"] :global(.reader-viewport)::after {
-    content: "";
-    position: absolute;
-    top: 0;
-    left: var(--book-end, 0px);
-    width: 100%;
-    height: 1px;
-    pointer-events: none;
-  }
   .book[data-paging="spread"]:global(.reader-host) {
     --columns: 2;
     --measure: 1260px;

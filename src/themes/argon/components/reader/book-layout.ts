@@ -104,16 +104,13 @@ export function mountBook(
   function layout() {
     if (!viewport.clientWidth || !options) return;
     animation?.cancel();
+    pages.style.removeProperty("transform");
     const gap = parseFloat(getComputedStyle(pages).columnGap) || 0;
-    stride = viewport.clientWidth + gap;
+    const width = pages.getBoundingClientRect().width;
+    stride = width + gap;
     last = scroll
       ? Math.max(0, viewport.scrollHeight - viewport.clientHeight)
-      : Math.max(
-          0,
-          Math.ceil((pages.scrollWidth - viewport.clientWidth - 1) / stride),
-        );
-    // An odd last leaf must occupy the left side of a spread. Otherwise
-    // scrollLeft is clamped half a page early and repeats the previous leaf.
+      : Math.max(0, Math.ceil((pages.scrollWidth - width - 1) / stride));
     viewport.style.setProperty("--book-end", last * stride + "px");
     const rect = mark > 0 ? offsetRect(body, mark) : null;
     move(rect ? position(rect) : 0, false);
@@ -139,7 +136,14 @@ export function mountBook(
     frame = requestAnimationFrame(layout);
   }
   function onScroll() {
-    if (!scroll) return;
+    if (!scroll) {
+      // Paged gestures move the contents only. Native focus/scroll anchoring
+      // must not leave the viewport between two committed columns.
+      const left = index * stride;
+      if (Math.abs(viewport.scrollLeft - left) > 1)
+        viewport.scrollTo({ left, behavior: "instant" });
+      return;
+    }
     index = Math.max(0, Math.min(last, Math.round(viewport.scrollTop)));
     report({ index, last, scroll });
     clearTimeout(saveTimer);
