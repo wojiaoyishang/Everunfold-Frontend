@@ -1,16 +1,29 @@
 import assert from "node:assert/strict";
 import { openBrowserFixture } from "./fixtures/browser.mjs";
 
-// Exercise the Android path where the keyboard shrinks only the visual
-// viewport. Keep the layout viewport unchanged and simulate browser panning.
+// The browser's visual viewport and the keyboard edge can move independently.
 async function verifyMobileWriting(page, active, by) {
   const source = active.locator(".cm-content");
   const gutter = active.locator(".cm-lineNumbers");
   const dock = active.getByRole("group", { name: "写作工具" });
+  const checkDock = async (edge) => {
+    const bottom = await dock.evaluate(
+      (el) => el.getBoundingClientRect().bottom,
+    );
+    assert.ok(
+      Math.abs(bottom - edge) < 1,
+      `Toolbar ends at ${bottom}, expected ${edge}`,
+    );
+  };
   await dock.waitFor();
   assert.equal(await page.locator("[contenteditable]:focus").count(), 0);
   assert.equal(await gutter.isVisible(), false);
-  const keyboard = async (height, offsetTop, scale = 1) => {
+  const keyboard = async (
+    height,
+    offsetTop,
+    scale = 1,
+    edge = height + offsetTop,
+  ) => {
     await page.evaluate(
       (values) => {
         for (const [name, value] of Object.entries(values))
@@ -23,19 +36,17 @@ async function verifyMobileWriting(page, active, by) {
       },
       { height, offsetTop, scale },
     );
-    await page.waitForFunction(() => {
+    await page.waitForFunction((expected) => {
       const block = document.querySelector("[data-writing-block]");
       const bar = block
         .querySelector("[data-format-tools]")
         .getBoundingClientRect();
       return (
-        Math.abs(
-          bar.bottom - visualViewport.height - visualViewport.offsetTop,
-        ) < 1 &&
+        Math.abs(bar.bottom - expected) < 1 &&
         Math.abs(block.getBoundingClientRect().top - visualViewport.offsetTop) <
           1
       );
-    });
+    }, edge);
     assert.ok(await dock.evaluate((el) => el.scrollWidth <= el.clientWidth));
   };
   const visibleCaret = () =>
@@ -60,7 +71,50 @@ async function verifyMobileWriting(page, active, by) {
   await page.keyboard.press("Control+End");
   await keyboard(410, 55);
   await visibleCaret();
-  await keyboard(850, 0);
+  if (page.viewportSize().width === 390) {
+    assert.equal(
+      await page.evaluate(() => navigator.virtualKeyboard.overlaysContent),
+      true,
+    );
+    const moveKeyboard = async (top) => {
+      await page.evaluate(async (y) => {
+        const vk = navigator.virtualKeyboard;
+        Object.defineProperty(vk, "boundingRect", {
+          configurable: true,
+          value: y
+            ? new DOMRect(0, y, innerWidth, innerHeight - y)
+            : new DOMRect(),
+        });
+        vk.dispatchEvent(new Event("geometrychange"));
+        await new Promise(requestAnimationFrame);
+      }, top);
+    };
+    // The second opening keeps focus. The visual viewport ends one browser
+    // toolbar above the reported keyboard, then expands to overlay mode.
+    await moveKeyboard(525);
+    await checkDock(525);
+    await keyboard(850, 0, 1, 525);
+    await moveKeyboard(388);
+    await checkDock(388);
+    await visibleCaret();
+    await moveKeyboard(0);
+    await checkDock(850);
+  } else {
+    await keyboard(850, 0);
+    // Back can hide the IME without blurring the editor. A subsequent tap
+    // may change the viewport without a new focus or resize event.
+    await page.evaluate(() => {
+      Object.defineProperty(visualViewport, "height", {
+        configurable: true,
+        value: 445,
+      });
+      document.activeElement.dispatchEvent(
+        new PointerEvent("pointerup", { bubbles: true }),
+      );
+    });
+    await checkDock(445);
+    await keyboard(850, 0);
+  }
   await by("格式").tap();
   const sheet = active.getByRole("region", { name: "格式" });
   const lines = sheet.getByRole("switch", { name: "显示行号" });
@@ -82,6 +136,40 @@ async function verifyMobileWriting(page, active, by) {
       delete visualViewport[key];
     visualViewport.dispatchEvent(new Event("resize"));
   });
+  if (page.viewportSize().width === 390) {
+    const overlay = await source.evaluate((el) => {
+      const dialog = document.createElement("dialog");
+      dialog.append(document.createElement("input"));
+      document.body.append(dialog);
+      dialog.showModal();
+      const inDialog = navigator.virtualKeyboard.overlaysContent;
+      dialog.close();
+      dialog.remove();
+      el.focus({ preventScroll: true });
+      return [inDialog, navigator.virtualKeyboard.overlaysContent];
+    });
+    assert.deepEqual(overlay, [false, true]);
+  } else {
+    // When the layout itself shrinks, the gesture inset must not be added
+    // between the dock and keyboard. Restore it when the keyboard closes.
+    const session = await page.context().newCDPSession(page);
+    await session.send("Emulation.setSafeAreaInsetsOverride", {
+      insets: { bottom: 22 },
+    });
+    await checkDock(828);
+    await page.setViewportSize({ width: 320, height: 420 });
+    await page.waitForFunction(
+      () => document.querySelector("[data-writing-block]").clientHeight === 420,
+    );
+    await checkDock(420);
+    await page.setViewportSize({ width: 320, height: 850 });
+    await page.waitForFunction(
+      () => document.querySelector("[data-writing-block]").clientHeight === 850,
+    );
+    await checkDock(828);
+    await session.send("Emulation.setSafeAreaInsetsOverride", { insets: {} });
+    await session.detach();
+  }
 }
 
 const { browser, origin, close } = await openBrowserFixture(`
@@ -128,6 +216,12 @@ try {
     );
     await title.fill("四月小记");
     if (mobile) {
+      if (width === 320)
+        await page.evaluate(() =>
+          Object.defineProperty(navigator, "virtualKeyboard", {
+            value: undefined,
+          }),
+        );
       await by("专注写作").tap();
       await verifyMobileWriting(page, active, by);
       await page.setViewportSize({ width, height: 420 });
@@ -174,6 +268,12 @@ try {
     await add("HTML");
     await text.waitFor();
     await text.click();
+    assert.equal(
+      await page.evaluate(() =>
+        Boolean(navigator.virtualKeyboard?.overlaysContent),
+      ),
+      width === 390,
+    );
     await page.keyboard.insertText("后一个区块");
     if (mobile) {
       await by("撤销").tap();
@@ -196,6 +296,12 @@ try {
     assert.equal(await text.textContent(), "后一个区块");
     await page.keyboard.press("Escape");
     await active.waitFor({ state: "detached" });
+    assert.equal(
+      await page.evaluate(() =>
+        Boolean(navigator.virtualKeyboard?.overlaysContent),
+      ),
+      false,
+    );
     assert.equal(await page.locator("[data-block-id]:visible").count(), 3);
     assert.equal(
       await page.evaluate(() => document.documentElement.scrollWidth),

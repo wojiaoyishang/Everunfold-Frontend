@@ -126,7 +126,7 @@ export function useBlockWriting(
     return () => root.removeEventListener("keydown", escape, true);
   }, [id, surface]);
   useLayoutEffect(() => {
-    if (surface.current) return watchWritingViewport(surface.current);
-  }, [surface, id, lines]);
+    if (surface.current) return watchWritingViewport(surface.current, narrow);
+  }, [surface, id, lines, narrow]);
   return { id, select, narrow, lines, showLines };
 }
