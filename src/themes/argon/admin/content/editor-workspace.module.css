@@ -756,14 +756,31 @@
     [data-format-tools] {
     padding-bottom: env(safe-area-inset-bottom);
   }
-  /* The keyboard covers the dock. Only the writing area follows its edge,
-     so a stale browser chrome inset cannot create a floating toolbar. */
+  /* A stale browser toolbar inset must not crop lines above the keyboard.
+     Keep the full canvas and add scrollable space after its last line. */
   .workspace[data-keyboard-open]
     .block[data-writing-block]:has([data-open-format]):not(
       :has([data-close-format], [data-open="true"] [data-close-search])
     ) {
     height: calc(var(--writing-height) + var(--keyboard-space));
-    grid-template-rows: auto minmax(0, 1fr) var(--keyboard-space);
+    grid-template-rows: auto minmax(0, 1fr) 0;
+  }
+  .workspace[data-keyboard-open]
+    .block[data-writing-block]:has([data-open-format]):not(
+      :has([data-close-format], [data-open="true"] [data-close-search])
+    )
+    [data-writing-content] {
+    scroll-padding-bottom: calc(var(--keyboard-space) + 18px);
+  }
+  .workspace[data-keyboard-open]
+    .block[data-writing-block]:has([data-open-format]):not(
+      :has([data-close-format], [data-open="true"] [data-close-search])
+    )
+    [data-writing-content]::after {
+    content: "";
+    display: block;
+    height: calc(var(--keyboard-space) + 48px);
+    pointer-events: none;
   }
   .workspace[data-keyboard-open]
     .block[data-writing-block]

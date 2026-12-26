@@ -324,30 +324,12 @@ const css = `
 
 @media (max-width: 900px) {
   .public-theme[data-theme-chain~="paper"] .floating-tools {
-    display: flex;
-    width: auto;
-    max-width: calc(100vw - 24px);
-    padding: 2px;
-    right: max(12px, env(safe-area-inset-right));
-  }
-  .public-theme[data-theme-chain~="paper"] .tool-slot {
-    width: 44px;
-    flex: 0 0 auto;
-    transition: width 250ms ease, opacity 200ms ease;
-  }
-  .public-theme[data-theme-chain~="paper"] .tool-slot[data-visible="false"] {
-    width: 0;
-    grid-template-rows: 1fr;
-    transform: none;
-  }
-  .public-theme[data-theme-chain~="paper"] .tool-slot-inner {
-    min-width: 0;
+    width: 50px;
+    bottom: var(--dock-y);
+    padding: 4px 2px;
+    right: max(9px, env(safe-area-inset-right));
   }
   .public-theme[data-theme-chain~="paper"] .floating-button {
-    width: 44px;
-    height: 44px;
-  }
-  .public-theme[data-theme-chain~="paper"] .reading-progress {
     width: 44px;
     height: 44px;
   }
@@ -355,9 +337,6 @@ const css = `
     inset: auto 12px 78px auto;
     width: min(320px, calc(100% - 24px));
     max-height: calc(100dvh - 102px);
-  }
-  .public-theme[data-theme-chain~="paper"] .blog-shell {
-    padding-bottom: calc(78px + env(safe-area-inset-bottom));
   }
 }
 @media (max-width: 640px) {

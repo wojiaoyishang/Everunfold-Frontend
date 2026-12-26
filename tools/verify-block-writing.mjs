@@ -44,11 +44,13 @@ async function verifyMobileWriting(page, active, by) {
       const area = block
         .querySelector("[data-writing-content]")
         .getBoundingClientRect();
+      const recorded =
+        parseFloat(
+          getComputedStyle(block).getPropertyValue("--writing-height"),
+        ) + visualViewport.offsetTop;
       return (
-        Math.abs(
-          (expected < 750 ? area : block.getBoundingClientRect()).bottom -
-            expected,
-        ) < 1 &&
+        Math.abs(recorded - expected) < 1 &&
+        (expected >= 750 || area.bottom >= window.innerHeight - 1) &&
         Math.abs(block.getBoundingClientRect().top - visualViewport.offsetTop) <
           1
       );
@@ -65,7 +67,14 @@ async function verifyMobileWriting(page, active, by) {
         .querySelector("[data-writing-block] [data-writing-content]")
         .getBoundingClientRect();
       return (
-        caret.height > 0 && caret.top >= area.top && caret.bottom <= area.bottom
+        caret.height > 0 &&
+        caret.top >= area.top &&
+        caret.bottom <=
+          Math.min(
+            area.bottom,
+            visualViewport.height + visualViewport.offsetTop,
+            navigator.virtualKeyboard?.boundingRect.top || Infinity,
+          )
       );
     });
   await source.tap();
@@ -104,6 +113,12 @@ async function verifyMobileWriting(page, active, by) {
     await moveKeyboard(388);
     assert.equal(await dock.isVisible(), false);
     await visibleCaret();
+    // A stale bottom toolbar measurement must not clip the 55px below
+    // the reported keyboard edge. The last caret still needs to scroll up.
+    await keyboard(333, 0, 1, 388);
+    await page.keyboard.press("Control+End");
+    await visibleCaret();
+    await keyboard(850, 0, 1, 388);
     await moveKeyboard(0);
     await checkDock(850);
   } else {

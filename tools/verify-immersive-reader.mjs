@@ -5,6 +5,10 @@ const { browser, origin, close } = await openBrowserFixture(`
 import {createRoot} from "react-dom/client";
 import {ImmersiveProvider,ReaderArticle,ReaderButton} from "./src/themes/argon/components/reader/immersive";
 import {ArticleMedia} from "./src/themes/argon/components/article-media";
+import {ReadingStateProvider} from "./src/themes/argon/components/reading-state";
+import {FloatingTools} from "./src/themes/argon/components/floating-tools";
+import {HeaderReadingProgress} from "./src/themes/argon/components/site-header";
+import {BackgroundVideoProvider} from "./src/themes/argon/components/background-video";
 import {articleDisplay} from "./src/themes/argon/components/article-reading";
 import {AppRouterContext} from "next/dist/shared/lib/app-router-context.shared-runtime";
 import {PathnameContext, SearchParamsContext} from "next/dist/shared/lib/hooks-client-context.shared-runtime";
@@ -19,9 +23,9 @@ const settings=articleDisplay({show_reader:query.has('off')?false:query.has('all
 const text="早上六点，窗外传来一阵很轻的沙沙声。我以为是雨，拉开窗帘才发现，对面屋顶的瓦缝已经快看不见了。我把相机塞进包里，赶上了去西湖的第一班车。";
 createRoot(document.getElementById("root")).render(
 <AppRouterContext.Provider value={{}}><PathnameContext.Provider value="/"><SearchParamsContext.Provider value={query}>
-<RouteStateProvider site={site}><ImmersiveProvider>
+<RouteStateProvider site={site}><ReadingStateProvider><ImmersiveProvider><BackgroundVideoProvider poster="" source="" defaultPlay={false}>
 <PagePresentation site={site} id="story" toc={toc}/>
-<div className="site-header"><div className="header-actions"><ReaderButton place="header"/></div></div>
+<div className="site-header"><div className="header-actions"><ReaderButton place="header"/></div><HeaderReadingProgress/></div>
 <article className="article-card surface">
 <header className="article-header has-cover"><div className="post-meta"><ReaderButton place="meta"/><a href="#edit">编辑</a></div></header>
 <div className="article-body">
@@ -34,8 +38,8 @@ createRoot(document.getElementById("root")).render(
 </ReaderArticle>
 </div>
 </article>
-<div className="floating-tools"><ReaderButton place="tools"/></div>
-</ImmersiveProvider></RouteStateProvider>
+<FloatingTools/>
+</BackgroundVideoProvider></ImmersiveProvider></ReadingStateProvider></RouteStateProvider>
 </SearchParamsContext.Provider></PathnameContext.Provider></AppRouterContext.Provider>);
 `);
 try {
@@ -45,7 +49,7 @@ try {
       viewport: { width, height: 780 },
       hasTouch: mobile,
       isMobile: mobile,
-      reducedMotion: "reduce",
+      reducedMotion: width === 390 ? "no-preference" : "reduce",
     });
     page.setDefaultTimeout(3500);
     const errors = [];
@@ -53,7 +57,7 @@ try {
       errors.push(e.message);
       console.error(e.message);
     });
-    const by = (name) => page.getByRole("button", { name, exact: true });
+    const by = (name) => book.getByRole("button", { name, exact: true });
     const entry = page.locator(
       mobile ? '[data-reader-entry="header"]' : '[data-reader-entry="tools"]',
     );
@@ -81,6 +85,43 @@ try {
     assert.equal(await progress.inputValue(), "0");
     if (mobile) {
       const session = await page.context().newCDPSession(page);
+      if (width === 390) {
+        const touch = (type, x) =>
+          session.send("Input.dispatchTouchEvent", {
+            type,
+            touchPoints: x ? [{ x, y: 340 }] : [],
+          });
+        const shifted = () =>
+          page
+            .locator(".reader-pages")
+            .evaluate(
+              (el) => new DOMMatrix(getComputedStyle(el).transform).m41,
+            );
+        await touch("touchStart", 335);
+        await touch("touchMove", 160);
+        await page.waitForFunction(
+          () => document.querySelector(".reader-pages").style.transform,
+        );
+        assert.ok(Math.abs((await shifted()) + 175) < 2);
+        assert.equal(await progress.inputValue(), "0");
+        await touch("touchMove", 325);
+        await touch("touchEnd");
+        await page.waitForFunction(
+          () =>
+            getComputedStyle(document.querySelector(".reader-pages"))
+              .transform === "none",
+        );
+        assert.equal(await progress.inputValue(), "0");
+        await touch("touchStart", 335);
+        await touch("touchMove", 148);
+        await touch("touchCancel");
+        await page.waitForFunction(
+          () =>
+            getComputedStyle(document.querySelector(".reader-pages"))
+              .transform === "none",
+        );
+        assert.equal(await progress.inputValue(), "0");
+      }
       for (const [type, x] of [
         ["touchStart", width - 40],
         ["touchMove", 90],
@@ -139,6 +180,27 @@ try {
     await book.waitFor({ state: "hidden" });
     await page.waitForFunction(() => window.scrollY > 500);
     assert.equal(await entry.isEnabled(), true);
+    const grip = page.locator(".tools-grip"),
+      fold = page.locator(".tools-fold");
+    if (mobile) {
+      await page.locator(".header-reading-progress").waitFor();
+      assert.equal(await page.locator(".reading-progress").isVisible(), false);
+      await grip.tap();
+      await fold.waitFor();
+      await page.evaluate(() => window.scrollBy(0, 90));
+      await fold.waitFor({ state: "hidden" });
+      await grip.tap();
+      await page
+        .locator(".floating-tools .floating-button[popovertarget]")
+        .tap();
+      await page.locator(".reading-settings:popover-open").waitFor();
+      await page.keyboard.press("Escape");
+      await fold.tap();
+      await grip.waitFor();
+    } else {
+      await page.locator(".reading-progress").waitFor();
+      assert.equal(await grip.isVisible(), false);
+    }
     assert.deepEqual(errors, []);
     if (width === 390) {
       for (const q of ["pdf", "off", "theme-off"]) {

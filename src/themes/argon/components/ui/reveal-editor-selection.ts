@@ -1,3 +1,17 @@
+// The scrollable canvas extends behind the IME. Only caret and selection
+// placement should be limited to the measured keyboard edge.
+export function writingBottom(area: HTMLElement) {
+  const block = area.closest<HTMLElement>("[data-writing-block]");
+  const workspace = block?.closest<HTMLElement>("[data-keyboard-open]");
+  const height = parseFloat(
+    workspace?.style.getPropertyValue("--writing-height") ?? "",
+  );
+  return Math.min(
+    area.getBoundingClientRect().bottom,
+    block && height > 0 ? block.getBoundingClientRect().top + height : Infinity,
+  );
+}
+
 function keepVisible(root: HTMLElement, rect: { top: number; bottom: number }) {
   const block = root.closest("[data-block-id]");
   const focused = block?.hasAttribute("data-writing-block");
@@ -22,7 +36,7 @@ function keepVisible(root: HTMLElement, rect: { top: number; bottom: number }) {
         ),
   );
   const bottom = Math.min(
-    bounds?.bottom ?? Infinity,
+    scroller ? writingBottom(scroller) : Infinity,
     view ? view.offsetTop + view.height : window.innerHeight,
   );
   const margin = Math.min(

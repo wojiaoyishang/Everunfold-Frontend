@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { useT } from "@/core/i18n/provider";
 import { Button } from "../../components/ui/primitives";
 import { Icon } from "../../components/icon";
+import { writingBottom } from "../../components/ui/reveal-editor-selection";
 import styles from "./block-composer.module.css";
 
 const formats = [
@@ -49,22 +50,19 @@ export function SelectionActions() {
         return;
       const rect = selection.getRangeAt(0).getBoundingClientRect();
       const bounds = area.getBoundingClientRect();
-      if (
-        !rect.height ||
-        rect.top >= bounds.bottom ||
-        rect.bottom <= bounds.top
-      )
+      const bottom = writingBottom(area);
+      if (!rect.height || rect.top >= bottom || rect.bottom <= bounds.top)
         return;
       const gap = touch ? 28 : 10;
       const above = rect.top - gap - 46,
         below = rect.bottom + gap;
       const top =
-        touch && below + 46 < bounds.bottom
+        touch && below + 46 < bottom
           ? below
           : above >= bounds.top
             ? above
             : below;
-      if (top + 46 > bounds.bottom || top < bounds.top) return;
+      if (top + 46 > bottom || top < bounds.top) return;
       const left = Math.max(
         8,
         Math.min(view.innerWidth - 188, (rect.left + rect.right) / 2 - 90),

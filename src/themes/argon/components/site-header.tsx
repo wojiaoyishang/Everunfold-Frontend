@@ -15,6 +15,24 @@ import { NavigationProgress } from "./navigation-progress";
 import { BackendStatus } from "./backend-status";
 import { PublicLanguage } from "./language-switcher";
 import { ReaderButton } from "./reader/immersive";
+import { useReadingState } from "./reading-state";
+import { useT } from "@/core/i18n/provider";
+
+export function HeaderReadingProgress() {
+  const { progress, showProgress } = useReadingState();
+  const t = useT();
+  if (!showProgress) return null;
+  return (
+    <div
+      className="header-reading-progress"
+      role="progressbar"
+      aria-label={t("阅读进度")}
+      aria-valuenow={progress}
+    >
+      <span style={{ transform: `scaleX(${progress / 100})` }} />
+    </div>
+  );
+}
 
 export function SiteHeader({ site }: { site: Site }) {
   const header = useRef<HTMLElement>(null);
@@ -71,6 +89,7 @@ export function SiteHeader({ site }: { site: Site }) {
           <SearchDialog />
         </div>
       </div>
+      <HeaderReadingProgress />
       <NavigationProgress />
     </header>
   );

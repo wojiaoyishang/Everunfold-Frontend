@@ -41,6 +41,12 @@ export function mountBook(
   let frame = 0,
     saveTimer = 0;
   let animation: Animation | undefined;
+  let shift = 0;
+  const sliding = () =>
+    options.mode === "slide" &&
+    document.documentElement.dataset.motion !== "reduced" &&
+    !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const translate = (x: number) => "translate3d(" + x + "px,0,0)";
 
   function remember() {
     const v = viewport.getBoundingClientRect();
@@ -53,8 +59,14 @@ export function mountBook(
   }
   function move(next: number, record = true, animate = false) {
     const before = index;
+    down = null;
     index = Math.max(0, Math.min(last, next));
     animation?.cancel();
+    // Commit the new column before measuring the reading position. Animate
+    // only the remaining distance from the finger to the committed page.
+    const remaining = shift + (index - before) * stride;
+    shift = 0;
+    pages.style.removeProperty("transform");
     viewport.scrollTo({
       left: scroll ? 0 : index * stride,
       top: scroll ? index : 0,
@@ -62,22 +74,13 @@ export function mountBook(
     });
     report({ index, last, scroll });
     if (record) remember();
-    if (
-      animate &&
-      index !== before &&
-      options.mode === "slide" &&
-      document.documentElement.dataset.motion !== "reduced" &&
-      !matchMedia("(prefers-reduced-motion: reduce)").matches
-    ) {
-      animation = viewport.animate(
-        [
-          {
-            transform: "translateX(" + Math.sign(index - before) * 18 + "px)",
-            opacity: 0.68,
-          },
-          { transform: "translateX(0)", opacity: 1 },
-        ],
-        { duration: 170, easing: "ease-out" },
+    if (animate && remaining && sliding()) {
+      animation = pages.animate(
+        [{ transform: translate(remaining) }, { transform: translate(0) }],
+        {
+          duration: Math.min(235, 125 + Math.abs(remaining) * 0.32),
+          easing: "cubic-bezier(.2,.75,.21,1)",
+        },
       );
     }
   }
@@ -142,9 +145,19 @@ export function mountBook(
     clearTimeout(saveTimer);
     saveTimer = window.setTimeout(remember, 140);
   }
-  let down: { x: number; y: number; time: number } | null = null;
+  let down: {
+    id: number;
+    x: number;
+    y: number;
+    time: number;
+    lastX: number;
+    lastTime: number;
+    velocity: number;
+    dragging: boolean;
+  } | null = null;
   let skipClick = false;
   function begin(event: PointerEvent) {
+    if (down) cancel();
     skipClick = selected();
     down =
       !event.isPrimary ||
@@ -152,16 +165,73 @@ export function mountBook(
       selected() ||
       (event.target as Element).closest(interactive)
         ? null
-        : { x: event.clientX, y: event.clientY, time: performance.now() };
+        : {
+            id: event.pointerId,
+            x: event.clientX,
+            y: event.clientY,
+            time: event.timeStamp,
+            lastX: event.clientX,
+            lastTime: event.timeStamp,
+            velocity: 0,
+            dragging: false,
+          };
   }
   function cancel() {
+    skipClick = true;
     down = null;
+    if (shift) move(index, false, true);
   }
-  function end(event: PointerEvent) {
-    if (!down) return;
+  function drag(event: PointerEvent) {
+    if (
+      !down ||
+      event.pointerId !== down.id ||
+      scroll ||
+      event.pointerType === "mouse"
+    )
+      return;
+    if (selected()) return cancel();
     const dx = event.clientX - down.x,
       dy = event.clientY - down.y;
-    const held = performance.now() - down.time > 480;
+    if (!down.dragging) {
+      if (Math.hypot(dx, dy) < 8) return;
+      if (Math.abs(dx) < Math.abs(dy) * 1.35) return cancel();
+      down.dragging = true;
+      viewport.setPointerCapture(event.pointerId);
+      animation?.cancel();
+    }
+    const elapsed = event.timeStamp - down.lastTime;
+    if (elapsed > 0 && event.clientX !== down.lastX) {
+      down.velocity = (event.clientX - down.lastX) / elapsed;
+      down.lastTime = event.timeStamp;
+      down.lastX = event.clientX;
+    }
+    if (!sliding()) return;
+    const edge = (index === 0 && dx > 0) || (index === last && dx < 0);
+    shift = edge
+      ? Math.sign(dx) * Math.min(26, Math.abs(dx) * 0.12)
+      : Math.max(-stride, Math.min(stride, dx));
+    pages.style.transform = translate(shift);
+  }
+  function end(event: PointerEvent) {
+    if (!down || down.id !== event.pointerId) return;
+    const dx = event.clientX - down.x,
+      dy = event.clientY - down.y;
+    const held = event.timeStamp - down.time > 480;
+    if (down.dragging) {
+      const speed =
+        event.timeStamp - down.lastTime < 90
+          ? down.velocity * Math.sign(dx)
+          : 0;
+      const distance = Math.abs(dx);
+      const commit =
+        !selected() &&
+        speed > -0.45 &&
+        (distance > viewport.clientWidth / 3 || (distance > 24 && speed > 0.5));
+      if (!commit) return cancel();
+      skipClick = true;
+      turn(dx < 0 ? 1 : -1);
+      return;
+    }
     down = null;
     skipClick = held || Math.hypot(dx, dy) > 10 || selected();
     if (
@@ -172,6 +242,13 @@ export function mountBook(
       Math.abs(dx) > Math.abs(dy) * 1.4
     )
       turn(dx < 0 ? 1 : -1);
+  }
+  function interrupted(event: PointerEvent) {
+    // The initial touch target loses implicit capture when the viewport
+    // takes over a swipe. That transfer is not a cancellation.
+    if (event.type === "lostpointercapture" && event.target !== viewport)
+      return;
+    if (down?.id === event.pointerId) cancel();
   }
   function click(event: MouseEvent) {
     const target = event.target as Element;
@@ -222,8 +299,10 @@ export function mountBook(
   document.fonts.addEventListener("loadingdone", schedule);
   viewport.addEventListener("scroll", onScroll);
   viewport.addEventListener("pointerdown", begin);
+  viewport.addEventListener("pointermove", drag);
   viewport.addEventListener("pointerup", end);
-  viewport.addEventListener("pointercancel", cancel);
+  viewport.addEventListener("pointercancel", interrupted);
+  viewport.addEventListener("lostpointercapture", interrupted);
   viewport.addEventListener("click", click, true);
   viewport.addEventListener("focusin", onFocus);
   return {
@@ -237,13 +316,16 @@ export function mountBook(
       cancelAnimationFrame(frame);
       clearTimeout(saveTimer);
       animation?.cancel();
+      pages.style.removeProperty("transform");
       viewport.style.removeProperty("--book-end");
       viewport.removeEventListener("load", schedule, true);
       document.fonts.removeEventListener("loadingdone", schedule);
       viewport.removeEventListener("scroll", onScroll);
       viewport.removeEventListener("pointerdown", begin);
+      viewport.removeEventListener("pointermove", drag);
       viewport.removeEventListener("pointerup", end);
-      viewport.removeEventListener("pointercancel", cancel);
+      viewport.removeEventListener("pointercancel", interrupted);
+      viewport.removeEventListener("lostpointercapture", interrupted);
       viewport.removeEventListener("click", click, true);
       viewport.removeEventListener("focusin", onFocus);
       if (scroll && saveTimer) remember();
