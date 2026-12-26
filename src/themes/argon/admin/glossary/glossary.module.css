@@ -201,6 +201,7 @@
 
 .editor {
   display: grid;
+  scroll-margin-block-start: 84px;
   gap: 16px;
   min-width: 0;
 }

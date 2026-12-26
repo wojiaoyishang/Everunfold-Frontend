@@ -11,6 +11,7 @@ import {
   type MediaUploadPayload,
 } from "@/core/media/media-library";
 import { mediaMarkup } from "./editor-fields";
+import { removeInterruptedMarkers } from "./media-insertion";
 import {
   replaceUploadMarker,
   uploadMarker,
@@ -79,6 +80,12 @@ export function useInlineImageUploads({
           ) !== false,
       ),
     remove,
+    removeInterrupted: (blockId: string) => {
+      const known = new Set(queue.snapshot().map(({ id }) => id));
+      onTransform(blockId, (block) =>
+        removeInterruptedMarkers(block.content, known),
+      );
+    },
     clear: (blockId: string) => {
       for (const item of entries)
         if (

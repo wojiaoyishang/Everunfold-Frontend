@@ -170,6 +170,7 @@ export function SourceSearchPanel({
             <Button
               className={styles.tool}
               title={t("关闭查找")}
+              data-close-search
               aria-label={t("关闭查找")}
               onClick={onClose}
             >

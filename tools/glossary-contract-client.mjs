@@ -44,6 +44,9 @@ const publicDetailValidator = ajv.compile<GlossaryContract["public_detail"]>({
 const contentMatchesValidator = ajv.compile<GlossaryContract["content_matches"]>({
   $ref: "glossary#/properties/content_matches",
 });
+const relationsValidator = ajv.compile<GlossaryContract["relations"]>({
+  $ref: "glossary#/properties/relations",
+});
 const listValidator = ajv.compile<GlossaryContract["list"]>({
   $ref: "glossary#/properties/list",
 });
@@ -89,6 +92,40 @@ export function readGlossaryDetail(
     { language },
     publicDetailValidator,
     { ...options, credentials: "omit" },
+  );
+}
+
+export function readRelatedGlossaryTerms(
+  baseUrl: string,
+  termId: string,
+  language: string,
+  options: RequestOptions = {},
+) {
+  return requestJSON(
+    baseUrl,
+    \`/v1/plugins/everunfold.glossary/for-term/\${encodeURIComponent(termId)}\`,
+    { language },
+    relationsValidator,
+    { ...options, credentials: "omit" },
+  );
+}
+
+export function previewGlossaryRelations(
+  baseUrl: string,
+  input: GlossaryContract["relation_preview"],
+  csrfToken: string,
+  options: RequestOptions = {},
+) {
+  return postJSON(
+    baseUrl,
+    "/v1/plugins/everunfold.glossary/admin/relations/preview",
+    input,
+    relationsValidator,
+    {
+      ...options,
+      credentials: "include",
+      headers: { ...options.headers, "X-CSRF-Token": csrfToken },
+    },
   );
 }
 

@@ -16,6 +16,8 @@ export type BlockSettings = {
 };
 
 export function BlockHeader({
+  focused,
+  onWrite,
   block,
   index,
   total,
@@ -29,6 +31,8 @@ export function BlockHeader({
   settings,
   settingsRef,
 }: {
+  focused?: boolean;
+  onWrite?: () => void;
   block: DraftBlock;
   index: number;
   total: number;
@@ -79,6 +83,18 @@ export function BlockHeader({
         {String(index + 1).padStart(2, "0")}
       </span>
       <div ref={controlsRef} className={styles.modeControls} />
+      {onWrite && !focused && (
+        <Button
+          aria-label={t("专注写作")}
+          title={t("专注写作")}
+          data-enter-writing
+          disabled={disabled}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={onWrite}
+        >
+          <Icon name="expand" />
+        </Button>
+      )}
       {settings && (
         <Button
           aria-label={t(settingsLabel)}
@@ -91,90 +107,92 @@ export function BlockHeader({
           <Icon name="settings" />
         </Button>
       )}
-      <ActionPopover
-        label={`第 ${index + 1} 块操作`}
-        disabled={disabled}
-        className={styles.more}
-        panelClassName={styles.actions}
-        triggerContent={<Icon name="more" />}
-      >
-        {(close) => (
-          <>
-            <MenuAction
-              disabled={index === 0}
-              onClick={() => {
-                close();
-                onMove("up");
-              }}
-              icon="up"
-            >
-              <UiText text="向上移动" />
-            </MenuAction>
-            <MenuAction
-              disabled={index === total - 1}
-              onClick={() => {
-                close();
-                onMove("down");
-              }}
-              icon="down"
-            >
-              <UiText text="向下移动" />
-            </MenuAction>
-            <MenuAction
-              disabled={index === 0}
-              onClick={() => {
-                close();
-                onMove("first");
-              }}
-              icon="up"
-            >
-              <UiText text="移到开头" />
-            </MenuAction>
-            <MenuAction
-              disabled={index === total - 1}
-              onClick={() => {
-                close();
-                onMove("last");
-              }}
-              icon="down"
-            >
-              <UiText text="移到末尾" />
-            </MenuAction>
-            <div className={styles.menuDivider} />
-            {blockEditors.entries
-              .filter((p) => p.format !== (block.type ?? "markdown"))
-              .map((p) => (
-                <MenuAction
-                  key={p.id}
-                  disabled={formatDisabled}
-                  icon="code"
-                  onClick={() => {
-                    close();
-                    onFormat(p.format);
-                  }}
-                >
-                  <UiText text="切换为" />
-                  {p.label}
-                </MenuAction>
-              ))}
-            <div className={styles.menuDivider} />
-            <ConfirmPopover
-              label={`删除第 ${index + 1} 块`}
-              title="删除这个正文块？"
-              description="从草稿中移除，可以通过撤销恢复。"
-              triggerClassName={styles.delete}
-              disabled={disabled}
-              onConfirmed={() => {
-                close();
-                onDelete();
-              }}
-            >
-              <Icon name="trash" />
-              <UiText text="删除区块" />
-            </ConfirmPopover>
-          </>
-        )}
-      </ActionPopover>
+      {!focused && (
+        <ActionPopover
+          label={`第 ${index + 1} 块操作`}
+          disabled={disabled}
+          className={styles.more}
+          panelClassName={styles.actions}
+          triggerContent={<Icon name="more" />}
+        >
+          {(close) => (
+            <>
+              <MenuAction
+                disabled={index === 0}
+                onClick={() => {
+                  close();
+                  onMove("up");
+                }}
+                icon="up"
+              >
+                <UiText text="向上移动" />
+              </MenuAction>
+              <MenuAction
+                disabled={index === total - 1}
+                onClick={() => {
+                  close();
+                  onMove("down");
+                }}
+                icon="down"
+              >
+                <UiText text="向下移动" />
+              </MenuAction>
+              <MenuAction
+                disabled={index === 0}
+                onClick={() => {
+                  close();
+                  onMove("first");
+                }}
+                icon="up"
+              >
+                <UiText text="移到开头" />
+              </MenuAction>
+              <MenuAction
+                disabled={index === total - 1}
+                onClick={() => {
+                  close();
+                  onMove("last");
+                }}
+                icon="down"
+              >
+                <UiText text="移到末尾" />
+              </MenuAction>
+              <div className={styles.menuDivider} />
+              {blockEditors.entries
+                .filter((p) => p.format !== (block.type ?? "markdown"))
+                .map((p) => (
+                  <MenuAction
+                    key={p.id}
+                    disabled={formatDisabled}
+                    icon="code"
+                    onClick={() => {
+                      close();
+                      onFormat(p.format);
+                    }}
+                  >
+                    <UiText text="切换为" />
+                    {p.label}
+                  </MenuAction>
+                ))}
+              <div className={styles.menuDivider} />
+              <ConfirmPopover
+                label={`删除第 ${index + 1} 块`}
+                title="删除这个正文块？"
+                description="从草稿中移除，可以通过撤销恢复。"
+                triggerClassName={styles.delete}
+                disabled={disabled}
+                onConfirmed={() => {
+                  close();
+                  onDelete();
+                }}
+              >
+                <Icon name="trash" />
+                <UiText text="删除区块" />
+              </ConfirmPopover>
+            </>
+          )}
+        </ActionPopover>
+      )}
     </header>
   );
 }

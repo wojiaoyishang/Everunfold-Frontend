@@ -3,7 +3,7 @@ import { mediaUploadIdleMs } from "./upload-timing";
 import { isImageUploadSnapshot, prepareImageUpload } from "./image-upload-file";
 import { uploadReceiptQuery } from "./upload-diagnostics";
 import { checkUploadSize } from "./upload-limits";
-import { useMemo } from "react";
+import { createContext, useContext, useMemo } from "react";
 import { randomUUID } from "@/core/browser/crypto";
 import {
   queryMedia,
@@ -22,10 +22,50 @@ import {
 } from "./asset-library";
 import {
   awaitUploadWorkflow,
+  UploadStatusUnavailable,
   type WorkflowRequestOptions,
 } from "./upload-workflow";
+import { UploadQueue } from "./upload-queue";
 export type MediaUploadPayload = { metadata: MediaUpload; file: File };
 export type MediaPickerKind = NonNullable<MediaQuery["kind"]>;
+export type MediaQueue = UploadQueue<MediaItem, MediaUploadPayload>;
+export const MediaQueueContext = createContext<MediaQueue | null>(null);
+
+export function createMediaQueue(base: string, csrf: () => string): MediaQueue {
+  return new UploadQueue<MediaItem, MediaUploadPayload>({
+    prepare: (file, context) =>
+      mediaLibraryAdapter.prepare(file, context, base),
+    sourceFile: (payload) => payload.file,
+    receiptId: (payload) => payload.metadata.upload_id,
+    workflow: true,
+    send: (payload, signal, onUploadProgress, tracking) =>
+      uploadMediaResource(base, payload, csrf(), {
+        signal,
+        onUploadProgress,
+        ...tracking,
+      }),
+    resume: (id, signal, tracking) =>
+      awaitUploadWorkflow<MediaItem>(
+        id,
+        async () => {
+          throw new UploadStatusUnavailable(
+            "尚未收到上传回执。可重试查询，文件未传完时请重新选择。",
+          );
+        },
+        async () =>
+          (
+            await readMediaUpload(
+              base,
+              { upload_id: id },
+              { signal, timeoutMs: 10000 },
+            )
+          ).data,
+        { ...tracking, signal, workflowRetry: "check" },
+      ),
+    completed: () => {},
+    rejected: mediaLibraryAdapter.rejected,
+  });
+}
 
 export function isPdfMedia(item: MediaItem) {
   return (
@@ -146,7 +186,9 @@ export function useMediaLibrary(
   kind: MediaPickerKind,
   trash = false,
   pinnedIds?: readonly string[],
+  initial?: { query: string; page: number },
 ) {
+  const queue = useContext(MediaQueueContext);
   const adapter = useMemo<LibraryAdapter<MediaItem, MediaUploadPayload>>(
     () =>
       pinnedIds?.length
@@ -157,5 +199,11 @@ export function useMediaLibrary(
         : mediaLibraryAdapter,
     [pinnedIds],
   );
-  return useAssetLibrary(adapter, `${kind}:${trash ? "trash" : "active"}`);
+  return useAssetLibrary(
+    adapter,
+    `${kind}:${trash ? "trash" : "active"}`,
+    undefined,
+    true,
+    { queue: queue ?? undefined, ...initial },
+  );
 }

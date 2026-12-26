@@ -12,6 +12,7 @@ import {
   useReorderMotion,
 } from "../../components/ui/drag-and-drop";
 import { BlockHeader, type BlockSettings } from "./block-header";
+import { BlockWritingNav } from "./block-writing-nav";
 import { BlockLibraryPicker } from "./block-library";
 import { useBlockComposer } from "./block-composer";
 import { PdfBlockPreview } from "./pdf-editor";
@@ -85,6 +86,7 @@ export function BlockFrame({
   const [toolbar, setToolbar] = useState<HTMLDivElement | null>(null);
   const host = useBlockComposer(),
     node = useRef<HTMLElement | null>(null);
+  const focused = host.writing?.id === block.id;
   const pdf = onPdfSettings ? parsePdfShortcode(block.content) : null;
   const video =
     !pdf &&
@@ -108,12 +110,12 @@ export function BlockFrame({
             ? "HTML"
             : "Markdown",
     },
-    host.disabled || disabled,
+    host.disabled || disabled || Boolean(host.writing?.id),
   );
   useReorderMotion(node, host.body.map((b) => b.id).join("|"));
   return (
     <>
-      <BlockPosition before={block.id} />
+      {!host.writing?.id && <BlockPosition before={block.id} />}
       <section
         ref={(el) => {
           node.current = el;
@@ -123,10 +125,15 @@ export function BlockFrame({
         data-dragging={drag.dragging}
         data-arrived={host.moved === block.id}
         data-block-id={block.id}
+        data-writing-block={focused || undefined}
+        hidden={Boolean(host.writing?.id && !focused)}
         aria-label={`正文块 ${index + 1}`}
       >
         <div className={styles.toolbar} data-editor-block-toolbar>
+          {focused && <BlockWritingNav index={index} />}
           <BlockHeader
+            focused={focused}
+            onWrite={host.writing && (() => host.writing?.select(block.id))}
             controlsRef={setControls}
             formatDisabled={formatDisabled || Boolean(pdf)}
             block={block}
@@ -158,13 +165,15 @@ export function BlockFrame({
               if (before !== undefined) host.move(block.id, before);
             }}
           />
-          <div ref={setToolbar} data-editor-local-control />
+          <div ref={setToolbar} data-editor-local-control data-format-tools />
         </div>
-        {pdf ? (
-          <PdfBlockPreview block={block} pdf={pdf} media={media} />
-        ) : (
-          children(controls, toolbar)
-        )}
+        <div data-writing-content>
+          {pdf ? (
+            <PdfBlockPreview block={block} pdf={pdf} media={media} />
+          ) : (
+            children(controls, toolbar)
+          )}
+        </div>
       </section>
     </>
   );

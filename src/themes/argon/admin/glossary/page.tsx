@@ -1,7 +1,14 @@
 "use client";
 import { AdminLoadingState } from "@/themes/argon/admin/components/loading-state";
 
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useId,
+  useRef,
+  useState,
+} from "react";
 
 import {
   readGlossaryTerm,
@@ -33,7 +40,7 @@ import { useEditorResources } from "@/core/content-management/use-editor-resourc
 import { useInlineImageUploads } from "@/core/content-management/use-inline-image-uploads";
 import { useAppliedShortcodes } from "@/core/shortcodes/use-library";
 import { useTermCatalog } from "@/core/glossary/use-term-catalog";
-import { glossaryTermPath } from "@/core/glossary/routes";
+import { glossaryEditorId, glossaryTermPath } from "@/core/glossary/routes";
 import { authoringProse, glossaryScene } from "@/core/forms/authoring-source";
 import { AuthoringField } from "../components/authoring-field";
 import { InlineUploadToasts } from "../content/inline-upload-toasts";
@@ -62,11 +69,17 @@ import { UnsavedAccountChanges } from "../../account/unsaved";
 import { SettingsSaveBar } from "../settings/settings-save-bar";
 import { useGlossarySelection } from "./discard-changes";
 import { MatchingRulesEditor } from "./matching-rules";
+import { TermRelationsEditor } from "./term-relations";
 import { GlossaryTermHooks } from "./term-hooks";
 import styles from "./glossary.module.css";
 
-type List = NonNullable<GlossaryContract["list"]["data"]>;
-type ListItem = List["items"][number];
+function reflectTerm(id: string | null) {
+  const url = new URL(window.location.href);
+  if (url.searchParams.get("term") === id) return;
+  if (id) url.searchParams.set("term", id);
+  else url.searchParams.delete("term");
+  window.history.replaceState(null, "", url);
+}
 
 const glossaryContentType = {
   id: "glossary",
@@ -93,6 +106,8 @@ function failureMessage(error: unknown) {
       return error.code === 40936
         ? "标题或别名与其他词条冲突。"
         : "内容已在其他窗口更新，请刷新词条后重试。";
+    if (error.code === 42245)
+      return "请检查关联术语的语言和发布状态，移除不可用的词条后重试。";
     if (error.status === 422)
       return "请检查带 * 标记的必填项、匹配规则和长度限制。";
     if (error.status === 404) return "术语插件未启用或词条已不存在。";
@@ -132,6 +147,7 @@ function GlossaryEditor() {
     reload,
   } = useTermCatalog(baseUrl, csrfToken, appliedSearch, status);
   const [selecting, setSelecting] = useState(false);
+  const editor = useRef<HTMLFormElement>(null);
   const detailRequest = useRef<AbortController | null>(null);
   const saveInFlight = useRef(false);
   const [saving, setSaving] = useState(false);
@@ -216,6 +232,7 @@ function GlossaryEditor() {
 
   const startNew = () => {
     detailRequest.current?.abort();
+    reflectTerm(null);
     setSelecting(false);
     cancelUploads();
     const value = blankFields();
@@ -232,7 +249,7 @@ function GlossaryEditor() {
     operation.current = null;
   };
 
-  const edit = async (item: ListItem) => {
+  const edit = async (id: string) => {
     detailRequest.current?.abort();
     const controller = new AbortController();
     detailRequest.current = controller;
@@ -240,7 +257,7 @@ function GlossaryEditor() {
     setError("");
     setMessage("");
     try {
-      const response = await readGlossaryTerm(baseUrl, item.id, {
+      const response = await readGlossaryTerm(baseUrl, id, {
         signal: controller.signal,
       });
       if (controller.signal.aborted) return;
@@ -248,6 +265,7 @@ function GlossaryEditor() {
       setPendingHooks([]);
       setNewTermSession(randomUUID());
       setSelected(response.data);
+      reflectTerm(response.data.id);
       const savedValue = detailFields(response.data);
       setFields(savedValue);
       setBaselineFields(savedValue);
@@ -255,12 +273,35 @@ function GlossaryEditor() {
       setFeaturePick(null);
       slugTouched.current = true;
       operation.current = null;
+      requestAnimationFrame(() => {
+        if (
+          !controller.signal.aborted &&
+          window.matchMedia("(max-width: 860px)").matches
+        )
+          editor.current?.scrollIntoView({ block: "start" });
+      });
     } catch (cause) {
       if (!controller.signal.aborted) setError(failureMessage(cause));
     } finally {
       if (!controller.signal.aborted) setSelecting(false);
     }
   };
+
+  const openLinkedTerm = useEffectEvent(() => {
+    const termId = glossaryEditorId(
+      new URL(window.location.href).searchParams.get("term"),
+    );
+    if (termId) void edit(termId);
+  });
+  useEffect(() => {
+    let disposed = false;
+    queueMicrotask(() => {
+      if (!disposed) openLinkedTerm();
+    });
+    return () => {
+      disposed = true;
+    };
+  }, []);
 
   const update = (patch: Partial<Fields>) =>
     setFields((current) => ({ ...current, ...patch }));
@@ -328,6 +369,7 @@ function GlossaryEditor() {
         );
         const savedValue = detailFields(savedTerm);
         setSelected(savedTerm);
+        reflectTerm(savedTerm.id);
         setBaselineFields(savedValue);
         setFields(savedValue);
         setFeaturePick(null);
@@ -507,7 +549,7 @@ function GlossaryEditor() {
                   className={styles.row}
                   aria-current={selected?.id === item.id ? "true" : undefined}
                   disabled={busy || dragging}
-                  onClick={() => selection.request(() => void edit(item))}
+                  onClick={() => selection.request(() => void edit(item.id))}
                 >
                   <span
                     className={styles.rowGlyph}
@@ -544,6 +586,7 @@ function GlossaryEditor() {
         </section>
         <Form
           className={styles.editor}
+          ref={editor}
           onSubmit={(event) => {
             event.preventDefault();
             void save();
@@ -771,6 +814,19 @@ function GlossaryEditor() {
                   </div>
                 )}
               </CodePreferencesProvider>
+            </SettingsSection>
+            <SettingsSection
+              id="glossary-relations"
+              title="关联术语"
+              description="正文中提及的词条会自动列在页尾。手动添加的词条排在前面，排除只影响当前页。"
+            >
+              <TermRelationsEditor
+                key={selected?.id ?? newTermSession}
+                termId={selected?.id ?? newTermSession}
+                fields={fields}
+                onChange={update}
+                disabled={!writable || saving || selecting}
+              />
             </SettingsSection>
             <SettingsSection
               id="glossary-matching"

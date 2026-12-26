@@ -4,6 +4,12 @@
 
 在独立前端目录使用 `./setup.sh --docker install` 或 `./setup.sh --native install`。新节点使用一次性邀请，核对确认指纹后接入，保留 Base64 导入。新 Docker 实例可指定 `EVERUNFOLD_INSTALL_NETWORK`。已有配置启动沿用原节点。首次安装页面和会话逻辑与统一部署、独立后端保持一致。见[安装指南](../../README.md)和[安装回归](../../deploy/test_install_frontend.py)。
 
+## 2026-12-26 区块写作、媒体和发布
+
+文章和说说可从区块标题进入专注写作，切换到前后区块或在下方添加内容。新增草稿暂存限当前标签页，不保存访问密码。关闭媒体库后上传留在工作区，重开可查看进度。刷新只恢复回执，文件未传完时需要重新选择。正文批量插图保留选中顺序和插入位置，封面仍为单选。[区块验收](../../tools/verify-block-writing.mjs) · [媒体验收](../../tools/verify-media-transfers.mjs)
+
+列表与编辑页读取当前发布版本对应的节点回执。术语详情按权限显示编辑入口，并展示手动和正文匹配的关联词条。依赖后端迁移 `0074_glossary_relations`、内容契约 1.31.0 和术语契约 3.11.0。[回执回归](../../tests/publication-receipts.test.ts) · [术语验收](../../tools/verify-glossary-editor.mjs)
+
 ## 2026-12-16 中文术语详情链接
 
 术语详情页和页面元数据共用路径解码规则，中文标识进入 API 客户端前先解码一次。带尾斜杠的详情链接跳转到规范地址并保留查询参数。目录、搜索、脚注和提示框入口沿用共用链接生成函数。回归覆盖中文、ASCII、语言前缀和无效路径片段。[术语回归](../../tests/glossary.test.ts)

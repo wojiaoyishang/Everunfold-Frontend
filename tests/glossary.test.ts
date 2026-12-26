@@ -21,13 +21,53 @@ import {
   loadGlossaryMatches,
 } from "@/core/glossary/runtime";
 import { readProtectedGlossaryMatches } from "@/core/contracts/glossary";
+import type { AuthUser } from "@/core/contracts/auth";
 import { filterGlossaryTerms } from "@/core/glossary/search";
 import {
   decodeGlossarySlug,
+  glossaryEditHref,
+  glossaryEditorId,
   glossarySlug,
   glossaryTermPath,
 } from "@/core/glossary/routes";
 import { initialCatalog } from "@/core/i18n/catalog";
+
+test("glossary editing opens a stable term ID only for global content editors", () => {
+  const id = "8dd0b709-2870-4028-b84e-806af06bc194";
+  const editor: AuthUser = {
+    id: "00000000-0000-0000-0000-000000000001",
+    username: "editor",
+    display_name: "Editor",
+    role: "user",
+    permissions: { "content:read": "all", "content:write": "all" },
+  };
+  assert.equal(glossaryEditHref(id, null), null);
+  assert.equal(
+    glossaryEditHref(id, { ...editor, must_change_password: true }),
+    null,
+  );
+  assert.equal(
+    glossaryEditHref(id, {
+      ...editor,
+      permissions: { "content:read": "all", "content:write": "own" },
+    }),
+    null,
+  );
+  assert.equal(
+    glossaryEditHref(id, { ...editor, permissions: { "content:read": "all" } }),
+    null,
+  );
+  const href = glossaryEditHref(id, editor);
+  assert.equal(href, `/admin/glossary?term=${id}`);
+  assert.equal(
+    glossaryEditorId(
+      new URL(href, "https://example.test").searchParams.get("term"),
+    ),
+    id,
+  );
+  assert.equal(glossaryEditorId(`${id}/edit`), null);
+  assert.equal(glossaryEditHref("中文名", editor), null);
+});
 
 test("glossary routes decode a term once across direct and localized links", () => {
   for (const slug of ["示例词条", "campfire"]) {

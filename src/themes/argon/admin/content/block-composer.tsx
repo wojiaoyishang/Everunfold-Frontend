@@ -23,6 +23,10 @@ function isMediaBlockPreset(value: string): value is MediaBlockPreset {
 }
 
 type Composer = {
+  writing?: {
+    id: string | null;
+    select: (id: string | null) => void;
+  };
   body: DraftBlock[];
   disabled: boolean;
   tab: "blocks" | "settings";
@@ -49,12 +53,14 @@ export const useBlockComposer = () => {
   return value;
 };
 export function BlockComposer({
+  writing,
   body,
   disabled,
   command,
   onBusyChange,
   children,
 }: {
+  writing?: Composer["writing"];
   body: DraftBlock[];
   disabled: boolean;
   command: (command: BlockCommand) => boolean;
@@ -87,6 +93,7 @@ export function BlockComposer({
     );
     if (commandValue.kind === "insert") {
       focus.current = id;
+      if (writing?.id) writing.select(id);
       if (!body.length) setAnchor(null);
     }
     return true;
@@ -114,6 +121,7 @@ export function BlockComposer({
   return (
     <ComposerContext
       value={{
+        writing,
         body,
         disabled,
         tab,
@@ -138,7 +146,7 @@ export function BlockComposer({
       }}
     >
       <DragAndDrop
-        disabled={disabled}
+        disabled={disabled || Boolean(writing?.id)}
         onBusyChange={onBusyChange}
         onDrop={drop}
         renderPreview={(item) => (

@@ -1,0 +1,50 @@
+.trigger {
+  position: relative;
+  flex: none;
+}
+.trigger > span {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: -2px;
+  min-width: 16px;
+  padding-inline: 3px;
+  border-radius: 12px;
+  background: var(--admin-accent);
+  color: var(--admin-on-accent);
+  font-size: 10px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.dialog:global(.admin-library-modal) {
+  width: min(540px, calc(100vw - 24px));
+  max-height: calc(100dvh - 32px);
+  padding: 18px;
+}
+.dialog :global(.admin-upload-entries) {
+  max-height: min(54dvh, 520px);
+}
+.hint {
+  color: var(--admin-muted);
+  font-size: 12px;
+  line-height: 1.65;
+}
+@media (max-width: 640px) {
+  .dialog:global(.admin-library-modal) {
+    padding: 12px;
+  }
+  .dialog :global(.admin-upload-entry-meta) {
+    flex-direction: column-reverse;
+    align-items: end;
+    gap: 2px;
+  }
+  .dialog :global(.admin-upload-entry-meta .admin-icon-button) {
+    width: 40px;
+    height: 40px;
+  }
+  :global(.admin-header-actions):has(.trigger) {
+    min-width: 0;
+  }
+  :global(.admin-header):has(.trigger) :global(.admin-breadcrumb-current) {
+    display: none;
+  }
+}

@@ -1,0 +1,120 @@
+import assert from "node:assert/strict";
+import { openBrowserFixture } from "./fixtures/browser.mjs";
+
+const { browser, origin, close } = await openBrowserFixture(`
+import {createRoot} from "react-dom/client";
+import {AppRouterContext} from "next/dist/shared/lib/app-router-context.shared-runtime";
+import {AdminAccountContext,AdminRequestContext} from "./src/core/admin/account-context";
+import {ToastProvider} from "./src/themes/argon/components/ui/toast/toast-provider";
+import "./src/themes/argon/shared.css";
+import "./src/themes/argon/admin/admin.css";
+const noop=()=>{};
+import {DraftEditor} from "./src/themes/argon/admin/content/draft-editor";
+import {PathnameContext, SearchParamsContext} from "next/dist/shared/lib/hooks-client-context.shared-runtime";
+document.body.style.margin=0;
+createRoot(document.querySelector("#root")).render(<PathnameContext.Provider value="/admin/content/article/new"><SearchParamsContext.Provider value={new URLSearchParams()}>
+<AppRouterContext.Provider value={{push:noop}}><AdminRequestContext.Provider value={{baseUrl:location.origin,csrfToken:"fixture"}}><AdminAccountContext.Provider value={{id:"tester",role:"admin"}}>
+<ToastProvider><div className="admin-root admin-shell" data-surface="admin"><div><div className="admin-main-column"><header className="admin-header"><div className="admin-header-dock" data-admin-header-dock/></header>
+<main className="admin-main"><div className="admin-page">
+<DraftEditor type={{id:location.search?"shuoshuo":"article",label:"内容",editor:"core.markdown",title_required:!location.search}} id={null}/></div></main></div></div></div></ToastProvider></AdminAccountContext.Provider></AdminRequestContext.Provider></AppRouterContext.Provider></SearchParamsContext.Provider></PathnameContext.Provider>);
+`);
+try {
+  for (const width of [390, 1280, 320]) {
+    const mobile = width <= 800;
+    const page = await browser.newPage({
+      isMobile: mobile,
+      hasTouch: mobile,
+      viewport: { width, height: 850 },
+      reducedMotion: "reduce",
+    });
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    page.setDefaultTimeout(4500);
+    await page.route("**/*", (route) =>
+      route.request().url().includes("/v1/")
+        ? route.fulfill({ status: 404, json: { msg: "empty", code: 404 } })
+        : route.request().url().startsWith(origin)
+          ? route.continue()
+          : route.abort(),
+    );
+    await page.goto(origin + (width === 320 ? "?shuoshuo" : ""));
+    const by = (name) => page.getByRole("button", { name, exact: true });
+    const active = page.locator("[data-writing-block]");
+    const title = page.getByPlaceholder(
+      width === 320 ? "为这则说说起个名字（可选）" : "添加标题",
+    );
+    await title.fill("四月小记");
+    await by("专注写作").click();
+    if (mobile) await page.setViewportSize({ width, height: 420 });
+    await active.locator(".cm-content").click();
+    await page.keyboard.press("Control+f");
+    await page.getByRole("group", { name: "查找与替换" }).waitFor();
+    await page.keyboard.press("Escape");
+    await page
+      .getByRole("group", { name: "查找与替换" })
+      .waitFor({ state: "hidden" });
+    await active.locator(".cm-content").click();
+    await page.keyboard.insertText("阳光透过树叶，落在窗台上。");
+    if (await by("切换到分屏").count()) await by("切换到分屏").click();
+    await by("切换到可视化").click();
+    const text = active.locator(".tiptap");
+    await text.waitFor();
+    assert.ok(
+      (await active.locator("[data-writing-content]").boundingBox()).height >
+        260,
+    );
+    assert.ok((await active.boundingBox()).width <= Math.min(820, width));
+    assert.equal(await page.locator(".admin-header").isVisible(), !mobile);
+    await text.evaluate((el) => {
+      el.focus();
+      const range = document.createRange();
+      range.setStart(el.firstChild.firstChild, 0);
+      range.setEnd(el.firstChild.firstChild, 2);
+      const selection = getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+    });
+    const bubble = page.getByRole("group", { name: "选中文字排版" });
+    await bubble.getByRole("button", { name: "加粗" }).click();
+    assert.equal(await text.locator("strong").textContent(), "阳光");
+    const add = async (format) => {
+      await by("在下方添加区块").click();
+      await by("添加 " + format + " 区块").click();
+    };
+    await by("在下方添加区块").click();
+    await by("添加 HTML 区块").waitFor();
+    await page.keyboard.press("Escape");
+    await by("添加 HTML 区块").waitFor({ state: "hidden" });
+    await add("HTML");
+    await text.waitFor();
+    await text.click();
+    await page.keyboard.insertText("后一个区块");
+    await by("上一个区块").click();
+    await add("Markdown");
+    await page.getByText("2 / 3", { exact: true }).waitFor();
+    await text.waitFor();
+    await by("下一个区块").click();
+    assert.equal(await text.textContent(), "后一个区块");
+    await page.keyboard.press("Escape");
+    await active.waitFor({ state: "detached" });
+    assert.equal(await page.locator("[data-block-id]:visible").count(), 3);
+    assert.equal(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+      width,
+    );
+    await page.reload();
+    await page.locator("[data-block-id]").nth(2).waitFor();
+    assert.equal(await title.inputValue(), "四月小记");
+    assert.match(
+      await page.locator(".cm-content").first().textContent(),
+      /\*\*阳光\*\*/,
+    );
+    assert.deepEqual(errors, []);
+    await page.close();
+  }
+} finally {
+  await close();
+}
+console.log(
+  "Block writing, selection, navigation, insertion and recovery verified",
+);

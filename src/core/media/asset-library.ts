@@ -31,6 +31,7 @@ export function useAssetLibrary<T, P extends { file: File }>(
   kind = "all",
   itemsPerPage?: number,
   queryEnabled = true,
+  shared?: { queue?: UploadQueue<T, P>; query?: string; page?: number },
 ) {
   const { baseUrl, csrfToken } = useAdminRequest();
   const limits = useMediaUploadLimits();
@@ -42,8 +43,8 @@ export function useAssetLibrary<T, P extends { file: File }>(
     batch: 1,
     query: "",
   });
-  const [query, setQuery] = useState("");
-  const [page, setPage] = useState(1);
+  const [query, setQuery] = useState(shared?.query ?? "");
+  const [page, setPage] = useState(shared?.page ?? 1);
   // A preview picker can show several smaller card pages from one metadata request.
   const pagesPerBatch = itemsPerPage
     ? Math.ceil(catalog.pageSize / itemsPerPage)
@@ -52,6 +53,31 @@ export function useAssetLibrary<T, P extends { file: File }>(
   const [loading, setLoading] = useState(true);
   const [queryError, setQueryError] = useState("");
   const [refresh, setRefresh] = useState(0);
+  const external = shared?.queue;
+  const queue = useMemo(
+    () =>
+      external ??
+      new UploadQueue<T, P>({
+        prepare: (file, context) => adapter.prepare(file, context, baseUrl),
+        sourceFile: (payload) => payload.file,
+        workflow: true,
+        send: (payload, signal, onUploadProgress, tracking) =>
+          adapter.write(baseUrl, payload, csrfToken, {
+            signal,
+            onUploadProgress,
+            ...tracking,
+          }),
+        completed: () => {
+          setRefresh((v) => v + 1);
+        },
+        rejected: adapter.rejected,
+      }),
+    [external, adapter, baseUrl, csrfToken],
+  );
+  const uploads = useUploadEntries(queue, limits?.plugin_steps, !external);
+  const completed = external
+    ? uploads.filter((entry) => entry.state === "done").length
+    : 0;
   useEffect(() => {
     if (!queryEnabled) return;
     const abort = new AbortController();
@@ -104,29 +130,10 @@ export function useAssetLibrary<T, P extends { file: File }>(
     batch,
     kind,
     refresh,
+    completed,
     itemsPerPage,
     queryEnabled,
   ]);
-  const queue = useMemo(
-    () =>
-      new UploadQueue<T, P>({
-        prepare: (file, context) => adapter.prepare(file, context, baseUrl),
-        sourceFile: (payload) => payload.file,
-        workflow: true,
-        send: (payload, signal, onUploadProgress, tracking) =>
-          adapter.write(baseUrl, payload, csrfToken, {
-            signal,
-            onUploadProgress,
-            ...tracking,
-          }),
-        completed: () => {
-          setRefresh((v) => v + 1);
-        },
-        rejected: adapter.rejected,
-      }),
-    [adapter, baseUrl, csrfToken],
-  );
-  const uploads = useUploadEntries(queue, limits?.plugin_steps);
   const currentBatch = catalog.batch === batch && catalog.query === query;
   const offset =
     ((page - 1) % pagesPerBatch) * (itemsPerPage ?? catalog.pageSize);

@@ -16,6 +16,7 @@ import {
   type DraftSaveAction,
 } from "@/core/content-management/use-draft-editor";
 import { useEditorNavigation } from "@/core/content-management/use-editor-navigation";
+import { useBlockWriting } from "./use-block-writing";
 import { ConfirmDialog } from "../../components/ui/confirm-dialog";
 import { Button } from "../../components/ui/primitives";
 import { AdminStatusPanel } from "../components/route-state";
@@ -37,6 +38,7 @@ import editorColumns from "../components/editor-columns.module.css";
 import { contentEditors } from "./editor-registry";
 import { DraftPreview } from "./draft-preview";
 import { ContentEditorStatus } from "./content-editor-status";
+import { PublicationStatus } from "./publication-status";
 import { afterDialogMotion } from "../../hooks/dialog-motion";
 import { CollaborationBar } from "./collaboration-bar";
 import { InlineUploadToasts } from "./inline-upload-toasts";
@@ -49,7 +51,6 @@ import { ScrollHeaderActions } from "../layout/scroll-header-actions";
 import { LoadingProgress } from "../../components/extension-placeholder";
 import { useAppliedShortcodes } from "@/core/shortcodes/use-library";
 import { EditorLanguages } from "./editor-languages";
-import type { Locale } from "@/core/i18n/locale";
 import type { SelectedMediaFont } from "@/core/fonts/media-selection";
 import { useFontPreview } from "@/core/fonts/preview";
 import { FontPreviewFeedback } from "../fonts/preview-feedback";
@@ -66,8 +67,8 @@ export function DraftEditor({
 }) {
   const embedded = isEmbeddedEditor();
   const languages = useLanguageCatalog();
-  const [language, setLanguage] = useState<Locale>("");
-  const editor = useDraftEditor(type, id, language || undefined);
+  const editor = useDraftEditor(type, id);
+  const { language, setLanguage } = editor;
   const [publication, setPublication] = useState<PublicationChoice | null>(
     null,
   );
@@ -138,6 +139,16 @@ export function DraftEditor({
     leaving ||
     archived ||
     Boolean(id && !editor.session?.canEdit);
+  const writing = useBlockWriting(
+    surface,
+    editor.fields.body,
+    !embedded &&
+      mode === "edit" &&
+      section === "body" &&
+      !archived &&
+      !editor.uncertain &&
+      (!id || Boolean(editor.session?.canEdit)),
+  );
   const navigate = (href: string) => {
     setDestination(href);
     setLeaving(true);
@@ -267,6 +278,7 @@ export function DraftEditor({
       <InlineUploadToasts uploads={uploads} />
       <div
         ref={surface}
+        data-block-writing={writing.id ? "" : undefined}
         className={`admin-content-editor-page ${styles.workspace}`}
         data-leaving={leaving}
         data-default-body-font={defaultFont.ready ? "" : undefined}
@@ -401,6 +413,7 @@ export function DraftEditor({
                 onWithdraw={() => setConfirm("withdraw")}
               />
             </ScrollHeaderActions>
+            <PublicationStatus detail={editor.detail} />
             <span
               role="status"
               className={notice ? "admin-draft-saved" : styles.visuallyHidden}
@@ -562,6 +575,7 @@ export function DraftEditor({
           }}
         />
         <BlockComposer
+          writing={embedded ? undefined : writing}
           body={editor.fields.body}
           disabled={Boolean(blocked || mode === "preview")}
           command={editor.commandBlock}
@@ -629,46 +643,49 @@ export function DraftEditor({
                   />
                 ) : (
                   (!id || editor.detail) && (
-                    <div key={mode} className="admin-draft-editor-view">
+                    <div className="admin-draft-editor-view">
                       {defaultFont.error && (
                         <FontPreviewFeedback
                           error={defaultFont.error}
                           onRetry={defaultFont.retry}
                         />
                       )}
-                      {mode === "preview" ? (
+                      {mode === "preview" && (
                         <DraftPreview
                           fields={editor.fields}
                           media={media}
                           shortcodes={shortcodes}
                         />
-                      ) : Fields ? (
-                        <Fields
-                          session={editor.session}
-                          authoringId={editor.detail?.id}
-                          authoringLanguage={
-                            editor.detail?.language ||
-                            language ||
-                            languages.default_code
-                          }
-                          type={type}
-                          value={editor.fields}
-                          onChange={editor.setFields}
-                          disabled={Boolean(blocked)}
-                          onMedia={resources.remember}
-                          media={media}
-                          onBlockChange={editor.setBlockContent}
-                          stagedBlocks={editor.stagedBlocks}
-                          uploads={uploads}
-                          locked={(id) =>
-                            Boolean(editor.session?.sources.locked(id))
-                          }
-                        />
-                      ) : (
-                        <p>
-                          <UiText text="此类型的编辑器暂不可用，内容仍会保留。" />
-                        </p>
                       )}
+                      <div hidden={mode === "preview"}>
+                        {Fields ? (
+                          <Fields
+                            session={editor.session}
+                            authoringId={editor.detail?.id}
+                            authoringLanguage={
+                              editor.detail?.language ||
+                              language ||
+                              languages.default_code
+                            }
+                            type={type}
+                            value={editor.fields}
+                            onChange={editor.setFields}
+                            disabled={Boolean(blocked)}
+                            onMedia={resources.remember}
+                            media={media}
+                            onBlockChange={editor.setBlockContent}
+                            stagedBlocks={editor.stagedBlocks}
+                            uploads={uploads}
+                            locked={(id) =>
+                              Boolean(editor.session?.sources.locked(id))
+                            }
+                          />
+                        ) : (
+                          <p>
+                            <UiText text="此类型的编辑器暂不可用，内容仍会保留。" />
+                          </p>
+                        )}
+                      </div>
                     </div>
                   )
                 )}

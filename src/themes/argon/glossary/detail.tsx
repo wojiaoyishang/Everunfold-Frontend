@@ -7,6 +7,7 @@ import { ContentMarkup } from "../components/content-markup";
 import { ArticleMedia } from "../components/article-media";
 import { Icon } from "../components/icon";
 import { AppLink } from "../components/navigation-link";
+import { GlossaryEditLink, RelatedTerms } from "./term-actions";
 import styles from "./glossary.module.css";
 
 export function GlossaryDetailPage({
@@ -36,6 +37,7 @@ export function GlossaryDetailPage({
           <Icon name="arrow" />
           <UiText text="术语表" />
         </AppLink>
+        <GlossaryEditLink id={id} />
       </nav>
       <ArticleMedia
         enabled={showImageViewer}
@@ -80,6 +82,7 @@ export function GlossaryDetailPage({
               features={rendered.features}
             />
           </div>
+          <RelatedTerms id={id} />
         </article>
       </ArticleMedia>
     </>

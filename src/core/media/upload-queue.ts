@@ -29,13 +29,19 @@ export interface UploadEntry<T> {
   retryable?: boolean;
   workflow?: boolean;
   workflowMessage?: string;
+  receiptId?: string;
   transferred?: boolean;
   steps?: readonly UploadWorkflowStep[];
   plannedSteps?: readonly UploadStepLabel[];
   result?: T;
 }
+export type UploadCheckpoint = Pick<
+  UploadEntry<unknown>,
+  "id" | "name" | "size" | "context" | "receiptId"
+>;
 interface Job<P> {
-  file: File;
+  file?: File;
+  resumeId?: string;
   context: string;
   payload?: P;
   controller?: AbortController;
@@ -45,6 +51,12 @@ interface Job<P> {
 interface Handler<T, P> {
   prepare(file: File, context: string): Promise<P>;
   sourceFile?(payload: P): File;
+  receiptId?(payload: P): string;
+  resume?(
+    id: string,
+    signal: AbortSignal,
+    tracking: UploadWorkflowTracking,
+  ): Promise<T>;
   send(
     payload: P,
     signal: AbortSignal,
@@ -190,6 +202,35 @@ export class UploadQueue<T, P> {
     this.pump();
     return added;
   }
+  /** Restored jobs may only query a receipt. A browser refresh discarded the bytes. */
+  restore(records: readonly UploadCheckpoint[]) {
+    if (this.disposed || !this.handler.resume) return;
+    const seen = new Set(this.entries.map(({ id }) => id));
+    for (const record of records) {
+      if (seen.has(record.id)) continue;
+      seen.add(record.id);
+      if (record.receiptId)
+        this.jobs.set(record.id, {
+          context: record.context ?? "",
+          resumeId: record.receiptId,
+        });
+      this.entries = [
+        ...this.entries,
+        {
+          ...record,
+          workflow: true,
+          percent: null,
+          state: record.receiptId ? "queued" : "failed",
+          ...(!record.receiptId && {
+            retryable: false,
+            error: "文件未传完，请重新选择文件。",
+          }),
+        },
+      ];
+    }
+    this.emit();
+    this.pump();
+  }
   retry(id: string) {
     const item = this.entries.find((entry) => entry.id === id);
     const job = this.jobs.get(id);
@@ -254,56 +295,76 @@ export class UploadQueue<T, P> {
     const controller = new AbortController();
     job.controller = controller;
     this.patch(id, {
-      state: job.receiptSeen ? "saving" : "uploading",
+      state: job.receiptSeen
+        ? "saving"
+        : job.resumeId
+          ? "confirming"
+          : "uploading",
       percent: null,
     });
     try {
-      job.payload ??= await this.handler.prepare(job.file, job.context);
-      if (this.handler.sourceFile)
-        job.file = this.handler.sourceFile(job.payload);
-      if (controller.signal.aborted) return;
       const workflowRetry = job.receiptSeen
         ? "resume"
         : job.attempted
           ? "check"
           : undefined;
-      job.attempted = this.handler.workflow;
-      const result = await this.handler.send(
-        job.payload,
-        controller.signal,
-        (value) => {
+      const tracking: UploadWorkflowTracking = {
+        workflowRetry,
+        onCheckingReceipt: () => {
           if (!controller.signal.aborted)
-            this.patch(id, {
-              state: value.complete
-                ? this.handler.workflow
-                  ? "confirming"
-                  : "saving"
-                : "uploading",
-              percent: value.total
-                ? Math.min(100, Math.floor((value.loaded / value.total) * 100))
-                : null,
-              transferred: Boolean(value.complete),
-            });
+            this.patch(id, { state: "confirming", percent: null });
         },
-        {
-          workflowRetry,
-          onCheckingReceipt: () => {
+        onWorkflowProgress: (steps, workflowMessage) => {
+          if (controller.signal.aborted) return;
+          job.receiptSeen = true;
+          this.patch(id, {
+            state: "saving",
+            transferred: true,
+            steps,
+            workflowMessage,
+            percent: stepPercent(currentUploadStep(steps)),
+          });
+        },
+      };
+      let result: T;
+      if (job.resumeId && this.handler.resume) {
+        result = await this.handler.resume(
+          job.resumeId,
+          controller.signal,
+          tracking,
+        );
+      } else {
+        if (!job.file) throw new InvalidUpload("请重新选择文件。");
+        job.payload ??= await this.handler.prepare(job.file, job.context);
+        if (this.handler.sourceFile)
+          job.file = this.handler.sourceFile(job.payload);
+        if (controller.signal.aborted) return;
+        if (this.handler.receiptId)
+          this.patch(id, { receiptId: this.handler.receiptId(job.payload) });
+        job.attempted = this.handler.workflow;
+        result = await this.handler.send(
+          job.payload,
+          controller.signal,
+          (value) => {
             if (!controller.signal.aborted)
-              this.patch(id, { state: "confirming", percent: null });
+              this.patch(id, {
+                state: value.complete
+                  ? this.handler.workflow
+                    ? "confirming"
+                    : "saving"
+                  : "uploading",
+                percent: value.total
+                  ? Math.min(
+                      100,
+                      Math.floor((value.loaded / value.total) * 100),
+                    )
+                  : null,
+                transferred: Boolean(value.complete),
+              });
           },
-          onWorkflowProgress: (steps, workflowMessage) => {
-            if (controller.signal.aborted) return;
-            job.receiptSeen = true;
-            this.patch(id, {
-              state: "saving",
-              transferred: true,
-              steps,
-              workflowMessage,
-              percent: stepPercent(currentUploadStep(steps)),
-            });
-          },
-        },
-      );
+          tracking,
+        );
+      }
       if (controller.signal.aborted) return;
       this.patch(id, {
         state: "done",
@@ -321,6 +382,8 @@ export class UploadQueue<T, P> {
           job.receiptSeen = false;
         }
         const rejected =
+          (job.resumeId !== undefined &&
+            error instanceof UploadWorkflowFailed) ||
           error instanceof InvalidUpload ||
           (error instanceof RequestError &&
             [400, 401, 403, 409, 410, 413, 415, 422].includes(

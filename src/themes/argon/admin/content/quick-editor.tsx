@@ -46,7 +46,8 @@ export function QuickEditor({
     [done, setDone] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   useLayoutEffect(() => {
-    form.current?.querySelector("input")?.focus({ preventScroll: true });
+    if (!matchMedia("(pointer: coarse)").matches)
+      form.current?.querySelector("input")?.focus({ preventScroll: true });
     form.current?.scrollIntoView({ block: "start" });
   }, []);
   useLayoutEffect(() => {
@@ -120,7 +121,7 @@ export function QuickEditor({
             void save();
           }}
           onKeyDown={(e) => {
-            if (e.key === "Escape") {
+            if (e.key === "Escape" && !e.nativeEvent.isComposing) {
               e.preventDefault();
               close();
             }

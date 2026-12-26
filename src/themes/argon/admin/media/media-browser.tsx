@@ -10,7 +10,7 @@ import {
 import { FileDropZone } from "../../components/ui/file-drop-zone";
 import { UiText } from "@/core/i18n/provider";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   isPdfMedia,
   useMediaLibrary,
@@ -25,12 +25,36 @@ import { Icon } from "../../components/icon";
 import { MediaPreview } from "./media-preview";
 import { MediaDetailsDialog } from "./media-details";
 import { MediaUploadArea, MediaUploadHint } from "./media-upload-area";
-import { useAdminAccount } from "@/core/admin/account-context";
+import { useAdminAccount, useAdminRequest } from "@/core/admin/account-context";
 import { can } from "@/core/accounts/permissions";
 import { formatBytes } from "@/core/media/image-editor";
 import { mediaReferenceId } from "@/core/media/references";
 import type { UploadSelectionState } from "../../components/ui/upload-queue";
 import styles from "./media-picker.module.css";
+
+function libraryPreferences(key: string, kind: MediaPickerKind) {
+  try {
+    const value = JSON.parse(sessionStorage.getItem(key) ?? "null");
+    if (value)
+      return {
+        view: value.view === "list" ? ("list" as const) : ("grid" as const),
+        filter:
+          kind === "all" && ["image", "video", "file"].includes(value.filter)
+            ? (value.filter as MediaPickerKind)
+            : kind,
+        query: typeof value.query === "string" ? value.query.slice(0, 256) : "",
+        page:
+          Number.isSafeInteger(value.page) &&
+          value.page > 0 &&
+          value.page < 100000
+            ? (value.page as number)
+            : 1,
+      };
+  } catch {
+    /* The browser may not allow session storage. */
+  }
+  return { view: "grid" as const, filter: kind, query: "", page: 1 };
+}
 
 export function MediaBrowser({
   kind = "all",
@@ -46,18 +70,42 @@ export function MediaBrowser({
   onSelect?: (item: MediaItem) => void;
   pickerTab?: "upload" | "library";
   selection?: {
-    selectedIds: ReadonlySet<string>;
+    selectedIds: ReadonlyMap<string, number>;
     excludedIds: ReadonlySet<string>;
     full: boolean;
   };
 }) {
-  const [view, setView] = useState<"grid" | "list">("grid");
+  const account = useAdminAccount();
+  const { baseUrl } = useAdminRequest();
+  const key =
+    "everunfold.media-browser:" +
+    JSON.stringify([baseUrl, account.id, kind, Boolean(pickerTab)]);
+  const [initial] = useState(() => libraryPreferences(key, kind));
+  const [view, setView] = useState<"grid" | "list">(initial.view);
   const gridClass = `admin-media-grid${view === "list" ? " admin-media-list" : ""}`;
-  const [filter, setFilter] = useState(kind);
+  const [filter, setFilter] = useState(initial.filter);
   const [trash, setTrash] = useState(false);
-  const canUpload = can(useAdminAccount(), "media:upload");
+  const canUpload = can(account, "media:upload");
   const requestKind = pickerTab === "upload" ? kind : filter;
-  const library = useMediaLibrary(requestKind, trash, pinnedIds);
+  const library = useMediaLibrary(filter, trash, pinnedIds, initial);
+  const { query, page } = library;
+  useEffect(() => {
+    if (trash) return;
+    try {
+      sessionStorage.setItem(
+        key,
+        JSON.stringify({ view, filter, query, page }),
+      );
+    } catch {}
+  }, [key, view, filter, query, page, trash]);
+  const upload = (files: File[]) => library.queue.add(files, requestKind);
+  const uploads = library.uploads.filter(({ context, result }) => {
+    if (trash) return false;
+    if (kind === "all") return true;
+    if (result)
+      return kind === "pdf" ? isPdfMedia(result) : result.kind === kind;
+    return context?.split(":")[0] === kind;
+  });
   const [selected, setSelected] = useState<MediaItem | null>(null);
   const pick = (item: MediaItem) => {
     if (kind === "pdf" && !isPdfMedia(item)) return;
@@ -86,7 +134,7 @@ export function MediaBrowser({
   return (
     <FileDropZone
       className="admin-media-browser"
-      onFiles={library.upload}
+      onFiles={upload}
       disabled={!canUpload || trash}
     >
       {pickerTab === "upload" ? (
@@ -94,7 +142,7 @@ export function MediaBrowser({
           <MediaUploadArea
             accept={accept}
             limits={library.limits}
-            onFiles={library.upload}
+            onFiles={upload}
           />
         ) : (
           <p>
@@ -130,11 +178,7 @@ export function MediaBrowser({
           />
           {!pickerTab && canUpload && (
             <div className="admin-upload-actions">
-              <FilePicker
-                accept={accept}
-                label="上传文件"
-                onFiles={(files) => library.upload(files)}
-              />
+              <FilePicker accept={accept} label="上传文件" onFiles={upload} />
               <MediaUploadHint limits={library.limits} />
             </div>
           )}
@@ -178,8 +222,9 @@ export function MediaBrowser({
       )}
       <LibraryFeedback error={library.error} onRetry={library.refresh} />
       <UploadQueueView
-        items={library.uploads}
+        items={uploads}
         queue={library.queue}
+        onClear={() => library.queue.clearFinished(uploads.map(({ id }) => id))}
         onSelect={onSelect ? pick : undefined}
         selectionState={selection ? selectionState : undefined}
       />
@@ -294,7 +339,7 @@ export function MediaBrowser({
                       </span>
                     ) : selection ? (
                       <span className={styles.selectionMark} aria-hidden="true">
-                        {pressed && <Icon name="check" />}
+                        {selection.selectedIds.get(item.id)}
                       </span>
                     ) : (
                       pressed && (
@@ -335,6 +380,11 @@ export function MediaBrowser({
               : undefined
           }
           onRemoved={() => {
+            library.queue.clearFinished(
+              uploads
+                .filter(({ result }) => result?.id === selected.id)
+                .map(({ id }) => id),
+            );
             setSelected(null);
             library.refresh();
           }}

@@ -1,7 +1,7 @@
 "use client";
 import { UiText, useT } from "@/core/i18n/provider";
 
-import { useId, useState } from "react";
+import { useId, useState, useSyncExternalStore } from "react";
 import type { MediaItem } from "@/core/contracts/settings";
 import type { MediaPickerKind } from "@/core/media/media-library";
 import { Modal } from "../../components/ui/modal";
@@ -12,6 +12,13 @@ import { MediaPickerInspector } from "./media-picker-inspector";
 import { mediaReferenceId } from "@/core/media/references";
 import { useAdminAccount, useAdminRequest } from "@/core/admin/account-context";
 import styles from "./media-picker.module.css";
+
+const compactQuery = "(max-width: 640px)";
+function subscribeLayout(changed: () => void) {
+  const query = window.matchMedia(compactQuery);
+  query.addEventListener("change", changed);
+  return () => query.removeEventListener("change", changed);
+}
 
 type MediaPickerProps = {
   title?: string;
@@ -67,15 +74,26 @@ export function MediaPickerDialog(props: MediaPickerProps) {
   });
   const [tab, setTab] = useState<"upload" | "library">("library");
   const [selected, setSelected] = useState<MediaItem[]>([]);
+  const [previewId, setPreviewId] = useState<string>();
+  const [inspecting, setInspecting] = useState(false);
+  const compact = useSyncExternalStore(
+    subscribeLayout,
+    () => window.matchMedia(compactQuery).matches,
+    () => false,
+  );
   const [confirmed, setConfirmed] = useState(false);
   const [closing, setClosing] = useState(false);
-  const current = selected.at(-1);
+  const current =
+    selected.find((item) => item.id === previewId) ?? selected.at(-1);
   const maxSelection = props.multiple ? props.maxSelection : undefined;
   const excludedIds = new Set(
     props.multiple ? props.excludedIds?.map(mediaReferenceId) : undefined,
   );
   const full = maxSelection !== undefined && selected.length >= maxSelection;
   const pick = (item: MediaItem) => {
+    setPreviewId(item.id);
+    if (selected.length === 1 && selected[0].id === item.id)
+      setInspecting(false);
     if (!props.multiple) {
       setSelected([item]);
       return;
@@ -122,7 +140,10 @@ export function MediaPickerDialog(props: MediaPickerProps) {
               aria-selected={tab === key}
               aria-controls={`${id}-panel`}
               tabIndex={tab === key ? 0 : -1}
-              onClick={() => setTab(key)}
+              onClick={() => {
+                setInspecting(false);
+                setTab(key);
+              }}
               onKeyDown={(event) => {
                 if (
                   !["ArrowLeft", "ArrowRight", "Home", "End"].includes(
@@ -137,6 +158,7 @@ export function MediaPickerDialog(props: MediaPickerProps) {
                     : event.key === "End"
                       ? 1
                       : 1 - index;
+                setInspecting(false);
                 setTab(next ? "library" : "upload");
                 event.currentTarget.parentElement
                   ?.querySelectorAll<HTMLButtonElement>('[role="tab"]')
@@ -156,7 +178,7 @@ export function MediaPickerDialog(props: MediaPickerProps) {
           className={styles.workspace}
           role="tabpanel"
           aria-labelledby={`${id}-${tab}`}
-          data-selected={Boolean(current)}
+          data-inspecting={Boolean(current && inspecting)}
         >
           <div className={styles.files}>
             <MediaBrowser
@@ -166,7 +188,9 @@ export function MediaPickerDialog(props: MediaPickerProps) {
               selection={
                 props.multiple
                   ? {
-                      selectedIds: new Set(selected.map(({ id }) => id)),
+                      selectedIds: new Map(
+                        selected.map(({ id }, index) => [id, index + 1]),
+                      ),
                       excludedIds,
                       full,
                     }
@@ -176,7 +200,11 @@ export function MediaPickerDialog(props: MediaPickerProps) {
               onSelect={pick}
             />
           </div>
-          <aside className={styles.inspector} aria-label="所选附件资料">
+          <aside
+            id={id + "-details"}
+            className={styles.inspector}
+            aria-label="所选附件资料"
+          >
             {current ? (
               <>
                 {props.multiple && (
@@ -188,11 +216,48 @@ export function MediaPickerDialog(props: MediaPickerProps) {
                       <UiText text="所选文件" />
                     </h3>
                     <ol>
-                      {selected.map((item) => (
+                      {selected.map((item, index) => (
                         <li key={item.id}>
-                          <span title={item.title || item.label}>
-                            {item.title || item.label}
-                          </span>
+                          <Button
+                            className={styles.selectedName}
+                            aria-pressed={current.id === item.id}
+                            title={item.title || item.label}
+                            onClick={() => setPreviewId(item.id)}
+                          >
+                            <span>
+                              {index + 1}. {item.title || item.label}
+                            </span>
+                          </Button>
+                          {selected.length > 1 &&
+                            ([-1, 1] as const).map((direction) => (
+                              <Button
+                                key={direction}
+                                className="admin-icon-button"
+                                aria-label={t(
+                                  direction < 0 ? "上移 {name}" : "下移 {name}",
+                                  { name: item.title || item.label },
+                                )}
+                                disabled={
+                                  index + direction < 0 ||
+                                  index + direction >= selected.length
+                                }
+                                onClick={() => {
+                                  const ordered = selected.slice();
+                                  ordered.splice(index, 1);
+                                  ordered.splice(index + direction, 0, item);
+                                  setSelected(ordered);
+                                  setPreviewId(item.id);
+                                }}
+                              >
+                                <Icon
+                                  name={
+                                    direction < 0
+                                      ? "chevron-up"
+                                      : "chevron-down"
+                                  }
+                                />
+                              </Button>
+                            ))}
                           <Button
                             className="admin-icon-button"
                             aria-label={t("取消选择 {name}", {
@@ -209,7 +274,9 @@ export function MediaPickerDialog(props: MediaPickerProps) {
                                   '[role="tab"][aria-selected="true"]',
                                 );
                               (
-                                next?.querySelector("button") ?? fallback
+                                next?.querySelector<HTMLElement>(
+                                  "button:not(:disabled)",
+                                ) ?? fallback
                               )?.focus();
                               pick(item);
                             }}
@@ -221,7 +288,9 @@ export function MediaPickerDialog(props: MediaPickerProps) {
                     </ol>
                   </section>
                 )}
-                <MediaPickerInspector key={current.id} item={current} />
+                {(!compact || inspecting) && (
+                  <MediaPickerInspector key={current.id} item={current} />
+                )}
               </>
             ) : (
               <div className={styles.empty}>
@@ -248,12 +317,30 @@ export function MediaPickerDialog(props: MediaPickerProps) {
                   values={{ count: selected.length }}
                 />
               ) : current ? (
-                `已选择：${current.title || current.label}`
+                t("已选择：{name}", { name: current.title || current.label })
               ) : (
                 <UiText text="尚未选择文件" />
               )}
             </span>
           </div>
+          {current && (
+            <Button
+              className={styles.inspectToggle}
+              aria-expanded={inspecting}
+              aria-controls={id + "-details"}
+              onClick={() => setInspecting(!inspecting)}
+            >
+              <UiText
+                text={
+                  inspecting
+                    ? "返回选择"
+                    : props.multiple
+                      ? "查看与排序"
+                      : "附件资料"
+                }
+              />
+            </Button>
+          )}
           <div>
             <Button className="admin-button" onClick={() => setClosing(true)}>
               <UiText text="取消" />
@@ -266,7 +353,7 @@ export function MediaPickerDialog(props: MediaPickerProps) {
                 setClosing(true);
               }}
             >
-              <UiText text={confirmLabel} />
+              <UiText text={confirmLabel} values={{ count: selected.length }} />
             </Button>
           </div>
         </footer>

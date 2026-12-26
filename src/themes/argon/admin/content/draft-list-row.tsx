@@ -5,6 +5,7 @@ import { UiText, useT } from "@/core/i18n/provider";
 import type {
   ContentTypeDefinition,
   DraftListItem,
+  PublicationReceipt,
 } from "@/core/contracts/content-admin";
 import { resourceUrl } from "@/core/content/urls";
 import { ActionPopover } from "../../components/ui/action-popover";
@@ -17,6 +18,7 @@ import styles from "./draft-list.module.css";
 import { TranslationMenu, TranslationOptions } from "./translation-menu";
 import { useAdminAccount } from "@/core/admin/account-context";
 import { canEditDraft } from "@/core/accounts/permissions";
+import { ReceiptLabel } from "./publication-status";
 
 function Terms({ label, values }: { label: string; values: string[] }) {
   return (
@@ -29,6 +31,8 @@ function Terms({ label, values }: { label: string; values: string[] }) {
 }
 
 export function DraftListRow({
+  receipt,
+  receiptLoading,
   item,
   type,
   trash,
@@ -40,6 +44,8 @@ export function DraftListRow({
   onSelect,
 }: {
   item: DraftListItem;
+  receipt?: PublicationReceipt;
+  receiptLoading?: boolean;
   type: ContentTypeDefinition;
   trash: boolean;
   disabled: boolean;
@@ -214,6 +220,11 @@ export function DraftListRow({
         >
           <UiText text={status} />
         </span>
+        {!trash &&
+          item.published_revision &&
+          (isNote || type.id === "article") && (
+            <ReceiptLabel receipt={receipt} loading={Boolean(receiptLoading)} />
+          )}
         <time dateTime={date} title={adminDateTime(date)}>
           <span className={styles.fullDate}>{adminDateTime(date)}</span>
           <span className={styles.shortDate}>

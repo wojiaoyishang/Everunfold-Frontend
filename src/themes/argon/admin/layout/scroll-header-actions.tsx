@@ -52,7 +52,10 @@ export function ScrollHeaderActions({
       const edge = header.getBoundingClientRect().bottom;
       const top = origin.getBoundingClientRect().top;
       // A small return margin prevents repeated transfers around a fractional scroll boundary.
-      const next = docked ? top < edge + 8 : top <= edge;
+      const compactEditor =
+        origin.closest(".admin-content-editor-page") &&
+        window.matchMedia("(max-width: 800px)").matches;
+      const next = !compactEditor && (docked ? top < edge + 8 : top <= edge);
       if (next === docked) return;
       if (next) {
         const bounds = origin.getBoundingClientRect();

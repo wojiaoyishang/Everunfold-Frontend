@@ -44,6 +44,7 @@ import { adminSidebarScrollKey } from "@/core/admin/sidebar-scroll";
 import { useSidebarScrollPosition } from "./use-sidebar-scroll-position";
 import { NodeSwitcher } from "./node-switcher";
 import { NotificationCenter } from "../notifications/center";
+import { MediaTransfers, TransferButton } from "./media-transfers";
 import { pluginAdminRoute } from "@/core/plugins/admin-routes";
 import { useAdminPluginRuntime } from "@/core/plugins/runtime/context";
 
@@ -259,6 +260,7 @@ function AdminShellContent({
             <div className="admin-header-dock" data-admin-header-dock />
             <nav className="admin-header-actions" aria-label="工作空间操作">
               <NodeSwitcher />
+              <TransferButton />
               <NotificationCenter />
               <InterfaceLanguage />
               <TextLink
@@ -346,8 +348,10 @@ function AdminShellContent({
 export function AdminShell(props: Parameters<typeof AdminShellContent>[0]) {
   const node = useManagedNode()?.selected;
   return (
-    <GeneralDirectoryProvider key={`${props.user.id}:${node ?? ""}`}>
-      <AdminShellContent {...props} />
-    </GeneralDirectoryProvider>
+    <MediaTransfers>
+      <GeneralDirectoryProvider key={`${props.user.id}:${node ?? ""}`}>
+        <AdminShellContent {...props} />
+      </GeneralDirectoryProvider>
+    </MediaTransfers>
   );
 }

@@ -1,0 +1,79 @@
+.root {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: flex-end;
+}
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 34px;
+  padding: 3px 6px;
+  color: var(--admin-muted);
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  font-size: 12px;
+}
+.trigger svg {
+  width: 14px;
+  height: 14px;
+}
+.trigger:is(:hover, [aria-expanded="true"]) {
+  background: var(--admin-subtle);
+}
+.label[data-state] {
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 4px;
+  color: var(--admin-muted);
+  font-variant-numeric: tabular-nums;
+}
+.label[data-state="synced"] {
+  color: var(--admin-positive);
+}
+.label[data-state="pending"] {
+  color: var(--admin-accent);
+}
+.label:is([data-state="unconfigured"], [data-state="unqueued"]) {
+  color: var(--admin-warning);
+}
+.label[data-state="failed"] {
+  color: var(--admin-danger);
+}
+.panel {
+  padding: 10px 14px;
+  font-size: 13px;
+  color: var(--admin-text);
+  background: var(--admin-canvas);
+}
+.heading,
+.panel li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: center;
+  justify-content: space-between;
+  overflow-wrap: anywhere;
+}
+.panel ul {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.panel li {
+  padding-block: 8px;
+  border-top: 1px solid var(--admin-border);
+}
+.panel time {
+  flex-basis: 100%;
+  color: var(--admin-muted);
+  font-size: 12px;
+}
+@media (pointer: coarse) {
+  .trigger {
+    min-height: var(--admin-touch-target, 40px);
+  }
+}

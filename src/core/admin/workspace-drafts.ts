@@ -22,7 +22,16 @@ export function workspaceDraftBroker(identity: string) {
       const { id, op, key, value } = data;
       try {
         let result: unknown;
-        if (op === "branch-list")
+        if (op === "media-uploads" && (key === "editor" || key === "admin")) {
+          // The opaque workspace cannot access the entry tab's sessionStorage.
+          // Expose just its own upload checkpoints, never arbitrary storage keys.
+          const bucket = "everunfold.media-uploads" + namespace + ":" + key;
+          if (value === undefined) result = sessionStorage.getItem(bucket);
+          else if (typeof value === "string" && value.length <= 256 * 1024) {
+            if (value) sessionStorage.setItem(bucket, value);
+            else sessionStorage.removeItem(bucket);
+          } else throw new Error();
+        } else if (op === "branch-list")
           result = await listLocalBranches(key, namespace);
         else if (
           op === "branch-write" &&

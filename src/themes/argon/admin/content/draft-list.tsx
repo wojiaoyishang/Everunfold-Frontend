@@ -6,6 +6,7 @@ import type {
   DraftListItem,
 } from "@/core/contracts/content-admin";
 import { useDraftCatalog } from "@/core/content-management/use-draft-catalog";
+import { usePublicationReceipts } from "@/core/content-management/use-publication-receipts";
 import { Button, Form, TextField } from "../../components/ui/primitives";
 import {
   LoadingSkeleton,
@@ -122,6 +123,7 @@ export function DraftList({ type }: { type: ContentTypeDefinition }) {
   const [notice, setNotice] = useState("");
   const data = catalog.result;
   const trash = catalog.status === "trash";
+  const receipts = usePublicationReceipts(trash ? [] : (data?.items ?? []));
   const signature = JSON.stringify([
     catalog.filters,
     catalog.appliedSearch,
@@ -376,6 +378,8 @@ export function DraftList({ type }: { type: ContentTypeDefinition }) {
               {data.items.map((item) => (
                 <Fragment key={item.id}>
                   <DraftListRow
+                    receipt={receipts.get(item)}
+                    receiptLoading={receipts.loading}
                     item={item}
                     type={type}
                     trash={trash}

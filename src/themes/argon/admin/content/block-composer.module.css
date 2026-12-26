@@ -1,4 +1,5 @@
 .toolbar {
+  min-width: 0;
   position: sticky;
   top: calc(
     var(--admin-header-height, 56px) + var(--admin-header-dock-height, 0px) +
@@ -50,6 +51,182 @@
 .header .handle {
   cursor: grab;
   touch-action: none;
+}
+.writingNav {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-inline-start: 6px;
+  color: var(--admin-accent);
+}
+.writingNav > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 40px;
+  height: 42px;
+  background: transparent;
+  color: inherit;
+  border-radius: 6px;
+}
+.writingNav > button:first-child {
+  margin-inline-end: 10px;
+  padding-inline: 6px;
+}
+.writingNav > button:first-child span {
+  max-width: 7em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.writingNav > button:disabled {
+  opacity: 0.3;
+}
+.writingNav > button:hover:not(:disabled) {
+  background: var(--admin-accent-soft);
+}
+.writingNav > span {
+  color: var(--admin-muted);
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.frame[hidden] {
+  display: none;
+}
+.selection {
+  position: fixed;
+  display: flex;
+  width: 180px;
+  height: 46px;
+  z-index: 60;
+  padding: 3px;
+  background: var(--admin-canvas);
+  border: 1px solid var(--admin-border);
+  box-shadow: var(--admin-shadow);
+  border-radius: 10px;
+}
+.selection button {
+  flex: 1;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  color: var(--admin-text);
+  background: transparent;
+}
+.selection button:hover {
+  color: var(--admin-accent);
+  background: var(--admin-accent-soft);
+}
+.frame,
+.frame [data-writing-content],
+.frame [data-format-tools] {
+  min-width: 0;
+}
+.frame[data-writing-block] [data-format-tools] [role="toolbar"] {
+  display: flex;
+  align-items: center;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  flex-wrap: nowrap;
+  scrollbar-width: thin;
+  background: var(--admin-canvas);
+}
+@media (max-width: 800px) {
+  .frame [data-format-tools] [role="toolbar"] {
+    display: flex;
+    align-items: center;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    gap: 4px;
+    padding: 3px 6px;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    background: var(--admin-canvas);
+  }
+  .frame [data-format-tools] [role="toolbar"] button:not([popover] *) {
+    min-height: 40px;
+    min-width: 40px;
+  }
+}
+.frame[data-writing-block]
+  [data-format-tools]
+  [role="toolbar"]
+  :is(
+    [data-toolbar-row],
+    [data-toolbar-row] + div,
+    [role="group"]:not([data-image-tools])
+  ):not([popover] *) {
+  display: contents;
+}
+.frame[data-writing-block] [data-format-tools] [role="toolbar"] > *,
+.frame[data-writing-block] [data-format-tools] [data-toolbar-row] > * {
+  flex-shrink: 0;
+}
+@media (max-width: 800px) {
+  .frame
+    [data-format-tools]
+    [role="toolbar"]
+    :is(
+      [data-toolbar-row],
+      [data-toolbar-row] + div,
+      [role="group"]:not([data-image-tools])
+    ):not([popover] *) {
+    display: contents;
+  }
+  .frame [data-format-tools] [role="toolbar"] > *,
+  .frame [data-format-tools] [data-toolbar-row] > * {
+    flex-shrink: 0;
+  }
+  .frame [data-format-tools] [data-command="image"] {
+    order: -1;
+  }
+  .frame [data-format-tools] [data-image-tools] {
+    order: -2;
+  }
+}
+.frame[data-writing-block] .toolbar {
+  display: contents;
+}
+.frame[data-writing-block] .header {
+  justify-self: end;
+  border: 0;
+  box-shadow: none;
+  padding-inline: 4px 8px;
+}
+.frame[data-writing-block] .header :is(.handle, .number) {
+  display: none;
+}
+@media (max-width: 600px) {
+  .frame[data-writing-block] .header .format {
+    display: none;
+  }
+  .writingNav {
+    gap: 0;
+  }
+  .writingNav > button:first-child {
+    margin-inline-end: 0;
+  }
+  .writingNav > button:first-child span {
+    max-width: 12vw;
+  }
+}
+@media (max-width: 360px) {
+  .writingNav > button:first-child span {
+    display: none;
+  }
+}
+@media (max-width: 800px) {
+  .frame:not([data-writing-block]) .toolbar {
+    display: contents;
+  }
+  .frame:not([data-writing-block]) [data-format-tools] {
+    position: sticky;
+    top: var(--admin-header-height, 60px);
+    z-index: 5;
+    background: var(--admin-surface);
+  }
 }
 .handle svg {
   stroke-width: 4;

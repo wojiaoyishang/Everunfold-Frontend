@@ -1,6 +1,24 @@
 import type { LanguageCatalog } from "@/core/i18n/catalog";
 import type { PublicSnapshot } from "@/core/content/types";
 import { unprefixedPath } from "@/core/i18n/locale";
+import type { AuthUser } from "@/core/contracts/auth";
+import { can } from "@/core/accounts/permissions";
+
+export function glossaryEditorId(value: string | null) {
+  return value && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value)
+    ? value.toLowerCase()
+    : null;
+}
+
+export function glossaryEditHref(id: string, user: AuthUser | null) {
+  const target = glossaryEditorId(id);
+  return target &&
+    user &&
+    can(user, "content:read", null) &&
+    can(user, "content:write", null)
+    ? `/admin/glossary?term=${target}`
+    : null;
+}
 
 export function glossarySlug(path: string, catalog: LanguageCatalog) {
   const match = /^\/glossary\/([^/]+)\/?$/.exec(unprefixedPath(path, catalog));

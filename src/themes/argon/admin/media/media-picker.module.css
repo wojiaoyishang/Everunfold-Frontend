@@ -134,7 +134,18 @@
   background: var(--admin-subtle);
   font-size: 12px;
 }
-.selectedFiles li > span {
+.selectedFiles li > .selectedName {
+  flex: 1;
+  min-width: 0;
+  justify-content: start;
+  padding: 4px 0;
+  font-size: inherit;
+  background: transparent;
+}
+.selectedName[aria-pressed="true"] {
+  color: var(--admin-accent);
+}
+.selectedName > span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -162,15 +173,14 @@
 .selectionMark {
   display: grid;
   place-items: center;
-  width: 22px;
+  min-width: 22px;
+  font-size: 12px;
+  font-weight: 600;
+  padding-inline: 3px;
   height: 22px;
   transition:
     background var(--admin-motion-fast),
     border-color var(--admin-motion-fast);
-}
-.selectionMark > svg {
-  width: 15px;
-  height: 15px;
 }
 [aria-pressed="true"] > .selectionMark {
   background: var(--admin-accent);
@@ -285,6 +295,9 @@
   gap: 10px;
   flex-shrink: 0;
 }
+.inspectToggle:global(.ui-button) {
+  display: none;
+}
 .uploadArea {
   display: grid;
   flex: 1;
@@ -344,11 +357,9 @@
   }
   .workspace {
     grid-template-columns: minmax(0, 1fr);
-    overflow-y: auto;
-    display: block;
+    grid-template-rows: minmax(0, 1fr);
   }
   .files {
-    overflow: visible;
     padding: 16px;
   }
   .files :global(.admin-library-toolbar) {
@@ -364,27 +375,41 @@
   }
   .inspector {
     padding: 16px;
-    overflow: visible;
     border-left: 0;
-    border-top: 1px solid var(--admin-border);
   }
-  .workspace:not([data-selected="true"]) .inspector {
+  .workspace:not([data-inspecting="true"]) .inspector,
+  .workspace[data-inspecting="true"] .files {
     display: none;
+  }
+  .selectedFiles > ol {
+    max-height: none;
+  }
+  .selectedFiles li > button {
+    min-height: 42px;
   }
   .details :global(.admin-media-preview) {
     max-width: 220px;
   }
   .footer {
-    padding: 12px 16px;
+    padding: 8px 16px max(12px, env(safe-area-inset-bottom));
     flex-wrap: wrap;
     gap: 10px;
     min-height: 66px;
   }
   .selection {
-    flex: 1 1 100%;
+    flex: 1 1 40%;
+  }
+  .inspectToggle:global(.ui-button) {
+    display: inline-flex;
+    padding: 8px 0 8px 10px;
+    min-height: 38px;
+    color: var(--admin-accent);
+    background: transparent;
   }
   .footer > div:last-child {
-    margin-inline-start: auto;
+    width: 100%;
+    justify-content: flex-end;
+    flex-wrap: wrap;
   }
   .uploadArea {
     min-height: 260px;

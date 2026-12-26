@@ -9,7 +9,7 @@ import type {
 import type { MediaItem } from "@/core/contracts/settings";
 import type { InlineImageUploads } from "@/core/content-management/use-inline-image-uploads";
 import { uploadMarkers } from "@/core/editor/upload-placeholders";
-import { mediaMarkup } from "@/core/content-management/editor-fields";
+import { mediaInsertion } from "@/core/content-management/media-insertion";
 import { Button } from "../../components/ui/primitives";
 import { BlockFrame, BlockPosition } from "./block-frame";
 import { useBlockComposer } from "./block-composer";
@@ -222,6 +222,11 @@ export function EditorBody({
             {(modeControls, toolbarTarget) => (
               <>
                 <RegisteredBlockEditor
+                  initialView={
+                    composer.writing?.id === block.id && !block.content
+                      ? "visual"
+                      : undefined
+                  }
                   shared={session?.binding(block.id)}
                   modeControls={modeControls}
                   toolbarTarget={toolbarTarget}
@@ -264,7 +269,7 @@ export function EditorBody({
                       kind,
                       insert:
                         inputs.current.get(block.id)?.captureInsertion() ??
-                        (() => {}),
+                        (() => false),
                     })
                   }
                   onUpload={(files) => {
@@ -287,11 +292,7 @@ export function EditorBody({
                             <UiText text="图片上传已中断，请重新粘贴或选择图片。" />
                           </span>
                           <Button
-                            onClick={() =>
-                              uploadMarkers(block.content).forEach((marker) =>
-                                uploads.remove(marker.id, block.id),
-                              )
-                            }
+                            onClick={() => uploads.removeInterrupted(block.id)}
                           >
                             <UiText text="移除上传占位" />
                           </Button>
@@ -342,17 +343,19 @@ export function EditorBody({
             mediaTarget.insert.dispose?.();
             setMediaTarget(null);
           }}
-          onPick={(item) => {
+          onInsert={(items) => {
             if (disabled || locked(mediaTarget.id)) return;
-            onMedia(item);
             const target = value.body.find(
               (block) => block.id === mediaTarget.id,
             );
-            if (target)
+            if (
+              target &&
               insertCaptured(
                 mediaTarget.insert,
-                `\n${mediaMarkup(item, target.type)}\n`,
-              );
+                mediaInsertion(items, target.type),
+              )
+            )
+              items.forEach(onMedia);
           }}
         />
       )}

@@ -53,6 +53,7 @@ import { usePageAction } from "../pages/feedback";
 import { EditorLanguages } from "./editor-languages";
 import { EditorInspector } from "../components/editor-inspector";
 import { ContentEditorStatus } from "./content-editor-status";
+import { PublicationStatus } from "./publication-status";
 import { DraftExcerptField } from "./draft-excerpt-field";
 import { EditorPanels } from "./editor-panels";
 import { EditorTitle } from "./editor-title";
@@ -356,6 +357,7 @@ export function ComponentDraftEditor({
             {publishDraft && saveDraft}
           </EmbeddedEditorActions>
         </ScrollHeaderActions>
+        <PublicationStatus detail={detail} />
       </div>
       <h1 className="sr-only">
         {`${id ? "编辑" : "新建"}${type.label} · 组件模式`}

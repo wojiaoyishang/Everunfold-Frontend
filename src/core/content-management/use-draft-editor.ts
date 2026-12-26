@@ -1,5 +1,6 @@
 "use client";
 import { useUnloadGuard } from "@/core/browser/use-unload-guard";
+import { readNewDraft, saveNewDraft } from "./new-draft-backup";
 import { randomUUID } from "@/core/browser/crypto";
 import { commandBody, type BlockCommand } from "@/core/editor/block-commands";
 import { useEffect, useRef, useState } from "react";
@@ -59,11 +60,8 @@ type Write =
   | { action: "schedule"; input: DraftSchedule };
 export type DraftSaveAction =
   "save" | "publish" | "withdraw" | "schedule" | "cancel_schedule";
-export function useDraftEditor(
-  type: ContentTypeDefinition,
-  id: string | null,
-  language?: string,
-) {
+export function useDraftEditor(type: ContentTypeDefinition, id: string | null) {
+  const [language, setLanguage] = useState("");
   const { baseUrl, csrfToken } = useAdminRequest();
   const account = useAdminAccount();
   const writeScope =
@@ -140,6 +138,25 @@ export function useDraftEditor(
   const mounted = useRef(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const newKey =
+    !id && !detail && writeScope && !isEmbeddedEditor()
+      ? `everunfold:new:${baseUrl}:${account.id}:${type.id}`
+      : null;
+  const backedUp = useRef<string | null>(null);
+  const discarded = useRef(false);
+  useEffect(() => {
+    if (!newKey || backedUp.current === newKey) return;
+    backedUp.current = newKey;
+    discarded.current = false;
+    const saved = readNewDraft(newKey);
+    if (!saved) return;
+    privateFields.current = saved.fields;
+    queueMicrotask(() => {
+      if (privateFields.current !== saved.fields || !mounted.current) return;
+      setFields(saved.fields);
+      setLanguage(saved.language);
+    });
+  }, [newKey]);
   const [conflict, setConflict] = useState(false);
   const [latest, setLatest] = useState<DraftDetail | null>(null);
   const [uncertain, setUncertain] = useState(false);
@@ -374,6 +391,29 @@ export function useDraftEditor(
   const privateUnsaved = Boolean(
     detail && hasPrivateDraftChanges(displayed, detail),
   );
+  useEffect(() => {
+    if (!newKey) return;
+    if (!dirty) {
+      if (privateFields.current === fields) saveNewDraft(newKey, null);
+      return;
+    }
+    const store = () => {
+      if (
+        !discarded.current &&
+        !currentDetail.current &&
+        !saveNewDraft(newKey, privateFields.current, language)
+      )
+        setStorageError("无法在本机暂存，请先创建草稿。");
+    };
+    const timer = window.setTimeout(store, 300);
+    window.addEventListener("pagehide", store);
+    document.addEventListener("visibilitychange", store);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("pagehide", store);
+      document.removeEventListener("visibilitychange", store);
+    };
+  }, [newKey, dirty, fields, language]);
   const allowNextUnload = useUnloadGuard(
     !isEmbeddedEditor() &&
       Boolean(
@@ -414,7 +454,7 @@ export function useDraftEditor(
           action: "create",
           input: {
             type_id: type.id,
-            language,
+            language: language || undefined,
             operation_id: randomUUID(),
             fields: displayed,
           },
@@ -564,6 +604,7 @@ export function useDraftEditor(
         );
       }
       operation.current = null;
+      if (newKey && request.action === "create") saveNewDraft(newKey, null);
       return mounted.current ? response.data : null;
     } catch (reason) {
       if (mounted.current) {
@@ -623,6 +664,8 @@ export function useDraftEditor(
     setNotice("");
   };
   return {
+    language,
+    setLanguage,
     detail,
     session,
     collaboration,
@@ -716,7 +759,11 @@ export function useDraftEditor(
       }
       setNotice("");
     },
-    discardSources: () => keepSources({}),
+    discardSources: () => {
+      discarded.current = true;
+      if (newKey) saveNewDraft(newKey, null);
+      keepSources({});
+    },
     recoveryContent: () =>
       recoveryForPage(recoverySnapshot(), window.location.pathname, account.id)
         ?.content,

@@ -19,7 +19,7 @@ import { EditorPanel } from "./editor-panel";
 import { AdminLoadingState } from "./loading-state";
 import styles from "./content-cache-card.module.css";
 
-const statusLabels: Record<ContentCacheNode["state"], string> = {
+export const cacheStatusLabels: Record<ContentCacheNode["state"], string> = {
   applied: "已同步",
   disabled: "节点已停用",
   failed: "同步失败",
@@ -88,7 +88,7 @@ function CacheControls({
                 <div className={styles.node}>
                   <bdi className={styles.nodeId}>{node.node_id}</bdi>
                   <span className={styles.state} data-state={node.state}>
-                    <UiText text={statusLabels[node.state]} />
+                    <UiText text={cacheStatusLabels[node.state]} />
                   </span>
                 </div>
                 {node.acknowledged_at && (

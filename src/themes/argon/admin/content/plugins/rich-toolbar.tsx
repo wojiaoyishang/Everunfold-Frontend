@@ -97,6 +97,7 @@ export function RichToolbar({
   ) => (
     <Button
       key={label}
+      data-command={icon}
       className={styles.toolButton}
       aria-label={label}
       title={label}
@@ -164,22 +165,24 @@ export function RichToolbar({
           state.strike,
         )}
         <span className={styles.divider} />
-        <ActionPopover
-          label="插入或编辑链接"
-          panelWidth={340}
-          panelClassName={styles.linkPopover}
-          className={styles.toolButton}
-          triggerContent={<Icon name="link" />}
-        >
-          {(close) => (
-            <LinkForm
-              key={state.link}
-              editor={editor}
-              close={close}
-              emailTemplate={emailTemplate}
-            />
-          )}
-        </ActionPopover>
+        <span data-command="link" style={{ display: "contents" }}>
+          <ActionPopover
+            label="插入或编辑链接"
+            panelWidth={340}
+            panelClassName={styles.linkPopover}
+            className={styles.toolButton}
+            triggerContent={<Icon name="link" />}
+          >
+            {(close) => (
+              <LinkForm
+                key={state.link}
+                editor={editor}
+                close={close}
+                emailTemplate={emailTemplate}
+              />
+            )}
+          </ActionPopover>
+        </span>
         <div className={styles.insertGroup} role="group" aria-label="插入">
           {[
             [
@@ -262,6 +265,7 @@ export function RichToolbar({
         {state.image && (
           <div
             className={styles.imageTools}
+            data-image-tools
             role="group"
             aria-label="图片快速对齐"
           >

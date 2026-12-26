@@ -33,9 +33,20 @@ export function useAnchoredPopover(
   const position = useCallback(() => {
     if (!trigger.current || !panel.current?.matches(":popover-open")) return;
     const owner = trigger.current.ownerDocument;
+    const visual = owner.defaultView?.visualViewport;
+    const visible = visual?.scale === 1 ? visual : null;
+    const offset = visible?.offsetTop ?? 0;
     const height =
-      owner.defaultView?.innerHeight ?? owner.documentElement.clientHeight;
-    const bounds = trigger.current.getBoundingClientRect();
+      visible?.height ??
+      owner.defaultView?.innerHeight ??
+      owner.documentElement.clientHeight;
+    const rect = trigger.current.getBoundingClientRect();
+    const bounds = {
+      left: rect.left,
+      width: rect.width,
+      top: rect.top - offset,
+      bottom: rect.bottom - offset,
+    };
     if (bounds.bottom <= 0 || bounds.top >= height) {
       panel.current.hidePopover();
       return;
@@ -59,6 +70,7 @@ export function useAnchoredPopover(
       );
       placement.maxHeight = viewport.height - 24;
     }
+    placement.top += offset;
     for (const [key, value] of Object.entries(placement)) {
       panel.current.style[key as "left" | "top" | "width" | "maxHeight"] =
         `${value}px`;
@@ -70,6 +82,8 @@ export function useAnchoredPopover(
     const view = trigger.current.ownerDocument.defaultView;
     position();
     view?.addEventListener("resize", position);
+    view?.visualViewport?.addEventListener("resize", position);
+    view?.visualViewport?.addEventListener("scroll", position);
     view?.addEventListener("scroll", position, true);
     const observer = new ResizeObserver(position);
     observer.observe(trigger.current);
@@ -77,6 +91,8 @@ export function useAnchoredPopover(
     return () => {
       observer.disconnect();
       view?.removeEventListener("resize", position);
+      view?.visualViewport?.removeEventListener("resize", position);
+      view?.visualViewport?.removeEventListener("scroll", position);
       view?.removeEventListener("scroll", position, true);
     };
   }, [open, position]);

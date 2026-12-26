@@ -133,6 +133,26 @@ async function exercise({ width, compact, narrow, reader, isNote }) {
     if (operation === "types")
       return route.fulfill(ok({ items: [article, note] }));
     if (operation === "editor-options") return route.fulfill(ok({ terms: [] }));
+    if (operation === "receipts") {
+      assert.ok(!isNote);
+      assert.deepEqual(route.request().postDataJSON(), { ids: [first.id] });
+      return route.fulfill(
+        ok({
+          items: [
+            {
+              id: first.id,
+              published_revision: 1,
+              published: true,
+              applied: 1,
+              total: 2,
+              pending: 1,
+              failed: 0,
+              not_configured: 0,
+            },
+          ],
+        }),
+      );
+    }
     if (operation === "publication")
       return route.fulfill(
         ok({ source_epoch: owner, revision: 1, delivery: [] }),
@@ -163,6 +183,7 @@ async function exercise({ width, compact, narrow, reader, isNote }) {
       .filter({ hasText: isNote ? notePreview : originalTitle })
       .first();
     await row.waitFor();
+    if (!isNote) await row.getByText("1/2", { exact: true }).waitFor();
     const action = row.getByRole("link", {
       name: reader ? "查看" : "编辑",
       exact: true,

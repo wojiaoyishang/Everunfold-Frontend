@@ -1,0 +1,71 @@
+.relations {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.relations :global(.admin-search) {
+  width: 100%;
+  min-width: 0;
+}
+
+.relations ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.relations .results {
+  max-height: min(40dvh, 280px);
+  padding: 0 12px;
+  overflow: auto;
+  border: 1px solid var(--admin-border);
+  border-radius: 8px;
+}
+
+.relations li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 0;
+}
+
+.relations li + li {
+  border-top: 1px solid var(--admin-border);
+}
+
+.relations li span {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.relations strong {
+  color: var(--admin-text);
+  font-weight: 600;
+}
+
+.relations small,
+.relations p,
+.relations summary {
+  color: var(--admin-muted);
+  font-size: 13px;
+}
+
+.relations summary {
+  cursor: pointer;
+  padding-block: 6px;
+}
+
+@media (max-width: 580px) {
+  .relations li span {
+    display: grid;
+  }
+  .relations li button {
+    min-height: 40px;
+  }
+}

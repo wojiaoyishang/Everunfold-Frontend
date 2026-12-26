@@ -65,6 +65,7 @@ export function SourceToolbar({
     items.map((action) => (
       <Button
         key={action.label}
+        data-command={action.icon}
         className={styles.tool}
         disabled={disabled}
         title={action.label + (action.hint ? " (" + action.hint + ")" : "")}
@@ -146,6 +147,7 @@ export function SourceToolbar({
         <Button
           className={styles.tool}
           title="插入图片"
+          data-command="image"
           aria-label="插入图片"
           disabled={disabled}
           onMouseDown={(event) => event.preventDefault()}

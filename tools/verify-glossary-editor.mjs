@@ -66,6 +66,40 @@ try {
     await page.route(api + "query", (route) =>
       route.fulfill(ok(pageOf([first, second]))),
     );
+    const mention = {
+      id: randomUUID(),
+      language: "*",
+      slug: "银河",
+      title: "银河",
+      summary: "",
+    };
+    const manual = {
+      id: randomUUID(),
+      language: "*",
+      slug: "星河",
+      title: "星河",
+      summary: "",
+    };
+    await page.route("**/v1/plugins/everunfold.glossary/index*", (route) =>
+      route.fulfill(
+        ok({
+          revision: "1",
+          terms: [mention, manual].map((item) => ({
+            ...item,
+            aliases: [],
+            path: "/glossary/" + item.slug,
+          })),
+        }),
+      ),
+    );
+    await page.route(api + "relations/preview", (route) =>
+      route.fulfill(
+        ok({
+          term_id: route.request().postDataJSON().term_id,
+          terms: [{ ...mention, source: "auto" }],
+        }),
+      ),
+    );
     const previewRelease = Promise.withResolvers();
     await page.route(api + "preview", async (route) => {
       await previewRelease.promise;
@@ -151,7 +185,7 @@ try {
         ),
       );
     });
-    await page.goto(origin);
+    await page.goto(origin + "/?term=" + second.id);
     const title = page.getByPlaceholder("例如：专有名词");
     const alpha = page.getByRole("button", { name: /Alpha/ });
     const beta = page.getByRole("button", { name: /Beta/ });
@@ -192,6 +226,16 @@ try {
             new Event("beforeunload", { cancelable: true }),
           ),
       );
+    await seeTitle("Beta");
+    const relations = page.locator("#glossary-relations");
+    await relations.getByRole("button", { name: "排除 · 银河" }).click();
+    await relations.getByText("已排除 1 条").click();
+    await relations.getByRole("button", { name: "恢复 · 银河" }).click();
+    await relations.getByRole("searchbox").fill("星河");
+    await relations.getByRole("button", { name: "添加 · 星河" }).click();
+    assert.ok(await save.isEnabled());
+    await relations.getByRole("button", { name: "移除 · 星河" }).click();
+    assert.ok(await save.isDisabled());
     await alpha.click();
     await seeTitle("Alpha");
     const sample = page.getByRole("textbox", { name: "匹配测试" });
