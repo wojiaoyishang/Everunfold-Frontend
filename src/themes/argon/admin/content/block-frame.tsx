@@ -12,7 +12,8 @@ import {
   useReorderMotion,
 } from "../../components/ui/drag-and-drop";
 import { BlockHeader, type BlockSettings } from "./block-header";
-import { BlockWritingNav } from "./block-writing-nav";
+import { BlockWritingNav, WritingAdd } from "./block-writing-nav";
+import { MobileWriting } from "./writing-toolbar";
 import { BlockLibraryPicker } from "./block-library";
 import { useBlockComposer } from "./block-composer";
 import { PdfBlockPreview } from "./pdf-editor";
@@ -84,10 +85,15 @@ export function BlockFrame({
 }) {
   const [controls, setControls] = useState<HTMLDivElement | null>(null);
   const [toolbar, setToolbar] = useState<HTMLDivElement | null>(null);
+  const [historyTarget, setHistoryTarget] = useState<HTMLDivElement | null>(
+    null,
+  );
+  const [statusTarget, setStatusTarget] = useState<HTMLDivElement | null>(null);
   const host = useBlockComposer(),
     node = useRef<HTMLElement | null>(null);
   const focused = host.writing?.id === block.id;
   const pdf = onPdfSettings ? parsePdfShortcode(block.content) : null;
+  const mobile = focused && host.writing?.narrow && !pdf ? host.writing : null;
   const video =
     !pdf &&
     onVideoSettings &&
@@ -126,11 +132,19 @@ export function BlockFrame({
         data-arrived={host.moved === block.id}
         data-block-id={block.id}
         data-writing-block={focused || undefined}
+        tabIndex={focused ? -1 : undefined}
+        data-writing-lines={(focused && host.writing?.lines) || undefined}
         hidden={Boolean(host.writing?.id && !focused)}
         aria-label={`正文块 ${index + 1}`}
       >
         <div className={styles.toolbar} data-editor-block-toolbar>
-          {focused && <BlockWritingNav index={index} />}
+          {focused && (
+            <BlockWritingNav
+              index={index}
+              historyRef={setHistoryTarget}
+              hasDock={!!mobile}
+            />
+          )}
           <BlockHeader
             focused={focused}
             onWrite={host.writing && (() => host.writing?.select(block.id))}
@@ -171,7 +185,22 @@ export function BlockFrame({
           {pdf ? (
             <PdfBlockPreview block={block} pdf={pdf} media={media} />
           ) : (
-            children(controls, toolbar)
+            <MobileWriting
+              value={
+                mobile
+                  ? {
+                      historyTarget,
+                      statusTarget,
+                      setStatusTarget,
+                      lines: mobile.lines,
+                      showLines: mobile.showLines,
+                      add: <WritingAdd index={index} />,
+                    }
+                  : null
+              }
+            >
+              {children(controls, toolbar)}
+            </MobileWriting>
           )}
         </div>
       </section>

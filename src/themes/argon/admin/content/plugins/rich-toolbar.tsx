@@ -1,7 +1,8 @@
 "use client";
 import { UiText, useT } from "@/core/i18n/provider";
 
-import { useState } from "react";
+import { useContext, useState } from "react";
+import { MobileWriting, WritingToolbar } from "../writing-toolbar";
 import { useEditorState, type Editor } from "@tiptap/react";
 import { NodeSelection } from "@tiptap/pm/state";
 import type { FontAsset } from "@/core/contracts/settings";
@@ -44,6 +45,7 @@ export function RichToolbar({
   onFind?: () => void;
 }) {
   const t = useT();
+  const mobile = useContext(MobileWriting);
   const state = useEditorState({
     editor,
     selector: ({ editor: e }) => {
@@ -54,6 +56,8 @@ export function RichToolbar({
           ? selection.node
           : null;
       return {
+        canUndo: !!mobile && e.can().undo(),
+        canRedo: !!mobile && e.can().redo(),
         bold: e.isActive("bold"),
         italic: e.isActive("italic"),
         underline: e.isActive("underline"),
@@ -108,7 +112,7 @@ export function RichToolbar({
       <Icon name={icon} />
     </Button>
   );
-  return (
+  const controls = (
     <div
       className={styles.toolbar}
       role={grouped ? "group" : "toolbar"}
@@ -305,7 +309,7 @@ export function RichToolbar({
         )}
       </div>
       {!markdown && (
-        <div className={styles.toolbarRow}>
+        <div className={styles.toolbarRow} data-type-tools>
           {!emailTemplate && (
             <FontField
               className={styles.font}
@@ -458,6 +462,20 @@ export function RichToolbar({
         </div>
       )}
     </div>
+  );
+  if (!mobile) return controls;
+  return (
+    <WritingToolbar
+      mobile={mobile}
+      disabled={!editor.isEditable}
+      undo={state.canUndo ? () => editor.commands.undo() : undefined}
+      redo={state.canRedo ? () => editor.commands.redo() : undefined}
+      onImage={onMedia && (() => onMedia("image"))}
+      onList={() => editor.chain().focus().toggleBulletList().run()}
+      onFind={onFind}
+    >
+      {controls}
+    </WritingToolbar>
   );
 }
 function LinkForm({

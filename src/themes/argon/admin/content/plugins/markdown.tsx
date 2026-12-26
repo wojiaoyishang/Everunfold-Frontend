@@ -2,6 +2,7 @@
 import { FileDropZone } from "../../../components/ui/file-drop-zone";
 import {
   useCallback,
+  useContext,
   useImperativeHandle,
   useRef,
   useState,
@@ -16,6 +17,7 @@ import { useSourceSearch } from "./source-search-panel";
 import type { SourceSearchMode } from "@/core/editor/source-search";
 import { RichToolbar } from "./rich-toolbar";
 import { EditorViewToggle } from "./editor-view-toggle";
+import { MobileWriting } from "../writing-toolbar";
 import type {
   CodeEditorHandle,
   SourceSelection,
@@ -112,7 +114,8 @@ export default function MarkdownEditor(props: BlockEditorProps) {
   const [preferredMode, setMode] = useState<"write" | "split" | "visual">(
     props.initialView === "visual" ? "visual" : "write",
   );
-  const [statusTarget, setStatusTarget] = useState<HTMLDivElement | null>(null);
+  const [statusOutlet, setStatusTarget] = useState<HTMLDivElement | null>(null);
+  const statusTarget = useContext(MobileWriting)?.statusTarget ?? statusOutlet;
   const [splitTarget, setSplitTarget] = useState<HTMLDivElement | null>(null);
   const [toolbarPane, setToolbarPane] = useState<Pane>("source");
   const owner = props.modeControls?.ownerDocument.defaultView;

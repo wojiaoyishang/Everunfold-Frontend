@@ -1,6 +1,89 @@
 import assert from "node:assert/strict";
 import { openBrowserFixture } from "./fixtures/browser.mjs";
 
+// Exercise the Android path where the keyboard shrinks only the visual
+// viewport. Keep the layout viewport unchanged and simulate browser panning.
+async function verifyMobileWriting(page, active, by) {
+  const source = active.locator(".cm-content");
+  const gutter = active.locator(".cm-lineNumbers");
+  const dock = active.getByRole("group", { name: "写作工具" });
+  await dock.waitFor();
+  assert.equal(await page.locator("[contenteditable]:focus").count(), 0);
+  assert.equal(await gutter.isVisible(), false);
+  const keyboard = async (height, offsetTop, scale = 1) => {
+    await page.evaluate(
+      (values) => {
+        for (const [name, value] of Object.entries(values))
+          Object.defineProperty(visualViewport, name, {
+            configurable: true,
+            value,
+          });
+        visualViewport.dispatchEvent(new Event("resize"));
+        visualViewport.dispatchEvent(new Event("scroll"));
+      },
+      { height, offsetTop, scale },
+    );
+    await page.waitForFunction(() => {
+      const block = document.querySelector("[data-writing-block]");
+      const bar = block
+        .querySelector("[data-format-tools]")
+        .getBoundingClientRect();
+      return (
+        Math.abs(
+          bar.bottom - visualViewport.height - visualViewport.offsetTop,
+        ) < 1 &&
+        Math.abs(block.getBoundingClientRect().top - visualViewport.offsetTop) <
+          1
+      );
+    });
+    assert.ok(await dock.evaluate((el) => el.scrollWidth <= el.clientWidth));
+  };
+  const visibleCaret = () =>
+    page.waitForFunction(() => {
+      const selection = getSelection();
+      if (!selection.rangeCount) return false;
+      const caret = selection.getRangeAt(0).getBoundingClientRect();
+      const area = document
+        .querySelector("[data-writing-block] [data-writing-content]")
+        .getBoundingClientRect();
+      return (
+        caret.height > 0 && caret.top >= area.top && caret.bottom <= area.bottom
+      );
+    });
+  await source.tap();
+  await keyboard(431, 0, 0.99999994);
+  await page.keyboard.insertText(
+    "雨后湖边，杨柳依依。\n\n".repeat(32) + "文章末尾",
+  );
+  await visibleCaret();
+  await keyboard(850, 0);
+  await page.keyboard.press("Control+End");
+  await keyboard(410, 55);
+  await visibleCaret();
+  await keyboard(850, 0);
+  await by("格式").tap();
+  const sheet = active.getByRole("region", { name: "格式" });
+  const lines = sheet.getByRole("switch", { name: "显示行号" });
+  await lines.tap();
+  await gutter.waitFor();
+  await visibleCaret();
+  assert.ok(await sheet.evaluate((el) => el.scrollWidth <= el.clientWidth));
+  await by("加粗").tap();
+  await dock.waitFor();
+  assert.match(await source.textContent(), /文章末尾\*\*文字\*\*$/);
+  await by("撤销").tap();
+  assert.match(await source.textContent(), /文章末尾$/);
+  await by("重做").tap();
+  assert.match(await source.textContent(), /文章末尾\*\*文字\*\*$/);
+  await page.keyboard.press("Control+a");
+  await page.keyboard.press("Backspace");
+  await page.evaluate(() => {
+    for (const key of ["height", "offsetTop", "scale"])
+      delete visualViewport[key];
+    visualViewport.dispatchEvent(new Event("resize"));
+  });
+}
+
 const { browser, origin, close } = await openBrowserFixture(`
 import {createRoot} from "react-dom/client";
 import {AppRouterContext} from "next/dist/shared/lib/app-router-context.shared-runtime";
@@ -44,8 +127,11 @@ try {
       width === 320 ? "为这则说说起个名字（可选）" : "添加标题",
     );
     await title.fill("四月小记");
-    await by("专注写作").click();
-    if (mobile) await page.setViewportSize({ width, height: 420 });
+    if (mobile) {
+      await by("专注写作").tap();
+      await verifyMobileWriting(page, active, by);
+      await page.setViewportSize({ width, height: 420 });
+    } else await by("专注写作").click();
     await active.locator(".cm-content").click();
     await page.keyboard.press("Control+f");
     await page.getByRole("group", { name: "查找与替换" }).waitFor();
@@ -89,6 +175,19 @@ try {
     await text.waitFor();
     await text.click();
     await page.keyboard.insertText("后一个区块");
+    if (mobile) {
+      await by("撤销").tap();
+      assert.equal(await text.textContent(), "");
+      await by("重做").tap();
+      assert.equal(await text.textContent(), "后一个区块");
+      await by("格式").tap();
+      await by("文字颜色").waitFor();
+      await page.keyboard.press("Escape");
+      await by("切换到源码").tap();
+      await active.locator(".cm-lineNumbers").waitFor();
+      await by("切换到可视化").tap();
+      await text.waitFor();
+    }
     await by("上一个区块").click();
     await add("Markdown");
     await page.getByText("2 / 3", { exact: true }).waitFor();
@@ -109,6 +208,16 @@ try {
       await page.locator(".cm-content").first().textContent(),
       /\*\*阳光\*\*/,
     );
+    if (mobile) {
+      await by("专注写作").first().tap();
+      await active.locator(".cm-lineNumbers").waitFor();
+      await by("格式").tap();
+      await active.getByRole("switch", { name: "显示行号" }).tap();
+      await active.locator(".cm-lineNumbers").waitFor({ state: "hidden" });
+      await by("关闭格式面板").tap();
+      await by("退出专注写作").tap();
+      await page.locator(".cm-lineNumbers").first().waitFor();
+    }
     assert.deepEqual(errors, []);
     await page.close();
   }

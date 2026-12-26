@@ -3,6 +3,7 @@ import { UiText, useT } from "@/core/i18n/provider";
 
 import {
   useEffect,
+  useContext,
   useId,
   useImperativeHandle,
   useRef,
@@ -29,6 +30,7 @@ import {
 } from "../../../components/ui/code-editor";
 import styles from "./source-block-editor.module.css";
 import { SourceToolbar, type SourceAction } from "./source-toolbar";
+import { MobileWriting, WritingToolbar } from "../writing-toolbar";
 import {
   SourceSearchPanel,
   useSourceSearch,
@@ -134,7 +136,8 @@ export function SourceBlockEditor({
     format === "markdown"
       ? (/^\s{0,3}(#{1,6})\s/.exec(currentLine)?.[1].length ?? 0)
       : Number(/^\s*<h([1-6])(?:\s|>)/i.exec(currentLine)?.[1] ?? 0);
-  const toolbar = toolbarTarget !== null && (
+  const mobile = useContext(MobileWriting);
+  const controls = toolbarTarget !== null && (
     <SourceToolbar
       label={props.label}
       grouped={groupedToolbar}
@@ -178,6 +181,32 @@ export function SourceBlockEditor({
       onIndent={(direction) => input.current?.indent(direction)}
     />
   );
+  const list = inserts.find((action) => action.icon === "list");
+  const toolbar =
+    mobile && controls ? (
+      <WritingToolbar
+        mobile={mobile}
+        source
+        disabled={props.disabled}
+        undo={
+          (props.shared?.undo.canUndo() ?? status.canUndo)
+            ? () => input.current?.history("undo")
+            : undefined
+        }
+        redo={
+          (props.shared?.undo.canRedo() ?? status.canRedo)
+            ? () => input.current?.history("redo")
+            : undefined
+        }
+        onImage={props.onMedia && (() => props.onMedia?.("image"))}
+        onList={list && (() => input.current?.run(list.command))}
+        onFind={() => search.open("find")}
+      >
+        {controls}
+      </WritingToolbar>
+    ) : (
+      controls
+    );
   const searchPanel = searchTarget !== null && (
     <SourceSearchPanel
       id={id}

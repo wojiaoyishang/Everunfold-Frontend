@@ -61,12 +61,34 @@ export function revealEditorSelection(
 
 export function watchWritingViewport(root: HTMLElement) {
   const viewport = window.visualViewport;
+  const writing = root.querySelector<HTMLElement>("[data-writing-block]");
+  const area = writing?.querySelector<HTMLElement>("[data-writing-content]");
   let frame = 0;
+  let settle = 0;
   let composing = false;
+  const measure = () => {
+    // Fixed coordinates are relative to the layout viewport. The visual
+    // viewport already excludes browser chrome and the on-screen keyboard.
+    const height = viewport?.height ?? window.innerHeight;
+    const offset = viewport?.offsetTop ?? 0;
+    if (height <= 0) return;
+    root.style.setProperty("--writing-height", height + "px");
+    root.style.setProperty("--writing-offset", offset + "px");
+    const covered = Math.max(0, window.innerHeight - height - offset);
+    root.style.setProperty("--keyboard-space", covered + "px");
+    root.toggleAttribute(
+      "data-keyboard-open",
+      window.innerHeight - height > 100,
+    );
+  };
   const align = () => {
     frame = 0;
     if (composing) return;
-    const input = document.activeElement;
+    const active = document.activeElement;
+    const editingFormat = active
+      ?.closest("[data-format-tools]")
+      ?.querySelector("[data-close-format]");
+    const input = editingFormat ? area : active;
     if (
       !(input instanceof HTMLElement) ||
       !root.contains(input) ||
@@ -92,17 +114,18 @@ export function watchWritingViewport(root: HTMLElement) {
   const schedule = () => {
     if (!frame && !composing) frame = requestAnimationFrame(align);
   };
+  const observer = new ResizeObserver(schedule);
+  if (area) observer.observe(area);
   const resize = () => {
-    if (viewport && viewport.scale === 1) {
-      root.style.setProperty("--writing-height", viewport.height + "px");
-      root.style.setProperty("--writing-offset", viewport.offsetTop + "px");
-      root.style.setProperty(
-        "--keyboard-space",
-        Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop) +
-          "px",
-      );
-    }
+    measure();
     schedule();
+    // Some mobile browsers report an intermediate height on the last
+    // resize event. Re-read after the keyboard / navigation bar settles.
+    window.clearTimeout(settle);
+    settle = window.setTimeout(() => {
+      measure();
+      schedule();
+    }, 300);
   };
   const start = () => {
     composing = true;
@@ -114,21 +137,27 @@ export function watchWritingViewport(root: HTMLElement) {
   root.addEventListener("compositionstart", start);
   root.addEventListener("compositionend", end);
   root.addEventListener("focusout", end);
-  root.addEventListener("focusin", schedule);
+  root.addEventListener("focusin", resize);
+  root.addEventListener("focusout", resize);
   root.addEventListener("input", schedule);
   viewport?.addEventListener("resize", resize);
   viewport?.addEventListener("scroll", resize);
   window.addEventListener("resize", resize);
+  window.addEventListener("pageshow", resize);
   resize();
   return () => {
     cancelAnimationFrame(frame);
+    observer.disconnect();
+    window.clearTimeout(settle);
     root.removeEventListener("compositionstart", start);
     root.removeEventListener("compositionend", end);
     root.removeEventListener("focusout", end);
-    root.removeEventListener("focusin", schedule);
+    root.removeEventListener("focusin", resize);
+    root.removeEventListener("focusout", resize);
     root.removeEventListener("input", schedule);
     viewport?.removeEventListener("resize", resize);
     viewport?.removeEventListener("scroll", resize);
     window.removeEventListener("resize", resize);
+    window.removeEventListener("pageshow", resize);
   };
 }

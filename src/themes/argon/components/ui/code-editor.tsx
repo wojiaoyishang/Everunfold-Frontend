@@ -19,6 +19,8 @@ import {
   defaultKeymap,
   history,
   historyKeymap,
+  undoDepth,
+  redoDepth,
   indentWithTab,
   isolateHistory,
 } from "@codemirror/commands";
@@ -77,6 +79,8 @@ export interface CodeEditorHandle {
   captureInsertion: () => CapturedInsertion;
 }
 export interface SourceStatus {
+  canUndo?: boolean;
+  canRedo?: boolean;
   line: number;
   column: number;
   selected: number;
@@ -85,6 +89,7 @@ export interface SourceStatus {
   limited: boolean;
 }
 export interface SourceEditorHandle extends CodeEditorHandle {
+  history: (direction: "undo" | "redo") => void;
   run: (command: SourceCommand) => void;
   find: (direction: -1 | 1) => void;
   replace: (all?: boolean) => void;
@@ -181,6 +186,8 @@ export function CodeEditor({
       const selection = editor.state.selection.main;
       const line = editor.state.doc.lineAt(selection.head);
       latest.current.onStatus?.({
+        canUndo: undo ? undo.canUndo() : undoDepth(editor.state) > 0,
+        canRedo: undo ? undo.canRedo() : redoDepth(editor.state) > 0,
         line: line.number,
         column: selection.head - line.from + 1,
         selected: Math.max(0, selection.to - selection.from),

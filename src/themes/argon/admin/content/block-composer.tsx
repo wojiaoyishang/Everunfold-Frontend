@@ -11,6 +11,7 @@ import {
 } from "react";
 import type { DraftBlock } from "@/core/contracts/content-admin";
 import type { BlockCommand } from "@/core/editor/block-commands";
+import type { useBlockWriting } from "./use-block-writing";
 import { DragAndDrop, type DragItem } from "../../components/ui/drag-and-drop";
 import { Icon } from "../../components/icon";
 import { blockEditors } from "./plugins/registry";
@@ -23,10 +24,7 @@ function isMediaBlockPreset(value: string): value is MediaBlockPreset {
 }
 
 type Composer = {
-  writing?: {
-    id: string | null;
-    select: (id: string | null) => void;
-  };
+  writing?: ReturnType<typeof useBlockWriting>;
   body: DraftBlock[];
   disabled: boolean;
   tab: "blocks" | "settings";
@@ -92,7 +90,7 @@ export function BlockComposer({
       commandValue.kind === "insert" ? "已添加区块" : "已调整区块顺序",
     );
     if (commandValue.kind === "insert") {
-      focus.current = id;
+      focus.current = writing?.id && writing.narrow ? null : id;
       if (writing?.id) writing.select(id);
       if (!body.length) setAnchor(null);
     }

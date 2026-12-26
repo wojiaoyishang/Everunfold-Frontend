@@ -16,6 +16,7 @@ export function ShortcodeButton({
 }) {
   return (
     <Button
+      data-command="shortcode"
       className={`${className} ${styles.button}`}
       title="插入短代码"
       aria-label="插入短代码"

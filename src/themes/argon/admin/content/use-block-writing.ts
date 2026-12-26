@@ -1,7 +1,29 @@
 "use client";
-import { useLayoutEffect, useRef, useState, type RefObject } from "react";
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type RefObject,
+} from "react";
+import { useAdminAccount, useAdminRequest } from "@/core/admin/account-context";
+import { adminPreferencesKey } from "@/core/admin/preferences";
 import type { DraftBlock } from "@/core/contracts/content-admin";
 import { watchWritingViewport } from "../../components/ui/reveal-editor-selection";
+
+const narrowScreen = "(max-width: 800px)";
+function subscribeViewport(changed: () => void) {
+  const media = matchMedia(narrowScreen);
+  media.addEventListener("change", changed);
+  return () => media.removeEventListener("change", changed);
+}
+export function useNarrowEditor() {
+  return useSyncExternalStore(
+    subscribeViewport,
+    () => matchMedia(narrowScreen).matches,
+    () => false,
+  );
+}
 
 export function useBlockWriting(
   surface: RefObject<HTMLDivElement | null>,
@@ -9,6 +31,25 @@ export function useBlockWriting(
   available: boolean,
 ) {
   const [selected, select] = useState<string | null>(null);
+  const narrow = useNarrowEditor();
+  const account = useAdminAccount();
+  const { baseUrl } = useAdminRequest();
+  const key = adminPreferencesKey(baseUrl, account.id) + ":writing-lines";
+  const [lines, setLines] = useState(() => {
+    try {
+      return localStorage.getItem(key) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const showLines = (next: boolean) => {
+    setLines(next);
+    try {
+      localStorage.setItem(key, next ? "1" : "0");
+    } catch {
+      // The choice still applies to this editor when storage is blocked.
+    }
+  };
   const id =
     available && body.some((block) => block.id === selected) ? selected : null;
   if (selected && !id) select(null);
@@ -63,7 +104,11 @@ export function useBlockWriting(
       const search = root.querySelector<HTMLButtonElement>(
         '[data-writing-block] [data-editor-local-control][data-open="true"] [data-close-search]',
       );
-      if (search) search.click();
+      const sheet = root.querySelector<HTMLButtonElement>(
+        "[data-writing-block] [data-close-format]",
+      );
+      if (sheet) sheet.click();
+      else if (search) search.click();
       else select(null);
     };
     // Both rich text and source editors can consume Escape before it bubbles.
@@ -73,11 +118,15 @@ export function useBlockWriting(
       target?.querySelector<HTMLElement>(
         "[data-writing-content] [contenteditable=true]:not([inert] *)",
       ) ?? target?.querySelector<HTMLElement>("[data-block-settings]");
-    input?.focus({ preventScroll: true });
+    // Opening a note is a navigation gesture. Let the first tap in the
+    // text choose the caret and open the IME.
+    if (window.matchMedia(narrowScreen).matches)
+      target?.focus({ preventScroll: true });
+    else input?.focus({ preventScroll: true });
     return () => root.removeEventListener("keydown", escape, true);
   }, [id, surface]);
   useLayoutEffect(() => {
     if (surface.current) return watchWritingViewport(surface.current);
-  }, [surface]);
-  return { id, select };
+  }, [surface, id, lines]);
+  return { id, select, narrow, lines, showLines };
 }

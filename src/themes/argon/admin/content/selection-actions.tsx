@@ -127,11 +127,19 @@ export function SelectionActions() {
                   const bar = marker.current
                     ?.closest("[data-writing-block]")
                     ?.querySelector("[data-format-tools]");
-                  bar
-                    ?.querySelector<HTMLButtonElement>(
-                      `button[data-command="${name}"], [data-command="${name}"] > button`,
-                    )
-                    ?.click();
+                  const action = bar?.querySelector<HTMLButtonElement>(
+                    `button[data-command="${name}"], [data-command="${name}"] > button`,
+                  );
+                  // Link popovers need a visible anchor before measuring it.
+                  if (
+                    action?.hasAttribute("popovertarget") &&
+                    action.closest("[hidden]")
+                  ) {
+                    bar
+                      ?.querySelector<HTMLButtonElement>("[data-open-format]")
+                      ?.click();
+                    requestAnimationFrame(() => action.click());
+                  } else action?.click();
                   setPosition(undefined);
                 }}
               >

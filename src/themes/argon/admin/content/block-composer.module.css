@@ -198,23 +198,72 @@
 .frame[data-writing-block] .header :is(.handle, .number) {
   display: none;
 }
-@media (max-width: 600px) {
+@media (max-width: 800px) {
+  .frame[data-writing-block] .writingNav {
+    color: var(--admin-text);
+    gap: 0;
+    padding-inline-start: 4px;
+    min-width: 0;
+    min-height: 52px;
+  }
+  .frame .writingNav > button:first-child {
+    margin: 0;
+  }
+  .writingNav > button,
+  .history button,
+  .frame[data-writing-block] .header .modeControls button {
+    width: clamp(34px, 11vw, 46px);
+    height: 44px;
+    min-width: 0;
+    padding: 0;
+    border-radius: 12px;
+    color: var(--admin-text);
+    background: transparent;
+    display: grid;
+    place-items: center;
+  }
+  .writingNav svg,
+  .frame[data-writing-block] .header .modeControls svg {
+    width: 21px;
+    height: 21px;
+  }
+  .history {
+    display: flex;
+    margin-inline-start: auto;
+  }
+  .writingNav > button:only-of-type + .history {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  .history button:disabled {
+    opacity: 0.25;
+  }
+  .history button:active:not(:disabled),
+  .done:active {
+    background: var(--admin-subtle);
+  }
+  .frame[data-writing-block] .header {
+    padding: 0;
+    gap: 0;
+    grid-column: 2;
+    grid-row: 1;
+  }
   .frame[data-writing-block] .header .format {
     display: none;
   }
-  .writingNav {
-    gap: 0;
-  }
-  .writingNav > button:first-child {
-    margin-inline-end: 0;
-  }
-  .writingNav > button:first-child span {
-    max-width: 12vw;
-  }
-}
-@media (max-width: 360px) {
-  .writingNav > button:first-child span {
-    display: none;
+  .done {
+    grid-column: 3;
+    grid-row: 1;
+    padding-inline: 10px 16px;
+    font-size: 16px;
+    font-weight: 600;
+    background: transparent;
+    color: var(--admin-text);
+    max-width: 23vw;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 }
 @media (max-width: 800px) {

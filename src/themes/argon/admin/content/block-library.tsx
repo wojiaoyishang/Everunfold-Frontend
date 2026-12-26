@@ -1,7 +1,8 @@
 "use client";
 import { UiText, useT } from "@/core/i18n/provider";
 
-import { useId, useSyncExternalStore, type ReactNode } from "react";
+import { useId, type ReactNode } from "react";
+import { useNarrowEditor } from "./use-block-writing";
 import { Button } from "../../components/ui/primitives";
 import { ActionPopover } from "../../components/ui/action-popover";
 import { useDragItem } from "../../components/ui/drag-and-drop";
@@ -179,11 +180,7 @@ export function ComposerSidebar({
 }) {
   const host = useBlockComposer(),
     id = useId();
-  const narrow = useSyncExternalStore(
-    subscribeViewport,
-    () => matchMedia("(max-width: 800px)").matches,
-    () => false,
-  );
+  const narrow = useNarrowEditor();
   const tabValue = settingsOnly && narrow ? "settings" : host.tab;
   if (embedded) return <div data-live-part="settings">{children}</div>;
   return (
@@ -269,11 +266,6 @@ export function ComposerSidebar({
       </div>
     </EditorInspector>
   );
-}
-function subscribeViewport(changed: () => void) {
-  const media = matchMedia("(max-width: 800px)");
-  media.addEventListener("change", changed);
-  return () => media.removeEventListener("change", changed);
 }
 export function BlockLibraryPicker({
   before = null,

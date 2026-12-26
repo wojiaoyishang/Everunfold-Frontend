@@ -1,6 +1,7 @@
 "use client";
 import { FileDropZone } from "../../../components/ui/file-drop-zone";
-import { useImperativeHandle, useRef, useState } from "react";
+import { useContext, useImperativeHandle, useRef, useState } from "react";
+import { MobileWriting } from "../writing-toolbar";
 import { createPortal } from "react-dom";
 import { useFontLibrary } from "@/core/fonts/library";
 import { materializeHtmlProseBreaks } from "@/core/editor/html-prose-breaks";
@@ -19,6 +20,8 @@ import { RichToolbar } from "./rich-toolbar";
 import styles from "./rich-editor.module.css";
 
 export default function HtmlEditor(props: BlockEditorProps) {
+  const statusTarget =
+    useContext(MobileWriting)?.statusTarget ?? props.statusTarget;
   const [mode, setMode] = useState(props.initialView ?? "visual");
   const active = useRef<CodeEditorHandle | null>(null);
   const [selection, setSelection] = useState<SourceSelection>();
@@ -85,6 +88,7 @@ export default function HtmlEditor(props: BlockEditorProps) {
         )}
       {mode === "visual" ? (
         <RichTextEditor
+          statusTarget={statusTarget}
           preserveProseBreaks
           shared={props.shared}
           value={props.value}
@@ -114,6 +118,7 @@ export default function HtmlEditor(props: BlockEditorProps) {
       ) : (
         <HtmlSourceEditor
           {...props}
+          statusTarget={statusTarget}
           label={props.label + " HTML 源码"}
           editorRef={active}
           initialSelection={selection}

@@ -1,7 +1,13 @@
 "use client";
 import { useImperativeHandle, type Ref, type RefObject } from "react";
 import { EditorView } from "@codemirror/view";
-import { indentMore, indentLess, isolateHistory } from "@codemirror/commands";
+import {
+  indentMore,
+  indentLess,
+  isolateHistory,
+  undo as undoEdit,
+  redo as redoEdit,
+} from "@codemirror/commands";
 import {
   findNext,
   findPrevious,
@@ -30,6 +36,12 @@ export function useCodeEditorHandle(
   useImperativeHandle(
     ref,
     () => ({
+      history: (direction) => {
+        const editor = view.current;
+        if (!editor || latest.current.disabled) return;
+        if (undo) undo[direction]();
+        else (direction === "undo" ? undoEdit : redoEdit)(editor);
+      },
       focus: () => view.current?.focus(),
       select: ({ start, end }) => {
         const editor = view.current;
