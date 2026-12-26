@@ -18,6 +18,7 @@ if [[ "${1:-}" == --native ]]; then native=true; shift; fi
 action=configure
 if [[ $# -gt 0 && "$1" != --connection-file && "$1" != --connection-base64 ]]; then action=$1; shift; fi
 case "$action" in
+  install) ;;
   configure|build|build-plugins|hot-update-frontend|deploy|init-deploy|start|check|sync|init-db|migrate|export-node|api|worker|scheduler|web|render) ;;
   *) echo "用法：./setup.sh [--docker|--native] [configure|build|build-plugins|hot-update-frontend|deploy|init-deploy|start|check|sync|init-db|migrate|export-node|render] [--connection-base64 | --connection-file 文件路径]"; exit 2 ;;
 esac
@@ -67,6 +68,10 @@ if ! docker image inspect "$setup_image" >/dev/null 2>&1; then
   docker build --progress=plain "${bootstrap_mirror_args[@]}" -t "$setup_image" -f "$docker_dir/setup/Dockerfile" "$project_root"
 fi
 base=(-e "CONFIG_FILE=$CONFIG_FILE" --user "$(id -u):$(id -g)" -e PYTHONDONTWRITEBYTECODE=1 --workdir "$project_root")
+if [[ "$action" == install && -n "${EVERUNFOLD_INSTALL_NETWORK:-}" ]]; then
+  # Both bootstrap.py paths and the installer must see the same initial network.
+  base+=(-e EVERUNFOLD_INSTALL_NETWORK)
+fi
 mount_args=()
 declare -A mount_modes=()
 declare -a mount_order=()
@@ -198,6 +203,22 @@ run_tool() {
     "$setup_image" python "$deploy_dir/bootstrap.py" "$@"
 }
 refresh_layout
+if [[ "$action" == install ]]; then
+  ensure_networks
+  install_port=${EVERUNFOLD_INSTALL_PORT:-3080}
+  [[ "$install_port" =~ ^[1-9][0-9]{0,4}$ && "$install_port" -le 65535 ]] || exit 2
+  result=0
+  run_temporary no "${base[@]}" "${mount_args[@]}" \
+    --publish "127.0.0.1:$install_port:$install_port" \
+    -e EVERUNFOLD_INSTALL_BIND=0.0.0.0 -e "EVERUNFOLD_INSTALL_PORT=$install_port" \
+    -e EVERUNFOLD_INSTALL_ORIGIN \
+    "$setup_image" python "$deploy_dir/web_install.py" "$role" docker || result=$?
+  case "$result" in
+    21) action=deploy ;; 22) action=init-deploy ;; *) exit "$result" ;;
+  esac
+  refresh_layout
+  ensure_networks
+fi
 if [[ "$action" == configure ]]; then
   ensure_networks
   [[ -t 0 && -t 1 ]] || { echo "配置界面需要交互终端。" >&2; exit 1; }

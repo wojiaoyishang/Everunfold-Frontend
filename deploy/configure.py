@@ -395,6 +395,8 @@ def configure(native: bool = False) -> Configuration:
             **direct_metrics_environment(literal),
         }
         save_console(environment)
+        if hasattr(form, "install_environment"):
+            environment.pop("EVERUNFOLD_SETUP_FRONTEND_NODES_PASSWORD", None)
         for name, key in (
             ("PUBLIC_SITE_URL", "site"),
             ("BACKEND_BASE_URL", "api"),
@@ -454,7 +456,7 @@ def configure(native: bool = False) -> Configuration:
         except ValueError as error:
             notice = str(error)
 
-    return Configuration(
+    form = Configuration(
         "Everunfold Frontend",
         fields,
         save=save,
@@ -464,6 +466,7 @@ def configure(native: bool = False) -> Configuration:
         location=str(ctx.root_path),
         notice=notice,
     )
+    return form
 
 
 def run() -> None:
