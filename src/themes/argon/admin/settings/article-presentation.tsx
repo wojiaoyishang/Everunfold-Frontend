@@ -58,6 +58,12 @@ export function ArticlePresentationSettings({
         value={value.show_toc}
         onChange={(show_toc) => onChange({ show_toc })}
       />
+      <SettingsToggle
+        settingId="host.settings-article.show_reader"
+        label="允许沉浸阅读"
+        value={value.show_reader}
+        onChange={(show_reader) => onChange({ show_reader })}
+      />
       <div className="admin-settings-field">
         <p>
           <UiText text="文章信息顺序" />

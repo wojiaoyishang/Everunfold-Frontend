@@ -372,6 +372,13 @@ export const nativeFields: readonly (readonly [
     "",
   ],
   [
+    "host.settings-article.show_reader",
+    "settings-article",
+    "允许沉浸阅读",
+    "boolean",
+    "",
+  ],
+  [
     "host.settings-article.afterword",
     "settings-article",
     "文章文末附加内容",

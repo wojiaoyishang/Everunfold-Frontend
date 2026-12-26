@@ -20,6 +20,7 @@ import {
 import { ArticleActions } from "./article-actions";
 import { ArticleHeader } from "./article-header";
 import { ArticleMedia } from "./article-media";
+import { ReaderArticle } from "./reader/immersive";
 import { ArticleTags } from "./article-tags";
 import { PagePresentation } from "./route-state";
 import { useCaptcha } from "@/core/captcha/use-captcha";
@@ -101,38 +102,55 @@ export function ProtectedArticle({
         {access.content ? (
           <div className={`article-body ${styles.revealed}`}>
             <ArticleAgeNotice content={readable} display={display} />
-            <ArticleMedia enabled={access.content.show_image_viewer !== false}>
-              <div ref={glossaryRoot}>
-                {readable.edit_mode === "components" &&
-                readable.component_document ? (
-                  <div className="article-content reading-body-font">
-                    <BuilderContent
-                      document={readable.component_document}
-                      context={{
-                        contentId: content.id,
-                        contentRevision: readable.updated_at,
-                        media: readable.media_urls,
-                        shortcodes: siteShortcodes(site.settings, site.locale),
-                        readReceipt: access.content.read_receipt,
-                      }}
-                    />
-                  </div>
-                ) : (
-                  <ShortcodeRegionBoundary
-                    target={content.id}
-                    readReceipt={access.content.read_receipt}
-                  >
-                    <ContentMarkup
-                      className="article-content reading-body-font"
-                      html={rendered.html}
-                      features={rendered.features}
-                      contentId={content.id}
-                      contentRevision={readable.updated_at}
-                    />
-                  </ShortcodeRegionBoundary>
-                )}
-              </div>
-            </ArticleMedia>
+            <ReaderArticle
+              key={content.id}
+              enabled={
+                readable.kind === "article" &&
+                readable.edit_mode !== "components" &&
+                display.show_reader !== false
+              }
+              id={content.id}
+              title={readable.title}
+              revision={readable.updated_at}
+            >
+              <ArticleMedia
+                enabled={access.content.show_image_viewer !== false}
+              >
+                <div ref={glossaryRoot}>
+                  {readable.edit_mode === "components" &&
+                  readable.component_document ? (
+                    <div className="article-content reading-body-font">
+                      <BuilderContent
+                        document={readable.component_document}
+                        context={{
+                          contentId: content.id,
+                          contentRevision: readable.updated_at,
+                          media: readable.media_urls,
+                          shortcodes: siteShortcodes(
+                            site.settings,
+                            site.locale,
+                          ),
+                          readReceipt: access.content.read_receipt,
+                        }}
+                      />
+                    </div>
+                  ) : (
+                    <ShortcodeRegionBoundary
+                      target={content.id}
+                      readReceipt={access.content.read_receipt}
+                    >
+                      <ContentMarkup
+                        className="article-content reading-body-font"
+                        html={rendered.html}
+                        features={rendered.features}
+                        contentId={content.id}
+                        contentRevision={readable.updated_at}
+                      />
+                    </ShortcodeRegionBoundary>
+                  )}
+                </div>
+              </ArticleMedia>
+            </ReaderArticle>
             {access.content.read_receipt &&
               glossary?.auto_match &&
               (glossary.show_tooltips || glossary.show_footnotes) && (

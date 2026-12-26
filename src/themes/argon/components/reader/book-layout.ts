@@ -1,0 +1,271 @@
+import {
+  offsetRect,
+  readMark,
+  storeValue,
+  textOffset,
+  type BookOptions,
+} from "./book-position";
+
+export type Progress = { index: number; last: number; scroll: boolean };
+const interactive =
+  'a,button,input,select,textarea,summary,video,audio,img,pre,.rich-table-scroll,[role="button"],[data-glossary-term],[data-glossary-popup],[contenteditable]';
+const selected = () => window.getSelection()?.isCollapsed === false;
+
+export function mountBook(
+  root: HTMLElement,
+  key: string,
+  report: (progress: Progress) => void,
+  toggle: () => void,
+) {
+  const viewport = root.querySelector<HTMLElement>(".reader-viewport")!;
+  const pages = root.querySelector<HTMLElement>(".reader-pages")!;
+  const body = pages.querySelector<HTMLElement>(".article-content")!;
+  const header =
+    document.querySelector(".site-header")?.getBoundingClientRect().bottom ?? 0;
+  const start = body.getBoundingClientRect();
+  let mark =
+    start.top < header - 10 && start.bottom > header
+      ? (textOffset(
+          body,
+          header,
+          start.left,
+          start.width,
+          window.innerHeight - header,
+        ) ?? 0)
+      : readMark(key);
+  let last = 0,
+    index = 0,
+    stride = 0,
+    scroll = false;
+  let options: BookOptions;
+  let frame = 0,
+    saveTimer = 0;
+  let animation: Animation | undefined;
+
+  function remember() {
+    const v = viewport.getBoundingClientRect();
+    const offset =
+      index === 0 ? 0 : textOffset(body, v.top, v.left, v.width, v.height);
+    if (offset !== null) {
+      mark = offset;
+      storeValue(key, String(offset));
+    }
+  }
+  function move(next: number, record = true, animate = false) {
+    const before = index;
+    index = Math.max(0, Math.min(last, next));
+    animation?.cancel();
+    viewport.scrollTo({
+      left: scroll ? 0 : index * stride,
+      top: scroll ? index : 0,
+      behavior: "instant",
+    });
+    report({ index, last, scroll });
+    if (record) remember();
+    if (
+      animate &&
+      index !== before &&
+      options.mode === "slide" &&
+      document.documentElement.dataset.motion !== "reduced" &&
+      !matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      animation = viewport.animate(
+        [
+          {
+            transform: "translateX(" + Math.sign(index - before) * 18 + "px)",
+            opacity: 0.68,
+          },
+          { transform: "translateX(0)", opacity: 1 },
+        ],
+        { duration: 170, easing: "ease-out" },
+      );
+    }
+  }
+  function turn(delta: number) {
+    move(
+      index + delta * (scroll ? Math.max(1, viewport.clientHeight - 36) : 1),
+      true,
+      true,
+    );
+  }
+  function position(rect: DOMRect) {
+    const v = viewport.getBoundingClientRect();
+    return scroll
+      ? Math.round(rect.top - v.top + viewport.scrollTop)
+      : Math.floor((rect.left - v.left + viewport.scrollLeft + 2) / stride);
+  }
+  function jump(element: HTMLElement) {
+    const rect = element.getClientRects()[0];
+    if (rect) move(position(rect));
+  }
+  function layout() {
+    if (!viewport.clientWidth || !options) return;
+    animation?.cancel();
+    const gap = parseFloat(getComputedStyle(pages).columnGap) || 0;
+    stride = viewport.clientWidth + gap;
+    last = scroll
+      ? Math.max(0, viewport.scrollHeight - viewport.clientHeight)
+      : Math.max(
+          0,
+          Math.ceil((pages.scrollWidth - viewport.clientWidth - 1) / stride),
+        );
+    // An odd last leaf must occupy the left side of a spread. Otherwise
+    // scrollLeft is clamped half a page early and repeats the previous leaf.
+    viewport.style.setProperty("--book-end", last * stride + "px");
+    const rect = mark > 0 ? offsetRect(body, mark) : null;
+    move(rect ? position(rect) : 0, false);
+  }
+  function apply(value: BookOptions) {
+    options = value;
+    scroll = options.mode === "scroll";
+    root.dataset.paper = options.paper;
+    root.dataset.typeface = options.font;
+    root.dataset.paging = scroll
+      ? "scroll"
+      : options.spread
+        ? "spread"
+        : "single";
+    root.style.setProperty("--book-font", options.size + "px");
+    root.style.setProperty("--book-leading", String(options.leading));
+    root.style.setProperty("--book-spacing", options.paragraph + "em");
+    root.style.setProperty("--book-margin", options.margin + "px");
+    layout();
+  }
+  function schedule() {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(layout);
+  }
+  function onScroll() {
+    if (!scroll) return;
+    index = Math.max(0, Math.min(last, Math.round(viewport.scrollTop)));
+    report({ index, last, scroll });
+    clearTimeout(saveTimer);
+    saveTimer = window.setTimeout(remember, 140);
+  }
+  let down: { x: number; y: number; time: number } | null = null;
+  let skipClick = false;
+  function begin(event: PointerEvent) {
+    skipClick = selected();
+    down =
+      !event.isPrimary ||
+      event.button !== 0 ||
+      selected() ||
+      (event.target as Element).closest(interactive)
+        ? null
+        : { x: event.clientX, y: event.clientY, time: performance.now() };
+  }
+  function cancel() {
+    down = null;
+  }
+  function end(event: PointerEvent) {
+    if (!down) return;
+    const dx = event.clientX - down.x,
+      dy = event.clientY - down.y;
+    const held = performance.now() - down.time > 480;
+    down = null;
+    skipClick = held || Math.hypot(dx, dy) > 10 || selected();
+    if (
+      !scroll &&
+      !held &&
+      !selected() &&
+      Math.abs(dx) > 40 &&
+      Math.abs(dx) > Math.abs(dy) * 1.4
+    )
+      turn(dx < 0 ? 1 : -1);
+  }
+  function click(event: MouseEvent) {
+    const target = event.target as Element;
+    const link = target.closest("a");
+    if (
+      link?.hash &&
+      link.origin === location.origin &&
+      link.pathname === location.pathname &&
+      link.search === location.search
+    ) {
+      let id;
+      try {
+        id = decodeURIComponent(link.hash.slice(1));
+      } catch {
+        return;
+      }
+      const node = document.getElementById(id);
+      if (node && body.contains(node)) {
+        event.preventDefault();
+        event.stopPropagation();
+        jump(node);
+      }
+      return;
+    }
+    if (
+      skipClick ||
+      selected() ||
+      event.defaultPrevented ||
+      target.closest(interactive)
+    )
+      return;
+    const relative =
+      (event.clientX - viewport.getBoundingClientRect().left) /
+      viewport.clientWidth;
+    if (scroll || (relative > 0.27 && relative < 0.73)) toggle();
+    else turn(relative < 0.5 ? -1 : 1);
+  }
+  function onFocus(e: FocusEvent) {
+    if (scroll || !(e.target instanceof HTMLElement)) return;
+    const next = position(e.target.getBoundingClientRect());
+    if (next !== index) move(next);
+  }
+  const resize = new ResizeObserver(schedule);
+  resize.observe(viewport);
+  const updates = new MutationObserver(schedule);
+  updates.observe(body, { childList: true, subtree: true });
+  viewport.addEventListener("load", schedule, true);
+  document.fonts.addEventListener("loadingdone", schedule);
+  viewport.addEventListener("scroll", onScroll);
+  viewport.addEventListener("pointerdown", begin);
+  viewport.addEventListener("pointerup", end);
+  viewport.addEventListener("pointercancel", cancel);
+  viewport.addEventListener("click", click, true);
+  viewport.addEventListener("focusin", onFocus);
+  return {
+    apply,
+    turn,
+    move,
+    jump,
+    dispose() {
+      resize.disconnect();
+      updates.disconnect();
+      cancelAnimationFrame(frame);
+      clearTimeout(saveTimer);
+      animation?.cancel();
+      viewport.style.removeProperty("--book-end");
+      viewport.removeEventListener("load", schedule, true);
+      document.fonts.removeEventListener("loadingdone", schedule);
+      viewport.removeEventListener("scroll", onScroll);
+      viewport.removeEventListener("pointerdown", begin);
+      viewport.removeEventListener("pointerup", end);
+      viewport.removeEventListener("pointercancel", cancel);
+      viewport.removeEventListener("click", click, true);
+      viewport.removeEventListener("focusin", onFocus);
+      if (scroll && saveTimer) remember();
+      for (const name of [
+        "--book-font",
+        "--book-leading",
+        "--book-spacing",
+        "--book-margin",
+      ])
+        root.style.removeProperty(name);
+      delete root.dataset.paging;
+      delete root.dataset.paper;
+      delete root.dataset.typeface;
+      return () => {
+        if (!body.isConnected) return;
+        const rect =
+          mark > 0
+            ? offsetRect(body, mark)
+            : body.closest("article")?.getBoundingClientRect();
+        if (rect)
+          window.scrollBy({ top: rect.top - header - 16, behavior: "instant" });
+      };
+    },
+  };
+}

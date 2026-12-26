@@ -6,6 +6,7 @@ import { AppLink as Link } from "./navigation-link";
 import { Icon } from "./icon";
 import { ViewMetric } from "./reader-data";
 import { ContentEditLink } from "./content-edit-link";
+import { ReaderButton } from "./reader/immersive";
 import { PublicDate } from "./public-date";
 import type { ArticleDisplayPreferences } from "@/core/contracts/settings";
 import { LockedCardStatus } from "./protected-card-access";
@@ -130,6 +131,7 @@ export function PostMeta({
       ) : (
         restriction
       )}
+      {article && interactive && <ReaderButton place="meta" id={content.id} />}
       {article && interactive && <ContentEditLink contentId={content.id} />}
     </div>
   );

@@ -18,6 +18,7 @@ export const fontScaleLimits = { min: 75, max: 150, default: 100 } as const;
 const articleDefaults: Required<ArticleDisplayPreferences> = {
   show_updated: false,
   show_toc: true,
+  show_reader: true,
   meta_order: [
     "author",
     "published",

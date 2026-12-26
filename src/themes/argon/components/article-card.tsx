@@ -8,6 +8,7 @@ import {
   readingMinutes,
 } from "./article-reading";
 import { ReadingBody } from "./reading-body";
+import { ReaderArticle } from "./reader/immersive";
 import {
   ServerThemeComponent,
   ServerThemeSlot,
@@ -109,14 +110,27 @@ export function ArticleBody({
   return (
     <div className="article-body">
       <ArticleAgeNotice content={content} display={articleDisplay} />
-      <ReadingBody
-        content={content}
-        rendered={rendered}
-        interactive={interactive}
-        glossary={glossary}
-        builderContext={builderContext}
-        code={code}
-      />
+      <ReaderArticle
+        key={content.id}
+        enabled={
+          interactive &&
+          content.kind === "article" &&
+          content.edit_mode !== "components" &&
+          articleDisplay?.show_reader !== false
+        }
+        id={content.id}
+        title={content.title}
+        revision={content.updated_at}
+      >
+        <ReadingBody
+          content={content}
+          rendered={rendered}
+          interactive={interactive}
+          glossary={glossary}
+          builderContext={builderContext}
+          code={code}
+        />
+      </ReaderArticle>
       <ArticleAfterword content={content} display={articleDisplay} />
       <ArticleTags tags={content.tags} />
       {interactive && articleDisplay?.show_share !== false && (

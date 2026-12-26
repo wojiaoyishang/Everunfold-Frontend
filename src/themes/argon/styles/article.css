@@ -42,6 +42,50 @@
 .article-header .post-meta {
   justify-content: center;
 }
+.reader-host,
+.reader-viewport,
+.reader-pages {
+  display: contents;
+}
+.reader-title,
+.header-actions > .icon-button[data-reader-entry] {
+  display: none;
+}
+.floating-tools .floating-button[data-reader-entry] {
+  margin-top: 8px;
+}
+.article-header .post-meta :is(a, .reader-shortcut) {
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 0.28em;
+  transition: text-decoration-color 160ms ease;
+}
+.article-header .reader-shortcut {
+  padding: 0;
+  background: none;
+  border: 0;
+}
+.article-header
+  .post-meta
+  :is(a, .reader-shortcut):is(:focus-visible, :active) {
+  text-decoration-color: currentColor;
+}
+@media (hover: hover) and (pointer: fine) {
+  .article-header .post-meta :is(a, .reader-shortcut):hover {
+    text-decoration-color: color-mix(in srgb, currentColor 75%, transparent);
+  }
+}
+@media (max-width: 900px) {
+  .header-actions > .icon-button[data-reader-entry] {
+    display: grid;
+  }
+  .article-header .post-meta .reader-shortcut,
+  .floating-tools .floating-button[data-reader-entry] {
+    display: none;
+  }
+}
 .article-header.has-cover
   :is(h1, .post-meta, .post-meta .icon, .article-categories) {
   color: #fff;
@@ -53,9 +97,8 @@
   background: #ffffff24;
   border-color: #ffffff30;
 }
-.article-header .article-categories a:hover {
-  background: var(--accent);
-  color: #fff;
+.article-header .article-categories a:is(:hover, :focus-visible) {
+  border-color: currentColor;
 }
 .article-categories > :is(a, span) {
   padding: 3px 10px;
@@ -196,15 +239,17 @@
 }
 .article-content a,
 .comment-copy a {
-  color: var(--accent);
-  border-bottom: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
-  transition:
-    color var(--motion-fast) ease,
-    border-color var(--motion-fast) ease;
+  color: color-mix(in srgb, var(--accent) 76%, var(--text));
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 38%, transparent);
+  text-underline-offset: 0.2em;
+  transition: text-decoration-color var(--motion-fast) ease;
 }
-.article-content a:hover,
-.comment-copy a:hover {
-  border-bottom-color: var(--accent);
+@media (hover: hover) and (pointer: fine) {
+  .article-content a:hover,
+  .comment-copy a:hover {
+    text-decoration-color: currentColor;
+  }
 }
 .article-content blockquote,
 .comment-copy blockquote {

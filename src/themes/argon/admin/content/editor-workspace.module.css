@@ -756,6 +756,24 @@
     [data-format-tools] {
     padding-bottom: env(safe-area-inset-bottom);
   }
+  /* The keyboard covers the dock. Only the writing area follows its edge,
+     so a stale browser chrome inset cannot create a floating toolbar. */
+  .workspace[data-keyboard-open]
+    .block[data-writing-block]:has([data-open-format]):not(
+      :has([data-close-format], [data-open="true"] [data-close-search])
+    ) {
+    height: calc(var(--writing-height) + var(--keyboard-space));
+    grid-template-rows: auto minmax(0, 1fr) var(--keyboard-space);
+  }
+  .workspace[data-keyboard-open]
+    .block[data-writing-block]
+    [data-format-tools]:has([data-open-format]):not(
+      :has([data-close-format], [data-open="true"] [data-close-search])
+    ) {
+    align-self: end;
+    visibility: hidden;
+    pointer-events: none;
+  }
   .workspace .block[data-writing-block] [data-editor-visual-canvas] {
     padding: 14px 22px 0;
     min-height: 0;

@@ -14,6 +14,7 @@ import { SearchDialog } from "./search-dialog";
 import { NavigationProgress } from "./navigation-progress";
 import { BackendStatus } from "./backend-status";
 import { PublicLanguage } from "./language-switcher";
+import { ReaderButton } from "./reader/immersive";
 
 export function SiteHeader({ site }: { site: Site }) {
   const header = useRef<HTMLElement>(null);
@@ -66,6 +67,7 @@ export function SiteHeader({ site }: { site: Site }) {
         <div className="header-actions">
           <BackendStatus />
           <PublicLanguage />
+          <ReaderButton place="header" />
           <SearchDialog />
         </div>
       </div>

@@ -15,6 +15,7 @@ import { useScrollPosition } from "../hooks/use-scroll-position";
 import { useReadingState } from "./reading-state";
 import { ThemeToggle } from "./controls";
 import { ReadingSettings } from "./reading-settings";
+import { ReaderButton } from "./reader/immersive";
 import { Icon } from "./icon";
 
 function ToolSlot({
@@ -98,6 +99,7 @@ export function FloatingTools() {
           <Icon name="comment" />
         </Button>
       </ToolSlot>
+      <ReaderButton place="tools" />
       <ToolSlot>
         <ThemeToggle className="floating-button" />
       </ToolSlot>

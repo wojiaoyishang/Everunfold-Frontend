@@ -5,7 +5,10 @@ import { openBrowserFixture } from "./fixtures/browser.mjs";
 async function verifyMobileWriting(page, active, by) {
   const source = active.locator(".cm-content");
   const gutter = active.locator(".cm-lineNumbers");
-  const dock = active.getByRole("group", { name: "写作工具" });
+  const dock = active.getByRole("group", {
+    name: "写作工具",
+    includeHidden: true,
+  });
   const checkDock = async (edge) => {
     const bottom = await dock.evaluate(
       (el) => el.getBoundingClientRect().bottom,
@@ -38,15 +41,19 @@ async function verifyMobileWriting(page, active, by) {
     );
     await page.waitForFunction((expected) => {
       const block = document.querySelector("[data-writing-block]");
-      const bar = block
-        .querySelector("[data-format-tools]")
+      const area = block
+        .querySelector("[data-writing-content]")
         .getBoundingClientRect();
       return (
-        Math.abs(bar.bottom - expected) < 1 &&
+        Math.abs(
+          (expected < 750 ? area : block.getBoundingClientRect()).bottom -
+            expected,
+        ) < 1 &&
         Math.abs(block.getBoundingClientRect().top - visualViewport.offsetTop) <
           1
       );
     }, edge);
+    assert.equal(await dock.isVisible(), edge >= 750);
     assert.ok(await dock.evaluate((el) => el.scrollWidth <= el.clientWidth));
   };
   const visibleCaret = () =>
@@ -92,10 +99,10 @@ async function verifyMobileWriting(page, active, by) {
     // The second opening keeps focus. The visual viewport ends one browser
     // toolbar above the reported keyboard, then expands to overlay mode.
     await moveKeyboard(525);
-    await checkDock(525);
+    await dock.waitFor({ state: "hidden" });
     await keyboard(850, 0, 1, 525);
     await moveKeyboard(388);
-    await checkDock(388);
+    assert.equal(await dock.isVisible(), false);
     await visibleCaret();
     await moveKeyboard(0);
     await checkDock(850);
@@ -112,7 +119,7 @@ async function verifyMobileWriting(page, active, by) {
         new PointerEvent("pointerup", { bubbles: true }),
       );
     });
-    await checkDock(445);
+    await dock.waitFor({ state: "hidden" });
     await keyboard(850, 0);
   }
   await by("格式").tap();
@@ -150,8 +157,7 @@ async function verifyMobileWriting(page, active, by) {
     });
     assert.deepEqual(overlay, [false, true]);
   } else {
-    // When the layout itself shrinks, the gesture inset must not be added
-    // between the dock and keyboard. Restore it when the keyboard closes.
+    // A resizing keyboard also covers the dock. Restore the inset on close.
     const session = await page.context().newCDPSession(page);
     await session.send("Emulation.setSafeAreaInsetsOverride", {
       insets: { bottom: 22 },
@@ -161,7 +167,7 @@ async function verifyMobileWriting(page, active, by) {
     await page.waitForFunction(
       () => document.querySelector("[data-writing-block]").clientHeight === 420,
     );
-    await checkDock(420);
+    assert.equal(await dock.isVisible(), false);
     await page.setViewportSize({ width: 320, height: 850 });
     await page.waitForFunction(
       () => document.querySelector("[data-writing-block]").clientHeight === 850,
@@ -257,6 +263,10 @@ try {
     const bubble = page.getByRole("group", { name: "选中文字排版" });
     await bubble.getByRole("button", { name: "加粗" }).click();
     assert.equal(await text.locator("strong").textContent(), "阳光");
+    if (mobile) {
+      await page.setViewportSize({ width, height: 850 });
+      await by("在下方添加区块").waitFor();
+    }
     const add = async (format) => {
       await by("在下方添加区块").click();
       await by("添加 " + format + " 区块").click();

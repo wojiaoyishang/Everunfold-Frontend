@@ -461,6 +461,7 @@ function SeoPanel({
 function ArticleOverridesPanel({ settings, update, disabled }: PanelProps) {
   const overrides = [
     ["show_toc", "本文目录"],
+    ["show_reader", "本文沉浸阅读"],
     ["show_share", "本文分享按钮"],
     ["show_related", "本文推荐文章"],
     ["show_afterword", "本文文末附加内容"],
@@ -526,8 +527,8 @@ function ArticleOverridesPanel({ settings, update, disabled }: PanelProps) {
             }
             options={[
               { value: "inherit", label: "继承主题" },
-              { value: "show", label: "显示" },
-              { value: "hide", label: "隐藏" },
+              { value: "show", label: key === "show_reader" ? "允许" : "显示" },
+              { value: "hide", label: key === "show_reader" ? "禁用" : "隐藏" },
             ]}
             onValueChange={(value) =>
               update({ [key]: value === "inherit" ? null : value === "show" })

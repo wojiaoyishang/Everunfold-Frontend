@@ -9,6 +9,7 @@ export function articleDisplay(
     ...theme,
     show_share: content.show_share ?? theme?.show_share,
     show_toc: content.show_toc ?? theme?.show_toc,
+    show_reader: content.show_reader ?? theme?.show_reader ?? true,
     show_related: content.show_related ?? theme?.show_related,
   };
 }

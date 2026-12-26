@@ -53,6 +53,7 @@ export function previewContent(draft: DraftDetail, terms: Taxonomy[]): Content {
     author: settings?.byline?.trim() || draft.author,
     article_layout: settings?.article_layout,
     show_toc: settings?.show_toc,
+    show_reader: settings?.show_reader,
     show_share: settings?.show_share,
     show_related: settings?.show_related,
     show_afterword: settings?.show_afterword,

@@ -23,6 +23,7 @@ import {
 import { NavigationProvider } from "./navigation-state";
 import { BackgroundVideoProvider } from "./background-video";
 import { ReadingStateProvider } from "./reading-state";
+import { ImmersiveProvider } from "./reader/immersive";
 import { RouteContent } from "./route-content";
 import { RouteStateProvider, useRouteState } from "./route-state";
 import { HomeFeedPreference } from "./home-feed-settings";
@@ -61,18 +62,20 @@ export function BlogShell({
     <NavigationProvider>
       <RouteStateProvider site={site} embeddedPreview={embeddedPreview}>
         <ReadingStateProvider>
-          <ReaderDataProvider
-            baseUrl={backendBaseUrl}
-            mediaBaseUrl={mediaBaseUrl}
-          >
-            <FeedbackProvider>
-              <ShellAssetsContext.Provider value={shellAssets}>
-                <ExtensionComponent name="public.shell">
-                  {children}
-                </ExtensionComponent>
-              </ShellAssetsContext.Provider>
-            </FeedbackProvider>
-          </ReaderDataProvider>
+          <ImmersiveProvider>
+            <ReaderDataProvider
+              baseUrl={backendBaseUrl}
+              mediaBaseUrl={mediaBaseUrl}
+            >
+              <FeedbackProvider>
+                <ShellAssetsContext.Provider value={shellAssets}>
+                  <ExtensionComponent name="public.shell">
+                    {children}
+                  </ExtensionComponent>
+                </ShellAssetsContext.Provider>
+              </FeedbackProvider>
+            </ReaderDataProvider>
+          </ImmersiveProvider>
         </ReadingStateProvider>
       </RouteStateProvider>
     </NavigationProvider>
