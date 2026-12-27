@@ -1,5 +1,7 @@
 # 前端优化 Todo
 
+- [x] 2026-12-27 术语页独立相关文章栏和相关术语悬浮预览。复用文章卡片及已有词条提示组件。
+
 - [x] 2026-12-27 关联文章、四类编辑器和快速及批量编辑选标签、按输入方式显示焦点、阅读器加载提示。见 `tools/verify-glossary-editor.mjs`、`tools/verify-immersive-reader.mjs` 和 `tools/verify-ai-writing-tags.mjs`。
 
 - [x] 2026-12-27 术语标签、关联来源、搜索与分享布局、文章和术语 AI 选标签。见 `tools/verify-glossary-editor.mjs` 和 `tools/verify-ai-writing-tags.mjs`。

@@ -243,6 +243,7 @@ export default function GlossaryTooltips({
       lastOpened.current = Date.now();
       const title =
         term?.title ||
+        trigger.dataset.glossaryTitle ||
         (authored?.kind !== "term" && authored?.title) ||
         (trigger.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 120) ||
         fallbackTitle;
@@ -406,8 +407,13 @@ export default function GlossaryTooltips({
       );
     };
     const focusIn = (event: FocusEvent) => {
-      if (skipFocus.current || authoredPopups) return;
+      if (skipFocus.current) return;
       const item = trigger(event.target);
+      if (
+        authoredPopups &&
+        !(preserveNativeClick && item?.matches(":focus-visible"))
+      )
+        return;
       if (item) open(item);
     };
     const focusOut = (event: FocusEvent) => {
@@ -495,6 +501,17 @@ export default function GlossaryTooltips({
       close();
       focusTrigger(activeTrigger);
     };
+    // A related link may already have focus or hover when this lazy chunk arrives.
+    if (authoredPopups && preserveNativeClick && !lastOpened.current) {
+      const focused = trigger(document.activeElement);
+      const hovered = target.querySelector<HTMLElement>(
+        `${triggerSelector}:hover`,
+      );
+      if (focused?.matches(":focus-visible"))
+        openTimer.current = setTimeout(() => open(focused), 0);
+      else if (hovered && window.matchMedia("(hover: hover)").matches)
+        openTimer.current = setTimeout(() => open(hovered), 180);
+    }
     target.addEventListener("pointerover", pointerOver);
     target.addEventListener("pointerout", pointerOut);
     target.addEventListener("focusin", focusIn);

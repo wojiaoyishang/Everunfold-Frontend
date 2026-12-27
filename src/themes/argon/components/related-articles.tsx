@@ -18,6 +18,16 @@ export function RelatedArticles({
 }) {
   if (limit <= 0) return null;
   const items = relatedArticles(snapshot, content, limit, basis);
+  return <ArticleRail items={items} title="推荐文章" />;
+}
+
+export function ArticleRail({
+  items,
+  title,
+}: {
+  items: Pick<Content, "id" | "path" | "title" | "cover_url">[];
+  title: "推荐文章" | "相关文章";
+}) {
   if (!items.length) return null;
   return (
     <section
@@ -26,9 +36,9 @@ export function RelatedArticles({
     >
       <h2 id="related-title">
         <Icon name="book" />
-        <UiText text="推荐文章" />
+        <UiText text={title} />
       </h2>
-      <HorizontalRail className="related-track" aria-label="推荐文章列表">
+      <HorizontalRail className="related-track" aria-labelledby="related-title">
         {items.map((entry) => (
           <li key={entry.id}>
             <AppLink href={entry.path} expectedContent className="related-card">

@@ -4,12 +4,31 @@ import { readPageConfiguration } from "@/core/config/server";
 import { projectGlossaryTermResources } from "@/core/content/public-resources";
 import {
   readGlossaryDetail,
+  readRelatedGlossaryArticles,
   type GlossaryContract,
 } from "@/core/contracts/glossary";
 import { RequestError } from "@/core/http/request";
 import { readPublicResourceResolver } from "@/server/assets/current";
 
 type GlossaryDetail = GlossaryContract["public_detail"]["data"];
+
+export async function readTermArticles(id: string, language: string) {
+  const { backend } = readPageConfiguration();
+  try {
+    const { data } = await readRelatedGlossaryArticles(
+      backend.baseUrl,
+      id,
+      language,
+      {
+        timeoutMs: backend.requestTimeoutSeconds * 1000,
+      },
+    );
+    return data.term_id === id ? data.articles : [];
+  } catch {
+    // An unavailable recommendation feed must not interrupt a published term.
+    return [];
+  }
+}
 
 export type GlossaryRead =
   | { status: "ready"; term: GlossaryDetail }
