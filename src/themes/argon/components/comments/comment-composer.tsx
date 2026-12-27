@@ -18,7 +18,7 @@ import { CommentEditor } from "./comment-editor";
 import { CommentIdentity } from "./comment-identity";
 import type { CaptchaController } from "@/core/captcha/use-captcha";
 import type { CaptchaAnswer } from "@/core/contracts/captcha";
-import { CommentCaptchaPrompt } from "./captcha-prompt";
+import dynamic from "next/dynamic";
 import { CommentFeedback, type CommentFeedbackProps } from "./comment-feedback";
 import {
   commentSubmissionFailure,
@@ -30,6 +30,10 @@ import {
   type CommentEntry,
   type DraftErrors,
 } from "./model";
+
+const CommentCaptchaPrompt = dynamic(() =>
+  import("./captcha-prompt").then((module) => module.CommentCaptchaPrompt),
+);
 
 const initialDraft: CommentDraft = {
   author: "",

@@ -1,4 +1,3 @@
-import "./sidebar-navigation-panel.css";
 import { useT } from "@/core/i18n/provider";
 import { Button } from "./ui/primitives";
 import { Icon } from "./icon";

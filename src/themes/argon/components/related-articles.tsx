@@ -25,7 +25,7 @@ export function ArticleRail({
   items,
   title,
 }: {
-  items: Pick<Content, "id" | "path" | "title" | "cover_url">[];
+  items: Pick<Content, "id" | "path" | "title" | "cover_url" | "coverKey">[];
   title: "推荐文章" | "相关文章";
 }) {
   if (!items.length) return null;
@@ -42,7 +42,11 @@ export function ArticleRail({
         {items.map((entry) => (
           <li key={entry.id}>
             <AppLink href={entry.path} expectedContent className="related-card">
-              <StoryCover src={entry.cover_url} sizes="220px" />
+              <StoryCover
+                src={entry.cover_url}
+                coverKey={entry.coverKey}
+                sizes="220px"
+              />
               <h3>{entry.title}</h3>
               <Icon name="chevron" className="related-arrow" />
             </AppLink>

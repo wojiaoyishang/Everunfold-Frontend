@@ -73,7 +73,7 @@ function mediaRoot(value: PublishedRules["media_base_url"]) {
   return absoluteAssetUrl(cleaned);
 }
 
-function extractMedia(url: string, root: string, hint?: ResourceHint) {
+export function extractMedia(url: string, root: string, hint?: ResourceHint) {
   // Use the exact published base and upload key, not any matching external filename.
   if (hint?.kind === "theme" || !url.startsWith(root + "/")) return;
   const key = url.slice(root.length + 1);

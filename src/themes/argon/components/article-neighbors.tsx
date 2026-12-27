@@ -40,6 +40,7 @@ function NeighborCard({
     >
       <StoryCover
         src={content.cover_url}
+        coverKey={content.coverKey}
         sizes="(max-width: 900px) 50vw, 420px"
       />
       <small>

@@ -19,7 +19,7 @@ const nextConfig: NextConfig = {
   experimental: {
     // Keep workspace-only styles out of the public shell and consolidate scripts
     // shared by the feed and article routes. Leave stylesheets cacheable.
-    cssChunking: "graph",
+    cssChunking: { type: "graph", requestCost: 40000, weightDistribution: 0 },
     turbopackChunking: { maxChunkCountPerGroup: 12, minChunkSize: 140000 },
     turbopackFileSystemCacheForDev: false,
     ...(buildCPUs === undefined ? {} : { cpus: buildCPUs }),

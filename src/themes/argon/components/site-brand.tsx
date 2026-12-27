@@ -3,7 +3,6 @@
 import { useState } from "react";
 import type { ThemePreferences } from "@/core/contracts/settings";
 import { resourceUrl } from "@/core/content/urls";
-import "./site-brand.css";
 
 export function SiteBrand({
   name,

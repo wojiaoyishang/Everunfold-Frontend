@@ -1,5 +1,4 @@
 "use client";
-import "./sidebar-mobile-navigation.css";
 import { useId, useState, type CSSProperties } from "react";
 import { usePathname } from "next/navigation";
 import {

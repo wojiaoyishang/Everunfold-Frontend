@@ -15,6 +15,8 @@ import type {
   ConnectionList,
   LocalGate,
   LocalNode,
+  PageCacheAction,
+  PageCacheStatus,
 } from "./local";
 
 type OnlineIdentity = {
@@ -72,6 +74,11 @@ async function requestLocal<T>(
 
 export const readLocalConnections = () =>
   requestLocal<ConnectionList>({ action: "connections" });
+export const updateLocalPageCache = (
+  operation: PageCacheAction,
+  revision: string,
+) =>
+  requestLocal<PageCacheStatus>({ action: "page-cache", operation, revision });
 export const saveLocalConnection = (
   connection: ConnectionDraft,
   revision: string,

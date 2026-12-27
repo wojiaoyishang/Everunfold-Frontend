@@ -14,7 +14,13 @@ import type { CachePolicy, PublicSettings } from "@/core/contracts/settings";
 export const readAppliedSettings = cache(async () => {
   const config = readPageConfiguration();
   const epoch = config.settings.sourceEpoch;
-  if (!epoch) return { publicSettings: null, policy: null, revision: 0 };
+  if (!epoch)
+    return {
+      publicSettings: null,
+      policy: null,
+      revision: 0,
+      policyRevision: 0,
+    };
   const store = new FileSettingsStore(
     config.settings.directory,
     config.frontendNodeId,
@@ -46,6 +52,7 @@ export const readAppliedSettings = cache(async () => {
     publicSettings,
     policy,
     revision: publicValue?.revision ?? 0,
+    policyRevision: policyValue?.revision ?? 0,
   };
 });
 

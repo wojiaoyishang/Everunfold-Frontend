@@ -1,5 +1,6 @@
 import "server-only";
-import { publicReadOnce } from "@/server/public-request";
+import { publicCoverKey } from "./cover";
+import { currentPublicRequest, publicReadOnce } from "@/server/public-request";
 import { readRuntimeCatalog } from "@/server/plugins/current";
 
 import { themeProfile } from "@/core/settings/theme-options";
@@ -89,6 +90,30 @@ async function loadPublicSnapshot(): Promise<PublicSnapshot> {
     settingsRevision = applied.revision;
     contentRevision = snapshot?.generation;
     if (!snapshot) throw new SnapshotUnavailable("unsynced");
+    // A hit must still pass the verified replica read, including withdrawal barriers.
+    const request = currentPublicRequest();
+    if (
+      request?.http &&
+      configuration.settings.sourceEpoch &&
+      snapshot.source_epoch === configuration.settings.sourceEpoch &&
+      !catalog.errors.length
+    ) {
+      request.pageCache = {
+        site: configuration.publicSiteUrl,
+        directory: configuration.cache.directory,
+      };
+      request.version = JSON.stringify([
+        nodeId,
+        snapshot.source_epoch,
+        snapshot.generation,
+        configuration.file.revision,
+        configuration.connections?.revision,
+        applied.revision,
+        applied.policyRevision,
+        catalog.revision,
+        resolve === originResourceUrl,
+      ]);
+    }
     const availablePages = availablePageDefinitions(catalog);
     const pages = snapshot.pages?.filter((page) =>
       hasPageImplementation(page, availablePages),
@@ -103,11 +128,27 @@ async function loadPublicSnapshot(): Promise<PublicSnapshot> {
     const cachePolicy = applied.policy ? { ...applied.policy } : null;
     if (cachePolicy) delete cachePolicy.plugins;
     const value = applied.publicSettings;
+    const coverRoots = new Set([
+      "/media",
+      "/uploads",
+      configuration.backendBaseUrl + "/media",
+    ]);
+    if (configuration.publicSiteUrl)
+      coverRoots.add(
+        configuration.publicSiteUrl.replace(/\/$/, "") + "/uploads",
+      );
+    if (value?.cdn?.media_base_url)
+      coverRoots.add(value.cdn.media_base_url.replace(/\/$/, ""));
     const publicView: PublicSnapshot = {
       ...snapshot,
       contents: snapshot.contents.map((item) => {
         const excerpt = publicShortcodeExcerpt(item, value);
-        return excerpt === item.excerpt ? item : { ...item, excerpt };
+        const coverKey = publicCoverKey(item, coverRoots);
+        return coverKey
+          ? { ...item, excerpt, coverKey }
+          : excerpt === item.excerpt
+            ? item
+            : { ...item, excerpt };
       }),
       pages,
       glossary: glossaryEnabled(value ?? undefined) ? snapshot.glossary : [],

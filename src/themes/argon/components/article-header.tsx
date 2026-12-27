@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { CoverImage } from "./cover-image";
 import type { ContentMetadata } from "@/core/content/types";
 import { resourceUrl, taxonomyHref } from "@/core/content/urls";
 import { AppLink as Link } from "./navigation-link";
@@ -32,14 +32,7 @@ export function ArticleHeader({
       className={below ? "article-cover-inline" : "article-cover"}
       aria-hidden="true"
     >
-      <Image
-        src={cover}
-        alt=""
-        fill
-        sizes="(max-width: 900px) 100vw, 900px"
-        unoptimized
-        preload
-      />
+      <CoverImage src={cover} coverKey={content.coverKey} eager />
     </div>
   );
   return (

@@ -75,7 +75,12 @@ export function frontendHandler(
         if (onVisit && publicRead(request, path)) onVisit();
         await withAssetRequest(request.headers, () =>
           withNodeRequestPeer(request, () =>
-            withPublicRequest(() => web(request, response)),
+            withPublicRequest(
+              () => web(request, response),
+              originOnly
+                ? undefined
+                : { request, response, started: performance.now() },
+            ),
           ),
         );
       }

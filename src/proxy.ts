@@ -1,3 +1,5 @@
+import { cachedDocument, documentLifetime } from "@/server/page-cache/document";
+import { currentPublicRequest } from "@/server/public-request";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import {
@@ -123,6 +125,7 @@ export async function proxy(request: NextRequest) {
     )!;
     const termSlug = glossarySlug(path, catalog);
     let termIndexable = true;
+    let termVariant: unknown;
     if (termSlug) {
       const published = publishedGlossaryTerm(snapshot, termSlug, locale);
       if (snapshot.glossary != null && !published) return publicFailure(404);
@@ -140,6 +143,7 @@ export async function proxy(request: NextRequest) {
         response.headers.set("Cache-Control", "no-store");
         return response;
       }
+      termVariant = result.term;
       termIndexable = indexable(snapshot.site, result.term);
     }
     if (
@@ -161,16 +165,16 @@ export async function proxy(request: NextRequest) {
     ) {
       return publicFailure(404);
     }
-    const response = NextResponse.next({ request: { headers } });
-    response.headers.set("Content-Language", locale);
-    response.headers.set(
+    const publicHeaders = new Headers();
+    publicHeaders.set("Content-Language", locale);
+    publicHeaders.set(
       "Server-Timing",
       `snapshot;dur=${snapshotTime.toFixed(1)}, route;dur=${(performance.now() - started - snapshotTime).toFixed(1)}`,
     );
-    response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
-    response.headers.set("X-Content-Type-Options", "nosniff");
+    publicHeaders.set("Referrer-Policy", "strict-origin-when-cross-origin");
+    publicHeaders.set("X-Content-Type-Options", "nosniff");
     // Collect only the directive name. Do not persist browser-supplied URLs.
-    response.headers.set(
+    publicHeaders.set(
       "Content-Security-Policy-Report-Only",
       "base-uri 'self'; frame-ancestors 'self'; object-src 'none'; report-uri /__diagnostics/csp",
     );
@@ -191,8 +195,26 @@ export async function proxy(request: NextRequest) {
         (request.nextUrl.searchParams.has("q") ||
           request.nextUrl.searchParams.has("s")))
     )
-      response.headers.set("X-Robots-Tag", "noindex, follow");
-    return response;
+      publicHeaders.set("X-Robots-Tag", "noindex, follow");
+    const ttl =
+      active && !managed && !assigned
+        ? documentLifetime(base, content, !!termSlug)
+        : 0;
+    const pageCache = currentPublicRequest()?.pageCache;
+    if (ttl && pageCache) {
+      const hit = await cachedDocument(
+        {
+          ...pageCache,
+          path,
+          locale,
+          ttl,
+          variant: termVariant,
+        },
+        publicHeaders,
+      );
+      if (hit) return hit;
+    }
+    return NextResponse.next({ request: { headers }, headers: publicHeaders });
   } catch (error) {
     return publicFailure(
       error instanceof SnapshotUnavailable && error.reason === "unsynced"

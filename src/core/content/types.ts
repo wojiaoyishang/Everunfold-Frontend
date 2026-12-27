@@ -15,8 +15,13 @@ export type Site = StoredSnapshot["site"] & {
   settingsRevision?: number;
   cachePolicy?: CachePolicy;
 };
-export type PublicSnapshot = Omit<StoredSnapshot, "site"> & { site: Site };
-export type Content = PublicSnapshot["contents"][number];
+export type PublicSnapshot = Omit<StoredSnapshot, "site" | "contents"> & {
+  site: Site;
+  contents: Content[];
+};
+export type Content = StoredSnapshot["contents"][number] & {
+  coverKey?: string;
+};
 /** Presentation metadata safe to cross a server/client boundary without source blocks. */
 export type ContentMetadata = Omit<Content, "content">;
 export type ReadableContent = Omit<Content, "kind">;

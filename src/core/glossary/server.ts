@@ -1,5 +1,5 @@
 import "server-only";
-import { publicReadOnce } from "@/server/public-request";
+import { currentPublicRequest, publicReadOnce } from "@/server/public-request";
 import { cache } from "react";
 import { readPageConfiguration } from "@/core/config/server";
 import { projectGlossaryTermResources } from "@/core/content/public-resources";
@@ -24,11 +24,13 @@ export async function readTermArticles(id: string, language: string) {
         timeoutMs: backend.requestTimeoutSeconds * 1000,
       },
     );
-    return data.term_id === id ? data.articles : [];
+    if (data.term_id === id) return data.articles;
   } catch {
     // An unavailable recommendation feed must not interrupt a published term.
-    return [];
   }
+  const request = currentPublicRequest();
+  if (request) request.skipCache = true;
+  return [];
 }
 
 export type GlossaryRead =

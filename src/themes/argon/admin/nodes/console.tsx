@@ -18,6 +18,7 @@ import { Select } from "@/themes/argon/components/ui/select";
 import { ConfirmDialog } from "@/themes/argon/components/ui/confirm-dialog";
 import { RouteLink } from "@/themes/argon/components/ui/route-link";
 import { ConnectionEditor } from "./connections";
+import { PageCachePanel } from "./page-cache";
 import { FleetStatus, LocalNodeStatus } from "./status";
 import styles from "./console.module.css";
 
@@ -176,6 +177,14 @@ export function NodeConsole() {
               <p role="status">
                 本机诊断未授权。请确认此节点已在后端登记并启用。
               </p>
+            )}
+            {view.local && (
+              <PageCachePanel
+                key={view.local.revision}
+                node={view.local}
+                unlocked={view.mode === "local"}
+                onChanged={refresh}
+              />
             )}
             {view.mode === "local" && <ConnectionEditor onSaved={refresh} />}
             {view.mode === "online" && <FleetStatus fleet={view.fleet} />}

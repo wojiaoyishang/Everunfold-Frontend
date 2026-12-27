@@ -135,6 +135,61 @@ try {
     await POST(request({ action: "inspect" }, cookie))
   ).json();
   assert.equal(local.active, "main");
+  const cacheAction = {
+    action: "page-cache",
+    operation: "disable",
+    revision: local.revision,
+  };
+  assert.equal((await POST(request(cacheAction))).status, 403);
+  assert.equal(
+    (await POST(request(cacheAction, cookie, "http://evil.example"))).status,
+    403,
+  );
+  assert.equal(
+    (await POST(request({ ...cacheAction, revision: "outdated" }, cookie)))
+      .status,
+    409,
+  );
+  assert.equal(
+    (await POST(request({ ...cacheAction, operation: "switch" }, cookie)))
+      .status,
+    422,
+  );
+  for (const operation of ["disable", "clear", "enable"]) {
+    const result = await POST(request({ ...cacheAction, operation }, cookie));
+    assert.equal(result.status, 200);
+    assert.match(result.headers.get("cache-control"), /no-store/);
+    const status = await result.json();
+    assert.equal(status.enabled, operation === "enable");
+    const check = await (
+      await POST(request({ action: "inspect" }, cookie))
+    ).json();
+    assert.deepEqual(check.pageCache, status);
+    assert.equal(check.active, local.active);
+  }
+  const { localPageCache } = await import(
+    pathToFileURL(path.resolve("src/server/page-cache/control.ts")).href
+  ).then((module) => module.default ?? module);
+  const { readConfiguration } = await import(
+    pathToFileURL(path.resolve("src/core/config/server.ts")).href
+  ).then((module) => module.default ?? module);
+  const cacheDirectory = readConfiguration().cache.directory;
+  const worker = await localPageCache(cacheDirectory);
+  worker.store("/", "<html>Example</html>", Date.now() + 60_000);
+  const populated = await (
+    await POST(request({ action: "inspect" }, cookie))
+  ).json();
+  assert.equal(populated.pageCache.entries, 1);
+  assert.ok(populated.pageCache.bytes > 0);
+  const cleared = await POST(
+    request({ ...cacheAction, operation: "clear" }, cookie),
+  );
+  assert.equal(cleared.status, 200);
+  const empty = await cleared.json();
+  assert.equal(empty.enabled, true);
+  assert.equal(empty.entries, 0);
+  assert.equal(empty.bytes, 0);
+  assert.equal((await localPageCache(cacheDirectory)).read("/"), undefined);
   globalThis.fetch = async () =>
     Response.json({
       success: true,

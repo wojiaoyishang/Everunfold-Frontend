@@ -1,5 +1,4 @@
 "use client";
-import "./sidebar-flyout.css";
 import { useId } from "react";
 import { usePathname } from "next/navigation";
 import {

@@ -1,7 +1,6 @@
 "use client";
 import { UiText } from "@/core/i18n/provider";
 
-import "./site-notice.css";
 import {
   useId,
   useLayoutEffect,

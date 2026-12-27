@@ -68,10 +68,33 @@ function VisibleCommentSection({
     account.state.phase === "ready" ? account.state.session : null;
   const user = session?.user;
   const signedInName = user ? user.display_name || user.username : null;
+  const section = useRef<HTMLElement>(null);
+  const [nearby, setNearby] = useState(false);
+  // Keep published comments in the HTML. Fetch visitor-specific state once
+  // the reader approaches them, including jumps to a paginated comment.
+  useEffect(() => {
+    const element = section.current;
+    if (!element || !interactive || !contentId || nearby) return;
+    if (
+      !("IntersectionObserver" in window) ||
+      location.hash.startsWith("#comment")
+    ) {
+      const frame = requestAnimationFrame(() => setNearby(true));
+      return () => cancelAnimationFrame(frame);
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) setNearby(true);
+      },
+      { rootMargin: "600px 0px" },
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [contentId, interactive, nearby]);
   const [allowGuests, setAllowGuests] = useState<boolean | null>(null);
   const [disabled, setDisabled] = useState(false);
   useEffect(() => {
-    if (!contentId || !interactive) return;
+    if (!contentId || !interactive || !nearby) return;
     const controller = new AbortController();
     let reading = false;
     const readPolicy = () => {
@@ -99,7 +122,7 @@ function VisibleCommentSection({
       controller.abort();
       window.removeEventListener("focus", readPolicy);
     };
-  }, [contentId, interactive, store.baseUrl]);
+  }, [contentId, interactive, nearby, store.baseUrl]);
   const canWrite =
     !disabled &&
     open &&
@@ -148,7 +171,7 @@ function VisibleCommentSection({
       .map((entry) => entry.id),
     contentId,
     readReceipt,
-    interactive && !disabled,
+    interactive && !disabled && (!contentId || nearby),
   );
   useCommentLocation(target, page);
   useEffect(() => {
@@ -278,6 +301,9 @@ function VisibleCommentSection({
   return (
     <>
       <section
+        ref={section}
+        onFocus={() => setNearby(true)}
+        onPointerDown={() => setNearby(true)}
         id="comments"
         className="surface comments-card"
         tabIndex={-1}

@@ -7,6 +7,7 @@
 @import "./styles/interaction-motion.css";
 @import "./styles/confirm-dialog.css";
 @import "./styles/video-player.css";
+@import "./components/site-brand.css";
 
 /* Markdown stores alignment on the image, so adjacent text keeps its alignment. */
 :is(.article-content, [data-editor-visual-canvas]) img[data-image-align] {

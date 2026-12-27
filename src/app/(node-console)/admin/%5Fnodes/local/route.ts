@@ -3,6 +3,7 @@ import { readConfiguration } from "@/core/config/server";
 import { ConfigurationError } from "@/core/config/schema";
 import { listConnections, saveConnection } from "@/server/nodes/connections";
 import { acceptsNodeConsolePeer } from "@/server/nodes/request-peer";
+import { changePageCache, inspectPageCache } from "@/server/page-cache/control";
 import { browserBackendBaseUrl } from "@/core/config/browser-api";
 import { nodesConsolePath } from "@/core/auth/routes";
 import type { NodeProof, NodeProofRequest } from "@/core/contracts/settings";
@@ -150,9 +151,14 @@ export async function POST(request: NextRequest) {
 
   const action = input.action;
   if (
-    !["inspect", "switch", "connections", "save-connection"].includes(
-      String(action),
-    )
+    typeof action !== "string" ||
+    ![
+      "inspect",
+      "switch",
+      "connections",
+      "save-connection",
+      "page-cache",
+    ].includes(action)
   )
     return reply({ error: "操作无效" }, 422);
   const revision = localRevision(config);
@@ -163,7 +169,8 @@ export async function POST(request: NextRequest) {
   if (
     typeof profile !== "string" ||
     !/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(profile) ||
-    (action === "switch" && input.revision !== revision)
+    ((action === "switch" || action === "page-cache") &&
+      input.revision !== revision)
   )
     return reply({ error: "本机配置已变化，请刷新后重试" }, 409);
   const proofRequest: NodeProofRequest = {
@@ -176,11 +183,12 @@ export async function POST(request: NextRequest) {
   const proof = input.proof as NodeProof | undefined;
   const rawCookie = request.cookies.get(cookieName)?.value;
   function authorize(current: Config) {
-    const editor = action === "connections" || action === "save-connection";
+    // A backend inspection proof cannot authorize a node-local write.
+    const permitsProof = action === "inspect" || action === "switch";
     if (
       allowedHost(request, current) &&
       (offlineSession(current, rawCookie) ||
-        (!editor &&
+        (permitsProof &&
           proof &&
           typeof proof.signature === "string" &&
           acceptsProof(current, proofRequest, proof)))
@@ -190,7 +198,30 @@ export async function POST(request: NextRequest) {
   }
   try {
     authorize(config);
-    if (action === "inspect") return reply(await inspectNode(config));
+    if (action === "inspect") {
+      const [node, pageCache] = await Promise.all([
+        inspectNode(config),
+        inspectPageCache(config.cache.directory).catch(() => undefined),
+      ]);
+      return reply({ ...node, pageCache });
+    }
+    if (action === "page-cache") {
+      const operation = input.operation;
+      if (
+        operation !== "enable" &&
+        operation !== "disable" &&
+        operation !== "clear"
+      )
+        return reply({ error: "操作无效" }, 422);
+      try {
+        return reply(await changePageCache(config.cache.directory, operation));
+      } catch {
+        return reply(
+          { error: "页面缓存操作失败，请检查本机缓存目录的读写权限。" },
+          503,
+        );
+      }
+    }
     if (action === "connections") return reply(listConnections(config));
     if (action === "save-connection") {
       const result = await saveConnection(

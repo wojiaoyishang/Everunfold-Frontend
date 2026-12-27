@@ -337,6 +337,7 @@ export function frontendHTTPAccess({
         const upstreamId =
           (delivery || upload) && response.getHeader("x-request-id");
         const timings: Record<string, number> = {};
+        const pageCache = response.getHeader("x-everunfold-page-cache");
         const timing = response.getHeader("server-timing");
         if (typeof timing === "string") {
           for (const match of timing.matchAll(
@@ -367,6 +368,9 @@ export function frontendHTTPAccess({
             outcome,
             ...(delivery && { delivery }),
             ...timings,
+            ...((pageCache === "HIT" ||
+              pageCache === "BYPASS" ||
+              pageCache === "MISS") && { page_cache: pageCache }),
             ...upload,
             ...(typeof upstreamId === "string" &&
             upstreamId !== requestId &&

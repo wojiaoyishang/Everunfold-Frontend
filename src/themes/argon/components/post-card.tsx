@@ -1,5 +1,5 @@
 import { UiText } from "@/core/i18n/provider";
-import Image from "next/image";
+import { CoverImage } from "./cover-image";
 import { AppLink as Link } from "./navigation-link";
 import type { ContentMetadata } from "@/core/content/types";
 import { resourceUrl, taxonomyHref } from "@/core/content/urls";
@@ -51,7 +51,7 @@ export function PostCard({ content }: { content: ContentMetadata }) {
       {cover && (
         <header className="post-cover">
           <div className="post-cover-image" aria-hidden="true">
-            <Image src={cover} alt="" width={900} height={360} unoptimized />
+            <CoverImage src={cover} coverKey={content.coverKey} fill={false} />
           </div>
           <div className="post-cover-heading">{heading}</div>
         </header>
