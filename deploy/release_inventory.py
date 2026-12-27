@@ -59,26 +59,52 @@ def _mounts():
     }
 
 
+# Only the files produced by the image optimizer and the plugin package loader
+# are mutable in a release. Unknown names, symlinks and manual files stay sealed.
+_IMAGE_CACHE = re.compile(
+    r"[A-Za-z0-9_-]{43}/[0-9]+\.[0-9]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.(?:webp|avif|png|jpe?g|gif)"
+)
+_PACKAGE_CACHE = re.compile(
+    r"[a-z0-9_-]+/(?:browser|shared|styles|server)\.[0-9a-f]{64}\.(?:mjs|cjs|css)"
+)
+
+
 def _inventory(roots):
     """Track both roots, including inode replacements. Never traverse file symlinks."""
     signature = hashlib.sha256()
     size = 0
     mounts = _mounts()
 
-    def visit(path):
+    host = roots[0]
+    parents = {host / ".next", host / "var/cache"}
+    caches = {
+        host / ".next/cache/images": _IMAGE_CACHE,
+        host / "var/cache/plugin-packages": _PACKAGE_CACHE,
+    }
+
+    def visit(path, cache=None):
         nonlocal size
         info = path.lstat()
         if path.name == ".git" or not (
             stat.S_ISDIR(info.st_mode) or stat.S_ISREG(info.st_mode) or stat.S_ISLNK(info.st_mode)
         ):
             raise ValueError("含 Git 工作树或特殊文件")
-        signature.update(os.fsencode(path) + b"\0")
-        signature.update(
-            f"{info.st_dev}:{info.st_ino}:{info.st_mode}:{info.st_size}:{info.st_ctime_ns}\n".encode()
-        )
-        if stat.S_ISDIR(info.st_mode):
+        directory = stat.S_ISDIR(info.st_mode)
+        if directory and path in caches:
+            cache = path
+        mutable = directory and (path == host / ".next/cache" or cache is not None)
+        if cache is not None and stat.S_ISREG(info.st_mode) and info.st_nlink == 1:
+            mutable = caches[cache].fullmatch(str(path.relative_to(cache))) is not None
+        if not mutable:
+            signature.update(os.fsencode(path) + b"\0")
+            # A first cache write can add a child to an existing directory.
+            identity = f"{info.st_dev}:{info.st_ino}:{info.st_mode}:{info.st_uid}:{info.st_gid}"
+            if not directory or path not in parents:
+                identity += f":{info.st_size}:{info.st_ctime_ns}"
+            signature.update((identity + "\n").encode())
+        if directory:
             for child in sorted(path.iterdir()):
-                visit(child)
+                visit(child, cache)
         elif info.st_nlink == 1:
             size += info.st_blocks * 512
 

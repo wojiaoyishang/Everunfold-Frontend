@@ -24,7 +24,7 @@ ci.yml[OQ6T]: F:在推送和拉取请求上分别校验 Node 构建与 Python �
 docs.yml[OV5T]: F:复核架构图、严格构建 Sphinx 手册并独立发布到 Pages | R:code:docs/diagrams/render.py,code:docs/requirements.txt,code:docs/source/index.rst | A:build,deploy | S:拉取请求只验证构建；Pages 发布权限仅部署作业拥有
 
 ===/<repository>/deploy/===
-README.md[SO7L]: F:说明前端独立部署、配对、同域节点转发以及旧版本预览和回收 | R:code:setup.sh,code:deploy/launcher.sh,code:deploy/release_inventory.py | A:- | S:版本清理仅用于 Docker。清理须显式应用或发布时开启，且当前实例已就绪。无清单的旧目录保留。
+README.md[SO7L]: F:说明独立前端部署、配对、同域节点转发和历史版本的预览与回收 | R:code:setup.sh,code:deploy/launcher.sh,code:deploy/release_inventory.py | A:- | S:仅 Docker 版本支持清理，须确认实例健康且挂载一致。已知缩略图和插件包缓存随过期版本回收，额外文件、无法验证的旧清单仍触发保留。
 action_bridge.sh[OS6T]: F:在宿主响应容器助手的节点导出请求并通过文件返回退出状态 | R:code:deploy/config_actions.py,code:deploy/launcher.sh | A:- | S:只认固定导出操作，绝不在宿主解释执行容器提供的命令文本；状态使用临时文件发布
 bootstrap-mirrors.sh[OV5T]: F:在助手镜像尚未构建前解析软件源预设、派生缓存和环境覆盖 | R:code:deploy/launcher.sh,code:deploy/mirror-presets.env,code:deploy/config_mirrors.py | A:bootstrap_mirror_args,bootstrap_mirror_env | S:只解析派生缓存中已知键，不当作脚本执行；PyPI 源不接收凭据、查询或片段
 bootstrap.py[OV7M]: F:解析容器网络和挂载，生成运行配置，登记构建目录并激活宿主及插件 | R:code:deploy/config_context.py,code:deploy/launcher.sh,code:deploy/release_inventory.py | A:main,paths,network_inputs,activate | S:标准版本在替换插件前登记，登记不代表就绪。插件缺少清单或配置写入失败时逆序恢复已替换项。
@@ -51,7 +51,7 @@ network_inputs.py[OC6S]: F:保存 Docker 网络名选择，并在启动时从已
 node_console_fields.py[OS6S]: F:为节点控制台提供启用、独立密码、会话密钥与受信任来源配置 | R:code:deploy/config_context.py,code:deploy/configure.py | A:add_node_console_fields | S:保存以发布地址为权威，不钉住旧监听 Origin；前后端分别使用各自密码哈希方案；本机身份不代替全站管理员验证
 node_invitation.py[II8S]: F:在独立前端发起主站邀请验证，凭票据轮询并校验批准后的一次性连接包 | R:code:deploy/connection_bundle.py,code:deploy/web_install.py | A:InvitationTicket,submit_invitation,poll_invitation | S:等待中返回空值。拒绝过期票据及重定向，兑换结果的节点、后端根地址和双向令牌变量名均须与申请相符。
 plugin_stage.py[OV6T]: F:用共享发布锁保护插件更新，暂存构建包供后续热发布 | R:code:deploy/bootstrap.py,code:deploy/native.py,code:docker/entrypoint.sh | A:lock_plugins,stage_plugins | S:先检查整个候选集的目录和清单；拒绝收件箱或目标目录符号链接；替换已有目录时最后移动清单
-release_inventory.py[OV8M]: F:检查磁盘容量，登记并核验独立 Docker 宿主和插件暂存目录，按挂载与就绪历史预览或回收成对版本 | R:code:deploy/bootstrap.py,code:deploy/launcher.sh,code:deploy/native.py,code:deploy/config_context.py | A:disk_space,Releases.record,Releases.recent,Releases.containers,Releases.scan,main | S:默认仅预览，至少保护最近两个就绪版本。没有归属清单、文件元数据变化、目录链接、独立挂载均保留。删除前重新计算签名并核对目录身份，容器挂载由宿主提供。
+release_inventory.py[OV8M]: F:检查磁盘容量，登记并核验独立 Docker 宿主和插件暂存目录，按挂载与就绪历史预览或回收成对版本 | R:code:deploy/bootstrap.py,code:deploy/launcher.sh,code:deploy/native.py,code:deploy/config_context.py | A:disk_space,Releases.record,Releases.recent,Releases.containers,Releases.scan,main | S:默认仅预览，保护至少两个近期就绪版本。仅宿主指定缓存路径下匹配缩略图或插件包命名的单链接常规文件可变，新增未知文件或链接仍阻止回收。无清单或独立挂载的版本保留，删除前重验签名与目录身份。
 web_install.py[OV8M]: F:托管一次性浏览器安装服务，验证授权、接收节点邀请或配对信息、检查配置并跟踪启动 | R:code:deploy/install_plan.py,code:deploy/node_invitation.py,code:deploy/installer/app.js | A:serve,standalone,Session.handle | S:安装码十分钟内限试八次。提交时只重验已审表单，提交后仅可查询状态。独立前端发现旧配置、备份或遗留数据时拒绝重新安装。
 
 ===/<repository>/deploy/assistant/===

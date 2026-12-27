@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-11-29T14:44:15Z",
-  "updated_at": "2026-12-27T12:32:45Z",
+  "updated_at": "2026-12-27T13:01:26Z",
   "files": {
     ".editorconfig": {
       "role": "index",
@@ -65,9 +65,9 @@
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "74d8de51e6ac755e211d33fc1dc377d523f06a3681bd9cf56391b00d40162853",
-      "size": 570852,
-      "normalized_sha256": "74d8de51e6ac755e211d33fc1dc377d523f06a3681bd9cf56391b00d40162853"
+      "sha256": "73fff5cf44d56d7cbfcb36a9cc004bf28f4b93768e26eef846d1291743dcc06d",
+      "size": 570967,
+      "normalized_sha256": "73fff5cf44d56d7cbfcb36a9cc004bf28f4b93768e26eef846d1291743dcc06d"
     },
     "aoci.meta.txt": {
       "role": "index",
@@ -101,9 +101,9 @@
     },
     "deploy/README.md": {
       "role": "index",
-      "sha256": "1fdee7cbfaa797189e56808f0823a21e0de2b6dd4e39d8d2ce0e32cf3c8a05a8",
-      "size": 38501,
-      "normalized_sha256": "1fdee7cbfaa797189e56808f0823a21e0de2b6dd4e39d8d2ce0e32cf3c8a05a8"
+      "sha256": "f733950abdd25c910570fbf6b4c2370e5cd1c79392496c92f7ae003744769e55",
+      "size": 38684,
+      "normalized_sha256": "f733950abdd25c910570fbf6b4c2370e5cd1c79392496c92f7ae003744769e55"
     },
     "deploy/action_bridge.sh": {
       "role": "index",
@@ -293,9 +293,9 @@
     },
     "deploy/release_inventory.py": {
       "role": "index",
-      "sha256": "898031ce863cb340b95cbc01a004398f29bd89e303baf18c0da039563bd3aad5",
-      "size": 10713,
-      "normalized_sha256": "898031ce863cb340b95cbc01a004398f29bd89e303baf18c0da039563bd3aad5"
+      "sha256": "e1c6d05712b0f90b6e569e73b536e906e62d16dea764843a1c79994a41d730c4",
+      "size": 11933,
+      "normalized_sha256": "e1c6d05712b0f90b6e569e73b536e906e62d16dea764843a1c79994a41d730c4"
     },
     "deploy/test_actions.py": {
       "role": "observe",
@@ -335,9 +335,9 @@
     },
     "deploy/test_release_inventory.py": {
       "role": "observe",
-      "sha256": "77f73626309b9deebbea4d72e93345e52b1ea77b8fb554edc8f12b49d86160e0",
-      "size": 3117,
-      "normalized_sha256": "77f73626309b9deebbea4d72e93345e52b1ea77b8fb554edc8f12b49d86160e0"
+      "sha256": "0dd38b7aae8547011317774e9bdd1e8a519dabb3169ceab70dd5a47863257d47",
+      "size": 4119,
+      "normalized_sha256": "0dd38b7aae8547011317774e9bdd1e8a519dabb3169ceab70dd5a47863257d47"
     },
     "deploy/web_install.py": {
       "role": "index",

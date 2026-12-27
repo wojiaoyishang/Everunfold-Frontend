@@ -25,6 +25,7 @@ class ReleaseTests(unittest.TestCase):
     def build(self, number):
         name = f"release-20261225T1300{number:02d}-1"
         host, plugins = self.releases.paths(name)
+        (host / "var/cache").mkdir(parents=True)
         (host / ".next").mkdir(parents=True)
         (host / ".next/BUILD_ID").write_text(name)
         (host / "bin").symlink_to(".next/BUILD_ID")
@@ -51,6 +52,25 @@ class ReleaseTests(unittest.TestCase):
         for i, pair in enumerate(pairs):
             for root in pair:
                 self.assertEqual(root.exists(), i >= 2)
+
+    def test_runtime_caches_do_not_hide_unrelated_files(self):
+        hosts = []
+        for i in range(4):
+            host, _ = self.build(i)
+            hosts.append(host)
+            image = host / ".next/cache/images" / ("x" * 43)
+            image.mkdir(parents=True)
+            (image / "14400.1798390289166.thumb.etag.webp").write_bytes(b"thumbnail")
+            plugin = host / "var/cache/plugin-packages/gallery"
+            plugin.mkdir(parents=True)
+            (plugin / ("shared." + "a" * 64 + ".mjs")).write_text("export {}")
+        (hosts[1] / ".next/cache/images/notes.txt").write_text("manual")
+        (hosts[2] / "var/cache/plugin-packages/gallery/other").symlink_to("elsewhere")
+        self.releases.artifact = hosts[3]
+        with redirect_stdout(StringIO()):
+            self.releases.scan([], keep=1, apply=True)
+        self.assertFalse(hosts[0].exists())
+        self.assertTrue(all(host.exists() for host in hosts[1:]))
 
     def test_links_mounts_and_unconfirmed_inventory_are_preserved(self):
         host, plugins = self.build(0)
