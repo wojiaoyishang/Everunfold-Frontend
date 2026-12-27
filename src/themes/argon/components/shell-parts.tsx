@@ -2,8 +2,7 @@ import type { CSSProperties } from "react";
 import { themeProfile } from "@/core/settings/theme-options";
 import type { Site } from "@/core/content/types";
 import { publicHref } from "@/core/content/urls";
-import { siteShortcodes } from "@/core/shortcodes/configuration";
-import { renderContent } from "@/core/rendering/content";
+import dynamic from "next/dynamic";
 import { AppLink } from "./navigation-link";
 import { TextLink } from "./ui/primitives";
 import { UiText } from "@/core/i18n/provider";
@@ -105,51 +104,36 @@ export function SiteHero({ site }: { site: Site }) {
   );
 }
 
+const CustomFooter = dynamic(() => import("./custom-footer"));
+
 export function SiteFooter({ site }: { site: Site }) {
   const footer = themeProfile(site.settings)?.footer;
   const source = footer?.html?.trim();
-  const html = source
-    ? renderContent(
-        {
-          id: "site-footer",
-          content: [{ id: "footer", type: "html", content: source }],
-          media_urls: {},
-        },
-        siteShortcodes(site.settings, site.locale),
-        { disableShortcodeScripts: true, omitGlossaryPopups: true },
-      ).html.trim()
-    : "";
-  if (source && !html) return null;
+  if (source) return <CustomFooter site={site} source={source} />;
   const links = (footer?.links ?? []).filter(
     (link) => link.label.trim() && publicHref(link.href),
   );
   return (
     <footer className="site-footer" role="contentinfo">
-      {html ? (
-        <div dangerouslySetInnerHTML={{ __html: html }} />
-      ) : (
-        <>
-          {footer?.copyright && <p>{footer.copyright}</p>}
-          {links.length > 0 && (
-            <p>
-              {links.map((link, index) => (
-                <span key={link.id}>
-                  {index > 0 && <span className="footer-separator">·</span>}
-                  <AppLink href={link.href}>{link.label}</AppLink>
-                </span>
-              ))}
-            </p>
-          )}
-          <p>
-            {footerCredits.map(({ label, name, href }, index) => (
-              <span key={name}>
-                {index > 0 && <span className="footer-separator">·</span>}
-                <UiText text={label} /> <TextLink href={href}>{name}</TextLink>
-              </span>
-            ))}
-          </p>
-        </>
+      {footer?.copyright && <p>{footer.copyright}</p>}
+      {links.length > 0 && (
+        <p>
+          {links.map((link, index) => (
+            <span key={link.id}>
+              {index > 0 && <span className="footer-separator">·</span>}
+              <AppLink href={link.href}>{link.label}</AppLink>
+            </span>
+          ))}
+        </p>
       )}
+      <p>
+        {footerCredits.map(({ label, name, href }, index) => (
+          <span key={name}>
+            {index > 0 && <span className="footer-separator">·</span>}
+            <UiText text={label} /> <TextLink href={href}>{name}</TextLink>
+          </span>
+        ))}
+      </p>
     </footer>
   );
 }

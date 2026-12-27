@@ -7,8 +7,11 @@ import { ArticleCard, ArticleBody } from "./components/article-card";
 import { ArticleHeader } from "./components/article-header";
 import { PostCard } from "./components/post-card";
 import { ShuoshuoCardView } from "./components/shuoshuo-card";
-import { ManagedPageSurface, ManagedPageHeading } from "./pages/view";
-import { ManagedPageComments } from "./pages/comments";
+import {
+  ManagedPageHeading,
+  ManagedPageSurface,
+  ManagedPageComments,
+} from "./components/optional-content";
 import {
   TextControl,
   NumberControl,

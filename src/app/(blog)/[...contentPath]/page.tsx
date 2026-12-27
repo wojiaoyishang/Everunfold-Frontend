@@ -5,7 +5,10 @@ import { readingPage } from "@/core/pages/reading-pages";
 import { normalizePath } from "@/core/content/urls";
 import { glossarySlug } from "@/core/glossary/routes";
 import { resolveManagedPage } from "@/core/pages/resolve";
-import { ManagedPageView } from "@/themes/argon/pages/view";
+import {
+  ManagedPageView,
+  ProtectedArticle,
+} from "@/themes/argon/components/optional-content";
 import { pageLanguages } from "@/core/pages/languages";
 import { normalizeCatalog } from "@/core/i18n/catalog";
 import { pageImplementation } from "@/core/pages/registry";
@@ -25,7 +28,6 @@ import {
   readBrowserBackendBaseUrl,
   readConfiguration,
 } from "@/core/config/server";
-import { ProtectedArticle } from "@/themes/argon/components/protected-article";
 import { localizedCodePath } from "@/core/i18n/routes";
 import { CodePage, codePageMetadata } from "../code-page";
 import { readActiveTheme } from "@/core/themes/server";

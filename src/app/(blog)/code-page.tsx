@@ -7,7 +7,7 @@ import { seoSite, siteIdentity } from "@/core/seo/metadata";
 import { StructuredData } from "@/core/seo/structured-data";
 import { feedAlternates } from "@/core/seo/discovery";
 import { readingPage } from "@/core/pages/reading-pages";
-import { ManagedPageView } from "@/themes/argon/pages/view";
+import { ManagedPageView } from "@/themes/argon/components/optional-content";
 import { PagePresentation } from "@/themes/argon/components/route-state";
 import { PageInjectionMarker } from "@/core/page-injections/marker";
 import { pageLanguages } from "@/core/pages/languages";

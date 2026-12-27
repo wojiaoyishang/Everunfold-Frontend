@@ -143,7 +143,9 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-[data-home-excerpt-font] .post-excerpt {
+:where(html:not([data-system-reading-fonts]))
+  [data-home-excerpt-font]
+  .post-excerpt {
   font-family: var(--home-excerpt-font);
 }
 .post-card-footer {

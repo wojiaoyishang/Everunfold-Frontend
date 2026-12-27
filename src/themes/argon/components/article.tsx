@@ -3,7 +3,7 @@ import { siteShortcodes } from "@/core/shortcodes/configuration";
 import type { Content, PublicSnapshot } from "@/core/content/types";
 import { contentMetadata } from "@/core/content/client-data";
 import { renderContentForReader } from "@/core/rendering/render-content-server";
-import { CommentSection } from "./comments/comment-section";
+import { CommentSection } from "./optional-content";
 import { PagePresentation } from "./route-state";
 import {
   ServerThemeComponent,

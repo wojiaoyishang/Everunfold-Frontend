@@ -84,7 +84,7 @@
     opacity 220ms ease,
     filter 220ms ease;
 }
-.route-transition[data-state="entering"] {
+.route-transition[data-navigated][data-state="entering"] {
   animation: reading-arrive 460ms var(--motion-ease) backwards;
 }
 .route-transition[data-state="pending"] {
@@ -92,8 +92,8 @@
   filter: saturate(0.8);
 }
 
-/* Finite CSS entry remains usable without JavaScript. Scroll reveal is opt-in. */
-.article-list > .post-card:not([data-reveal-state]) {
+/* Initial cards are readable immediately. Scroll reveal is opt-in. */
+[data-navigated] .article-list > .post-card:not([data-reveal-state]) {
   animation: card-arrive 460ms var(--card-delay, 0ms) var(--motion-ease)
     backwards;
 }

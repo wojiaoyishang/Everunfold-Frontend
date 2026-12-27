@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useRef, type MouseEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
 import { clientNavigationHref } from "@/core/navigation/targets";
 import { useRouteState } from "./route-state";
 import { useMotion } from "../hooks/use-motion";
@@ -14,6 +20,13 @@ export function RouteContent({ children }: { children: ReactNode }) {
   const { enabled } = useMotion();
   const home = route === "/" || route.startsWith("/?");
   const container = useRef<HTMLDivElement>(null);
+  const previousRoute = useRef(route);
+  // Only animate replacements of the keyed region. Hydration keeps the SSR text in place.
+  useLayoutEffect(() => {
+    if (previousRoute.current !== route && container.current)
+      container.current.dataset.navigated = "";
+    previousRoute.current = route;
+  }, [route]);
   useEffect(() => {
     const element = container.current;
     if (!home || !element || !("IntersectionObserver" in window)) return;

@@ -17,6 +17,10 @@ const nextConfig: NextConfig = {
   // Keep canonical, robots and social metadata inside the initial HTML head.
   htmlLimitedBots: /.*/,
   experimental: {
+    // Keep workspace-only styles out of the public shell and consolidate scripts
+    // shared by the feed and article routes. Leave stylesheets cacheable.
+    cssChunking: "graph",
+    turbopackChunking: { maxChunkCountPerGroup: 12, minChunkSize: 140000 },
     turbopackFileSystemCacheForDev: false,
     ...(buildCPUs === undefined ? {} : { cpus: buildCPUs }),
   },

@@ -18,7 +18,10 @@ import "@/themes/argon/shared.css";
 import { initializeMotion } from "@/core/browser/motion-policy";
 import { FocusMode } from "@/core/browser/focus-mode";
 import { initializeAppearance } from "@/core/browser/appearance-policy";
-import { initializeFontScale } from "@/core/browser/font-scale-policy";
+import {
+  initializeFontScale,
+  initializeReadingFonts,
+} from "@/core/browser/font-scale-policy";
 import { ToastProvider } from "@/themes/argon/components/ui/toast/toast-provider";
 
 export const dynamic = "force-dynamic";
@@ -66,6 +69,11 @@ export default async function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: initializeAppearance }} />
         <script dangerouslySetInnerHTML={{ __html: initializeMotion }} />
         <script dangerouslySetInnerHTML={{ __html: initializeFontScale }} />
+        {!privateUI && (
+          <script
+            dangerouslySetInnerHTML={{ __html: initializeReadingFonts }}
+          />
+        )}
       </head>
       <body>
         <FocusMode />

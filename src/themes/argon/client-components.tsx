@@ -1,10 +1,13 @@
+import {
+  ManagedPageHeading,
+  ManagedPageSurface,
+  ManagedPageComments,
+} from "./components/optional-content";
 import { ShellFrame } from "./components/shell";
 import { SiteHeader } from "./components/site-header";
 import { SiteHero, SiteFooter } from "./components/shell-parts";
 import { Sidebar } from "./components/sidebar";
 import { FloatingTools } from "./components/floating-tools";
-import { ManagedPageSurface, ManagedPageHeading } from "./pages/view";
-import { ManagedPageComments } from "./pages/comments";
 import {
   TextControl,
   NumberControl,

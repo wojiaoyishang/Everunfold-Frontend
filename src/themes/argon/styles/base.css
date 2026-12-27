@@ -82,7 +82,9 @@ button {
 :where(.public-theme) :where(h1, h2, h3, h4, h5, h6, .hero-title) {
   font-family: var(--theme-heading-font, inherit);
 }
-.blog-shell[data-custom-reading-font] .reading-body-font {
+:where(html:not([data-system-reading-fonts]))
+  .blog-shell[data-custom-reading-font]
+  .reading-body-font {
   --theme-heading-font: var(--reading-body-font);
   font-family: var(--reading-body-font);
 }

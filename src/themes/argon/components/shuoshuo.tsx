@@ -11,7 +11,7 @@ import {
   ServerThemeTemplate,
 } from "@/core/extensions/server-components";
 import { PagePresentation } from "./route-state";
-import { CommentSection } from "./comments/comment-section";
+import { CommentSection } from "./optional-content";
 import type { BuilderRenderContext } from "../builder/content";
 import type { GlossaryRuntimeOptions } from "@/core/glossary/runtime";
 

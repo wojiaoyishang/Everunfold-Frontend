@@ -2,7 +2,8 @@ import type { ContentMetadata } from "@/core/content/types";
 import type { CodePreferences } from "@/core/contracts/settings";
 import type { GlossaryRuntimeOptions } from "@/core/glossary/runtime";
 import type { ContentFeatures } from "@/core/rendering/features/model";
-import { BuilderContent, type BuilderRenderContext } from "../builder/content";
+import type { BuilderRenderContext } from "../builder/content";
+import { BuilderContent } from "./optional-content";
 import { ArticleMedia } from "./article-media";
 import { StaticContentMarkup } from "./content-markup-static";
 
