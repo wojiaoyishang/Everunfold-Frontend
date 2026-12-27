@@ -74,7 +74,11 @@ async function TermArticles({
       path,
       cover_url: covers.get(id) ?? null,
     }));
-  return <ArticleRail items={items} title="相关文章" />;
+  return (
+    <div className="article-followup">
+      <ArticleRail items={items} title="相关文章" />
+    </div>
+  );
 }
 
 export async function glossaryTermMetadata(
