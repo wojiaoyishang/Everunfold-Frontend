@@ -8,6 +8,7 @@ import {ArticleMedia} from "./src/themes/argon/components/article-media";
 import {ReadingStateProvider} from "./src/themes/argon/components/reading-state";
 import {FloatingTools} from "./src/themes/argon/components/floating-tools";
 import {HeaderReadingProgress} from "./src/themes/argon/components/site-header";
+import {NavigationProgress} from "./src/themes/argon/components/navigation-progress";
 import {BackgroundVideoProvider} from "./src/themes/argon/components/background-video";
 import {articleDisplay} from "./src/themes/argon/components/article-reading";
 import {AppRouterContext} from "next/dist/shared/lib/app-router-context.shared-runtime";
@@ -25,7 +26,7 @@ createRoot(document.getElementById("root")).render(
 <AppRouterContext.Provider value={{}}><PathnameContext.Provider value="/"><SearchParamsContext.Provider value={query}>
 <RouteStateProvider site={site}><ReadingStateProvider><ImmersiveProvider><BackgroundVideoProvider poster="" source="" defaultPlay={false}>
 <PagePresentation site={site} id="story" toc={toc}/>
-<div className="site-header"><div className="header-actions"><ReaderButton place="header"/></div><HeaderReadingProgress/></div>
+<div className="site-header"><div className="header-actions"><ReaderButton place="header"/></div><HeaderReadingProgress/><NavigationProgress/></div>
 <article className="article-card surface">
 <header className="article-header has-cover"><div className="post-meta"><ReaderButton place="meta"/><a href="#edit">编辑</a></div></header>
 <div className="article-body">
@@ -77,6 +78,35 @@ try {
         await edit.evaluate((el) => getComputedStyle(el).color),
         "rgb(255, 255, 255)",
       );
+    }
+    if (width === 390) {
+      await page.clock.install();
+      await page.clock.pauseAt(new Date(Date.now() + 1500));
+      // Hold the first layout frame to simulate a delayed module without blocking timers.
+      await page.evaluate(() => {
+        const frame = window.requestAnimationFrame;
+        window.requestAnimationFrame = () => 0;
+        document.querySelector('[data-reader-entry="header"]').click();
+        window.releaseReader = () => {
+          window.requestAnimationFrame = frame;
+        };
+      });
+      await page
+        .locator('.navigation-progress[data-state="loading"]')
+        .waitFor({ state: "attached" });
+      await page.clock.fastForward(400);
+      const message = page.locator(
+        '.navigation-progress[data-expanded="true"] .navigation-message-copy',
+      );
+      await message.waitFor({ state: "attached" });
+      assert.match(await message.innerText(), /正在加载沉浸式阅读器/);
+      await page.clock.fastForward(21000);
+      await page
+        .locator('.navigation-progress[data-state="failed"]')
+        .waitFor({ state: "attached" });
+      assert.equal(await book.count(), 0);
+      await page.evaluate(() => window.releaseReader());
+      await page.clock.resume();
     }
     await entry.click();
     await book.waitFor();

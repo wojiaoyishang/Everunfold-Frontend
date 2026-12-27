@@ -14,8 +14,8 @@ const english: Record<string, string> = {
   "添加时保留当前标签。": "Your current tags will be kept.",
   "可用名额减少，请取消部分勾选。":
     "Fewer tags can be added now. Deselect some tags.",
-  "模型还会收到最多 50 个同类内容的公开热门标签。当前已选标签仅用于站内去重。":
-    "The model also receives up to 50 popular public tags for this content type. Your selected tags are only used on this site to filter duplicates.",
+  "模型还会收到最多 50 个公开热门标签，优先选用同类内容的标签。当前已选标签仅用于站内去重。":
+    "The model also receives up to 50 popular public tags, prioritizing this content type. Your selected tags are only used on this site to filter duplicates.",
   "已达到标签数量上限。请先移除部分标签。":
     "Tag limit reached. Remove some tags first.",
   "暂无可添加的标签。": "No additional tags to suggest.",

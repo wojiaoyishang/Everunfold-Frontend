@@ -47,6 +47,9 @@ const contentMatchesValidator = ajv.compile<GlossaryContract["content_matches"]>
 const relationsValidator = ajv.compile<GlossaryContract["relations"]>({
   $ref: "glossary#/properties/relations",
 });
+const articlesValidator = ajv.compile<GlossaryContract["articles"]>({
+  $ref: "glossary#/properties/articles",
+});
 const listValidator = ajv.compile<GlossaryContract["list"]>({
   $ref: "glossary#/properties/list",
 });
@@ -122,6 +125,40 @@ export function previewGlossaryRelations(
     "/v1/plugins/everunfold.glossary/admin/relations/preview",
     input,
     relationsValidator,
+    {
+      ...options,
+      credentials: "include",
+      headers: { ...options.headers, "X-CSRF-Token": csrfToken },
+    },
+  );
+}
+
+export function readRelatedGlossaryArticles(
+  baseUrl: string,
+  termId: string,
+  language: string,
+  options: RequestOptions = {},
+) {
+  return requestJSON(
+    baseUrl,
+    \`/v1/plugins/everunfold.glossary/articles-for-term/\${encodeURIComponent(termId)}\`,
+    { language },
+    articlesValidator,
+    { ...options, credentials: "omit" },
+  );
+}
+
+export function previewGlossaryArticles(
+  baseUrl: string,
+  input: GlossaryContract["article_preview"],
+  csrfToken: string,
+  options: RequestOptions = {},
+) {
+  return postJSON(
+    baseUrl,
+    "/v1/plugins/everunfold.glossary/admin/articles/preview",
+    input,
+    articlesValidator,
     {
       ...options,
       credentials: "include",

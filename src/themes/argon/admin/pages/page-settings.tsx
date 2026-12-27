@@ -4,6 +4,8 @@ import type { ReactNode } from "react";
 import type { PageValue } from "@/core/contracts/pages";
 import { UiText, useT } from "@/core/i18n/provider";
 import { AuthoringField } from "../components/authoring-field";
+import { TagAuthoringActions } from "../components/tag-authoring-actions";
+import { TokenField } from "../../components/ui/token-field";
 import { AuthoredCssField } from "../components/authored-css-field";
 import type { AdminFormFieldContext } from "@/core/forms/admin-field-types";
 import { Icon } from "../../components/icon";
@@ -88,6 +90,12 @@ export function PageSettings({
   seo?: ReactNode;
   extra?: ReactNode;
 }) {
+  const t = useT();
+  const tagField = {
+    value: value.tags ?? [],
+    onChange: (tags: string[]) => change({ tags }),
+    disabled,
+  };
   return (
     <div
       className={`admin-density-controls ${styles.settings}`}
@@ -98,13 +106,32 @@ export function PageSettings({
           <div className={styles.identity}>{compactIdentity}</div>
         )}
         <AuthoringField
-          binding={authoring && { ...authoring, field: "description" }}
+          binding={
+            authoring && {
+              ...authoring,
+              field: "description",
+              source: async () => ({
+                ...(await authoring.source()),
+                summary: undefined,
+              }),
+            }
+          }
           label="页面说明"
           value={value.description ?? ""}
           onChange={(description) => change({ description })}
           plainEditor
           maxLength={500}
           disabled={disabled}
+        />
+        <TokenField
+          label={t("标签")}
+          multiple
+          action={
+            authoring && (
+              <TagAuthoringActions binding={authoring} {...tagField} />
+            )
+          }
+          {...tagField}
         />
       </PageSettingsGroup>
       <PageSettingsGroup

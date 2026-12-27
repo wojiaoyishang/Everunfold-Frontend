@@ -2,7 +2,8 @@ import type {
   DraftListItem,
   DraftVersion,
 } from "@/core/contracts/content-admin";
-export type BatchTarget = DraftVersion & { title: string; language: string };
+export type BatchTarget = DraftVersion &
+  Pick<DraftListItem, "title" | "type_id" | "edit_mode"> & { language: string };
 export function batchTargets(
   rows: DraftListItem[],
   scope: string,
@@ -22,6 +23,8 @@ export function batchTargets(
         continue;
       result.set(item.id, {
         id: item.id,
+        type_id: item.type_id,
+        edit_mode: item.edit_mode,
         expected_revision: item.revision,
         expected_seq: item.collaboration_seq,
         title: item.title || row.title,

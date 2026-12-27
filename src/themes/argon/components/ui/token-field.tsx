@@ -1,12 +1,13 @@
 "use client";
 import { UiText, useT } from "@/core/i18n/provider";
 
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { Button, TextField } from "./primitives";
 import { Icon } from "../icon";
 import styles from "./token-field.module.css";
 export function TokenField({
   label,
+  action,
   value,
   onChange,
   suggestions = [],
@@ -18,6 +19,7 @@ export function TokenField({
   compactLabel = false,
 }: {
   label: string;
+  action?: ReactNode;
   value: string[];
   onChange: (value: string[]) => void;
   suggestions?: string[];
@@ -60,7 +62,14 @@ export function TokenField({
   };
   return (
     <div className={styles.field} data-compact-label={compactLabel}>
-      <label htmlFor={id}>{label}</label>
+      {action ? (
+        <div className={styles.heading}>
+          <label htmlFor={id}>{label}</label>
+          {action}
+        </div>
+      ) : (
+        <label htmlFor={id}>{label}</label>
+      )}
       <div className={styles.tokens}>
         {value.map((name) => (
           <span key={name}>

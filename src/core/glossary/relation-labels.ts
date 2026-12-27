@@ -1,5 +1,17 @@
-import type { RelatedTerm } from "@/core/contracts/glossary";
+import type { RelatedTerm, RelatedArticle } from "@/core/contracts/glossary";
 import type { useT } from "@/core/i18n/provider";
+
+export function articleLabel(
+  article: RelatedArticle,
+  t: ReturnType<typeof useT>,
+) {
+  if (article.reasons.includes("manual")) return t("手动关联");
+  if (article.reasons.includes("link")) return t("正文引用");
+  if (article.reasons.includes("mention")) return t("提及本词条");
+  return t("共同标签：{tags}", {
+    tags: article.shared_tags.slice(0, 2).join("、"),
+  });
+}
 
 export function relationLabel(term: RelatedTerm, t: ReturnType<typeof useT>) {
   const reasons = term.reasons ?? [];

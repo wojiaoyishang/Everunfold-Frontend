@@ -14,8 +14,10 @@ import {
 import { Modal } from "../../components/ui/modal";
 import { Select } from "../../components/ui/select";
 import { TokenField } from "../../components/ui/token-field";
-import { Form } from "../../components/ui/primitives";
+import { Button, Form } from "../../components/ui/primitives";
+import { Icon } from "../../components/icon";
 import { AdminActionButton } from "../components/action-button";
+import { DraftTagActions } from "./draft-tag-actions";
 import styles from "./management.module.css";
 export function BatchEditor({
   rows,
@@ -34,10 +36,14 @@ export function BatchEditor({
     t = useT();
   const [scope, setScope] = useState(mode === "edit" ? "original" : "all"),
     [patch, setPatch] = useState<MetadataPatch>({}),
+    [additions, setAdditions] = useState<Record<string, string[]>>({}),
     [closing, setClosing] = useState(false),
     [done, setDone] = useState(false);
   const targets = batchTargets(rows, scope, mode === "restore");
-  const dirty = Object.keys(patch).length > 0;
+  const individual = targets.some(({ id }) => additions[id]?.length);
+  const dirty = individual || Object.keys(patch).length > 0;
+  const setTags = (id: string, tags: string[]) =>
+    setAdditions((current) => ({ ...current, [id]: tags }));
   const close = () => {
     if (!action.busy) setClosing(true);
   };
@@ -57,6 +63,7 @@ export function BatchEditor({
         id,
         expected_revision,
         expected_seq,
+        ...(additions[id]?.length ? { add_tags: additions[id] } : {}),
       })),
       ...(mode === "edit" ? { patch } : {}),
     };
@@ -102,7 +109,7 @@ export function BatchEditor({
               name="batch-language-scope"
               label="语言范围"
               value={scope}
-              disabled={action.busy}
+              disabled={action.busy || individual}
               options={[
                 { value: "original", label: t("仅原文") },
                 { value: "all", label: t("全部语言版本") },
@@ -123,13 +130,54 @@ export function BatchEditor({
           <ul className={styles.targets}>
             {targets.map((target) => (
               <li key={target.id}>
-                <span>{target.title || t("未命名说说")}</span>
-                <small>
-                  {target.language} · V{target.expected_revision}
-                </small>
+                <div className={styles.targetInfo}>
+                  <span>{target.title || t("未命名说说")}</span>
+                  <small>
+                    {target.language} · V{target.expected_revision}
+                  </small>
+                </div>
+                {mode === "edit" && target.edit_mode !== "components" && (
+                  <DraftTagActions
+                    typeId={target.type_id}
+                    target={target}
+                    value={additions[target.id] ?? []}
+                    onChange={(tags) => setTags(target.id, tags)}
+                    disabled={
+                      action.busy ||
+                      closing ||
+                      !!patch.tags ||
+                      targets.length > 50
+                    }
+                  />
+                )}
+                {additions[target.id]?.length > 0 && (
+                  <div className={styles.pendingTags}>
+                    {additions[target.id].map((tag) => (
+                      <Button
+                        key={tag}
+                        disabled={action.busy || closing}
+                        aria-label={t("移除待添加的标签 {name}", { name: tag })}
+                        onClick={() =>
+                          setTags(
+                            target.id,
+                            additions[target.id].filter((name) => name !== tag),
+                          )
+                        }
+                      >
+                        {tag}
+                        <Icon name="close" />
+                      </Button>
+                    ))}
+                  </div>
+                )}
               </li>
             ))}
           </ul>
+          {individual && (
+            <p className={styles.batchSummary}>
+              <UiText text="标签将分别追加到上方对应的草稿。移除全部待添加标签后，可切换语言范围或统一调整标签。" />
+            </p>
+          )}
           {mode === "edit" ? (
             <fieldset disabled={action.busy} className={styles.quickFields}>
               <div className={styles.metadataGrid}>
@@ -141,6 +189,7 @@ export function BatchEditor({
                       />
                       <Select
                         name={`batch-${field}`}
+                        disabled={field === "tags" && individual}
                         label={field === "categories" ? "分类调整" : "标签调整"}
                         programOptions
                         value={patch[field]?.mode ?? "keep"}

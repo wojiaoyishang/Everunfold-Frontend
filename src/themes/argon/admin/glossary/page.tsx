@@ -70,7 +70,7 @@ import { UnsavedAccountChanges } from "../../account/unsaved";
 import { SettingsSaveBar } from "../settings/settings-save-bar";
 import { useGlossarySelection } from "./discard-changes";
 import { MatchingRulesEditor } from "./matching-rules";
-import { TermRelationsEditor } from "./term-relations";
+import { TermRelationsEditor, TermArticlesEditor } from "./term-relations";
 import { GlossaryTermHooks } from "./term-hooks";
 import styles from "./glossary.module.css";
 
@@ -880,6 +880,19 @@ function GlossaryEditor() {
               description="根据正文提及、其他词条对本词条的提及和共同标签推荐。手动添加的词条优先，排除只影响当前页。"
             >
               <TermRelationsEditor
+                key={selected?.id ?? newTermSession}
+                termId={selected?.id ?? newTermSession}
+                fields={fields}
+                onChange={update}
+                disabled={!writable || saving || selecting}
+              />
+            </SettingsSection>
+            <SettingsSection
+              id="glossary-articles"
+              title="关联文章"
+              description="自动列出引用或提及本词条、使用共同标签的公开文章。可手动添加或排除，保存后生效。"
+            >
+              <TermArticlesEditor
                 key={selected?.id ?? newTermSession}
                 termId={selected?.id ?? newTermSession}
                 fields={fields}

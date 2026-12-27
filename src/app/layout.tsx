@@ -16,6 +16,7 @@ import { normalizeCatalog } from "@/core/i18n/catalog";
 import "./globals.css";
 import "@/themes/argon/shared.css";
 import { initializeMotion } from "@/core/browser/motion-policy";
+import { FocusMode } from "@/core/browser/focus-mode";
 import { initializeAppearance } from "@/core/browser/appearance-policy";
 import { initializeFontScale } from "@/core/browser/font-scale-policy";
 import { ToastProvider } from "@/themes/argon/components/ui/toast/toast-provider";
@@ -67,6 +68,7 @@ export default async function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: initializeFontScale }} />
       </head>
       <body>
+        <FocusMode />
         <LocaleProvider
           initial={locale}
           initialUI={uiLocale}

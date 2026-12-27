@@ -1,4 +1,4 @@
-/* Generated from the AI writing plugin OpenAPI. SHA256: 84a8c991fee299f9f93918c56402fb7706ba3e8c7f2ae3ba2b2fde94e8935414 */
+/* Generated from the AI writing plugin OpenAPI. SHA256: 0ebfa70b8b7901b5a9f893810155a0a50c634a737ccaee804ed370cfb0f7b562 */
 
 export type Revision = number;
 export type Enabled = boolean;

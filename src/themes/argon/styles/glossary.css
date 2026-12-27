@@ -114,6 +114,13 @@ div[data-glossary-interactive]:is(
     color 160ms ease,
     background-color 160ms ease;
 }
+.glossary-footnotes[data-articles] li > a {
+  grid-template-columns: minmax(0, 1fr) minmax(0, min(38%, 15em)) 15px;
+}
+.glossary-footnotes[data-articles] li strong {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .glossary-footnotes li > a:is(:hover, :focus-visible) {
   color: var(--accent);
   background: color-mix(in srgb, var(--accent) 8%, transparent);

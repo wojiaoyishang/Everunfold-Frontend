@@ -104,6 +104,8 @@ test("bulk targets are explicit language members with independent revisions and 
   assert.deepEqual(batchTargets([group], "en", false), [
     {
       id: en.id,
+      type_id: en.type_id,
+      edit_mode: en.edit_mode,
       title: en.title,
       language: "en",
       expected_revision: 8,

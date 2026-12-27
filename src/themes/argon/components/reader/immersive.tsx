@@ -2,8 +2,6 @@
 
 import {
   createContext,
-  lazy,
-  Suspense,
   useCallback,
   useContext,
   useLayoutEffect,
@@ -15,10 +13,14 @@ import { useT } from "@/core/i18n/provider";
 import { useOptionalRouteState } from "../route-state";
 import { Button } from "../ui/primitives";
 import { Icon } from "../icon";
+import { useBookLoader } from "./use-book-loader";
+import type { NavigationFeedback } from "@/core/navigation/transaction";
 
-const Reader = lazy(() => import("./book"));
-type Entry = { id: string; open: () => void };
+type Entry = { id: string; open: () => void; feedback: NavigationFeedback };
 const EntryContext = createContext<Entry | null>(null);
+export function useReaderFeedback() {
+  return useContext(EntryContext)?.feedback;
+}
 const RegisterContext = createContext<((entry: Entry) => () => void) | null>(
   null,
 );
@@ -88,8 +90,8 @@ export function ReaderArticle({
 }) {
   const register = useContext(RegisterContext);
   const host = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useState(false);
-  const close = useCallback(() => setOpen(false), []);
+  const { load, open, close, ready } = useBookLoader();
+  const Reader = load.Book;
   useLayoutEffect(() => {
     const body = host.current?.querySelector(".article-content");
     if (
@@ -102,8 +104,8 @@ export function ReaderArticle({
       )
     )
       return;
-    return register({ id, open: () => setOpen(true) });
-  }, [enabled, id, revision, register]);
+    return register({ id, open, feedback: load });
+  }, [enabled, id, revision, register, open, load]);
   if (!enabled) return children;
   return (
     <div ref={host} className="reader-host">
@@ -113,16 +115,15 @@ export function ReaderArticle({
           {children}
         </div>
       </div>
-      {open && (
-        <Suspense fallback={null}>
-          <Reader
-            host={host}
-            id={id}
-            title={title}
-            revision={revision}
-            close={close}
-          />
-        </Suspense>
+      {Reader && (
+        <Reader
+          host={host}
+          id={id}
+          title={title}
+          revision={revision}
+          close={close}
+          ready={ready}
+        />
       )}
     </div>
   );

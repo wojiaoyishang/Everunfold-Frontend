@@ -3,19 +3,21 @@ import test from "node:test";
 import {
   articleScene,
   glossaryScene,
+  pageScene,
+  shuoshuoScene,
 } from "../src/core/forms/authoring-source";
 import { mergeAuthoringTags } from "../src/core/forms/authoring-tags";
 import { createPluginRegistry } from "../src/core/plugins/create-registry";
 import writing from "../src/plugins/ai-writing/plugin";
 
-test("AI tag suggestions are registered only for articles and glossary terms", () => {
+test("AI tag suggestions are registered for each taggable resource", () => {
   const { adminFormFieldHooks } = createPluginRegistry([writing]);
   assert.deepEqual(
     adminFormFieldHooks
       .filter((hook) => hook.field === "tags")
       .map((hook) => hook.scene)
       .sort(),
-    [articleScene, glossaryScene],
+    [articleScene, shuoshuoScene, glossaryScene, pageScene],
   );
 });
 
@@ -42,6 +44,8 @@ test("tag proposals preserve current spelling, order and concurrent additions", 
 test("tag proposals reject invalid or excessive additions as a whole", () => {
   for (const [scene, count, length] of [
     [articleScene, 30, 60],
+    [shuoshuoScene, 30, 60],
+    [pageScene, 30, 60],
     [glossaryScene, 20, 80],
   ] as const) {
     const current = Array.from({ length: count - 1 }, (_, index) =>

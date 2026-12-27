@@ -1,6 +1,22 @@
 import assert from "node:assert/strict";
 import { openBrowserFixture } from "./fixtures/browser.mjs";
 
+const drafts = ["星空", "海洋"].map((title, index) => ({
+  id: `82b6eb93-af76-46ca-9ac3-fea8427747e${index}`,
+  type_id: "article",
+  title,
+  excerpt: "",
+  language: "zh-CN",
+  status: "draft",
+  revision: 3,
+  collaboration_seq: 8,
+  is_demo: false,
+  preview: "",
+  author: "editor",
+  created_at: "2026-11-11T12:00:00Z",
+  updated_at: "2026-11-11T12:00:00Z",
+}));
+
 const { browser, origin, close } = await openBrowserFixture(`
   import {useState} from "react";
   import {createRoot} from "react-dom/client";
@@ -13,6 +29,9 @@ const { browser, origin, close } = await openBrowserFixture(`
   import {TagAuthoringActions} from "./src/themes/argon/admin/components/tag-authoring-actions";
   import {AuthoringField} from "./src/themes/argon/admin/components/authoring-field";
   import {EditorPanels} from "./src/themes/argon/admin/content/editor-panels";
+  import {PageSettings} from "./src/themes/argon/admin/pages/page-settings";
+  import {BatchEditor} from "./src/themes/argon/admin/content/batch-editor";
+  import {QuickEditor} from "./src/themes/argon/admin/content/quick-editor";
   import "./src/app/globals.css";
   import "./src/themes/argon/shared.css";
   import "./src/themes/argon/admin/admin.css";
@@ -21,7 +40,9 @@ const { browser, origin, close } = await openBrowserFixture(`
     components: new Map([[writing.id,components]]),
     fieldHooks: createPluginRegistry([writing]).adminFormFieldHooks,
   };
-  const glossary = location.search === "?glossary";
+  const mode = location.search.slice(1);
+  const glossary = mode === "glossary";
+  const drafts = ${JSON.stringify(drafts)};
   const binding = {
     scene: glossary ? "glossary.edit" : "content.article.edit",
     resourceKey: "draft",
@@ -32,11 +53,17 @@ const { browser, origin, close } = await openBrowserFixture(`
     const [excerpt,setExcerpt] = useState("");
     window.changeTags = setTags;
     window.changeExcerpt = setExcerpt;
+    const callbacks = {onClose:()=>{}, onSaved:()=>{}};
     return (
       <main className="admin-root" data-admin-motion="system">
-        {glossary
+        {mode === "quick" ? <QuickEditor item={{...drafts[0],tags}} type={{id:"article"}} terms={[]} {...callbacks}/>
+          : mode === "batch" ? <BatchEditor mode="edit" rows={drafts} {...callbacks}/>
+          : mode === "page" ? <PageSettings compact disabled={false} value={{title:"星空",tags}}
+              change={patch=>setTags(patch.tags)}
+              authoring={{scene:"pages.edit",source:()=>({title:"星空",language:"zh-CN",summary:"页面说明"})}} />
+          : glossary
           ? <TagAuthoringActions binding={binding} value={tags} onChange={setTags} disabled={false}/>
-          : <EditorPanels type={{id:"article",panels:["tags"]}} authoringLanguage="zh-CN" terms={[]}
+          : <EditorPanels type={{id:mode || "article",panels:["tags"]}} authoringLanguage="zh-CN" terms={[]}
               fields={{title:"星空",body:[{type:"markdown",content:"文章正文"}],settings:{tags}}}
               onChange={fields=>setTags(fields.settings.tags)} disabled={false} />}
         <output>{JSON.stringify(tags)}</output>
@@ -58,9 +85,22 @@ const { browser, origin, close } = await openBrowserFixture(`
 const ok = (data) => ({ json: { success: true, code: 200, data } });
 const api = "**/v1/plugins/core.ai-writing/";
 try {
-  for (const width of [1280, 320]) {
-    const glossary = width === 320;
-    const scene = glossary ? "glossary.edit" : "content.article.edit";
+  for (const mode of [
+    "article",
+    "glossary",
+    "shuoshuo",
+    "page",
+    "quick",
+    "batch",
+  ]) {
+    const glossary = mode === "glossary";
+    const width = ["article", "quick"].includes(mode) ? 1280 : 320;
+    const scene =
+      {
+        glossary: "glossary.edit",
+        shuoshuo: "content.shuoshuo.edit",
+        page: "pages.edit",
+      }[mode] ?? "content.article.edit";
     const page = await browser.newPage({
       viewport: { width, height: 820 },
       reducedMotion: glossary ? "reduce" : "no-preference",
@@ -106,7 +146,31 @@ try {
         }),
       );
     });
-    await page.goto(origin + (glossary ? "/?glossary" : "/"));
+    const reads = [];
+    await page.route("**/v1/admin/content/detail", (route) => {
+      const { id } = route.request().postDataJSON();
+      const draft = drafts.find((item) => item.id === id);
+      reads.push(id);
+      return route.fulfill(
+        ok({
+          ...draft,
+          body: [
+            {
+              id: "8f2406ec-ffd8-4067-9e26-86453db81805",
+              type: "markdown",
+              content: draft.title + "正文",
+            },
+          ],
+          settings: { tags: ["手选"] },
+        }),
+      );
+    });
+    await page.route("**/v1/admin/content/batch", (route) =>
+      route.fulfill(
+        ok({ items: drafts.map((draft) => ({ ...draft, body: [] })) }),
+      ),
+    );
+    await page.goto(origin + "/?" + mode);
     const button = (name) => page.getByRole("button", { name, exact: true });
     const checkbox = (name) =>
       page.getByRole("checkbox", { name, exact: true });
@@ -116,11 +180,50 @@ try {
     const dialog = page.getByRole("dialog");
     const names = async () =>
       JSON.parse(await page.locator("output").innerText());
+    if (mode === "quick" || mode === "batch") {
+      const bulk = mode === "batch";
+      if (!bulk) await page.getByLabel("标题", { exact: true }).fill("新标题");
+      await open.first().waitFor();
+      assert.deepEqual(reads, []);
+      await open.nth(bulk ? 1 : 0).click();
+      await generate.click();
+      await add.click();
+      await add.waitFor({ state: "detached" });
+      const draft = drafts[bulk ? 1 : 0];
+      assert.equal(requests[0].resource_id, draft.id);
+      assert.equal(requests[0].title, bulk ? draft.title : "新标题");
+      assert.equal(requests[0].body, draft.title + "正文");
+      assert.deepEqual(requests[0].selected_tags, ["手选"]);
+      if (bulk) await button("移除待添加的标签 星云").click();
+      const request = page.waitForRequest("**/v1/admin/content/batch");
+      await button("保存到草稿").click();
+      const { items, patch } = (await request).postDataJSON();
+      if (bulk) {
+        assert.deepEqual(patch, {});
+        assert.equal("add_tags" in items[0], false);
+        assert.deepEqual(items[1].add_tags, ["星系"]);
+      } else {
+        assert.deepEqual(patch.tags.values, ["手选", "星云", "星系"]);
+      }
+      assert.deepEqual(errors, []);
+      await page.close();
+      continue;
+    }
     await open.click();
     assert.equal(requests.length, 0);
     await generate.click();
     await checkbox("天体").waitFor();
     assert.equal(requests[0].scene, scene);
+    if (mode === "shuoshuo" || mode === "page") {
+      if (mode === "page") assert.equal(requests[0].summary, "页面说明");
+      else assert.equal(requests[0].body, "文章正文");
+      await add.click();
+      await dialog.waitFor({ state: "detached" });
+      assert.deepEqual(await names(), ["手选", "星云", "星系"]);
+      assert.deepEqual(errors, []);
+      await page.close();
+      continue;
+    }
     assert.equal(requests[0].body, glossary ? "术语正文" : "文章正文");
     assert.deepEqual(requests[0].selected_tags, ["手选"]);
     assert.equal(await checkbox("星系").isChecked(), true);

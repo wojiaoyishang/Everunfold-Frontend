@@ -21,6 +21,7 @@ import { FormField } from "../../components/ui/form-field";
 import { TokenField } from "../../components/ui/token-field";
 import { Switch } from "../../components/ui/switch";
 import { AdminActionButton } from "../components/action-button";
+import { DraftTagActions } from "./draft-tag-actions";
 import { afterDialogMotion } from "../../hooks/dialog-motion";
 import styles from "./management.module.css";
 export function QuickEditor({
@@ -121,7 +122,12 @@ export function QuickEditor({
             void save();
           }}
           onKeyDown={(e) => {
-            if (e.key === "Escape" && !e.nativeEvent.isComposing) {
+            if (
+              e.key === "Escape" &&
+              !e.nativeEvent.isComposing &&
+              !e.defaultPrevented &&
+              e.currentTarget.contains(e.target as Node)
+            ) {
               e.preventDefault();
               close();
             }
@@ -165,6 +171,23 @@ export function QuickEditor({
                 <TokenField
                   key={key}
                   label={t(key === "categories" ? "分类" : "标签")}
+                  action={
+                    key === "tags" &&
+                    base.edit_mode !== "components" && (
+                      <DraftTagActions
+                        typeId={base.type_id}
+                        target={{
+                          id: base.id,
+                          expected_revision: base.revision,
+                          expected_seq: base.collaboration_seq,
+                        }}
+                        quick={values}
+                        value={values.tags}
+                        onChange={(tags) => set("tags", tags)}
+                        disabled={action.busy || closing}
+                      />
+                    )
+                  }
                   value={values[key]}
                   onChange={(value) => set(key, value)}
                   multiple

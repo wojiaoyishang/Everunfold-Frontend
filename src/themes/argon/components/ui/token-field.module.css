@@ -3,6 +3,13 @@
   gap: 9px;
   min-width: 0;
 }
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
 .tokens,
 .suggestions {
   display: flex;

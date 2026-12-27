@@ -14,12 +14,12 @@ export const writingScenes = [
   {
     scene: "content.shuoshuo.edit",
     label: "说说",
-    fields: seo,
+    fields: { tags: "标签", ...seo },
   },
   {
     scene: "pages.edit",
     label: "页面",
-    fields: { description: "页面说明", ...seo },
+    fields: { description: "页面说明", tags: "标签", ...seo },
   },
   {
     scene: "glossary.edit",

@@ -769,13 +769,7 @@ export function ManagedPageEditor({
                   disabled={disabled}
                   compact={compact}
                   inheritedComponentCss={Boolean(templateId)}
-                  authoring={{
-                    ...pageAuthoring,
-                    source: () => ({
-                      ...pageAuthoring.source(),
-                      summary: undefined,
-                    }),
-                  }}
+                  authoring={pageAuthoring}
                   compactIdentity={
                     compact && (
                       <>

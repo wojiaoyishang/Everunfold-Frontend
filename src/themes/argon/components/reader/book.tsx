@@ -23,12 +23,14 @@ export default function Book({
   title,
   revision,
   close,
+  ready,
 }: {
   host: RefObject<HTMLElement | null>;
   id: string;
   title: string;
   revision: string;
   close: () => void;
+  ready: () => void;
 }) {
   const t = useT();
   const toc = useOptionalRouteState()?.toc ?? [];
@@ -50,10 +52,22 @@ export default function Book({
   useLayoutEffect(() => {
     const root = host.current!;
     const previous = document.activeElement;
-    const book = mountBook(root, key, report, () => {
-      setPanel(null);
-      setQuiet((q) => !q);
-    });
+    let initialized = false;
+    const book = mountBook(
+      root,
+      key,
+      (position) => {
+        report(position);
+        if (!initialized) {
+          initialized = true;
+          ready();
+        }
+      },
+      () => {
+        setPanel(null);
+        setQuiet((q) => !q);
+      },
+    );
     layout.current = book;
     root.classList.add(styles.book);
     root.setAttribute("role", "dialog");
@@ -97,7 +111,7 @@ export default function Book({
         previous.focus({ preventScroll: true });
       requestAnimationFrame(() => requestAnimationFrame(restore));
     };
-  }, [key, host, close, title]);
+  }, [key, host, close, title, ready]);
   useLayoutEffect(() => {
     layout.current?.apply(options);
   }, [options]);

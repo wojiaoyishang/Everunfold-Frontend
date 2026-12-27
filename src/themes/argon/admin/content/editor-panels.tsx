@@ -348,10 +348,10 @@ function TagsPanel(props: PanelProps) {
     disabled,
   };
   return (
-    <Panel title="标签">
-      {binding?.scene === articleScene && (
-        <TagAuthoringActions binding={binding} {...field} />
-      )}
+    <Panel
+      title="标签"
+      action={binding && <TagAuthoringActions binding={binding} {...field} />}
+    >
       <TagSelector terms={terms} {...field} />
     </Panel>
   );

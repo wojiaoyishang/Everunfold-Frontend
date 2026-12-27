@@ -8,11 +8,13 @@ import styles from "../content/editor-workspace.module.css";
 
 export function EditorPanel({
   title,
+  action,
   children,
   initialOpen = true,
   defer = false,
 }: {
   title: string;
+  action?: ReactNode;
   children: ReactNode;
   initialOpen?: boolean;
   defer?: boolean;
@@ -20,20 +22,30 @@ export function EditorPanel({
   const id = useId();
   const [open, setOpen] = useState(initialOpen);
   const [mounted, setMounted] = useState(!defer || initialOpen);
+  const heading = (
+    <Button
+      className={styles.panelHeading}
+      aria-expanded={open}
+      aria-controls={id}
+      onClick={() => {
+        if (!open && !mounted) setMounted(true);
+        setOpen(!open);
+      }}
+    >
+      <UiText text={title} />
+      <Icon name="chevron" />
+    </Button>
+  );
   return (
     <section className={styles.panel}>
-      <Button
-        className={styles.panelHeading}
-        aria-expanded={open}
-        aria-controls={id}
-        onClick={() => {
-          if (!open && !mounted) setMounted(true);
-          setOpen(!open);
-        }}
-      >
-        <UiText text={title} />
-        <Icon name="chevron" />
-      </Button>
+      {action ? (
+        <div className={styles.panelHeader}>
+          {heading}
+          {open && action}
+        </div>
+      ) : (
+        heading
+      )}
       <div
         id={id}
         className={styles.panelReveal}

@@ -7,6 +7,7 @@ import { NAVIGATION_FAILURE_HOLD_MS } from "@/core/navigation/transaction";
 import { useRouteState } from "./route-state";
 import { LoadingRing } from "./ui/loading-ring";
 import { ExtensionProgress } from "./extension-placeholder";
+import { useReaderFeedback } from "./reader/immersive";
 
 const failureText: Record<NavigationFailure, string> = {
   timeout: "加载超时，原页面已保留",
@@ -18,7 +19,15 @@ const failureText: Record<NavigationFailure, string> = {
 };
 
 export function NavigationProgress() {
-  const { feedback, pending, embeddedPreview } = useRouteState();
+  const route = useRouteState();
+  const reader = useReaderFeedback();
+  const reading = !!reader && reader.phase !== "idle" && !route.pending;
+  const feedback = reading ? reader : route.feedback;
+  const pending = reading
+    ? feedback.phase === "loading" || feedback.phase === "slow"
+    : route.pending;
+  const embeddedPreview = route.embeddedPreview;
+  const operation = reading ? -feedback.id : feedback.id;
   const bar = useRef<HTMLSpanElement>(null);
   const progress = useRef({ id: 0, value: 0 });
   const expanded = feedback.phase === "slow" || feedback.phase === "failed";
@@ -26,8 +35,8 @@ export function NavigationProgress() {
   useEffect(() => {
     const line = bar.current;
     if (!line) return;
-    if (progress.current.id !== feedback.id)
-      progress.current = { id: feedback.id, value: 0.08 };
+    if (progress.current.id !== operation)
+      progress.current = { id: operation, value: 0.08 };
     const write = (value: number) => {
       progress.current.value = value;
       line.style.transform = `scaleX(${value})`;
@@ -47,7 +56,10 @@ export function NavigationProgress() {
       return () => clearInterval(timer);
     }
     write(feedback.phase === "complete" ? 1 : 0);
-  }, [feedback.id, feedback.phase, pending]);
+  }, [operation, feedback.phase, pending]);
+  const readerText = failed
+    ? "阅读器加载失败，原文已保留。请再次点击沉浸阅读。"
+    : "正在加载沉浸式阅读器……";
   return (
     <div
       className="navigation-progress"
@@ -86,7 +98,9 @@ export function NavigationProgress() {
               <LoadingRing size={18} />
             )}
             <span>
-              {failed ? (
+              {reading ? (
+                <UiText text={readerText} />
+              ) : failed ? (
                 failureText[feedback.failure ?? "network"]
               ) : (
                 <UiText text="正在努力加载，再等一下…" />
@@ -100,7 +114,11 @@ export function NavigationProgress() {
         role={failed ? "alert" : "status"}
         aria-live={failed ? "assertive" : "polite"}
       >
-        {failed ? (
+        {reading ? (
+          pending || failed ? (
+            <UiText text={readerText} />
+          ) : null
+        ) : failed ? (
           `${failureText[feedback.failure ?? "network"]}。提示将自动收起，可再次点击原链接。`
         ) : pending ? (
           feedback.phase === "slow" ? (

@@ -7,10 +7,13 @@ const { browser, origin, close } = await openBrowserFixture(`
   import {AppRouterContext} from "next/dist/shared/lib/app-router-context.shared-runtime";
   import {AdminAccountContext,AdminRequestContext} from "./src/core/admin/account-context";
   import {GlossaryAdminPage} from "./src/themes/argon/admin/glossary/page";
+  import {FocusMode} from "./src/core/browser/focus-mode";
+  import "./src/app/globals.css";
   import "./src/themes/argon/shared.css";
   import {ToastProvider} from "./src/themes/argon/components/ui/toast/toast-provider";
   createRoot(document.querySelector("#root")).render(
     <AppRouterContext.Provider value={{push(href){window.fixtureDestination=href}}}>
+      <FocusMode/>
       <AdminRequestContext.Provider value={{baseUrl:location.origin,csrfToken:"fixture"}}>
         <AdminAccountContext.Provider value={{id:"tester",role:location.search === "?readonly" ? "reader" : "admin"}}>
           <ToastProvider><main className="admin-root"><a href="/other">离开测试</a><GlossaryAdminPage/></main></ToastProvider>
@@ -59,6 +62,7 @@ try {
   for (const width of [1280, 390]) {
     const page = await browser.newPage({
       viewport: { width, height: 850 },
+      hasTouch: width === 390,
       reducedMotion: width === 390 ? "reduce" : "no-preference",
     });
     page.setDefaultTimeout(6000);
@@ -109,6 +113,45 @@ try {
         }),
       ),
     );
+    const article = {
+      id: randomUUID(),
+      title: "星象笔记",
+      language: "zh-CN",
+      path: "/sky",
+      reasons: ["mention"],
+      shared_tags: [],
+    };
+    const extra = {
+      ...article,
+      id: randomUUID(),
+      title: "银河手册",
+      path: "/manual",
+      reasons: ["manual"],
+    };
+    await page.route(api + "articles/preview", (route) => {
+      const {
+        term_id,
+        article_relations = [],
+        search,
+      } = route.request().postDataJSON();
+      const excluded = article_relations.some(
+        (e) => e.target_id === article.id && e.mode === "exclude",
+      );
+      const manual = article_relations.some(
+        (e) => e.target_id === extra.id && e.mode === "include",
+      );
+      return route.fulfill(
+        ok({
+          term_id,
+          articles: [
+            ...(manual ? [extra] : []),
+            ...(excluded ? [] : [article]),
+          ],
+          excluded: excluded ? [article] : [],
+          candidates: search === "手册" ? [extra] : [],
+        }),
+      );
+    });
     await page.route(api + "relations/preview", (route) => {
       const {
         term_id,
@@ -288,6 +331,28 @@ try {
 
     const tags = page.locator("#glossary-tags");
     const tagInput = tags.getByRole("textbox", { name: "术语标签" });
+    if (width === 390) await tagInput.tap();
+    else await tagInput.click();
+    const outline = () =>
+      tagInput.evaluate((el) => getComputedStyle(el).outlineStyle);
+    assert.equal(await outline(), "none");
+    await tagInput.press("Shift+Tab");
+    await page.keyboard.press("Tab");
+    assert.equal(
+      await tagInput.evaluate((el) => el === document.activeElement),
+      true,
+    );
+    assert.equal(await outline(), "solid");
+    const articles = page.locator("#glossary-articles");
+    const action = (name) =>
+      articles.getByRole("button", { name, exact: true });
+    await action("排除 · 星象笔记").click();
+    await articles.getByText("已排除 1 条").click();
+    await action("恢复 · 星象笔记").click();
+    await articles.getByRole("searchbox").fill("手册");
+    await action("添加 · 银河手册").click();
+    await action("移除 · 银河手册").click();
+    assert.ok(await save.isDisabled());
     const removeTag = (name) =>
       tags.getByRole("button", { name: "移除术语标签：" + name, exact: true });
     const relations = page.locator("#glossary-relations");

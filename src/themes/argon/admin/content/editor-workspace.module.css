@@ -438,6 +438,16 @@
   border: 1px solid var(--admin-border);
   border-radius: 8px;
 }
+.panelHeader {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.panelHeader > :not(.panelHeading) {
+  margin-inline: auto 10px;
+  max-width: calc(100% - 20px);
+  white-space: normal;
+}
 .panelHeading {
   display: flex;
   width: 100%;
@@ -449,6 +459,13 @@
   border-radius: 8px;
   background: transparent;
   text-align: left;
+}
+.panelHeader .panelHeading:not(:only-child) {
+  flex: 1 0 auto;
+  width: auto;
+  gap: 8px;
+  justify-content: flex-start;
+  padding-inline-end: 6px;
 }
 .panelHeading svg {
   transform: rotate(90deg);
