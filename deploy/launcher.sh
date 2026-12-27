@@ -17,10 +17,17 @@ native=false
 if [[ "${1:-}" == --native ]]; then native=true; shift; fi
 action=configure
 if [[ $# -gt 0 && "$1" != --connection-file && "$1" != --connection-base64 ]]; then action=$1; shift; fi
+release_args=()
 case "$action" in
+  cleanup|versions)
+    if "$native" || [[ "$role" != frontend ]]; then
+      echo "仅独立前端 Docker 部署使用版本目录。" >&2; exit 2
+    fi
+    release_args=("$@")
+    shift "$#" ;;
   install) ;;
   configure|build|build-plugins|hot-update-frontend|deploy|init-deploy|start|check|sync|init-db|migrate|export-node|api|worker|scheduler|web|render) ;;
-  *) echo "用法：./setup.sh [--docker|--native] [configure|build|build-plugins|hot-update-frontend|deploy|init-deploy|start|check|sync|init-db|migrate|export-node|render] [--connection-base64 | --connection-file 文件路径]"; exit 2 ;;
+  *) echo "用法：./setup.sh [--docker|--native] [configure|build|build-plugins|hot-update-frontend|deploy|init-deploy|start|check|sync|init-db|migrate|export-node|render|versions|cleanup] [--connection-base64 | --connection-file 文件路径]"; exit 2 ;;
 esac
 connection_file=
 if (( $# )); then
@@ -262,9 +269,64 @@ if [[ "$action" == configure ]]; then
 fi
 compose=(docker compose --project-directory "$docker_dir" --env-file "$docker_dir/.env" -f "$docker_dir/compose.yaml")
 lock_plugins() {
-  exec {plugin_lock}>"$data_dir/.plugin-release.lock"
+  exec {plugin_lock}>>"$data_dir/.plugin-release.lock"
   flock -xn "$plugin_lock" || { echo "另一个 setup 正在更新前端插件，请稍后重试。" >&2; return 1; }
 }
+# Capture all mounts, including stopped containers, before starting the isolated
+# inventory process. Never expose the Docker socket to the setup image.
+release_tool() {
+  docker run --rm -i --network none "${base[@]}" "${mount_args[@]}" \
+    -e EVERUNFOLD_MIN_FREE_MIB "$setup_image" python "$deploy_dir/release_inventory.py" "$@"
+}
+release_scan() {
+  local raw ids=() mounts lines
+  raw="$(docker container ls -aq --no-trunc)" || return 1
+  if [[ -z "$raw" ]]; then
+    release_tool "$@" </dev/null
+    return
+  fi
+  mapfile -t ids <<< "$raw"
+  mounts="$(docker container inspect --format '{"mounts":{{json .Mounts}},"owner":{{json (index .Config.Labels "org.everunfold.project")}}}' "${ids[@]}")" || return 1
+  mapfile -t lines <<< "$mounts"
+  if [[ "${#lines[@]}" != "${#ids[@]}" ]]; then
+    echo "无法确认所有容器挂载，已停止清理。" >&2
+    return 1
+  fi
+  release_tool "$@" <<< "$mounts"
+}
+current_frontend_ready() {
+  local template status
+  template='{{if and .State.Running .State.Health}}{{.State.Health.Status}}{{println}}{{index .Config.Labels "org.everunfold.project"}}{{range .Mounts}}{{if eq .Destination "/workspace"}}{{println}}{{.Source}}{{end}}{{end}}{{range .Mounts}}{{if eq .Destination "/data"}}{{println}}{{.Source}}{{end}}{{end}}{{end}}'
+  status="$(docker inspect --format "$template" "$container_name")" || return 1
+  [[ "$status" == healthy$'\n'"$project_root"$'\n'"$artifact_dir"$'\n'"$data_dir" ]]
+}
+record_ready_and_cleanup() {
+  local attempt
+  for attempt in {1..20}; do
+    if current_frontend_ready; then
+      release_tool ready </dev/null || return 1
+      release_scan cleanup --apply --keep "${EVERUNFOLD_KEEP_RELEASES:-3}"
+      return
+    fi
+    sleep 2
+  done
+  echo "容器尚未确认健康，保留旧版本。"
+}
+if [[ "$role" == frontend ]]; then
+  case "$action" in
+    versions|cleanup|build|deploy|start)
+      lock_plugins
+      read_paths ;;
+  esac
+  if [[ "$action" == versions || "$action" == cleanup ]]; then
+    if [[ " ${release_args[*]} " == *" --apply "* ]]; then
+      current_frontend_ready || { echo "请先确认当前配置的前端已启动且通过健康检查。" >&2; exit 1; }
+      release_tool ready </dev/null
+    fi
+    release_scan "$action" "${release_args[@]}"
+    exit
+  fi
+fi
 if [[ "$action" == build-plugins || "$action" == hot-update-frontend ]]; then
   [[ "$role" == frontend && -f "$CONFIG_FILE" ]] || { echo "请先在前端仓库完成配置并保存。" >&2; exit 2; }
   lock_plugins
@@ -321,7 +383,6 @@ build_frontend() {
   mkdir -p "$staging"
   "${compose[@]}" run --rm builder build "$release"
   FRONTEND_PLUGIN_OUTPUT_DIR="$staging" "${compose[@]}" run --rm builder build-plugins
-  lock_plugins
   run_tool activate "$release"
   run_tool render
   read_paths
@@ -333,6 +394,7 @@ case "$action" in
       [[ "$role" == backend ]] || { echo "此操作请在后端仓库执行。" >&2; exit 2; }
       initialize_then_start=true
     fi
+    if [[ "$role" == frontend ]]; then release_tool space </dev/null; fi
     build_image
     [[ "$role" != frontend ]] || build_frontend
     if [[ "$action" == build ]]; then echo "构建完成。运行 ./setup.sh --docker start 启动。"; exit 0; fi
@@ -412,6 +474,10 @@ remove_previous() {
     echo "同名容器不属于此部署且挂载不匹配，请在向导中更换容器名称：$container_name" >&2
     return 1
   fi
+  if [[ "$role" == frontend && "$owner" == "$project_root" && "$mounted_data" == "$data_dir" ]] &&
+     [[ "$(docker inspect --format '{{if and .State.Running .State.Health}}{{.State.Health.Status}}{{end}}' "$container_name")" == healthy ]]; then
+    release_tool ready "$mounted_source" </dev/null
+  fi
   docker stop --time 130 "$container_name" >/dev/null
   docker rm "$container_name" >/dev/null
 }
@@ -470,6 +536,9 @@ case "$action" in
     docker start "$container_name"
     if [[ "$role" == frontend ]]; then
       echo "首次同步公开快照前 /health/ready 可能为 503，请完成节点启用及同步。"
+      if [[ "${EVERUNFOLD_AUTO_CLEANUP:-0}" == 1 ]]; then
+        record_ready_and_cleanup || echo "前端容器已启动，版本清理未完成。" >&2
+      fi
     fi
     echo "查看日志：docker logs --tail 100 $container_name" ;;
 esac

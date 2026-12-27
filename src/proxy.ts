@@ -94,7 +94,9 @@ export async function proxy(request: NextRequest) {
     return response;
   }
   try {
+    const started = performance.now();
     const snapshot = await readPublicSnapshot();
+    const snapshotTime = performance.now() - started;
     const catalog = normalizeCatalog(
       snapshot.site.settings?.site.language_catalog,
     );
@@ -161,6 +163,17 @@ export async function proxy(request: NextRequest) {
     }
     const response = NextResponse.next({ request: { headers } });
     response.headers.set("Content-Language", locale);
+    response.headers.set(
+      "Server-Timing",
+      `snapshot;dur=${snapshotTime.toFixed(1)}, route;dur=${(performance.now() - started - snapshotTime).toFixed(1)}`,
+    );
+    response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+    response.headers.set("X-Content-Type-Options", "nosniff");
+    // Collect only the directive name. Do not persist browser-supplied URLs.
+    response.headers.set(
+      "Content-Security-Policy-Report-Only",
+      "base-uri 'self'; frame-ancestors 'self'; object-src 'none'; report-uri /__diagnostics/csp",
+    );
     const base = codePath ?? path;
     const assigned =
       base === "/"

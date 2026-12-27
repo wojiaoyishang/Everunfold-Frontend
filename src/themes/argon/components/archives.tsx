@@ -61,7 +61,11 @@ export function Archives({ snapshot }: { snapshot: PublicSnapshot }) {
                           reading,
                         )}
                       </time>
-                      <Link href={article.path} expectedContent>
+                      <Link
+                        href={article.path}
+                        direct={!article.access || article.access === "public"}
+                        expectedContent
+                      >
                         {article.title}
                       </Link>
                     </li>

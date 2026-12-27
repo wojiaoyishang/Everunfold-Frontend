@@ -1,4 +1,5 @@
 import "server-only";
+import { publicReadOnce } from "@/server/public-request";
 import { readRuntimeCatalog } from "@/server/plugins/current";
 
 import { themeProfile } from "@/core/settings/theme-options";
@@ -68,7 +69,11 @@ async function readContentReplica(
   }
 }
 
-export const readPublicSnapshot = cache(async (): Promise<PublicSnapshot> => {
+export const readPublicSnapshot = cache(() =>
+  publicReadOnce("snapshot", loadPublicSnapshot),
+);
+
+async function loadPublicSnapshot(): Promise<PublicSnapshot> {
   let nodeId: string | undefined;
   let settingsRevision: number | undefined;
   let contentRevision: number | undefined;
@@ -161,4 +166,4 @@ export const readPublicSnapshot = cache(async (): Promise<PublicSnapshot> => {
     }
     throw failure;
   }
-});
+}

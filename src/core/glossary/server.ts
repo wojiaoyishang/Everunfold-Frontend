@@ -1,4 +1,5 @@
 import "server-only";
+import { publicReadOnce } from "@/server/public-request";
 import { cache } from "react";
 import { readPageConfiguration } from "@/core/config/server";
 import { projectGlossaryTermResources } from "@/core/content/public-resources";
@@ -35,29 +36,33 @@ export type GlossaryRead =
   | { status: "missing" | "unavailable" | "plugin-sync" };
 
 export const readPublicGlossaryTerm = cache(
-  async (slug: string, language: string): Promise<GlossaryRead> => {
-    const config = readPageConfiguration();
-    try {
-      const response = await readGlossaryDetail(
-        config.backend.baseUrl,
-        slug,
-        language,
-        {
-          timeoutMs: config.backend.requestTimeoutSeconds * 1000,
-        },
-      );
-      const resolve = await readPublicResourceResolver();
-      return {
-        status: "ready",
-        term: projectGlossaryTermResources(response.data, resolve),
-      };
-    } catch (error) {
-      if (error instanceof RequestError) {
-        if (error.status === 404) return { status: "missing" };
-        if (error.status === 503 && error.code === 50389)
-          return { status: "plugin-sync" };
-      }
-      return { status: "unavailable" };
-    }
-  },
+  (slug: string, language: string): Promise<GlossaryRead> =>
+    publicReadOnce<GlossaryRead>(
+      JSON.stringify(["term", slug, language]),
+      async () => {
+        const config = readPageConfiguration();
+        try {
+          const response = await readGlossaryDetail(
+            config.backend.baseUrl,
+            slug,
+            language,
+            {
+              timeoutMs: config.backend.requestTimeoutSeconds * 1000,
+            },
+          );
+          const resolve = await readPublicResourceResolver();
+          return {
+            status: "ready",
+            term: projectGlossaryTermResources(response.data, resolve),
+          };
+        } catch (error) {
+          if (error instanceof RequestError) {
+            if (error.status === 404) return { status: "missing" };
+            if (error.status === 503 && error.code === 50389)
+              return { status: "plugin-sync" };
+          }
+          return { status: "unavailable" };
+        }
+      },
+    ),
 );

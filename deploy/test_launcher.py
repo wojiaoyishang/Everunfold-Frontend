@@ -31,7 +31,7 @@ if args[:2] == ["image", "inspect"] and os.environ.get("DOCKER_TEST_BUILD_ASSIST
 def execute(arguments):
     failure = os.environ.get("DOCKER_TEST_FAIL")
     if failure and failure in arguments: return 23
-    script = next((i for i, arg in enumerate(arguments) if arg.endswith("/bootstrap.py")), None)
+    script = next((i for i, arg in enumerate(arguments) if arg.endswith(("/bootstrap.py", "/release_inventory.py"))), None)
     if script is not None:
         overlay = dict(
             arg.split("=", 1) for arg in arguments
@@ -89,7 +89,15 @@ if args[0] == "inspect":
     if args[-1] in containers:
         container = containers[args[-1]]
         expression = args[args.index("--format")+1]
-        if ".State.Running" in expression:
+        if ".State.Health.Status" in expression:
+            print(os.environ.get("DOCKER_TEST_HEALTH", "healthy"))
+            if ".Mounts" in expression:
+                print(next(value.split("=", 1)[1] for value in container["args"]
+                           if value.startswith("org.everunfold.project=")))
+                for target in ("/workspace", "/data"):
+                    print(next(value.split(",target=", 1)[0].split(",source=", 1)[1]
+                               for value in container["args"] if ",target="+target in value))
+        elif ".State.Running" in expression:
             print(args[-1])
             print(next(value.split("=", 1)[1] for value in container["args"]
                        if value.startswith("org.everunfold.project=")))
@@ -115,7 +123,19 @@ if args[0] == "inspect":
         elif '"/data"' in expression:
             print(os.environ["DOCKER_TEST_DATA"] if matching else "/other/data")
     else: raise SystemExit(1)
+if args[:2] == ["container", "ls"]:
+    for name in containers: print(name)
 if args[:2] == ["container", "inspect"]:
+    if "--format" in args and "{{json .Mounts}}" in args[args.index("--format")+1]:
+        for name in args[args.index("--format")+2:]:
+            values = containers[name]["args"]
+            owner = next(value.split("=", 1)[1] for value in values
+                         if value.startswith("org.everunfold.project="))
+            print(json.dumps({"owner": owner,
+                              "mounts": [{"Source": arg.split(",target=", 1)[0].split(",source=", 1)[1],
+                                          "Destination": arg.split(",target=", 1)[1].split(",")[0]}
+                                         for arg in values if arg.startswith("type=bind,")]}))
+        raise SystemExit(0)
     if "--format" in args and args[-1] in containers:
         container_args = containers[args[-1]]["args"]
         print(args[-1])
@@ -211,7 +231,7 @@ class LauncherTests(unittest.TestCase):
             "DOCKER_TEST_DATA": str(self.data),
         }
 
-    def run_action(self, action, failure=None, old=None):
+    def run_action(self, action, failure=None, old=None, flags=()):
         environment = dict(self.env)
         layout = yaml.safe_load((self.repo / "config.yaml").read_text())["docker"]
         networks = [
@@ -224,7 +244,7 @@ class LauncherTests(unittest.TestCase):
         if old:
             environment["DOCKER_TEST_OLD"] = old
         result = subprocess.run(
-            [str(self.repo / "setup.sh"), "--docker", action],
+            [str(self.repo / "setup.sh"), "--docker", action, *flags],
             env=environment,
             capture_output=True,
             text=True,
@@ -385,6 +405,30 @@ class LauncherTests(unittest.TestCase):
                 for call in calls
             )
         )
+
+    @unittest.skipIf(BACKEND, "frontend version inventory")
+    def test_release_cleanup_requires_a_healthy_matching_container(self):
+        result, _ = self.run_action("deploy")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.env["DOCKER_TEST_HEALTH"] = "starting"
+        preview, _ = self.run_action("cleanup", flags=("--keep", "3"))
+        self.assertEqual(preview.returncode, 0, preview.stderr)
+        self.assertIn("近期构建", preview.stdout)
+        refused, _ = self.run_action("cleanup", flags=("--apply",))
+        self.assertNotEqual(refused.returncode, 0)
+        self.assertIn("健康检查", refused.stderr)
+        self.env["DOCKER_TEST_HEALTH"] = "healthy"
+        applied, _ = self.run_action("cleanup", flags=("--apply",))
+        self.assertEqual(applied.returncode, 0, applied.stderr)
+        self.assertIn("已处理 0.0 MiB", applied.stdout)
+
+    @unittest.skipIf(BACKEND, "frontend build capacity")
+    def test_disk_preflight_runs_before_image_build_and_container_replacement(self):
+        self.env["EVERUNFOLD_MIN_FREE_MIB"] = "999999999"
+        result, calls = self.run_action("deploy", old="matching")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("空间不足", result.stderr)
+        self.assertFalse(any(c[0] == "stop" or c[0] == "compose" and "build" in c for c in calls))
 
     def test_build_then_start_without_rebuilding(self):
         result, calls = self.run_action("build")

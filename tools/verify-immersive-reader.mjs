@@ -34,7 +34,7 @@ createRoot(document.getElementById("root")).render(
 <ArticleMedia><div className="article-content">
 {query.has('pdf')&&<figure data-inline-pdf/>}
 <p><a href="#bridge">桥边</a></p>
-{Array.from({length:70},(_,i)=><div key={i}>{i===38&&<h2 id="bridge">桥边</h2>}<p>{text}</p></div>)}
+{Array.from({length:query.has('long')?2000:70},(_,i)=><div key={i}>{i===38&&<h2 id="bridge">桥边</h2>}<p>{text}</p></div>)}
 </div></ArticleMedia>
 </ReaderArticle>
 </div>
@@ -317,6 +317,32 @@ try {
       }
       await page.goto(origin + "?theme-off&allow");
       await entry.waitFor();
+
+      // Navigating to the end of a long article, then immediately refreshing
+      // during the previous-page animation, must preserve the committed page.
+      await page.evaluate(() =>
+        localStorage.removeItem("everunfold.reader.v1"),
+      );
+      await page.goto(origin + "?long");
+      await entry.click();
+      await progress.waitFor();
+      await progress.press("End");
+      const last = Number(await progress.getAttribute("max"));
+      assert.ok(last > 100);
+      await by("上一页").click();
+      assert.equal(Number(await progress.inputValue()), last - 1);
+      await page.reload();
+      await entry.click();
+      await progress.waitFor();
+      assert.equal(Number(await progress.inputValue()), last - 1);
+      await page.setViewportSize({ width: 420, height: 720 });
+      await page.waitForFunction(() => {
+        const bar = document.querySelector('.reader-host input[type="range"]');
+        return (
+          Number(bar.max) > 100 && Number(bar.value) > Number(bar.max) * 0.95
+        );
+      });
+      assert.deepEqual(errors, []);
     }
     await page.close();
     console.log("Reader verified at", width);

@@ -1,31 +1,44 @@
-// Persist a character offset, never article text or a device-specific page number.
+// Cache text offsets for one mounted article. Rectangles are always read live:
+// fonts, resize and the reader controls can all change column geometry.
+type Entry = { node: Text; start: number };
+export function bookTextIndex(body: HTMLElement) {
+  const entries: Entry[] = [];
+  const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
+  let start = 0,
+    current;
+  while ((current = walker.nextNode())) {
+    const node = current as Text;
+    if (node.length) entries.push({ node, start });
+    start += node.length;
+  }
+  return entries;
+}
+
 export function textOffset(
-  body: HTMLElement,
+  entries: readonly Entry[],
   top: number,
   left: number,
   width: number,
   height: number,
+  scroll: boolean,
 ) {
-  // Use layout ranges instead of hit testing. An open contents/settings panel can
-  // cover the entire page, and a paragraph can run across many columns.
+  // Use ranges, not hit testing: a settings panel may cover the page.
+  // Narrow the search along the flow axis before measuring visible lines.
   const range = document.createRange();
-  const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
-  let pos = 0;
-  let node;
-  while ((node = walker.nextNode())) {
-    const length = node.textContent?.length ?? 0;
-    const start = pos;
-    pos += length;
-    if (!length || !node.textContent?.trim()) continue;
-    const parent = node.parentElement?.getBoundingClientRect();
-    if (
-      parent &&
-      (parent.right < left ||
-        parent.bottom <= top ||
-        parent.left >= left + width ||
-        parent.top >= top + height)
-    )
-      continue;
+  let first = 0,
+    last = entries.length;
+  while (first < last) {
+    const mid = (first + last) >>> 1;
+    range.selectNodeContents(entries[mid].node);
+    const rect = range.getBoundingClientRect();
+    if (!rect.width || !rect.height) break;
+    if (scroll ? rect.bottom <= top + 1 : rect.right <= left) first = mid + 1;
+    else last = mid;
+  }
+  for (let i = first; i < entries.length; i++) {
+    const { node, start } = entries[i];
+    const length = node.length;
+    if (!node.data.trim()) continue;
     range.selectNodeContents(node);
     const visible = Array.from(range.getClientRects()).find(
       (rect) =>
@@ -51,18 +64,20 @@ export function textOffset(
   return null;
 }
 
-export function offsetRect(body: HTMLElement, offset: number) {
-  const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
-  let node;
-  while ((node = walker.nextNode())) {
-    const length = node.textContent?.length ?? 0;
-    if (offset < length) {
+export function offsetRect(entries: readonly Entry[], offset: number) {
+  let lo = 0,
+    hi = entries.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    const { node, start } = entries[mid];
+    if (offset < start) hi = mid;
+    else if (offset >= start + node.length) lo = mid + 1;
+    else {
       const range = document.createRange();
-      range.setStart(node, offset);
-      range.setEnd(node, offset + 1);
+      range.setStart(node, offset - start);
+      range.setEnd(node, offset - start + 1);
       return range.getClientRects()[0];
     }
-    offset -= length;
   }
   return undefined;
 }

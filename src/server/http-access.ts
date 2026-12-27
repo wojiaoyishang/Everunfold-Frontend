@@ -316,7 +316,15 @@ export function frontendHTTPAccess({
               .replace(/^(\/__workspace\/assets\/)[^/]+/, "$1[redacted]")
               .slice(0, 2048)
           : null;
-      if (url === "/__workspace/request/v1/admin/media/upload")
+      const delivery =
+        request.headers.rsc === "1"
+          ? "rsc"
+          : request.headers["x-everunfold-navigation"] === "prepare"
+            ? "prepare"
+            : request.headers.accept?.includes("text/html")
+              ? "document"
+              : null;
+      if (delivery || url === "/__workspace/request/v1/admin/media/upload")
         response.setHeader("x-request-id", requestId);
       const origin = observation(request);
       const method = request.method;
@@ -326,7 +334,17 @@ export function frontendHTTPAccess({
         const outcome = response.writableFinished ? "completed" : "aborted";
         const failure = failures.get(response);
         const upload = uploads.get(response);
-        const upstreamId = upload && response.getHeader("x-request-id");
+        const upstreamId =
+          (delivery || upload) && response.getHeader("x-request-id");
+        const timings: Record<string, number> = {};
+        const timing = response.getHeader("server-timing");
+        if (typeof timing === "string") {
+          for (const match of timing.matchAll(
+            /(?:^|,\s*)(snapshot|route);dur=(\d{1,8}(?:\.\d+)?)(?=,|$)/g,
+          )) {
+            timings[match[1] + "_ms"] = Number(match[2]);
+          }
+        }
         const level =
           status !== null && status >= 500
             ? "error"
@@ -347,6 +365,8 @@ export function frontendHTTPAccess({
             method,
             status,
             outcome,
+            ...(delivery && { delivery }),
+            ...timings,
             ...upload,
             ...(typeof upstreamId === "string" &&
             upstreamId !== requestId &&

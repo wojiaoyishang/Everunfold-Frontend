@@ -6,6 +6,7 @@ import {
   useLayoutEffect,
   useState,
   useSyncExternalStore,
+  useRef,
 } from "react";
 import { NavigationTransaction } from "@/core/navigation/transaction";
 import { prepareNavigationDocument } from "@/core/navigation/document";
@@ -24,7 +25,17 @@ import {
   installScrollRestoration,
 } from "@/core/browser/scroll-restoration";
 
+// Keep the current document if the router tries to replace a failed navigation
+// with a full-page 404/503. Older browsers retain the existing readiness check.
+type BrowserNavigation = Pick<
+  EventTarget,
+  "addEventListener" | "removeEventListener"
+>;
+function browserNavigation() {
+  return (window as Window & { navigation?: BrowserNavigation }).navigation;
+}
 export interface NavigateOptions {
+  direct?: boolean;
   replace?: boolean;
   scroll?: boolean;
   expectedContent?: boolean;
@@ -35,6 +46,7 @@ export function usePageNavigation(
   defaultHomeFeed: "all" | "article" | "shuoshuo" = "all",
 ) {
   const router = useDocumentAwareRouter();
+  const started = useRef<number | null>(null);
   const [transaction] = useState(
     () =>
       new NavigationTransaction({
@@ -55,6 +67,28 @@ export function usePageNavigation(
         },
       }),
   );
+  useLayoutEffect(() => {
+    const navigation = browserNavigation();
+    if (!navigation) return;
+    const guard = (e: Event) => {
+      const event = e as Event & {
+        destination?: { url: string; sameDocument: boolean };
+        userInitiated?: boolean;
+        navigationType?: string;
+      };
+      if (
+        event.cancelable &&
+        !event.userInitiated &&
+        event.destination &&
+        !event.destination.sameDocument &&
+        event.navigationType !== "traverse" &&
+        transaction.rejectDocumentFallback(event.destination.url)
+      )
+        event.preventDefault();
+    };
+    navigation.addEventListener("navigate", guard);
+    return () => navigation.removeEventListener("navigate", guard);
+  }, [transaction]);
   const feedback = useSyncExternalStore(
     transaction.subscribe,
     transaction.getSnapshot,
@@ -75,6 +109,19 @@ export function usePageNavigation(
       return;
     }
     const intent = transaction.complete(route);
+    if (
+      intent &&
+      started.current !== null &&
+      typeof performance.measure === "function"
+    ) {
+      const metric = "everunfold.navigation";
+      performance.clearMeasures(metric);
+      performance.measure(metric, {
+        start: started.current,
+        end: performance.now(),
+      });
+      started.current = null;
+    }
     let top: number | undefined;
     if (intent && intent.scroll !== false) {
       stopScrolling();
@@ -113,10 +160,12 @@ export function usePageNavigation(
         navigateDocument(destination.href, options.replace);
         return;
       }
+      started.current = performance.now();
       transaction.start({
         href: `${destination.pathname}${destination.search}${destination.hash}`,
         origin: window.location.href,
         ...options,
+        direct: options.direct && !!browserNavigation(),
       });
     },
     [defaultHomeFeed, transaction],

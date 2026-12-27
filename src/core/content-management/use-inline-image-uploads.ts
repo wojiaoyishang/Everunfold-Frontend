@@ -1,8 +1,10 @@
 "use client";
-import { useEffect, useMemo } from "react";
+import { useLayoutEffect, useMemo } from "react";
 import { useMediaUploadLimits } from "@/core/media/upload-limits";
-import { useUploadEntries } from "@/core/media/use-upload-entries";
-import { useAdminRequest } from "@/core/admin/account-context";
+import {
+  useUploadEntries,
+  useUploadSession,
+} from "@/core/media/use-upload-entries";
 import type { DraftBlock } from "@/core/contracts/content-admin";
 import type { MediaItem } from "@/core/contracts/settings";
 import { UploadQueue } from "@/core/media/upload-queue";
@@ -18,21 +20,24 @@ import {
 } from "@/core/editor/upload-placeholders";
 
 export function useInlineImageUploads({
+  resource,
   onTransform,
   onMedia,
 }: {
+  resource: string;
   onTransform: (id: string, change: (block: DraftBlock) => string) => void;
   onMedia: (item: MediaItem) => void;
 }) {
-  const { baseUrl, csrfToken } = useAdminRequest();
+  const session = useUploadSession(resource);
   const queue = useMemo(
     () =>
       new UploadQueue<MediaItem, MediaUploadPayload>({
-        prepare: (file) => mediaLibraryAdapter.prepare(file, "image", baseUrl),
+        prepare: (file) =>
+          mediaLibraryAdapter.prepare(file, "image", session.baseUrl),
         sourceFile: (payload) => payload.file,
         workflow: true,
         send: (payload, signal, onUploadProgress, tracking) =>
-          mediaLibraryAdapter.write(baseUrl, payload, csrfToken, {
+          mediaLibraryAdapter.write(session.baseUrl, payload, session.csrf(), {
             signal,
             onUploadProgress,
             ...tracking,
@@ -40,9 +45,9 @@ export function useInlineImageUploads({
         completed: () => {},
         rejected: mediaLibraryAdapter.rejected,
       }),
-    [baseUrl, csrfToken],
+    [session],
   );
-  useEffect(() => {
+  useLayoutEffect(() => {
     queue.setCompleted((item, entry) => {
       onMedia(item);
       onTransform(entry.context, (block) =>

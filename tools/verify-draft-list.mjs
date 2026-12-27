@@ -115,6 +115,12 @@ async function exercise({ width, compact, narrow, reader, isNote }) {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   let query;
+  let reads = 0,
+    optionReads = 0;
+  let releaseOptions;
+  const optionsGate = new Promise((resolve) => {
+    releaseOptions = resolve;
+  });
   let releaseQuery;
   const initialRead = new Promise((resolve) => {
     releaseQuery = resolve;
@@ -132,7 +138,17 @@ async function exercise({ width, compact, narrow, reader, isNote }) {
     const operation = new URL(route.request().url()).pathname.split("/").pop();
     if (operation === "types")
       return route.fulfill(ok({ items: [article, note] }));
-    if (operation === "editor-options") return route.fulfill(ok({ terms: [] }));
+    if (operation === "editor-options") {
+      optionReads++;
+      if (optionReads === 1) {
+        await optionsGate;
+        return route.fulfill({
+          status: 500,
+          json: { success: false, code: 500, msg: "fixture", data: null },
+        });
+      }
+      return route.fulfill(ok({ terms: [] }));
+    }
     if (operation === "receipts") {
       assert.ok(!isNote);
       assert.deepEqual(route.request().postDataJSON(), { ids: [first.id] });
@@ -159,6 +175,7 @@ async function exercise({ width, compact, narrow, reader, isNote }) {
       );
     if (operation !== "query")
       throw new Error(`Unexpected draft operation: ${operation}`);
+    reads++;
     query = route.request().postDataJSON();
     await initialRead;
     const items = isNote
@@ -184,6 +201,35 @@ async function exercise({ width, compact, narrow, reader, isNote }) {
       .first();
     await row.waitFor();
     if (!isNote) await row.getByText("1/2", { exact: true }).waitFor();
+    // The rows must be usable before secondary metadata settles.
+    const filters = page.getByRole("button", { name: /^筛选条件/ });
+    await filters.click();
+    const tag = page.getByRole("combobox", { name: "标签筛选" });
+    assert.ok(await tag.isDisabled());
+    releaseOptions();
+    const retry = page.getByRole("button", { name: "重试", exact: true });
+    await retry.waitFor();
+    assert.ok(await row.isVisible());
+    await retry.click();
+    await page
+      .locator('[role="combobox"][aria-label="标签筛选"]:enabled')
+      .first()
+      .waitFor();
+    assert.equal(reads, 1);
+    assert.equal(optionReads, 2);
+    const reset = page.getByRole("button", { name: "重置筛选" });
+    const refresh = page.getByRole("button", { name: "刷新列表" });
+    await reset.click();
+    await page.waitForFunction(
+      () =>
+        document
+          .querySelector(".admin-draft-list")
+          ?.getAttribute("aria-busy") === "false",
+    );
+    await reset.click();
+    assert.ok(await refresh.isEnabled());
+    assert.ok(await row.isVisible());
+    await filters.click();
     const action = row.getByRole("link", {
       name: reader ? "查看" : "编辑",
       exact: true,
@@ -323,6 +369,7 @@ async function exercise({ width, compact, narrow, reader, isNote }) {
       `${width}px: ${compact ? "compact" : "table"} ${reader ? "read-only" : "editable"} ${isNote ? "note" : "article"} list verified`,
     );
   } finally {
+    releaseOptions();
     releaseQuery();
     await page.close();
   }

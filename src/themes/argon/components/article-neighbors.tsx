@@ -34,6 +34,7 @@ function NeighborCard({
     <AppLink
       href={content.path}
       expectedContent
+      direct={!content.access || content.access === "public"}
       className={className}
       aria-label={`${label}：${content.title}`}
     >

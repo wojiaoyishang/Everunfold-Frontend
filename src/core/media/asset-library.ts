@@ -1,8 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { useAdminRequest } from "@/core/admin/account-context";
 import { useMediaUploadLimits } from "./upload-limits";
-import { useUploadEntries } from "./use-upload-entries";
+import { useUploadEntries, useUploadSession } from "./use-upload-entries";
 import { UploadQueue } from "./upload-queue";
 import type { WorkflowRequestOptions } from "./upload-workflow";
 export { InvalidUpload } from "./upload-queue";
@@ -33,9 +32,14 @@ export function useAssetLibrary<T, P extends { file: File }>(
   queryEnabled = true,
   shared?: { queue?: UploadQueue<T, P>; query?: string; page?: number },
 ) {
-  const { baseUrl, csrfToken } = useAdminRequest();
+  const session = useUploadSession("library");
+  const view = useMemo(
+    () => ({ session, adapter, kind, itemsPerPage }),
+    [session, adapter, kind, itemsPerPage],
+  );
   const limits = useMediaUploadLimits();
   const [catalog, setCatalog] = useState({
+    view: null as typeof view | null,
     items: [] as T[],
     total: 0,
     pages: 1,
@@ -44,25 +48,31 @@ export function useAssetLibrary<T, P extends { file: File }>(
     query: "",
   });
   const [query, setQuery] = useState(shared?.query ?? "");
+  const [search, setSearch] = useState(query);
+  useEffect(() => {
+    if (query === search) return;
+    const timer = setTimeout(() => setSearch(query), 180);
+    return () => clearTimeout(timer);
+  }, [query, search]);
   const [page, setPage] = useState(shared?.page ?? 1);
   // A preview picker can show several smaller card pages from one metadata request.
   const pagesPerBatch = itemsPerPage
     ? Math.ceil(catalog.pageSize / itemsPerPage)
     : 1;
   const batch = Math.floor((page - 1) / pagesPerBatch) + 1;
-  const [loading, setLoading] = useState(true);
-  const [queryError, setQueryError] = useState("");
+
   const [refresh, setRefresh] = useState(0);
   const external = shared?.queue;
   const queue = useMemo(
     () =>
       external ??
       new UploadQueue<T, P>({
-        prepare: (file, context) => adapter.prepare(file, context, baseUrl),
+        prepare: (file, context) =>
+          adapter.prepare(file, context, session.baseUrl),
         sourceFile: (payload) => payload.file,
         workflow: true,
         send: (payload, signal, onUploadProgress, tracking) =>
-          adapter.write(baseUrl, payload, csrfToken, {
+          adapter.write(session.baseUrl, payload, session.csrf(), {
             signal,
             onUploadProgress,
             ...tracking,
@@ -72,24 +82,33 @@ export function useAssetLibrary<T, P extends { file: File }>(
         },
         rejected: adapter.rejected,
       }),
-    [external, adapter, baseUrl, csrfToken],
+    [external, adapter, session],
   );
   const uploads = useUploadEntries(queue, limits?.plugin_steps, !external);
   const completed = external
     ? uploads.filter((entry) => entry.state === "done").length
     : 0;
+  const request = useMemo(
+    () => ({ view, search, batch, refresh, completed }),
+    [view, search, batch, refresh, completed],
+  );
+  const [settled, setSettled] = useState<{
+    request: typeof request;
+    error: string;
+  }>();
   useEffect(() => {
-    if (!queryEnabled) return;
+    if (!queryEnabled || query !== request.search) return;
     const abort = new AbortController();
-    const timer = setTimeout(async () => {
-      setLoading(true);
+    const { adapter, kind, itemsPerPage, session } = request.view;
+    const { batch, search } = request;
+    async function load() {
       try {
         const result = await adapter.read(
-          baseUrl,
-          query,
+          session.baseUrl,
+          search,
           batch,
           kind,
-          csrfToken,
+          session.csrf(),
           abort.signal,
         );
         if (abort.signal.aborted) return;
@@ -102,39 +121,31 @@ export function useAssetLibrary<T, P extends { file: File }>(
             Math.ceil(pageSize / cardLimit) +
             Math.ceil((result.total % pageSize) / cardLimit),
         );
-        setQueryError("");
         setCatalog({
+          view: request.view,
           items: result.items,
           total: result.total,
           pages,
           pageSize,
           batch,
-          query,
+          query: search,
         });
         setPage((current) => Math.min(current, pages));
+        setSettled({ request, error: "" });
       } catch {
-        if (abort.signal.aborted) return;
-        setQueryError(adapter.unavailable);
+        if (!abort.signal.aborted)
+          setSettled({ request, error: adapter.unavailable });
       }
-      setLoading(false);
-    }, 180);
-    return () => {
-      clearTimeout(timer);
-      abort.abort();
-    };
-  }, [
-    adapter,
-    baseUrl,
-    csrfToken,
-    query,
-    batch,
-    kind,
-    refresh,
-    completed,
-    itemsPerPage,
-    queryEnabled,
-  ]);
-  const currentBatch = catalog.batch === batch && catalog.query === query;
+    }
+    void load();
+    return () => abort.abort();
+  }, [queryEnabled, query, request]);
+  const loading =
+    queryEnabled && (query !== search || settled?.request !== request);
+  const error = !loading && settled?.request === request ? settled.error : "";
+  const currentView =
+    catalog.view === view && catalog.query === query && !error;
+  const currentBatch = currentView && catalog.batch === batch;
   const offset =
     ((page - 1) % pagesPerBatch) * (itemsPerPage ?? catalog.pageSize);
   return {
@@ -143,8 +154,8 @@ export function useAssetLibrary<T, P extends { file: File }>(
       : itemsPerPage
         ? catalog.items.slice(offset, offset + itemsPerPage)
         : catalog.items,
-    pages: catalog.pages,
-    total: catalog.total,
+    pages: currentView ? catalog.pages : 1,
+    total: currentView ? catalog.total : 0,
     limits,
     query,
     setQuery: (q: string) => {
@@ -153,8 +164,8 @@ export function useAssetLibrary<T, P extends { file: File }>(
     },
     page,
     setPage,
-    loading: loading || (!currentBatch && !queryError),
-    error: queryError,
+    loading,
+    error,
     refresh: () => setRefresh((v) => v + 1),
     queue,
     uploads,

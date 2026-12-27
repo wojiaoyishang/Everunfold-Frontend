@@ -20,6 +20,7 @@ import { normalizePath } from "@/core/content/urls";
 type AppLinkProps = Omit<ComponentProps<typeof Link>, "href"> & {
   href: string;
   expectedContent?: boolean;
+  direct?: boolean;
   localize?: boolean;
 };
 
@@ -31,6 +32,7 @@ export function AppLink({
   onNavigate,
   onClick,
   expectedContent,
+  direct,
   localize = true,
   ...props
 }: AppLinkProps) {
@@ -113,7 +115,7 @@ export function AppLink({
           return;
         }
         event.preventDefault();
-        navigate(destination, { replace, scroll, expectedContent });
+        navigate(destination, { replace, scroll, expectedContent, direct });
       }}
     />
   );

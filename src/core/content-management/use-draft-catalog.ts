@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   queryDrafts,
   readContentTypes,
@@ -10,7 +10,7 @@ import type {
   DraftCatalog,
   EditorCatalog,
 } from "@/core/contracts/content-admin";
-import { useAdminRequest } from "@/core/admin/account-context";
+import { useAdminRequest, useAdminAccount } from "@/core/admin/account-context";
 import { useAdminPageSize } from "@/core/browser/admin-page-size";
 import { draftError } from "./draft-state";
 import {
@@ -27,14 +27,13 @@ export function useDraftCatalog(type: ContentTypeDefinition) {
   const [appliedSearch, setAppliedSearch] = useState("");
   const [filters, setFilters] = useState<CatalogFilters>(defaultFilters);
   const [page, setPage] = useState(1);
-  const [ready, setReady] = useState(false);
+  const account = useAdminAccount();
+  const scope = JSON.stringify([baseUrl, account.id, type.id]);
+  const [restored, setRestored] = useState("");
+  const ready = restored === scope;
   const [revision, setRevision] = useState(0);
-  const [result, setResult] = useState<DraftCatalog | null>(null);
-  const [terms, setTerms] = useState<EditorCatalog | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [compatible, setCompatible] = useState(false);
-  const memory = `everunfold.content-list.${type.id}`;
+  const [optionsRevision, setOptionsRevision] = useState(0);
+  const memory = `everunfold.content-list.${scope}`;
   useEffect(() => {
     const restore = () => {
       let source = location.search;
@@ -48,12 +47,12 @@ export function useDraftCatalog(type: ContentTypeDefinition) {
       setSearch(saved.search);
       setAppliedSearch(saved.search);
       setPage(saved.page);
-      setReady(true);
+      setRestored(scope);
     };
     restore();
     window.addEventListener("popstate", restore);
     return () => window.removeEventListener("popstate", restore);
-  }, [memory]);
+  }, [memory, scope]);
   useEffect(() => {
     if (!ready) return;
     const query = catalogQuery(filters, appliedSearch, page);
@@ -66,95 +65,155 @@ export function useDraftCatalog(type: ContentTypeDefinition) {
       sessionStorage.setItem(memory, query);
     } catch {}
   }, [filters, appliedSearch, page, memory, ready]);
+  // Read-only rows are useful even while their editor controls are unavailable.
+  // Only an explicit refresh or a changed account/type needs another metadata read.
+  const check = useMemo(
+    () => ({
+      scope,
+      baseUrl,
+      revision,
+      editor: type.editor,
+      id: type.id,
+      title: type.title_required,
+      excerpt: type.supports_excerpt,
+    }),
+    [
+      scope,
+      baseUrl,
+      revision,
+      type.id,
+      type.editor,
+      type.title_required,
+      type.supports_excerpt,
+    ],
+  );
+  const [checked, setChecked] = useState<{
+    check: typeof check;
+    error: string;
+  }>();
   useEffect(() => {
-    if (!ready) return;
     const abort = new AbortController();
-    const timer = setTimeout(async () => {
-      setLoading(true);
-      try {
-        if (
-          filters.updated_from &&
-          filters.updated_to &&
-          filters.updated_from > filters.updated_to
-        )
-          throw new Error("结束时间应晚于开始时间。");
-        const types = await readContentTypes(baseUrl, { signal: abort.signal });
-        const active = types.data.items.find((item) => item.id === type.id);
-        if (
-          !active ||
-          active.editor !== type.editor ||
-          active.title_required !== type.title_required ||
-          active.supports_excerpt !== type.supports_excerpt
-        ) {
-          if (!abort.signal.aborted) {
-            setCompatible(false);
-            setError("内容类型配置已变化，请更新前端后重试。");
-          }
-          return;
-        }
-        const [response, editor] = await Promise.all([
-          queryDrafts(
-            baseUrl,
-            {
-              type_id: type.id,
-              search: appliedSearch,
-              ...filters,
-              page,
-              page_size: pageSize,
-            },
-            csrfToken,
-            { signal: abort.signal },
-          ),
-          readEditorOptions(baseUrl, { signal: abort.signal }),
-        ]);
-        if (!abort.signal.aborted) {
-          setCompatible(true);
-          setError("");
-          setResult(response.data);
-          setTerms(editor.data);
-          const last = Math.max(
-            1,
-            Math.ceil(response.data.total / response.data.page_size),
-          );
-          if (page > last) setPage(last);
-        }
-      } catch (reason) {
-        if (!abort.signal.aborted) {
-          setCompatible(false);
-          setError(
-            reason instanceof Error &&
-              reason.message === "结束时间应晚于开始时间。"
-              ? reason.message
-              : draftError(reason),
-          );
-        }
-      } finally {
-        if (!abort.signal.aborted) setLoading(false);
-      }
-    }, 180);
-    return () => {
-      clearTimeout(timer);
-      abort.abort();
-    };
-  }, [
-    baseUrl,
-    csrfToken,
-    type,
-    appliedSearch,
-    filters,
-    page,
-    pageSize,
-    revision,
-    ready,
-  ]);
+    void readContentTypes(check.baseUrl, { signal: abort.signal }).then(
+      ({ data }) => {
+        if (abort.signal.aborted) return;
+        const active = data.items.find((item) => item.id === check.id);
+        const valid =
+          active &&
+          active.editor === check.editor &&
+          active.title_required === check.title &&
+          active.supports_excerpt === check.excerpt;
+        setChecked({
+          check,
+          error: valid ? "" : "内容类型配置已变化，请更新前端后重试。",
+        });
+      },
+      (reason) => {
+        if (!abort.signal.aborted)
+          setChecked({ check, error: draftError(reason) });
+      },
+    );
+    return () => abort.abort();
+  }, [check]);
+
+  const options = useMemo(
+    () => ({ check, optionsRevision }),
+    [check, optionsRevision],
+  );
+  const [editor, setEditor] = useState<{
+    options: typeof options;
+    terms: EditorCatalog | null;
+  }>();
+  useEffect(() => {
+    const abort = new AbortController();
+    void readEditorOptions(options.check.baseUrl, {
+      signal: abort.signal,
+    }).then(
+      ({ data }) => {
+        if (!abort.signal.aborted) setEditor({ options, terms: data });
+      },
+      () => {
+        if (!abort.signal.aborted) setEditor({ options, terms: null });
+      },
+    );
+    return () => abort.abort();
+  }, [options]);
+
+  // Bind loading to the request, including its completion. Repeating a no-op
+  // such as clearing an already empty filter must not start an endless spinner.
+  const request = useMemo(
+    () => ({
+      scope,
+      baseUrl,
+      csrfToken,
+      revision,
+      input: {
+        type_id: type.id,
+        search: appliedSearch,
+        ...filters,
+        page,
+        page_size: pageSize,
+      },
+    }),
+    [
+      scope,
+      baseUrl,
+      csrfToken,
+      revision,
+      type.id,
+      appliedSearch,
+      filters,
+      page,
+      pageSize,
+    ],
+  );
+  const [response, setResponse] = useState<{
+    request: typeof request;
+    data: DraftCatalog | null;
+    error: string;
+  }>();
+  const { updated_from, updated_to } = filters;
+  const invalid = updated_from && updated_to && updated_from > updated_to;
+  useEffect(() => {
+    if (!ready || invalid) return;
+    const abort = new AbortController();
+    void queryDrafts(request.baseUrl, request.input, request.csrfToken, {
+      signal: abort.signal,
+    }).then(
+      ({ data }) => {
+        if (abort.signal.aborted) return;
+        setResponse({ request, data, error: "" });
+        const last = Math.max(1, Math.ceil(data.total / data.page_size));
+        if (request.input.page > last) setPage(last);
+      },
+      (reason) => {
+        if (!abort.signal.aborted)
+          setResponse({ request, data: null, error: draftError(reason) });
+      },
+    );
+    return () => abort.abort();
+  }, [request, ready, invalid]);
+  const loading = !invalid && (!ready || response?.request !== request);
+  const result =
+    !invalid &&
+    response?.request.scope === scope &&
+    (response.request.input.status === "trash") === (filters.status === "trash")
+      ? response.data
+      : null;
+  const error = invalid
+    ? "结束时间应晚于开始时间。"
+    : (response?.request === request && response.error) ||
+      (checked?.check === check && checked.error) ||
+      "";
+  const compatible = checked?.check === check && !error;
   const update = (patch: Partial<CatalogFilters>) => {
     setFilters((value) => ({ ...value, ...patch }));
     setPage(1);
-    setLoading(true);
   };
   return {
     result,
-    terms,
+    terms: editor?.options === options ? editor.terms : null,
+    termsFailed: editor?.options === options && !editor.terms,
+    retryTerms: () => setOptionsRevision((v) => v + 1),
     loading,
     error,
     compatible,
@@ -170,7 +229,6 @@ export function useDraftCatalog(type: ContentTypeDefinition) {
     pageSize,
     setPageSize: (size: number) => {
       if (size === pageSize) return;
-      setLoading(true);
       setPage(1);
       setPageSize(size);
     },
@@ -179,28 +237,21 @@ export function useDraftCatalog(type: ContentTypeDefinition) {
     submitSearch: () => {
       setAppliedSearch(search.trim());
       setPage(1);
-      setLoading(true);
       setRevision((v) => v + 1);
     },
     clearSearch: () => {
       setSearch("");
       setAppliedSearch("");
       setPage(1);
-      setLoading(true);
     },
     clearFilters: () => {
       setFilters(defaultFilters);
       setSearch("");
       setAppliedSearch("");
       setPage(1);
-      setLoading(true);
     },
-    setPage: (value: number) => {
-      setPage(value);
-      setLoading(true);
-    },
+    setPage,
     refresh: () => {
-      setLoading(true);
       setRevision((v) => v + 1);
     },
   };

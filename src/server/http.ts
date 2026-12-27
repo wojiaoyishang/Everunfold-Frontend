@@ -1,4 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { collectCspReport } from "./csp-report";
+import { withPublicRequest } from "./public-request";
 import { withAssetRequest } from "./assets/request";
 import { markHTTPFailure } from "./http-access";
 import { withNodeRequestPeer } from "./nodes/request-peer";
@@ -62,12 +64,19 @@ export function frontendHandler(
       if (plugin && (await plugin(request, response))) return;
       if (!originOnly && cdn && (await cdn(request, response))) return;
       const path = new URL(request.url ?? "/", "http://localhost").pathname;
+      if (path === "/__diagnostics/csp") {
+        limitRequestBody(request, 3000);
+        await collectCspReport(request, response);
+        return;
+      }
       if (path === "/internal" || path.startsWith("/internal/"))
         await internal(request, response);
       else {
         if (onVisit && publicRead(request, path)) onVisit();
         await withAssetRequest(request.headers, () =>
-          withNodeRequestPeer(request, () => web(request, response)),
+          withNodeRequestPeer(request, () =>
+            withPublicRequest(() => web(request, response)),
+          ),
         );
       }
     } catch (error) {

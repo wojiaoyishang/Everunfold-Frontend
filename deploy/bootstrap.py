@@ -140,6 +140,10 @@ def activate(release: str) -> None:
     artifact = output / release
     if not (artifact / ".next/BUILD_ID").is_file():
         raise ValueError("构建产物未完成，保留原部署版本。")
+    from release_inventory import RELEASE, Releases
+
+    if RELEASE.fullmatch(release):
+        Releases(ctx).record(release)
     staging = ctx.data / "plugin-builds" / release
     plugins = ctx.data / "plugins"
     plugins.mkdir(parents=True, exist_ok=True)

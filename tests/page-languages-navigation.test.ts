@@ -182,3 +182,20 @@ test("registered language routes are opt-in code capabilities and never shadow a
     [],
   );
 });
+
+test("route data preserves menu IDs and exceptional locales, omitting unrelated articles", () => {
+  const value = source();
+  value.contents = [
+    content(),
+    content({ path: "/other.html", id: "other" }),
+    content({ path: "/menu.html", id: "unpublished" }),
+    content({ path: "/no-prefix.html", language: "en", id: "english" }),
+  ];
+  const { site } = localizedSnapshot(value, "zh-CN", "/hello.html");
+  assert.equal(site.contentTranslations?.["/hello.html"]?.[0].id, "article-1");
+  assert.equal(site.contentLocales?.["/no-prefix.html"], "en");
+  assert.equal(site.navigationResources?.["article:unpublished"], "/menu.html");
+  assert.equal(site.navigationResources?.["article:other"], undefined);
+  assert.equal(site.contentLocales?.["/other.html"], undefined);
+  assert.equal(site.contentTranslations?.["/other.html"], undefined);
+});

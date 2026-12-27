@@ -1,4 +1,10 @@
-import type { Locale } from "./locale";
+import {
+  localePath,
+  isLocaleRoute,
+  unprefixedPath,
+  type Locale,
+} from "./locale";
+import type { MenuItem } from "@/core/contracts/settings";
 import type { Content, PublicSnapshot } from "@/core/content/types";
 import { normalizePath } from "@/core/content/urls";
 import { normalizeCatalog } from "./catalog";
@@ -40,6 +46,7 @@ export function languageContents<
 export function localizedSnapshot(
   snapshot: PublicSnapshot,
   locale: Locale,
+  route?: string,
 ): PublicSnapshot {
   const pages = (snapshot.pages ?? []).filter(
     (page) => page.source === "custom" && page.language,
@@ -62,7 +69,37 @@ export function localizedSnapshot(
         }))
       : [];
   });
-  for (const item of snapshot.contents) {
+  // Do not serialize unrelated IDs, paths and singleton translations into each
+  // client boundary. Explicit menus and the current route must survive filtering.
+  const references = new Set<string>();
+  const paths = new Set<string>(route ? [normalizePath(route)] : []);
+  function collect(menu?: readonly MenuItem[] | null) {
+    for (const item of menu ?? []) {
+      if (item.reference)
+        references.add(`${item.reference.kind}:${item.reference.id}`);
+      if (item.href) paths.add(normalizePath(item.href.split(/[?#]/, 1)[0]));
+      collect(item.children);
+    }
+  }
+  const settings = snapshot.site.settings;
+  collect(settings?.theme?.navigation ?? settings?.site.navigation);
+  collect(settings?.theme?.sidebar_navigation?.menu);
+  const contents =
+    route === undefined
+      ? snapshot.contents
+      : snapshot.contents.filter((item) => {
+          const path = normalizePath(item.path);
+          return (
+            paths.has(path) ||
+            references.has(`${item.kind}:${item.id}`) ||
+            (item.translations?.length ?? 0) > 1 ||
+            item.language !== localePath(path, catalog) ||
+            isLocaleRoute(unprefixedPath(path, catalog))
+          );
+        });
+  for (const item of contents) {
+    if (route !== undefined && !references.has(`${item.kind}:${item.id}`))
+      continue;
     resources[`${item.kind}:${item.id}`] =
       item.translations?.find((member) => member.language === locale)?.path ??
       item.path;
@@ -99,7 +136,7 @@ export function localizedSnapshot(
           ),
         ]),
       contentLocales: Object.fromEntries(
-        [...snapshot.contents, ...pages]
+        [...contents, ...pages]
           .map((item) => [normalizePath(item.path), item.language!])
           .concat(
             registered.map((item) => [
@@ -110,7 +147,7 @@ export function localizedSnapshot(
           ),
       ),
       contentTranslations: Object.fromEntries([
-        ...snapshot.contents.map((item) => [
+        ...contents.map((item) => [
           normalizePath(item.path),
           item.translations?.length
             ? item.translations

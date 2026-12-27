@@ -44,6 +44,7 @@ export function PostCard({ content }: { content: ContentMetadata }) {
       <Link
         href={content.path}
         expectedContent
+        direct={!locked}
         className="post-card-open"
         aria-label={content.title}
       />

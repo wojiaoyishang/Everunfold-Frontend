@@ -76,6 +76,11 @@ export function unprefixedPath(
   );
   return item ? path.slice(item.prefix.length) || "/" : path;
 }
+export function isLocaleRoute(path: string) {
+  return /^\/(?:$|(?:article|ss|archives|search|categories|tags|glossary)$|about\/?$|category\/|tag\/)/.test(
+    path,
+  );
+}
 export function localizeHref(
   href: string,
   locale: Locale,
@@ -84,12 +89,7 @@ export function localizeHref(
   if (!href.startsWith("/") || href.startsWith("//")) return href;
   const url = new URL(href, "http://locale.invalid"),
     path = unprefixedPath(url.pathname, catalog);
-  if (
-    !/^\/(?:$|(?:article|ss|archives|search|categories|tags|glossary)$|about\/?$|category\/|tag\/)/.test(
-      path,
-    )
-  )
-    return href;
+  if (!isLocaleRoute(path)) return href;
   const prefix = activeLanguage(catalog, locale).prefix;
   return (
     (prefix ? prefix + (path === "/" ? "/" : path) : path) +

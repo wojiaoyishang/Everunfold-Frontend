@@ -57,7 +57,7 @@ export function SidebarProfile({ site }: { site: Site }) {
           width={96}
           height={96}
           className="profile-avatar"
-          unoptimized
+          unoptimized={avatar !== "/reference/yishang-avatar.jpg"}
         />
       ) : (
         <div className="profile-avatar avatar-placeholder" aria-hidden="true">

@@ -10,6 +10,7 @@ export interface NavigationIntent {
   replace?: boolean;
   scroll?: boolean;
   expectedContent?: boolean;
+  direct?: boolean;
 }
 export interface NavigationFeedback {
   id: number;
@@ -47,6 +48,23 @@ export class NavigationTransaction {
       this.listeners.delete(listener);
     };
   };
+  /** A failed Flight request may make Next fall back to a document reload. */
+  rejectDocumentFallback(href: string) {
+    const task = this.active;
+    if (
+      !task?.committing ||
+      !task.intent.direct ||
+      new URL(href, task.intent.origin).origin !==
+        new URL(task.intent.origin).origin ||
+      routeKey(href, task.intent.origin) !==
+        routeKey(task.intent.href, task.intent.origin)
+    )
+      return false;
+    queueMicrotask(() => {
+      if (this.active === task) this.fail("unavailable");
+    });
+    return true;
+  }
   private publish(value: NavigationFeedback) {
     this.state = value;
     this.listeners.forEach((listener) => listener());
@@ -75,8 +93,10 @@ export class NavigationTransaction {
         if (this.active === task) this.fail("timeout");
       }, NAVIGATION_TIMEOUT_MS),
     );
-    void this.ports
-      .prepare(intent, task.abort.signal)
+    const ready = intent.direct
+      ? Promise.resolve()
+      : this.ports.prepare(intent, task.abort.signal);
+    void ready
       .then(() => {
         if (this.active !== task || task.abort.signal.aborted) return;
         task.committing = true;

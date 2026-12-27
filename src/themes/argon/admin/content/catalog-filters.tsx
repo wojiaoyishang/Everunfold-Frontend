@@ -182,6 +182,7 @@ export function CatalogFilters({
               <label key={kind}>
                 <UiText text={kind === "category" ? "分类" : "标签"} />
                 <Select
+                  disabled={!catalog.terms}
                   name={`${id}-${kind}`}
                   label={kind === "category" ? "分类筛选" : "标签筛选"}
                   value={f[kind] ?? ""}
@@ -200,6 +201,16 @@ export function CatalogFilters({
                 />
               </label>
             ))}
+            {catalog.termsFailed && (
+              <div className="admin-draft-message" role="alert">
+                <span>
+                  <UiText text="分类和标签暂时无法读取。" />
+                </span>
+                <Button className="admin-button" onClick={catalog.retryTerms}>
+                  <UiText text="重试" />
+                </Button>
+              </div>
+            )}
             <label>
               <UiText text="修改时间起" />
               <DateTimeField

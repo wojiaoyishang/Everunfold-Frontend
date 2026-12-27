@@ -1,5 +1,5 @@
 "use client";
-import { AdminLoadingState } from "@/themes/argon/admin/components/loading-state";
+import { TermCatalog, statusMeta } from "./term-catalog";
 
 import {
   useCallback,
@@ -56,13 +56,12 @@ import {
   SettingsToggle,
 } from "../settings/shared";
 import { SettingsMediaField } from "../settings/media-field";
-import { MediaPreview } from "../media/media-preview";
 import { BlockComposer } from "../content/block-composer";
 import { DraftPreview } from "../content/draft-preview";
 import { EditorBody } from "../content/editor-body";
 import { CodePreferencesProvider } from "../../components/code-preferences";
 import { RouteLink } from "../../components/ui/route-link";
-import { Button, Form, TextField } from "../../components/ui/primitives";
+import { Form } from "../../components/ui/primitives";
 import { Select } from "../../components/ui/select";
 import { TokenField } from "../../components/ui/token-field";
 import { Icon } from "../../components/icon";
@@ -94,12 +93,6 @@ const glossaryContentType = {
   editor: "core.markdown",
   panels: [],
 } satisfies ContentTypeDefinition;
-
-const statusMeta = {
-  draft: { label: "草稿", icon: "edit", tone: "neutral" },
-  published: { label: "已发布", icon: "check", tone: "positive" },
-  archived: { label: "已归档", icon: "archive", tone: "warning" },
-} as const;
 
 function failureMessage(error: unknown) {
   if (error instanceof RequestError) {
@@ -137,18 +130,17 @@ function GlossaryEditor() {
   const [selected, setSelected] = useState<Detail | null>(null);
   const [fields, setFields] = useState<Fields>(() => blankFields());
   const [baselineFields, setBaselineFields] = useState<Fields>(() => fields);
-  const [search, setSearch] = useState("");
   const [appliedSearch, setAppliedSearch] = useState("");
-  const [tagSearch, setTagSearch] = useState("");
   const [appliedTag, setAppliedTag] = useState("");
   const [status, setStatus] =
     useState<GlossaryContract["query"]["status"]>("all");
-  const {
-    catalog,
-    loading,
-    error: catalogError,
-    reload,
-  } = useTermCatalog(baseUrl, csrfToken, appliedSearch, status, appliedTag);
+  const listing = useTermCatalog(
+    baseUrl,
+    csrfToken,
+    appliedSearch,
+    status,
+    appliedTag,
+  );
   const [selecting, setSelecting] = useState(false);
   const editor = useRef<HTMLFormElement>(null);
   const detailRequest = useRef<AbortController | null>(null);
@@ -198,6 +190,7 @@ function GlossaryEditor() {
   const updateBlockContent = (id: string, content: string) =>
     transformBlock(id, () => content);
   const uploads = useInlineImageUploads({
+    resource: selected?.id ?? newTermSession,
     onTransform: transformBlock,
     onMedia: resources.remember,
   });
@@ -378,7 +371,7 @@ function GlossaryEditor() {
         setFeaturePick(null);
         slugTouched.current = true;
         operation.current = null;
-        reload();
+        listing.reload();
       }
       if (!savedTerm) return;
       if (pendingHooks.length) {
@@ -418,7 +411,6 @@ function GlossaryEditor() {
     }
   }
 
-  const items = catalog?.items ?? [];
   const command = (change: BlockCommand) => {
     const body = commandBody(fields.body as DraftBlock[], change);
     if (!body) return false;
@@ -447,173 +439,16 @@ function GlossaryEditor() {
         }
       />
       <div className={styles.workspace}>
-        <section
-          className={`admin-panel ${styles.catalog}`}
-          aria-label="术语目录"
-        >
-          <header className={styles.catalogHeader}>
-            <div>
-              <span className="admin-eyebrow">
-                <UiText text="术语目录" />
-              </span>
-              <h2>
-                <UiText text="已维护词条" />
-              </h2>
-            </div>
-            <div className={styles.catalogActions}>
-              {catalog && !loading && !catalogError && (
-                <span className="admin-badge">
-                  {catalog.total} <UiText text="项" />
-                </span>
-              )}
-              <Button
-                className="admin-icon-button"
-                aria-label="刷新术语目录"
-                title="刷新术语目录"
-                disabled={loading}
-                onClick={reload}
-              >
-                <Icon name="refresh" busy={loading} />
-              </Button>
-            </div>
-          </header>
-          <div className={styles.catalogTools}>
-            <Form
-              className={styles.search}
-              role="search"
-              onSubmit={(event) => {
-                event.preventDefault();
-                setAppliedSearch(search.trim());
-                setAppliedTag(tagSearch.trim());
-              }}
-            >
-              <label className="admin-search">
-                <Icon name="search" />
-                <TextField
-                  type="search"
-                  aria-label="搜索术语"
-                  placeholder="标题、路径或说明"
-                  maxLength={200}
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                />
-              </label>
-              <AdminActionButton type="submit" icon="search">
-                <UiText text="搜索" />
-              </AdminActionButton>
-            </Form>
-            <label className="admin-search">
-              <Icon name="search" />
-              <TextField
-                type="search"
-                aria-label="按标签筛选"
-                placeholder="按标签筛选"
-                maxLength={80}
-                value={tagSearch}
-                onChange={(event) => {
-                  setTagSearch(event.target.value);
-                  if (!event.target.value) setAppliedTag("");
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" && !event.nativeEvent.isComposing) {
-                    event.preventDefault();
-                    setAppliedTag(tagSearch.trim());
-                  }
-                }}
-                onBlur={() => setAppliedTag(tagSearch.trim())}
-              />
-            </label>
-            <div
-              className={`admin-draft-tabs ${styles.filters}`}
-              aria-label="术语状态"
-            >
-              {(["all", "draft", "published", "archived"] as const).map(
-                (value) => (
-                  <Button
-                    key={value}
-                    aria-pressed={status === value}
-                    onClick={() => setStatus(value)}
-                  >
-                    <UiText
-                      text={value === "all" ? "全部" : statusMeta[value].label}
-                    />
-                  </Button>
-                ),
-              )}
-            </div>
-          </div>
-          {catalogError && (
-            <p className="admin-settings-message is-error" role="alert">
-              <UiText text="暂时无法读取术语目录，请刷新重试。" />
-            </p>
-          )}
-          <div className={styles.list} aria-busy={loading}>
-            {loading && !catalog ? (
-              <div className="admin-draft-empty" role="status">
-                <AdminLoadingState label="正在读取术语…" />
-              </div>
-            ) : null}
-            {!loading && !catalogError && items.length === 0 ? (
-              <div className="admin-draft-empty">
-                <Icon name="glossary" />
-                <h2>
-                  <UiText text="还没有匹配的术语" />
-                </h2>
-                <p>
-                  <UiText text="新建词条后，正文中命中的文字会自动出现提示。" />
-                </p>
-              </div>
-            ) : null}
-            {items.map((item) => {
-              const meta = statusMeta[item.status];
-              const featureImage =
-                item.feature_image?.webp || item.feature_image?.original;
-              return (
-                <Button
-                  key={item.id}
-                  className={styles.row}
-                  aria-current={selected?.id === item.id ? "true" : undefined}
-                  disabled={busy || dragging}
-                  onClick={() => selection.request(() => void edit(item.id))}
-                >
-                  <span
-                    className={styles.rowGlyph}
-                    data-has-image={Boolean(featureImage)}
-                  >
-                    {featureImage ? (
-                      <MediaPreview
-                        url={featureImage}
-                        kind="image"
-                        label={item.title}
-                      />
-                    ) : (
-                      <Icon name="glossary" />
-                    )}
-                  </span>
-                  <span className={styles.rowCopy}>
-                    <span className={styles.rowHeading}>
-                      <strong>{item.title}</strong>
-                      <span
-                        className="admin-badge admin-status-badge"
-                        data-tone={meta.tone}
-                      >
-                        <Icon name={meta.icon} />
-                        <UiText text={meta.label} />
-                      </span>
-                    </span>
-                    <small>/glossary/{item.slug}</small>
-                    {!!item.tags?.length && (
-                      <small>
-                        {item.tags.map((tag) => `#${tag}`).join("  ")}
-                      </small>
-                    )}
-                  </span>
-                  <Icon name="chevron" />
-                </Button>
-              );
-            })}
-          </div>
-        </section>
+        <TermCatalog
+          listing={listing}
+          selectedId={selected?.id}
+          disabled={busy || dragging}
+          onEdit={(id) => selection.request(() => void edit(id))}
+          status={status}
+          setStatus={setStatus}
+          setAppliedSearch={setAppliedSearch}
+          setAppliedTag={setAppliedTag}
+        />
         <Form
           className={styles.editor}
           ref={editor}
@@ -869,7 +704,7 @@ function GlossaryEditor() {
                 multiple
                 limit={20}
                 itemLimit={80}
-                suggestions={catalog?.popular_tags ?? []}
+                suggestions={listing.catalog?.popular_tags ?? []}
                 compactLabel
                 disabled={!writable || saving || selecting}
               />

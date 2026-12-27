@@ -112,7 +112,9 @@ def main() -> None:
             execute(["uv", "sync", "--locked", "--no-dev"])
             return
         from plugin_stage import lock_plugins
+        from release_inventory import disk_space
 
+        disk_space(ROOT)
         with lock_plugins(ctx.data):
             install_frontend_dependencies()
             execute(["npm", "run", "build:host"])

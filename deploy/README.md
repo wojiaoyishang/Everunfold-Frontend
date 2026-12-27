@@ -316,6 +316,27 @@ docker/
 
 挂载和容器设置直接在向导中修改，保存到根 `config.yaml` 的 `docker` 小节；相对路径以 `docker/` 为基准。日志和重启命令使用你选定的容器名称。启动请使用 `./setup.sh --docker start`，Compose 负责镜像及编译任务，直接 `compose up` 不会接入额外网络。向导保留根配置的其他字段和环境变量，保存前创建 `*.bak`。独立后端连接只修改当前 active 项；完整连接清单保存在根 YAML 的 `connection_profiles`。Docker 中派生连接文件须放在数据目录内。
 
+### 6. 管理独立前端的发布版本
+
+升级前可在独立前端仓库根目录查看发布版本和磁盘空间。第二条命令只显示预计释放量。
+
+```bash
+./setup.sh --docker versions
+./setup.sh --docker cleanup --keep 3
+```
+
+预览中标为“可清理”的版本可以通过 `./setup.sh --docker cleanup --keep 3 --apply` 回收。当前实例须已通过 Docker 健康检查，且挂载与配置一致。首次同步未完成时先检查节点配对与同步状态。
+
+新构建的宿主目录和 `plugin-builds/` 下对应的插件暂存目录共用一份清单，记录在项目的 `var/frontend-releases/`。清理前会重新核对两边文件。默认保留最近三次构建和最近三个已确认健康的版本，额外保护仍在使用或被停用容器挂载的版本。没有清单的老版本、文件被修改的目录、目录链接和独立挂载也会保留。当前的 `plugins/`、数据库、媒体和缓存不属于清理范围。
+
+如需在本次发布就绪后自动执行清理，可指定环境变量。助手最多轮询 20 次，每次间隔约两秒。如果本次未确认容器健康，旧版本会继续保留。
+
+```bash
+EVERUNFOLD_AUTO_CLEANUP=1 EVERUNFOLD_KEEP_RELEASES=3 ./setup.sh --docker deploy
+```
+
+Docker 构建会检查产物分区的可用空间，直接部署会检查项目所在分区。默认低于 2,048 MiB 时停止构建，可通过 `EVERUNFOLD_MIN_FREE_MIB` 设置正整数阈值。Docker 镜像与构建缓存若在另一块磁盘，需分别核对。直接部署在本地目录构建，未创建多份 Docker 发布目录，版本清理命令仅用于 Docker 模式。
+
 ## 二、不使用 Docker
 
 ### 1. 准备环境和源码

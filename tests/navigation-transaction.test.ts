@@ -240,3 +240,36 @@ test("the deadline covers Next commit too; retry and Unicode destinations retain
   context.mock.timers.tick(480);
   assert.equal(transaction.getSnapshot().phase, "idle");
 });
+
+test("only the active same-origin article fallback is cancelled and a retry can commit", async () => {
+  const commits: string[] = [];
+  const tx = new NavigationTransaction({
+    prepare: async () => {
+      throw new Error("unexpected preflight");
+    },
+    commit: ({ href }) => {
+      commits.push(href);
+    },
+    abandon: () => {
+      commits.push("abandon");
+    },
+  });
+  const direct = { ...intent, expectedContent: true, direct: true };
+  tx.start({ ...direct, href: "/old" });
+  tx.start(direct);
+  await flush();
+  assert.deepEqual(commits, [intent.href]);
+  assert.equal(
+    tx.rejectDocumentFallback("https://example.org/next.html"),
+    false,
+  );
+  assert.equal(tx.rejectDocumentFallback("/old"), false);
+  assert.equal(tx.rejectDocumentFallback("/next.html"), true);
+  await flush();
+  assert.equal(tx.getSnapshot().failure, "sync");
+  tx.start(direct);
+  await flush();
+  assert.ok(tx.complete("/next.html"));
+  assert.deepEqual(commits, [intent.href, "abandon", intent.href]);
+  tx.cancel();
+});

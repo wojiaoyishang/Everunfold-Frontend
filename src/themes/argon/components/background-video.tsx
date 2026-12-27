@@ -68,9 +68,27 @@ export function BackgroundVideoProvider({
   const [hasFrame, setHasFrame] = useState(false);
   const [blocked, setBlocked] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const connection = (
+      navigator as Navigator & {
+        connection?: { saveData?: boolean; effectiveType?: string };
+      }
+    ).connection;
+    if (
+      connection?.saveData ||
+      ["slow-2g", "2g"].includes(connection?.effectiveType ?? "")
+    )
+      return;
+    const timer = window.setTimeout(
+      () => setReady(true),
+      matchMedia("(max-width: 768px)").matches ? 2200 : 800,
+    );
+    return () => window.clearTimeout(timer);
+  }, []);
   const enabled =
     Boolean(source) &&
-    (preference === "auto" && !defaultPlay
+    (preference === "auto" && (!defaultPlay || !ready)
       ? false
       : resolvePlayback(preference, motion.enabled));
   const shouldPlay = visible && enabled;
@@ -156,7 +174,7 @@ export function BackgroundVideoProvider({
           autoPlay
           loop
           playsInline
-          preload="auto"
+          preload="none"
           tabIndex={-1}
           onPlaying={() => {
             setHasFrame(true);

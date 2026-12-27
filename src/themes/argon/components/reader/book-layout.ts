@@ -1,4 +1,5 @@
 import {
+  bookTextIndex,
   offsetRect,
   readMark,
   storeValue,
@@ -20,17 +21,20 @@ export function mountBook(
   const viewport = root.querySelector<HTMLElement>(".reader-viewport")!;
   const pages = root.querySelector<HTMLElement>(".reader-pages")!;
   const body = pages.querySelector<HTMLElement>(".article-content")!;
+  let cached: ReturnType<typeof bookTextIndex> | undefined;
+  const entries = () => (cached ??= bookTextIndex(body));
   const header =
     document.querySelector(".site-header")?.getBoundingClientRect().bottom ?? 0;
   const start = body.getBoundingClientRect();
   let mark =
     start.top < header - 10 && start.bottom > header
       ? (textOffset(
-          body,
+          entries(),
           header,
           start.left,
           start.width,
           window.innerHeight - header,
+          true,
         ) ?? 0)
       : readMark(key);
   let last = 0,
@@ -48,20 +52,34 @@ export function mountBook(
     !matchMedia("(prefers-reduced-motion: reduce)").matches;
   const translate = (x: number) => "translate3d(" + x + "px,0,0)";
 
+  let unsaved = false;
   function remember() {
+    if (!unsaved) return;
+    unsaved = false;
+    clearTimeout(saveTimer);
+    saveTimer = 0;
     const v = viewport.getBoundingClientRect();
     const offset =
-      index === 0 ? 0 : textOffset(body, v.top, v.left, v.width, v.height);
+      index === 0
+        ? 0
+        : textOffset(entries(), v.top, v.left, v.width, v.height, scroll);
     if (offset !== null) {
       mark = offset;
       storeValue(key, String(offset));
     }
+  }
+  function finishMotion() {
+    animation?.cancel();
+    animation = undefined;
+    pages.style.removeProperty("transform");
+    remember();
   }
   function move(next: number, record = true, animate = false) {
     const before = index;
     down = null;
     index = Math.max(0, Math.min(last, next));
     animation?.cancel();
+    animation = undefined;
     // Commit the new column before measuring the reading position. Animate
     // only the remaining distance from the finger to the committed page.
     const remaining = shift + (index - before) * stride;
@@ -73,7 +91,7 @@ export function mountBook(
       behavior: "instant",
     });
     report({ index, last, scroll });
-    if (record) remember();
+    if (record) unsaved = true;
     if (animate && remaining && sliding()) {
       animation = pages.animate(
         [{ transform: translate(remaining) }, { transform: translate(0) }],
@@ -82,7 +100,14 @@ export function mountBook(
           easing: "cubic-bezier(.2,.75,.21,1)",
         },
       );
-    }
+      const running = animation;
+      running.onfinish = () => {
+        if (animation === running) {
+          animation = undefined;
+          remember();
+        }
+      };
+    } else remember();
   }
   function turn(delta: number) {
     move(
@@ -103,8 +128,7 @@ export function mountBook(
   }
   function layout() {
     if (!viewport.clientWidth || !options) return;
-    animation?.cancel();
-    pages.style.removeProperty("transform");
+    finishMotion();
     const gap = parseFloat(getComputedStyle(pages).columnGap) || 0;
     const width = pages.getBoundingClientRect().width;
     stride = width + gap;
@@ -112,10 +136,11 @@ export function mountBook(
       ? Math.max(0, viewport.scrollHeight - viewport.clientHeight)
       : Math.max(0, Math.ceil((pages.scrollWidth - width - 1) / stride));
     viewport.style.setProperty("--book-end", last * stride + "px");
-    const rect = mark > 0 ? offsetRect(body, mark) : null;
+    const rect = mark > 0 ? offsetRect(entries(), mark) : null;
     move(rect ? position(rect) : 0, false);
   }
   function apply(value: BookOptions) {
+    finishMotion();
     options = value;
     scroll = options.mode === "scroll";
     root.dataset.paper = options.paper;
@@ -147,6 +172,7 @@ export function mountBook(
     index = Math.max(0, Math.min(last, Math.round(viewport.scrollTop)));
     report({ index, last, scroll });
     clearTimeout(saveTimer);
+    unsaved = true;
     saveTimer = window.setTimeout(remember, 140);
   }
   let down: {
@@ -297,8 +323,16 @@ export function mountBook(
   }
   const resize = new ResizeObserver(schedule);
   resize.observe(viewport);
-  const updates = new MutationObserver(schedule);
-  updates.observe(body, { childList: true, subtree: true });
+  const updates = new MutationObserver(() => {
+    cached = undefined;
+    schedule();
+  });
+  updates.observe(body, {
+    childList: true,
+    subtree: true,
+    characterData: true,
+  });
+  window.addEventListener("pagehide", finishMotion);
   viewport.addEventListener("load", schedule, true);
   document.fonts.addEventListener("loadingdone", schedule);
   viewport.addEventListener("scroll", onScroll);
@@ -318,9 +352,8 @@ export function mountBook(
       resize.disconnect();
       updates.disconnect();
       cancelAnimationFrame(frame);
-      clearTimeout(saveTimer);
-      animation?.cancel();
-      pages.style.removeProperty("transform");
+      window.removeEventListener("pagehide", finishMotion);
+      finishMotion();
       viewport.style.removeProperty("--book-end");
       viewport.removeEventListener("load", schedule, true);
       document.fonts.removeEventListener("loadingdone", schedule);
@@ -332,7 +365,6 @@ export function mountBook(
       viewport.removeEventListener("lostpointercapture", interrupted);
       viewport.removeEventListener("click", click, true);
       viewport.removeEventListener("focusin", onFocus);
-      if (scroll && saveTimer) remember();
       for (const name of [
         "--book-font",
         "--book-leading",
@@ -347,7 +379,7 @@ export function mountBook(
         if (!body.isConnected) return;
         const rect =
           mark > 0
-            ? offsetRect(body, mark)
+            ? offsetRect(entries(), mark)
             : body.closest("article")?.getBoundingClientRect();
         if (rect)
           window.scrollBy({ top: rect.top - header - 16, behavior: "instant" });

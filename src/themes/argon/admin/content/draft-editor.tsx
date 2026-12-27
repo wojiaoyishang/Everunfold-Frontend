@@ -82,6 +82,7 @@ export function DraftEditor({
   const resources = useEditorResources();
   const shortcodes = useAppliedShortcodes();
   const uploads = useInlineImageUploads({
+    resource: `${type.id}:${id ?? "new"}`,
     onTransform: editor.transformBlockContent,
     onMedia: resources.remember,
   });
