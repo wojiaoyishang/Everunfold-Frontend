@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { GlossaryRelation } from "@/core/contracts/glossary";
 import { useTermRelations } from "@/core/glossary/use-relations";
+import { relationLabel } from "@/core/glossary/relation-labels";
 import type { TermFields } from "@/core/glossary/term-draft";
 import { useT } from "@/core/i18n/provider";
 import { Icon } from "../../components/icon";
@@ -153,7 +154,13 @@ export function TermRelationsEditor({
         <ul>
           {manual.map(choice)}
           {automatic.map((term) =>
-            row(term.id, term.title, t("正文提及"), t("排除"), "exclude"),
+            row(
+              term.id,
+              term.title,
+              relationLabel(term, t),
+              t("排除"),
+              "exclude",
+            ),
           )}
         </ul>
       ) : (

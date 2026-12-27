@@ -3,9 +3,9 @@ import { writingScenes } from "./fields";
 
 export default definePlugin({
   id: "core.ai-writing",
-  version: "1.2.0",
+  version: "1.3.0",
   title: "AI 写作助手",
-  description: "为摘要、搜索与分享文案提供生成建议。",
+  description: "推荐文章和术语标签，生成摘要、搜索与分享文案。",
   surface: "admin",
   preview: "@assets/preview.webp",
   setup({ adminPages, components, formFields, workspaceCards }) {

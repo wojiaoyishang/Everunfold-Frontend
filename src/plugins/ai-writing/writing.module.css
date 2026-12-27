@@ -202,6 +202,62 @@
   font-size: 0.875rem;
 }
 
+.tagGroup {
+  min-inline-size: 0;
+  padding: 0;
+  margin: 0 0 6px;
+  border: 0;
+}
+
+.tagGroup legend {
+  padding: 0 0 6px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.tagGroup > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tagGroup .tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 36px;
+  max-inline-size: 100%;
+  padding: 6px 10px;
+  border: 1px solid var(--admin-border);
+  border-radius: 6px;
+  background: var(--admin-canvas);
+  font-size: 0.875rem;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.tag[aria-checked="true"] {
+  background: var(--admin-accent-soft);
+  border-color: var(--admin-accent);
+  color: var(--admin-accent);
+}
+
+.tag > span {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+}
+
+.tag :global(.icon) {
+  width: 13px;
+  height: 13px;
+}
+
 .actions,
 .loadError {
   display: flex;
@@ -269,7 +325,8 @@
 }
 
 @media (max-width: 860px), (pointer: coarse) {
-  .fieldAction {
+  .fieldAction,
+  .tagGroup .tag {
     min-block-size: 44px;
   }
 

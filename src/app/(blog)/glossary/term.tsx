@@ -72,6 +72,7 @@ export async function GlossaryTerm({
         title={term.title}
         summary={term.summary}
         aliases={term.aliases}
+        tags={term.tags ?? []}
         featureImage={term.feature_image?.original}
         showImageViewer={term.show_image_viewer !== false}
         rendered={rendered}

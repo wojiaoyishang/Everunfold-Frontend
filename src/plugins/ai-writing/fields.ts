@@ -9,7 +9,7 @@ export const writingScenes = [
   {
     scene: "content.article.edit",
     label: "文章",
-    fields: { excerpt: "摘要", ...seo },
+    fields: { excerpt: "摘要", tags: "标签", ...seo },
   },
   {
     scene: "content.shuoshuo.edit",
@@ -24,7 +24,7 @@ export const writingScenes = [
   {
     scene: "glossary.edit",
     label: "术语",
-    fields: { summary: "简短提示", ...seo },
+    fields: { summary: "简短提示", tags: "标签", ...seo },
   },
   {
     scene: "settings.site",

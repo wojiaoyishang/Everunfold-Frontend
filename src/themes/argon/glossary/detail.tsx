@@ -15,6 +15,7 @@ export function GlossaryDetailPage({
   title,
   summary,
   aliases,
+  tags = [],
   featureImage,
   showImageViewer,
   rendered,
@@ -24,6 +25,7 @@ export function GlossaryDetailPage({
   title: string;
   summary: string;
   aliases: string[];
+  tags?: string[];
   featureImage?: string;
   showImageViewer: boolean;
   rendered: ReturnType<typeof renderGlossaryContent>;
@@ -60,6 +62,18 @@ export function GlossaryDetailPage({
                     values={{ aliases: aliases.join(" · ") }}
                   />
                 </small>
+              )}
+              {tags.length > 0 && (
+                <div className={styles.tags}>
+                  {tags.map((tag) => (
+                    <AppLink
+                      key={tag}
+                      href={`/glossary?tag=${encodeURIComponent(tag)}`}
+                    >
+                      #{tag}
+                    </AppLink>
+                  ))}
+                </div>
               )}
             </div>
             {featureImage && (

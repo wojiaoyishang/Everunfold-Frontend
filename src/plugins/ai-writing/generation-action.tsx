@@ -19,6 +19,12 @@ import type { Availability, GenerationRequest } from "./contract";
 import { writingScenes } from "./fields";
 import { useGenerationJob } from "./generation-job";
 import { jobError, requestError, useWritingText } from "./messages";
+import {
+  buildTagOptions,
+  readTagNames,
+  remainingTags,
+  TagOptions,
+} from "./tag-options";
 import styles from "./writing.module.css";
 
 const accessDefaults: Record<string, string> = {
@@ -75,8 +81,10 @@ export function GenerationAction({ field }: AdminFormFieldActionProps) {
   const availability = useWritingAvailability(!field.disabled);
   const [review, setReview] = useState<Review | null>(null);
   const scene = writingScenes.find((item) => item.scene === field.scene)?.scene;
+  const tags = field.field === "tags" ? readTagNames(field.value) : undefined;
   const allowed = Boolean(
     scene &&
+    tags !== null &&
     availability?.enabled &&
     availability.fields[scene]?.includes(field.field),
   );
@@ -97,12 +105,13 @@ export function GenerationAction({ field }: AdminFormFieldActionProps) {
           }}
         >
           <Icon name="star" />
-          <span>{t("AI 辅助生成")}</span>
+          <span>{t(tags ? "AI 自动选标签" : "AI 辅助生成")}</span>
         </Button>
       )}
       {review && (
         <GenerationDialog
           field={field}
+          tags={tags ?? undefined}
           review={review}
           currentRevision={allowed ? availability?.revision : undefined}
           close={() => setReview(null)}
@@ -114,11 +123,13 @@ export function GenerationAction({ field }: AdminFormFieldActionProps) {
 
 function GenerationDialog({
   field,
+  tags,
   review,
   currentRevision,
   close,
 }: {
   field: Field;
+  tags?: string[];
   review: Review;
   currentRevision: number | undefined;
   close: () => void;
@@ -141,6 +152,7 @@ function GenerationDialog({
   const [topic, setTopic] = useState("");
   const [startValue, setStartValue] = useState(review.fieldValue);
   const [confirm, setConfirm] = useState<string | null>(null);
+  const [selection, setSelection] = useState<string[] | null>(null);
   const [applyError, setApplyError] = useState(false);
   const [checkingMaterial, setCheckingMaterial] = useState(false);
   const [materialChanged, setMaterialChanged] = useState(false);
@@ -166,10 +178,19 @@ function GenerationDialog({
   const ready = Boolean(material && (title || summary || body));
   const available =
     !field.disabled && review.availability.revision === currentRevision;
-  const result = job.status?.status === "succeeded" ? job.status.text : "";
+  const completed = job.status?.status === "succeeded" ? job.status : null;
+  const result = tags ? null : completed?.text;
+  const glossary = review.scene === "glossary.edit";
+  const options =
+    tags && completed?.tags
+      ? buildTagOptions(completed.tags, tags, glossary, selection)
+      : null;
+  const full = tags && remainingTags(tags, glossary) === 0;
+  const blocked = closing || job.busy || checkingMaterial || !available;
   const tooLong = Boolean(
     result && field.maxLength && result.length > field.maxLength,
   );
+  const candidate = tags ? options?.proposal : tooLong ? null : result;
   const changedValue = field.value !== startValue;
   const transportFailure =
     Boolean(job.failure) && !(job.failure instanceof WritingRequestError);
@@ -191,10 +212,12 @@ function GenerationDialog({
       title,
       summary: summary || undefined,
       body: body || undefined,
+      selected_tags: tags,
       restricted: checked.restricted,
     };
     setStartValue(field.value);
     setConfirm(null);
+    setSelection(null);
     setApplyError(false);
     void job.run(next.request_id, (signal) =>
       startGeneration(admin, next, signal),
@@ -202,14 +225,7 @@ function GenerationDialog({
   };
 
   const generate = async () => {
-    if (
-      !material ||
-      !ready ||
-      !available ||
-      !providerId ||
-      job.busy ||
-      action.current
-    )
+    if (!material || !ready || full || blocked || !providerId || action.current)
       return;
     const operation = new AbortController();
     action.current = operation;
@@ -242,19 +258,19 @@ function GenerationDialog({
   };
 
   const adopt = () => {
-    if (!result || tooLong || !available || job.busy) return;
-    if (changedValue && confirm !== field.value) {
+    if (!candidate || blocked) return;
+    if (!tags && changedValue && confirm !== field.value) {
       setConfirm(field.value);
       return;
     }
-    if (field.apply(result) === false) setApplyError(true);
+    if (field.apply(candidate) === false) setApplyError(true);
     else setClosing(true);
   };
 
   return (
     <Modal
-      title={t("AI 辅助生成")}
-      closeLabel={t("关闭 AI 辅助生成")}
+      title={t(tags ? "AI 自动选标签" : "AI 辅助生成")}
+      closeLabel={t(tags ? "关闭 AI 自动选标签" : "关闭 AI 辅助生成")}
       className={styles.dialog}
       onClose={() => {
         action.current?.abort();
@@ -264,7 +280,15 @@ function GenerationDialog({
       onExited={close}
     >
       <div className={`admin-density-controls ${styles.flow}`}>
-        <strong className={styles.reviewHeading}>{t(field.label)}</strong>
+        {tags ? (
+          <p className={styles.hint}>
+            {t(
+              "模型还会收到最多 50 个同类内容的公开热门标签。当前已选标签仅用于站内去重。",
+            )}
+          </p>
+        ) : (
+          <strong className={styles.reviewHeading}>{t(field.label)}</strong>
+        )}
         {providers.length ? (
           <div className={styles.field}>
             <label htmlFor={providerFieldId}>{t("生成服务商")}</label>
@@ -278,13 +302,7 @@ function GenerationDialog({
                 label: `${name} · ${model}`,
               }))}
               value={providerId}
-              disabled={
-                closing ||
-                !available ||
-                job.busy ||
-                checkingMaterial ||
-                transportFailure
-              }
+              disabled={blocked || transportFailure}
               onValueChange={(value) => {
                 if (value === providerId) return;
                 setProviderId(value);
@@ -355,6 +373,23 @@ function GenerationDialog({
               ))}
           </section>
         ) : null}
+        {options && (
+          <TagOptions
+            options={options}
+            disabled={blocked}
+            onChange={setSelection}
+          />
+        )}
+        {full && (
+          <p className={styles.hint} role="status">
+            {t("已达到标签数量上限。请先移除部分标签。")}
+          </p>
+        )}
+        {tags && completed && !options && (
+          <p className={styles.error} role="alert">
+            {t("未收到标签建议，请重新生成。")}
+          </p>
+        )}
         {result && (
           <section className={styles.candidate} aria-label={t("建议文案")}>
             <strong>{t("建议文案")}</strong>
@@ -409,31 +444,31 @@ function GenerationDialog({
             </Button>
           ) : (
             <Button
-              className={`admin-button${result ? "" : " admin-button-primary"}`}
-              disabled={
-                !ready ||
-                !available ||
-                !providerId ||
-                job.busy ||
-                checkingMaterial
-              }
+              className={`admin-button${candidate ? "" : " admin-button-primary"}`}
+              disabled={!ready || full || blocked || !providerId}
               onClick={() => {
                 refreshAvailability(admin);
                 void generate();
               }}
             >
-              <Icon name={result ? "refresh" : "star"} />
-              {t(result ? "重新生成" : "生成")}
+              <Icon name={completed ? "refresh" : "star"} />
+              {t(completed ? "重新生成" : "生成")}
             </Button>
           )}
-          {result && (
+          {(result || options?.hasOptions) && (
             <Button
               className="admin-button admin-button-primary"
-              disabled={tooLong || !available || job.busy}
+              disabled={!candidate || blocked}
               onClick={adopt}
             >
               <Icon name="check" />
-              {t(changedValue && confirm === field.value ? "确认覆盖" : "采用")}
+              {t(
+                options
+                  ? "添加所选标签"
+                  : changedValue && confirm === field.value
+                    ? "确认覆盖"
+                    : "采用",
+              )}
             </Button>
           )}
         </div>

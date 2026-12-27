@@ -44,7 +44,8 @@ import { glossaryEditorId, glossaryTermPath } from "@/core/glossary/routes";
 import { authoringProse, glossaryScene } from "@/core/forms/authoring-source";
 import { AuthoringField } from "../components/authoring-field";
 import { InlineUploadToasts } from "../content/inline-upload-toasts";
-import { SeoDisclosure, SeoFieldsEditor } from "../components/seo-fields";
+import { SeoFieldsEditor } from "../components/seo-fields";
+import { TagAuthoringActions } from "../components/tag-authoring-actions";
 import { mediaReferenceId } from "@/core/media/references";
 import { AdminPageHeading } from "../components/page-heading";
 import { AdminActionButton } from "../components/action-button";
@@ -138,6 +139,8 @@ function GlossaryEditor() {
   const [baselineFields, setBaselineFields] = useState<Fields>(() => fields);
   const [search, setSearch] = useState("");
   const [appliedSearch, setAppliedSearch] = useState("");
+  const [tagSearch, setTagSearch] = useState("");
+  const [appliedTag, setAppliedTag] = useState("");
   const [status, setStatus] =
     useState<GlossaryContract["query"]["status"]>("all");
   const {
@@ -145,7 +148,7 @@ function GlossaryEditor() {
     loading,
     error: catalogError,
     reload,
-  } = useTermCatalog(baseUrl, csrfToken, appliedSearch, status);
+  } = useTermCatalog(baseUrl, csrfToken, appliedSearch, status, appliedTag);
   const [selecting, setSelecting] = useState(false);
   const editor = useRef<HTMLFormElement>(null);
   const detailRequest = useRef<AbortController | null>(null);
@@ -481,6 +484,7 @@ function GlossaryEditor() {
               onSubmit={(event) => {
                 event.preventDefault();
                 setAppliedSearch(search.trim());
+                setAppliedTag(tagSearch.trim());
               }}
             >
               <label className="admin-search">
@@ -498,6 +502,27 @@ function GlossaryEditor() {
                 <UiText text="搜索" />
               </AdminActionButton>
             </Form>
+            <label className="admin-search">
+              <Icon name="search" />
+              <TextField
+                type="search"
+                aria-label="按标签筛选"
+                placeholder="按标签筛选"
+                maxLength={80}
+                value={tagSearch}
+                onChange={(event) => {
+                  setTagSearch(event.target.value);
+                  if (!event.target.value) setAppliedTag("");
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+                    event.preventDefault();
+                    setAppliedTag(tagSearch.trim());
+                  }
+                }}
+                onBlur={() => setAppliedTag(tagSearch.trim())}
+              />
+            </label>
             <div
               className={`admin-draft-tabs ${styles.filters}`}
               aria-label="术语状态"
@@ -577,6 +602,11 @@ function GlossaryEditor() {
                       </span>
                     </span>
                     <small>/glossary/{item.slug}</small>
+                    {!!item.tags?.length && (
+                      <small>
+                        {item.tags.map((tag) => `#${tag}`).join("  ")}
+                      </small>
+                    )}
                   </span>
                   <Icon name="chevron" />
                 </Button>
@@ -816,9 +846,38 @@ function GlossaryEditor() {
               </CodePreferencesProvider>
             </SettingsSection>
             <SettingsSection
+              id="glossary-tags"
+              title="标签"
+              description="用标签归类词条。拥有相同标签的术语会互相推荐。"
+              action={
+                <TagAuthoringActions
+                  binding={termAuthoring}
+                  value={fields.tags ?? []}
+                  onChange={(tags) => update({ tags })}
+                  disabled={!writable || saving || selecting}
+                />
+              }
+            >
+              <TokenField
+                key={selected?.id ?? newTermSession}
+                label="术语标签"
+                value={fields.tags ?? []}
+                onChange={(tags) => update({ tags })}
+                normalize={(text) =>
+                  text.normalize("NFKC").trim().replace(/\s+/gu, " ")
+                }
+                multiple
+                limit={20}
+                itemLimit={80}
+                suggestions={catalog?.popular_tags ?? []}
+                compactLabel
+                disabled={!writable || saving || selecting}
+              />
+            </SettingsSection>
+            <SettingsSection
               id="glossary-relations"
               title="关联术语"
-              description="正文中提及的词条会自动列在页尾。手动添加的词条排在前面，排除只影响当前页。"
+              description="根据正文提及、其他词条对本词条的提及和共同标签推荐。手动添加的词条优先，排除只影响当前页。"
             >
               <TermRelationsEditor
                 key={selected?.id ?? newTermSession}
@@ -874,9 +933,11 @@ function GlossaryEditor() {
                 hint="可选。仅在站点提示内容来源设为“简短提示”时使用。"
               />
             </SettingsSection>
-            <SeoDisclosure
+            <SettingsSection
+              id="glossary-seo"
               key={selected?.id ?? newTermSession}
-              label="搜索与分享"
+              title="搜索与分享"
+              description="设置搜索结果和社交平台分享时使用的标题、描述和图片。"
             >
               <SeoFieldsEditor
                 authoring={termAuthoring}
@@ -913,7 +974,7 @@ function GlossaryEditor() {
                   aliases: fields.aliases,
                 }}
               />
-            </SeoDisclosure>
+            </SettingsSection>
             <SettingsSection
               id="glossary-publication"
               title="发布状态"

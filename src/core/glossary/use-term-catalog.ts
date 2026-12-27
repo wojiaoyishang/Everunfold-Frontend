@@ -11,6 +11,7 @@ export function useTermCatalog(
   csrfToken: string,
   search: string,
   status: GlossaryContract["query"]["status"],
+  tag = "",
 ) {
   const [catalog, setCatalog] = useState<NonNullable<
     GlossaryContract["list"]["data"]
@@ -27,7 +28,14 @@ export function useTermCatalog(
       try {
         const response = await queryGlossaryTerms(
           baseUrl,
-          { search, status, language: null, page: 1, page_size: 100 },
+          {
+            search,
+            status,
+            tag: tag || null,
+            language: null,
+            page: 1,
+            page_size: 100,
+          },
           csrfToken,
           { signal },
         );
@@ -40,7 +48,7 @@ export function useTermCatalog(
     }
     void load();
     return () => controller.abort();
-  }, [baseUrl, csrfToken, search, status, refresh]);
+  }, [baseUrl, csrfToken, search, status, tag, refresh]);
   return {
     catalog,
     loading,

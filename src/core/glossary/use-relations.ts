@@ -12,7 +12,17 @@ import type { TermFields } from "./term-draft";
 
 export function useTermRelations(termId: string, fields: TermFields) {
   const { baseUrl, csrfToken } = useAdminRequest();
-  const { body, language, summary } = fields;
+  const {
+    body,
+    language,
+    summary,
+    title,
+    aliases,
+    auto_match_title,
+    match_rules,
+    tags,
+    relations,
+  } = fields;
   const [retry, setRetry] = useState(0);
   const [catalog, setCatalog] = useState<PublicGlossaryTerm[] | null>(null);
   const [catalogError, setCatalogError] = useState(false);
@@ -35,14 +45,33 @@ export function useTermRelations(termId: string, fields: TermFields) {
   useEffect(() => {
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
-      if (!summary?.trim() && !body.some((block) => block.content.trim())) {
+      if (
+        !title.trim() &&
+        !aliases?.length &&
+        !tags?.length &&
+        !match_rules?.length &&
+        !relations?.length &&
+        !summary?.trim() &&
+        !body.some((block) => block.content.trim())
+      ) {
         setPreview([]);
         setPreviewError(false);
         return;
       }
       previewGlossaryRelations(
         baseUrl,
-        { term_id: termId, body, language, summary },
+        {
+          term_id: termId,
+          body,
+          language,
+          summary,
+          title: title.trim() || undefined,
+          aliases,
+          auto_match_title,
+          match_rules,
+          tags,
+          relations,
+        },
         csrfToken,
         { signal: controller.signal },
       )
@@ -63,7 +92,21 @@ export function useTermRelations(termId: string, fields: TermFields) {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [baseUrl, csrfToken, termId, body, language, summary, retry]);
+  }, [
+    baseUrl,
+    csrfToken,
+    termId,
+    body,
+    language,
+    summary,
+    title,
+    aliases,
+    auto_match_title,
+    match_rules,
+    tags,
+    relations,
+    retry,
+  ]);
   return {
     catalog,
     preview,

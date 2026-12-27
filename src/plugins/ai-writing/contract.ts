@@ -1,4 +1,4 @@
-/* Generated from the AI writing plugin OpenAPI. SHA256: e19f75d6674d53919f50b7c7bac4e7c8a77ca7fc28df5919dfcff7c4c029d940 */
+/* Generated from the AI writing plugin OpenAPI. SHA256: 84a8c991fee299f9f93918c56402fb7706ba3e8c7f2ae3ba2b2fde94e8935414 */
 
 export type Revision = number;
 export type Enabled = boolean;
@@ -43,11 +43,23 @@ export type Language = string;
 export type Title = string;
 export type Summary = string;
 export type Body = string;
+/**
+ * @maxItems 30
+ */
+export type SelectedTags = string[];
 export type Restricted = boolean;
 export type ExpectedRevision = number | null;
 export type Id3 = string;
 export type Status = "queued" | "running" | "succeeded" | "failed" | "unknown";
 export type Text = string | null;
+/**
+ * @maxItems 6
+ */
+export type Existing = string[];
+/**
+ * @maxItems 3
+ */
+export type Suggested = string[];
 export type Error = string | null;
 export type RequestId1 = string;
 export type ProviderId1 = string | null;
@@ -125,6 +137,7 @@ export interface GenerateAiText {
   title: Title;
   summary?: Summary;
   body?: Body;
+  selected_tags?: SelectedTags;
   restricted?: Restricted;
   expected_revision?: ExpectedRevision;
 }
@@ -132,7 +145,12 @@ export interface AiGeneration {
   id: Id3;
   status: Status;
   text: Text;
+  tags?: AiTagRecommendations | null;
   error: Error;
+}
+export interface AiTagRecommendations {
+  existing: Existing;
+  suggested: Suggested;
 }
 export interface TestAiConnection {
   request_id: RequestId1;

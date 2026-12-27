@@ -23,6 +23,7 @@ import {
   shuoshuoScene,
 } from "@/core/forms/authoring-source";
 import { SeoFieldsEditor } from "../components/seo-fields";
+import { TagAuthoringActions } from "../components/tag-authoring-actions";
 import { AuthoredCssField } from "../components/authored-css-field";
 import { CaptchaOverrides } from "../components/captcha-overrides";
 import { ContentCacheCard } from "../components/content-cache-card";
@@ -318,15 +319,40 @@ function CategoryPanel({
     </Panel>
   );
 }
-function TagsPanel({ settings, update, terms, disabled }: PanelProps) {
+function editorAuthoring({
+  type,
+  authoringLanguage,
+  fields,
+  settings,
+  detail,
+}: PanelProps) {
+  if (!authoringLanguage || (type.id !== "article" && type.id !== "shuoshuo"))
+    return undefined;
+  return {
+    scene: type.id === "article" ? articleScene : shuoshuoScene,
+    resourceKey: `${detail?.id ?? "new"}:${authoringLanguage}`,
+    source: () =>
+      draftAuthoringSource(
+        { ...fields, settings },
+        authoringLanguage,
+        detail?.id,
+      ),
+  };
+}
+function TagsPanel(props: PanelProps) {
+  const { settings, update, terms, disabled } = props;
+  const binding = editorAuthoring(props);
+  const field = {
+    value: settings.tags ?? [],
+    onChange: (tags: string[]) => update({ tags }),
+    disabled,
+  };
   return (
     <Panel title="标签">
-      <TagSelector
-        terms={terms}
-        value={settings.tags ?? []}
-        onChange={(tags) => update({ tags })}
-        disabled={disabled}
-      />
+      {binding?.scene === articleScene && (
+        <TagAuthoringActions binding={binding} {...field} />
+      )}
+      <TagSelector terms={terms} {...field} />
     </Panel>
   );
 }
@@ -396,37 +422,16 @@ function CaptchaPanel({ settings, update, disabled }: PanelProps) {
     </Panel>
   );
 }
-function SeoPanel({
-  type,
-  authoringLanguage,
-  settings,
-  update,
-  fields,
-  disabled,
-  detail,
-  media,
-  onMedia,
-}: PanelProps) {
+function SeoPanel(props: PanelProps) {
+  const { type, settings, update, fields, disabled, detail, media, onMedia } =
+    props;
   return (
     <Panel title="搜索与分享" initialOpen={false}>
       <SeoFieldsEditor
         value={settings}
         onChange={update}
         onMedia={onMedia}
-        authoring={
-          authoringLanguage && (type.id === "article" || type.id === "shuoshuo")
-            ? {
-                scene: type.id === "article" ? articleScene : shuoshuoScene,
-                resourceKey: `${detail?.id ?? "new"}:${authoringLanguage}`,
-                source: () =>
-                  draftAuthoringSource(
-                    { ...fields, settings },
-                    authoringLanguage,
-                    detail?.id,
-                  ),
-              }
-            : undefined
-        }
+        authoring={editorAuthoring(props)}
         disabled={disabled}
         content={{
           kind: type.id === "shuoshuo" ? "shuoshuo" : "article",

@@ -26,13 +26,14 @@ const pageOf = (items) => ({
   page: 1,
   page_size: 100,
 });
-const row = (title) => ({
+const row = (title, tags = []) => ({
   id: randomUUID(),
   language: "*",
   slug: title.toLowerCase(),
   title,
   summary: "",
   aliases: [],
+  tags,
   auto_match_title: true,
   match_rules: [],
   status: "draft",
@@ -40,7 +41,7 @@ const row = (title) => ({
   updated_at: "2025-06-10T00:00:00Z",
   published_at: null,
 });
-const first = row("Alpha"),
+const first = row("Alpha", ["星系"]),
   second = row("Beta");
 const blocks = ["First block", "Last block"].map((content) => ({
   id: randomUUID(),
@@ -63,9 +64,13 @@ try {
     page.setDefaultTimeout(6000);
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    await page.route(api + "query", (route) =>
-      route.fulfill(ok(pageOf([first, second]))),
-    );
+    await page.route(api + "query", (route) => {
+      const { tag } = route.request().postDataJSON();
+      const items = [first, second].filter(
+        (item) => !tag || item.tags.includes(tag),
+      );
+      return route.fulfill(ok({ ...pageOf(items), popular_tags: ["星系"] }));
+    });
     const mention = {
       id: randomUUID(),
       language: "*",
@@ -80,11 +85,23 @@ try {
       title: "星河",
       summary: "",
     };
+    const incoming = {
+      ...mention,
+      id: randomUUID(),
+      slug: "彗星",
+      title: "彗星",
+    };
+    const shared = {
+      ...mention,
+      id: randomUUID(),
+      slug: "恒星",
+      title: "恒星",
+    };
     await page.route("**/v1/plugins/everunfold.glossary/index*", (route) =>
       route.fulfill(
         ok({
           revision: "1",
-          terms: [mention, manual].map((item) => ({
+          terms: [mention, manual, incoming, shared].map((item) => ({
             ...item,
             aliases: [],
             path: "/glossary/" + item.slug,
@@ -92,14 +109,39 @@ try {
         }),
       ),
     );
-    await page.route(api + "relations/preview", (route) =>
-      route.fulfill(
-        ok({
-          term_id: route.request().postDataJSON().term_id,
-          terms: [{ ...mention, source: "auto" }],
-        }),
-      ),
-    );
+    await page.route(api + "relations/preview", (route) => {
+      const {
+        term_id,
+        title,
+        tags,
+        relations = [],
+      } = route.request().postDataJSON();
+      const terms = [
+        { ...mention, source: "auto", reasons: ["outgoing"], shared_tags: [] },
+      ];
+      if (title === second.title)
+        terms.push({
+          ...incoming,
+          source: "auto",
+          reasons: ["incoming"],
+          shared_tags: [],
+        });
+      if (tags?.includes("星系"))
+        terms.push({
+          ...shared,
+          source: "auto",
+          reasons: ["tags"],
+          shared_tags: ["星系"],
+        });
+      const excluded = new Set(
+        relations
+          .filter((item) => item.mode === "exclude")
+          .map((item) => item.target_id),
+      );
+      return route.fulfill(
+        ok({ term_id, terms: terms.filter((item) => !excluded.has(item.id)) }),
+      );
+    });
     const previewRelease = Promise.withResolvers();
     await page.route(api + "preview", async (route) => {
       await previewRelease.promise;
@@ -227,7 +269,62 @@ try {
           ),
       );
     await seeTitle("Beta");
+    const seo = page.locator("section#glossary-seo.admin-settings-section");
+    await seo
+      .getByRole("heading", { name: "搜索与分享", exact: true })
+      .waitFor();
+    await seo.getByRole("textbox", { name: "搜索标题", exact: true }).waitFor();
+    await seo.getByRole("textbox", { name: "搜索描述", exact: true }).waitFor();
+
+    const filter = page.getByRole("searchbox", { name: "按标签筛选" });
+    await beta.waitFor();
+    await filter.fill(" 星系 ");
+    await filter.press("Enter");
+    await beta.waitFor({ state: "detached" });
+    await alpha.getByText("#星系").waitFor();
+    await filter.fill("");
+    await beta.waitFor();
+    assert.equal(await title.inputValue(), "Beta");
+
+    const tags = page.locator("#glossary-tags");
+    const tagInput = tags.getByRole("textbox", { name: "术语标签" });
+    const removeTag = (name) =>
+      tags.getByRole("button", { name: "移除术语标签：" + name, exact: true });
     const relations = page.locator("#glossary-relations");
+    const reason = (name) =>
+      relations.getByRole("listitem").filter({ hasText: name });
+    await reason("彗星").getByText("提及本词条").waitFor();
+    assert.equal(await reason("恒星").count(), 0);
+    await tags.getByRole("button", { name: "星系", exact: true }).click();
+    await reason("恒星")
+      .getByText(/共同标签.*星系/)
+      .waitFor();
+    const waitForExclusion = (excluded) =>
+      page.waitForRequest((request) => {
+        if (!request.url().endsWith("/relations/preview")) return false;
+        const payload = request.postDataJSON();
+        return (
+          payload.term_id === second.id &&
+          payload.tags?.includes("星系") &&
+          payload.relations?.some(
+            (edge) => edge.mode === "exclude" && edge.target_id === shared.id,
+          ) === excluded
+        );
+      });
+    const excluded = waitForExclusion(true);
+    await relations.getByRole("button", { name: "排除 · 恒星" }).click();
+    await excluded;
+    await relations.getByText("已排除 1 条").click();
+    const restored = waitForExclusion(false);
+    await relations.getByRole("button", { name: "恢复 · 恒星" }).click();
+    await restored;
+    await reason("恒星")
+      .getByText(/共同标签.*星系/)
+      .waitFor();
+    await removeTag("星系").click();
+    await reason("恒星").waitFor({ state: "detached" });
+    assert.ok(await save.isDisabled());
+    await reason("银河").getByText("正文提及").waitFor();
     await relations.getByRole("button", { name: "排除 · 银河" }).click();
     await relations.getByText("已排除 1 条").click();
     await relations.getByRole("button", { name: "恢复 · 银河" }).click();
@@ -355,6 +452,9 @@ try {
     await alpha.click();
     await cancel();
     await title.fill("Retry me");
+    await tagInput.fill("星系， ＮＡＳＡ, nasa");
+    await tagInput.press("Enter");
+    await removeTag("NASA").waitFor();
     await hookNew.click();
     await hookSelect.fill("#two");
     assert.ok(await save.isDisabled());
@@ -381,6 +481,9 @@ try {
       .filter({ hasText: "还有 2 个页面触发等待确认" })
       .waitFor();
     assert.deepEqual(creates[1], creates[0]);
+    assert.deepEqual(creates[0].fields.tags, ["星系", "NASA"]);
+    await removeTag("星系").waitFor();
+    await removeTag("NASA").waitFor();
     assert.equal(creates.length, 2);
     assert.deepEqual(
       hookWrites.map((h) => h.fields.selector),
@@ -428,6 +531,8 @@ try {
     await alpha.click();
     await seeTitle("Alpha");
     assert.ok(await title.isDisabled());
+    assert.ok(await tagInput.isDisabled());
+    assert.ok(await removeTag("星系").isDisabled());
     assert.ok(await save.isDisabled());
     await page
       .locator("form")
@@ -437,7 +542,7 @@ try {
     assert.deepEqual(errors, []);
     console.log(
       width +
-        "px: dirty navigation, latest detail, keyboard reorder/undo, pending upload, nested drafts and idempotent retries passed.",
+        "px: tags, relation reasons, SEO, dirty navigation, latest detail, keyboard reorder/undo, pending upload, nested drafts and idempotent retries passed.",
     );
     await page.close();
   }

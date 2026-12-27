@@ -3,6 +3,7 @@ import { glossaryTermPath } from "@/core/glossary/routes";
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
+import { useSearchParams } from "next/navigation";
 
 import type { GlossaryContract } from "@/core/contracts/glossary";
 import { loadGlossaryIndex } from "@/core/glossary/runtime";
@@ -45,7 +46,34 @@ export function GlossaryDirectory() {
       active = false;
     };
   }, [baseUrl, locale]);
-  const terms = index?.terms ?? [];
+  const tag =
+    useSearchParams()
+      .get("tag")
+      ?.normalize("NFKC")
+      .trim()
+      .replace(/\s+/gu, " ") ?? "";
+  const all = index?.terms ?? [];
+  const terms = tag
+    ? all.filter((term) =>
+        term.tags?.some((name) => name.toLowerCase() === tag.toLowerCase()),
+      )
+    : all;
+  const counts = new Map<string, { label: string; count: number }>();
+  for (const term of all)
+    for (const name of term.tags ?? []) {
+      const key = name.toLowerCase();
+      const entry = counts.get(key);
+      if (entry) entry.count++;
+      else counts.set(key, { label: name, count: 1 });
+    }
+  const popular = [...counts.values()]
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 12);
+  if (
+    tag &&
+    !popular.some((item) => item.label.toLowerCase() === tag.toLowerCase())
+  )
+    popular.unshift({ label: tag, count: terms.length });
   return (
     <>
       <PagePresentation site={site} id="glossary" />
@@ -62,6 +90,24 @@ export function GlossaryDirectory() {
             <UiText text="浏览公开词条；需要按标题、别名或说明查找，请使用站内搜索。" />
           </p>
         </div>
+        {index && popular.length > 0 && (
+          <div className={styles.tags}>
+            <AppLink href="/glossary" aria-current={!tag ? "page" : undefined}>
+              <UiText text="全部" />
+            </AppLink>
+            {popular.map(({ label, count }) => (
+              <AppLink
+                key={label}
+                href={`/glossary?tag=${encodeURIComponent(label)}`}
+                aria-current={
+                  label.toLowerCase() === tag.toLowerCase() ? "page" : undefined
+                }
+              >
+                #{label} · {count}
+              </AppLink>
+            ))}
+          </div>
+        )}
       </header>
       {!current && (
         <LoadingSkeleton
@@ -138,7 +184,7 @@ export function GlossaryDirectory() {
       {index && terms.length === 0 && (
         <div className={`surface ${styles.state}`}>
           <Icon name="book" />
-          <UiText text="还没有发布术语" />
+          <UiText text={tag ? "没有匹配此标签的术语" : "还没有发布术语"} />
         </div>
       )}
     </>

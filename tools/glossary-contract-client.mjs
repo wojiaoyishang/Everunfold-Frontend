@@ -69,14 +69,15 @@ const hookItemValidator = ajv.compile<GlossaryContract["hook_detail"]>({
 export function readGlossaryIndex(
   baseUrl: string,
   language?: string,
-  options: RequestOptions = {},
+  options: RequestOptions & { tag?: string } = {},
 ) {
+  const { tag, ...requestOptions } = options;
   return requestJSON(
     baseUrl,
     "/v1/plugins/everunfold.glossary/index",
-    { language },
+    { language, tag },
     publicIndexValidator,
-    { ...options, credentials: "omit" },
+    { ...requestOptions, credentials: "omit" },
   );
 }
 

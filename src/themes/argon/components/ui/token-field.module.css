@@ -71,6 +71,8 @@
   padding: 9px;
 }
 .suggestions button {
+  max-width: 100%;
+  overflow-wrap: anywhere;
   font-size: 12px;
   padding: 3px 7px;
   color: var(--admin-muted);

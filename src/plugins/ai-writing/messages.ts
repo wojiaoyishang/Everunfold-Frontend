@@ -4,6 +4,23 @@ import { WritingRequestError } from "./client";
 const english: Record<string, string> = {
   "AI 辅助生成": "Write with AI",
   "关闭 AI 辅助生成": "Close AI writing",
+  "AI 自动选标签": "Suggest tags with AI",
+  "关闭 AI 自动选标签": "Close AI tag suggestions",
+  标签: "Tags",
+  已有标签: "Existing tags",
+  建议新增: "Suggested new tags",
+  添加所选标签: "Add selected tags",
+  已选: "Selected",
+  "添加时保留当前标签。": "Your current tags will be kept.",
+  "可用名额减少，请取消部分勾选。":
+    "Fewer tags can be added now. Deselect some tags.",
+  "模型还会收到最多 50 个同类内容的公开热门标签。当前已选标签仅用于站内去重。":
+    "The model also receives up to 50 popular public tags for this content type. Your selected tags are only used on this site to filter duplicates.",
+  "已达到标签数量上限。请先移除部分标签。":
+    "Tag limit reached. Remove some tags first.",
+  "暂无可添加的标签。": "No additional tags to suggest.",
+  "未收到标签建议，请重新生成。":
+    "No tag suggestions were received. Generate them again.",
   "启用 AI 写作助手": "Enable AI writing",
   通用: "General",
   服务商: "Providers",

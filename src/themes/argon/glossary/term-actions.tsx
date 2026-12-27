@@ -7,6 +7,9 @@ import {
   type RelatedTerm,
 } from "@/core/contracts/glossary";
 import { glossaryEditHref, glossaryTermPath } from "@/core/glossary/routes";
+import { relationLabel } from "@/core/glossary/relation-labels";
+import { Button } from "../components/ui/primitives";
+import glossary from "./glossary.module.css";
 import {
   UiText,
   useLanguageCatalog,
@@ -37,6 +40,8 @@ export function RelatedTerms({ id }: { id: string }) {
   const catalog = useLanguageCatalog();
   const t = useT();
   const key = `${baseUrl}:${locale}:${id}`;
+  const [expandedKey, setExpandedKey] = useState("");
+  const expanded = expandedKey === key;
   const [result, setResult] = useState<{
     key: string;
     terms: RelatedTerm[];
@@ -69,22 +74,36 @@ export function RelatedTerms({ id }: { id: string }) {
         <h2 id={`related-${id}`}>{t("相关术语")}</h2>
       </header>
       <ul>
-        {items.map(({ term, href }) => (
+        {items.slice(0, expanded ? undefined : 6).map(({ term, href }) => (
           <li key={term.id}>
             <AppLink
               href={href}
               localize={false}
-              aria-label={t("打开术语：{title}", { title: term.title })}
+              aria-label={`${t("打开术语：{title}", { title: term.title })} · ${relationLabel(term, t)}`}
             >
               <strong title={term.title}>{term.title}</strong>
-              <span title={term.summary}>
-                {term.summary || t("查看词条了解详情")}
+              <span className={glossary.relatedCopy}>
+                <span title={term.summary}>
+                  {term.summary || t("查看词条了解详情")}
+                </span>
+                <small>{relationLabel(term, t)}</small>
               </span>
               <Icon name="chevron" />
             </AppLink>
           </li>
         ))}
       </ul>
+      {items.length > 6 && (
+        <Button
+          className={glossary.showMore}
+          aria-expanded={expanded}
+          onClick={() => setExpandedKey(expanded ? "" : key)}
+        >
+          {expanded
+            ? t("收起")
+            : t("查看全部 {count} 条", { count: items.length })}
+        </Button>
+      )}
     </aside>
   );
 }
