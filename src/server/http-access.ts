@@ -327,6 +327,7 @@ export function frontendHTTPAccess({
       if (delivery || url === "/__workspace/request/v1/admin/media/upload")
         response.setHeader("x-request-id", requestId);
       const origin = observation(request);
+      const ray = request.headers["cf-ray"];
       const method = request.method;
       response.once("close", () => {
         const target = url ? `${method} ${url}` : method;
@@ -367,6 +368,10 @@ export function frontendHTTPAccess({
             status,
             outcome,
             ...(delivery && { delivery }),
+            ...(delivery &&
+              origin.trusted_proxy &&
+              typeof ray === "string" &&
+              /^[a-f\d]{16,32}(?:-[A-Z]{3})?$/i.test(ray) && { cf_ray: ray }),
             ...timings,
             ...((pageCache === "HIT" ||
               pageCache === "BYPASS" ||

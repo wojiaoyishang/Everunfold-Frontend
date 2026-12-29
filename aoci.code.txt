@@ -89,7 +89,7 @@ frontend-themes.md[SE8T]: F:描述可信父子主题发现、静态与水合组�
 frontend-ui.md[SU7S]: F:规定前台常驻外壳、导航与历史位置、首屏 HTML 和后续阅读增强 | R:code:docs/architecture/frontend-themes.md,code:docs/architecture/shortcodes.md,code:docs/decisions/0102-static-seo-content-and-dynamic-enhancements.md | A:- | S:公开正文在第一次 HTML 直出，客户端只接收增强所需标识和选项；常驻壳不重复包裹，导航反馈不冒充真实完成度
 media-storage.md[SD7S]: F:说明媒体身份、存储位置、分发和可替换上传提供器的生命周期边界 | R:code:docs/decisions/0017-media-storage-and-upload-lifecycle.md,code:docs/development/media-library.md,code:docs/architecture/constraints.md | A:- | S:公开 URL 不是身份；直传票据只能写暂存位置，校验后封存到不可由旧票据覆写的最终对象；文件就绪不等于主库提交
 multilingual-content.md[SL7T]: F:说明可扩语言目录、程序界面语言、内容组和多语言公开路径 | R:code:docs/decisions/0066-configurable-languages-and-grouped-translations.md,code:docs/architecture/registered-pages.md,code:docs/development/translations.md | A:- | S:译文有独立 ID、文档和发布修订；原文更新只提示复核，禁用保留已发布访问；程序文案不自动翻译动态内容
-public-dynamic-data.md[SU7S]: F:界定公开首屏、匿名页面缓存与访客动态数据的职责以及缩略图和评论请求策略 | R:code:src/proxy.ts,code:src/server/page-cache/document.ts,code:src/server/assets/covers.ts,code:docs/decisions/0013-public-dynamic-data.md | A:- | S:复用前仍核对节点已收到的公开版本，未到达的上游变化无法感知。缩略图交由前端校验并保留响应缓存策略。测量和互动数据不写入公开副本。
+public-dynamic-data.md[SU7M]: F:说明前台公开渲染、浏览器复验、边缘隔离规则与访客动态数据的加载边界 | R:code:src/proxy.ts,code:src/server/page-cache/document.ts,code:src/server/assets/covers.ts,code:docs/decisions/0210-anonymous-render-cache.md | A:- | S:共享缓存默认关闭，需先隔离文档和 RSC 再设进程环境变量。按 URL 清除是后续方案，不能依靠尚未部署的回调保证撤回。
 registered-pages.md[SE8T]: F:描述自定义源码页和插件注册页的管理、部署、预览与公开投影 | R:code:docs/architecture/frontend-plugin-runtime.md,code:docs/development/pages.md,code:docs/decisions/0072-managed-pages-and-people-messages.md | A:- | S:工作稿、应用源文和私有元数据分层；自定义脚本默认关闭且仅在隔离帧，缺失可信实现返回不可用而非加载远程代码
 settings-design.md[SC7S]: F:说明设置权威范围、保存和节点应用的分期，以及不同缓存层的策略 | R:code:docs/architecture/theme-configuration.md,code:docs/development/settings.md,code:docs/decisions/0024-versioned-settings-delivery.md | A:- | S:主库提交、节点应用和外部可见性分别确认；请求超时不是快照 TTL；配置字段只允许一个权威来源
 shortcodes.md[SE8S]: F:规定原生短代码、可信嵌入、插件登记以及模板应用约定 | R:code:src/core/shortcodes/parser.ts,code:src/core/rendering/native-shortcodes.ts,code:src/core/pdf/shortcode.ts | A:- | S:已应用模板进入公开目录。PDF 桌面按区块宽度和对齐显示，窄屏沿用正文栏全宽。隐藏原件入口在读取失败时恢复；资源分段要求 Range 响应。
@@ -302,7 +302,7 @@ README.md[SG6L]: F:记录两个基线原件的出处、校验与双仓公共文�
 0207-plugin-public-assets.md[SE7T]: F:定义前后端独立发布插件公开文件及固定地址的行为 | R:- | A:- | S:仅资源归属选择公开域名；资源 URL 不携带内容摘要。
 0208-plugin-package-metadata.md[SE8T]: F:记录前端发布清单仅保留元数据以及由启用代码建立运行目录的决定 | R:code:docs/development/frontend-plugins.md,code:src/core/plugins/runtime/types.ts | A:- | S:包协议升级到 3 后 SDK 仍为 2。内置包和自有包需要一起重编，保留原插件 ID。
 0209-admin-entry-affinity.md[SN8T]: F:规定同域 Tunnel 多副本如何保持标签页及其插件资源的目标节点 | R:code:src/server/admin-entry.ts,code:public/admin-entry-worker.js,code:deploy/README.md | A:- | S:先恢复标签页或浏览器选择再加载应用；不同标签页可管理不同节点。未登记的配对节点仍使用隔离工作区。
-0210-anonymous-render-cache.md[SP8T]: F:记录经当前公开副本和路由校验后在进程内复用匿名渲染结果的决策 | R:code:docs/architecture/public-dynamic-data.md,code:src/proxy.ts,code:src/server/page-cache/document.ts,code:src/server/page-cache/control.ts | A:- | S:收到撤回或更新意图后无法读取新版仍须返回错误。术语额外核对实时发布状态，页面对外保留私有缓存限制。节点启停和清空通过目录标记传递，统计仅反映当前进程。
+0210-anonymous-render-cache.md[SP8T]: F:规定已验证版本的匿名渲染缓存、文章复验与可选短期边缘缓存 | R:code:docs/architecture/public-dynamic-data.md,code:src/proxy.ts,code:src/server/page-cache/document.ts,code:src/server/page-cache/control.ts | A:- | S:已知撤回时节点不能回退旧版。边缘复用 .html 可能额外延迟一个 TTL，要求显式隔离请求。术语逐次检查发布状态。
 
 ===/<repository>/docs/design/===
 admin-reference-research.md[SU4T]: F:整理后台界面参考及各模块设计取舍 | R:code:docs/architecture/admin-ui.md | A:- | S:参考间距与排布是设计材料，不声称已经实现；后台主题独立，不为占位补造业务指标
@@ -369,7 +369,7 @@ render.py[XV5S]: F:将手册 JSON 中的步骤与分支生成可审阅 SVG | R:c
 
 ===/<repository>/docs/handoff/===
 AGENTS.md[SG7T]: F:保留跨仓协作规范、接手顺序与交付边界 | R:code:AGENTS.md,code:docs/handoff/STATUS.md,code:docs/development/protocol.md | A:- | S:根协作入口为本仓执行入口，后端规则不代表前端实现；不能用历史交接扩大当前授权
-STATUS.md[SG7L]: F:按阶段记录前端功能交付、匿名页面缓存与首屏性能实测、交互验收和后续工作 | R:code:docs/handoff/optimization-todo.md,code:docs/architecture/public-dynamic-data.md,code:next.config.ts | A:- | S:缓存结果使用本地单进程和 99 条内容，预热后各取 15 次完整请求的中位数。未测公网和 Cloudflare，不能与限速冷启动的首次绘制指标混用。
+STATUS.md[SG7L]: F:记录公开文章缓存头、手机导航、资源加载诊断与前端各阶段验收 | R:code:docs/handoff/optimization-todo.md,code:docs/architecture/public-dynamic-data.md,code:next.config.ts | A:- | S:移动端中文路径样本只在隔离 Chromium 验证，不能代表手机 Edge 公网的实际延迟或边缘缓存命中情况。
 accounts-verification.md[SQ6T]: F:记录账号、个人头像、API Key 及缓存授权的阶段验证 | R:code:docs/development/accounts.md,code:docs/development/api-key-applications.md | A:- | S:记录当期实测，不能外推未跑浏览器和容量组合
 admin-cloud-manual-verification.md[SQ5T]: F:记录标签词云、后台导航和手动调度的真实验证 | R:code:docs/development/runtime-tasks.md,code:docs/architecture/admin-navigation.md | A:- | S:词云只读跳转；并发任务入队证据来自隔离进程，未重复后端全套
 admin-glossary-menu-verification.md[SQ5T]: F:记录术语管理导航权限筛选修复及其定向检查 | R:code:docs/development/glossary.md,code:docs/architecture/admin-navigation.md | A:- | S:菜单可见性单独核验权限，不等同公开术语或后台写授权
@@ -442,7 +442,7 @@ notification-html-template-verification.md[SQ6T]: F:记录通知 HTML 模板、�
 notification-policy-user-picker-verification.md[SQ5T]: F:记录用户选择器、事件快速导航及防重复刷新验证 | R:code:docs/development/notifications.md,code:docs/decisions/0118-account-user-picker-and-policy-navigation.md | A:- | S:无目录权限用稳定 ID 手填；渲染不能清空搜索或重发相同请求
 notifications-verification.md[SQ6T]: F:记录通知路由、模板、平台、投递和 Inbox 的阶段验收 | R:code:docs/development/notifications.md,code:docs/decisions/0113-notification-events-platforms-and-templates.md | A:- | S:隔离库核对幂等、邮件抑制和过期租约；未实际外发邮件
 operations-search-verification.md[SQ7T]: F:记录评论运营、索引投影、公开离线和管理隔离的真实验收 | R:code:docs/development/operations-and-search.md | A:- | S:评论提交不等于公开；暖缓存与无缓存停机行为各自独立验收
-optimization-todo.md[SG6S]: F:跟踪前端性能、编辑、导航与部署事项的完成情况和待验收范围 | R:code:docs/handoff/STATUS.md,code:docs/architecture/public-dynamic-data.md | A:- | S:实际发布后仍需分别检查两个节点的命中、回退及缓存控制，对照边缘和源站并复测真实网络首次绘制。
+optimization-todo.md[SG6S]: F:区分已完成的文章复验和加载优化与待跟踪的边缘、移动端和部署验证 | R:code:docs/handoff/STATUS.md,code:docs/architecture/public-dynamic-data.md | A:- | S:短期缓存上线前仍需验证按 URL 清除、撤回延迟与站内导航数据隔离。
 original-site-ui-audit.md[SQ5T]: F:记录原站交互的只读观察、差距和后续验证建议 | R:code:docs/handoff/frontend-fidelity-verification.md,code:docs/decisions/0004-reference-fidelity.md | A:- | S:不复述实例内容；观察 DOM、读源码不证明所有线上分支或实际手感
 page-comments-verification.md[SQ7T]: F:记录页面评论 SDK、受限读者回执、宿主插槽和发布行为验收 | R:code:docs/development/page-comments.md,code:docs/decisions/0096-managed-page-comments-and-plugin-sdk.md | A:- | S:凭据目标和代次绑定；预览不发互动，关闭提交仍保留历史评论
 page-languages-preview-verification.md[SQ7T]: F:记录自定义页语言组、资源菜单关联与实时预览的多进程检查 | R:code:docs/development/pages.md,code:docs/decisions/0074-page-languages-linked-navigation-and-live-preview.md | A:- | S:草稿改址不会影响应用菜单，重复写用原回执；后续应用才更新公开地址
@@ -1437,7 +1437,7 @@ styles.module.css[FU4S]: F:人物页面局部样式 | R:code:src/plugins/people/
 
 ===/<repository>/src/===
 instrumentation.ts[EO7T]: F:把 Next.js 捕获的服务器请求异常写入运行日志 | R:code:src/server/runtime-log.ts,code:src/server/sync-diagnostics.ts,code:src/core/navigation/route-error.ts | A:onRequestError | S:日志含路由模板、错误摘要与堆栈，过滤 URL 和可识别凭据。请求体、参数、请求头不进入日志。
-proxy.ts[EN8M]: F:按语言和公开副本解析路由、规范术语地址、设置安全与索引策略并按需复用页面 | R:code:src/core/content/snapshot.ts,code:src/core/glossary/server.ts,code:src/server/public-request.ts,code:src/server/page-cache/document.ts | A:proxy,config | S:后台禁缓存，节点诊断核对主机与协议。重用文档前仍校验可见性、术语实时状态及规范地址，词条详情参与缓存键。仅启用语言且未由托管页或指定阅读页接管的路径进入缓存判断。
+proxy.ts[EN8M]: F:解析站点路由、语言和术语规范链接，设置安全标头并标识可复验的文章文档 | R:code:src/core/content/snapshot.ts,code:src/core/glossary/server.ts,code:src/server/public-request.ts,code:src/server/page-cache/document.ts | A:proxy,config | S:管理页不缓存。先判定路由存在、语言启用、非托管且未指定为阅读首页，再按内容权限和定时条件计算寿命。术语仍需实时检查且不能借用文章复验策略。
 
 ===/<repository>/src/sdk/===
 admin-source-editor.tsx[LE6T]: F:为插件客户端提供按需载入的后台通用源码编辑器与 HTML 区块编辑器 | R:code:src/sdk/client.ts,code:src/themes/argon/admin/components/source-editor.tsx,code:src/themes/argon/admin/content/plugins/html-source.tsx | A:AdminSourceEditor,HtmlSourceEditor | S:两个编辑器独立动态导入、禁用服务端渲染，共用后台加载提示。HTML 包装组件透传区块属性。
@@ -1456,7 +1456,7 @@ admin-entry-bootstrap.ts[AN8S]: F:生成节点绑定或撤销旧绑定时的独�
 admin-entry.ts[MN8L]: F:按节点处理后台入口、插件资源和跨节点的公开插件目录查询 | R:code:tools/server.mts,code:src/core/config/admin-entry.ts,code:src/server/admin-entry-bootstrap.ts,code:public/admin-entry-worker.js,code:src/app/%5F%5Fplugins/catalog/route.ts | A:adminEntry | S:node-catalog 独立于工作线程绑定路径，仅接受带显式节点标识的 GET 和 HEAD，转发核对响应节点身份。普通目录仍跟随标签页。仅引导页 GET 读取品牌，失败时显示默认卡片。
 cdn.ts[EN7S]: F:处理前端静态资源的 CDN 跳转、源站资源访问和临时本地回源偏好 | R:code:src/server/assets/request.ts,code:src/core/assets/urls.ts,code:src/core/plugins/asset-urls.ts | A:frontendCdn | S:只处理 GET 或 HEAD；公开样式可用相对地址访问 CDN 前缀下的插件文件，插件 ID 和路径须通过校验。源站别名直接交给实际资源路由，避免重复跳转。
 csp-report.ts[IS7T]: F:接收公开页面 CSP 报告并限频记录违规指令 | R:code:src/server/http.ts,code:src/proxy.ts,code:src/server/runtime-log.ts | A:reportDirective,collectCspReport | S:仅接收指定类型且声明长度为 1 至 8192 字节的 POST，若提供站点来源头则须同源。只记白名单指令，按进程和指令限频，不记录上报地址。
-http-access.ts[IO8L]: F:解析可信代理和真实地址，记录请求耗时、页面缓存结果、上传进度与故障，响应签名诊断探测 | R:code:tools/server.mts,code:src/server/runtime-log.ts,code:src/server/workspace-relay.ts,code:src/server/page-cache/document.ts | A:frontendHTTPAccess,requestIPObservation,observeWorkspaceUpload,markHTTPFailure | S:代理策略过期后按直连处理。响应关闭时只采集 HIT、MISS 或 BYPASS 三种页面缓存值，区分预检、文档与 RSC。去除查询参数并遮蔽工作区资源租约，不记录原始异常。
+http-access.ts[IO8L]: F:识别可信反代与客户端地址，记录导航、上传、缓存及故障诊断并处理签名探测 | R:code:tools/server.mts,code:src/server/runtime-log.ts,code:src/server/workspace-relay.ts,code:src/server/page-cache/document.ts | A:frontendHTTPAccess,requestIPObservation,observeWorkspaceUpload,markHTTPFailure | S:仅可信代理的文档、预检和 RSC 访问可记录格式受限的 CF-Ray。代理策略过期后按直连处理。去除查询参数、工作区资源租约和原始异常。
 http.ts[EN7S]: F:在自带监听器中分流插件、CDN、诊断、内部同步与 Next 请求，传递请求上下文及计时 | R:code:tools/server.mts,code:src/server/public-request.ts,code:src/server/http-access.ts,code:src/server/csp-report.ts | A:frontendHandler,limitRequestBody,clearRequestBodyDeadline | S:仅源站模式跳过 CDN 且不向页面缓存提供 HTTP 对象。内部路径先于 Next 处理。响应已发头再出错时直接断开连接。
 public-request.ts[RP8T]: F:在单次 HTTP 异步上下文中合并公开读取并共享文档缓存所需的请求信息和版本 | R:code:src/server/http.ts,code:src/core/content/snapshot.ts,code:src/core/glossary/server.ts,code:src/server/page-cache/document.ts | A:currentPublicRequest,withPublicRequest,publicReadOnce | S:全局符号跨监听器、代理和服务端组件共享存储实例，每个请求有独立映射。同名读取复用首次 Promise，未建立上下文时直接执行。渲染期间可标记本次结果不得写入缓存。
 runtime-log.ts[OO5T]: F:按级别输出运行日志 | R:code:src/server/sync-diagnostics.ts | A:runtimeLog,runtimeLogger | S:日志不携带凭据与请求参数
@@ -2003,7 +2003,7 @@ navigation-branch.tsx[AU6T]: F:在页头下拉菜单中递归展示导航项与�
 navigation-link.tsx[AU7S]: F:处理站内语言路径、锚点、阅读导航选项和搜索表单 | R:code:src/core/navigation/targets.ts,code:src/core/navigation/document-mode.ts,code:src/themes/argon/hooks/use-page-navigation.ts | A:AppLink,SearchForm | S:直接导航标志只传递给站内导航。管理入口和跨语种目标走整页跳转，沙箱和管理链接禁用预取。
 navigation-progress.tsx[AU6S]: F:共用顶部进度条呈现页面导航和沉浸阅读器的加载、超时与失败反馈 | R:code:src/core/navigation/transaction.ts,code:src/themes/argon/components/reader/immersive.tsx,code:src/themes/argon/components/ui/loading-ring.tsx | A:NavigationProgress | S:页面跳转等待时优先显示导航状态，阅读器使用负操作编号隔离计时。模拟进度止于 92%，收到完成状态才填满，失败时通过警报播报。
 navigation-state.tsx[AU5T]: F:提供导航状态上下文 | R:code:src/themes/argon/components/header-navigation.tsx | A:NavigationProvider,useNavigation | S:只做上下文
-optional-content.tsx[AP7T]: F:在客户端边界拆分按需加载的托管页、组件正文、受限阅读与评论组件 | R:code:src/themes/argon/pages/view.tsx,code:src/themes/argon/builder/content.tsx,code:src/themes/argon/components/protected-article.tsx,code:src/themes/argon/components/comments/comment-section.tsx | A:ManagedPageView,ManagedPageSurface,ManagedPageComments,BuilderContent,ProtectedArticle,CommentSection | S:动态导入均保留服务端渲染，直接访问对应页面仍可获得首屏输出。
+optional-content.tsx[AP7T]: F:按需加载托管页面、构建器、受限正文及评论，保留首屏服务端渲染 | R:code:src/themes/argon/pages/view.tsx,code:src/themes/argon/builder/content.tsx,code:src/themes/argon/components/protected-article.tsx,code:src/themes/argon/components/comments/comment-section.tsx | A:ManagedPageView,ManagedPageSurface,ManagedPageComments,BuilderContent,ProtectedArticle,CommentSection | S:评论使用 React.lazy 和独立 Suspense，绕过构建清单中指向缺失脚本的预加载引用。
 pagination.tsx[AU5T]: F:渲染公开分页 | R:code:src/core/navigation/page-numbers.ts | A:Pagination | S:单页不渲染
 post-card.tsx[AU6T]: F:展示文章列表卡片上的响应式封面、置顶标记、摘要与标签 | R:code:src/themes/argon/components/cover-image.tsx,code:src/themes/argon/components/protected-card-access.tsx,code:src/themes/argon/components/navigation-link.tsx | A:PostCard | S:密码和定时文章不直接导航，未允许公开加密摘要时向保护组件传空摘要。封面保留列表尺寸。
 post-meta.tsx[AU5S]: F:按主题顺序展示文章或卡片的日期、统计、访问限制和阅读编辑入口 | R:code:src/themes/argon/components/reader-data.tsx,code:src/themes/argon/components/reader/immersive.tsx,code:src/themes/argon/components/content-edit-link.tsx | A:PostMeta | S:受限内容隐藏字数、阅读时间与评论。只有可交互的文章详情展示沉浸阅读与编辑入口，阅读入口还要匹配当前内容标识。
@@ -2029,7 +2029,7 @@ search-content-type.tsx[AU5T]: F:按站点能力生成本地化的前台搜索�
 search-dialog.tsx[AU6S]: F:打开搜索对话框 | R:code:src/themes/argon/components/search-results.tsx | A:SearchDialog | S:关闭归还焦点
 search-languages.tsx[AU5T]: F:选择搜索语言 | R:code:src/themes/argon/components/search-dialog.tsx | A:SearchLanguages | S:只做语言
 search-results.tsx[AU7S]: F:组合公开内容搜索、术语匹配、内容类型与语言过滤、分页和无结果提示 | R:code:src/core/glossary/activation.ts,code:src/themes/argon/components/glossary-search-results.tsx,code:src/themes/argon/components/search-content-type.tsx | A:SearchResults | S:术语插件关闭时不挂载术语搜索，旧的仅术语查询切回全部。启用且只搜术语时不执行普通内容检索。
-shell-parts.tsx[AU6S]: F:按主题配置呈现逐字横幅、默认页脚和按需加载的自定义页脚 | R:code:src/core/settings/theme-options.ts,code:src/themes/argon/components/custom-footer.tsx,code:src/themes/argon/footer-credits.ts | A:SiteHero,SiteFooter | S:逐字效果按字素分段并给读屏保留完整文本。自定义源码非空时独立渲染，禁用短代码脚本和术语浮层，清洗为空时不回退默认页脚。
+shell-parts.tsx[AU6S]: F:按主题展示逐字横幅、默认页脚或延迟加载的自定义页脚 | R:code:src/core/settings/theme-options.ts,code:src/themes/argon/components/custom-footer.tsx,code:src/themes/argon/footer-credits.ts | A:SiteHero,SiteFooter | S:字素分段保留读屏全文。自定义页脚通过 React.lazy 避免预加载缺失的脚本，HTML 清洗为空时不回退默认页脚。
 shell.tsx[AU7S]: F:装配公开阅读外壳、路由与沉浸阅读上下文，向主题扩展提供外观、字体和资源设置 | R:code:src/core/settings/theme-options.ts,code:src/core/settings/reading-typography.ts,code:src/core/fonts/media-selection.ts,code:src/themes/argon/components/reader/immersive.tsx | A:BlogShell,ShellFrame | S:阅读器注册上下文处于路由状态内部，包住公开外壳扩展，使页头、正文与工具区共享当前入口。上传字体单独解析媒体来源，背景按主题资源映射取址。
 shortcode-regions.module.css[FU4S]: F:短代码区域样式 | R:code:src/themes/argon/components/shortcode-regions.tsx | A:- | S:模块样式
 shortcode-regions.tsx[AU7M]: F:读取并渲染回复可见或密码保护区域，复用阅读授权及本地短代码设置 | R:code:src/core/shortcodes/region-definitions.ts,code:src/core/shortcodes/configuration.ts,code:src/core/rendering/content.ts | A:ShortcodeRegionBoundary,ShortcodeRegion,ShortcodeRegions | S:仅获准后处理区域内容，按站点语言显示缺模板提示并禁止短代码脚本。卸载时中止请求。
@@ -2385,8 +2385,8 @@ index.html[EU5M]: F:提供本地安装向导的身份验证、数据库、站点
 style.css[FU4M]: F:控制安装表单卡片、窄屏全页布局和提交等待动画 | R:code:deploy/installer/index.html | A:- | S:低高度触屏也使用全页布局，减少动态时关闭等待动画。
 
 ===/<repository>/src/server/page-cache/===
-control.ts[RP8S]: F:管理进程内匿名文档的过期、容量、并发收集和统计，并用本机共享标记协调启停与清空 | R:code:src/core/nodes/local.ts,code:src/server/page-cache/document.ts,code:src/app/(node-console)/admin/%5Fnodes/local/route.ts | A:localPageCache,inspectPageCache,changePageCache,maxPageBytes | S:页面仅驻留进程内，至多 64 页、12 MiB，单页连同预加载链接不超过 1 MiB。并发收集最多四份且同键不重复。版本改变清除旧页。清空与启停用独立文件原子替换，下次访问重建缓存与统计，清空不改变开关。
-document.ts[MP9M]: F:决定匿名文档寿命和复用资格，旁路收集完整 HTML，处理命中及慢请求诊断 | R:code:src/server/page-cache/control.ts,code:src/server/public-request.ts,code:src/core/content/cover.ts,code:src/proxy.ts | A:documentLifetime,anonymousDocument,captureDocument,cachedDocument | S:仅限生产环境已绑定版本的同站匿名 GET 文档，绕过凭据、查询、强制刷新、预取和 RSC。首页、列表、公开文章与术语详情分别保留 60、300、600 秒。键含版本、原始路径、语言、详情变体与转发协议。仅在完成响应时保存无会话、无流错误、正文就绪且版本仍一致的成功文档，重放仍要求 private 和 no-store。
+control.ts[RP8S]: F:管理进程内匿名 HTML、正文摘要、容量和并发收集限制，并以目录标记通知启停和清空 | R:code:src/core/nodes/local.ts,code:src/server/page-cache/document.ts,code:src/app/(node-console)/admin/%5Fnodes/local/route.ts | A:localPageCache,inspectPageCache,changePageCache,maxPageBytes | S:正文写入时生成弱 ETag，进程间不共享页面。最多 64 页和 12 MiB，单页含预加载链接至多 1 MiB。并发最多收集四份。版本变更清空内容，清空操作不改变启停状态。
+document.ts[MP9M]: F:决定匿名文档复用资格、捕获完整响应并为公开文章命中处理条件请求及边缘缓存指令 | R:code:src/server/page-cache/control.ts,code:src/server/public-request.ts,code:src/core/content/cover.ts,code:src/proxy.ts | A:documentLifetime,anonymousDocument,captureDocument,cachedDocument | S:生产环境同站匿名 GET 才可命中，凭据、查询、预取和 RSC 绕过。页键含版本、路径、语言、变体及转发协议。只收录完整、就绪、无会话和流错误的成功文档。命中文章可复验返回 304，带 If-None-Match 的 max-age=0 可复验。Cloudflare 共享仅限显式配置 1 至 60 秒的 .html 且不超过本地剩余寿命。
 
 ===/<repository>/src/app/content-features/covers/[...path]/===
 route.ts[EN7T]: F:从已发布副本和配置的后端地址处理封面缩略图 GET 请求 | R:code:src/core/content/snapshot.ts,code:src/server/assets/covers.ts,code:src/core/config/server.ts | A:GET | S:读取副本或配置失败时返回禁止缓存的 503，避免在公开状态未知时发送图片。

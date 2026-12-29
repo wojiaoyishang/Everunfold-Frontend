@@ -37,7 +37,14 @@ async function serve(t: TestContext) {
     else env.NODE_ENV = original;
   });
   const directory = await temporaryCache(t);
-  const page = { directory, site: "", locale: "zh", ttl: 60, version: "1" };
+  const page = {
+    directory,
+    site: "",
+    locale: "zh",
+    ttl: 60,
+    version: "1",
+    article: false,
+  };
   let renders = 0;
   const server = createServer((request, response) => {
     withPublicRequest(
@@ -50,7 +57,10 @@ async function serve(t: TestContext) {
         (hit?.headers ?? headers).forEach((value, key) =>
           response.setHeader(key, value),
         );
-        if (hit) return response.end(await hit.text());
+        if (hit) {
+          response.statusCode = hit.status;
+          return response.end(await hit.text());
+        }
         response.setHeader("Content-Type", "text/html; charset=utf-8");
         response.setHeader("Link", preload);
         if (path === "/cookie")
@@ -75,10 +85,13 @@ async function serve(t: TestContext) {
   page.site = "http://127.0.0.1:" + address.port;
   const get = async (path = "/", headers: Record<string, string> = {}) => {
     const res = await fetch(page.site + path, {
+      // Keep fetch from injecting Pragma: no-cache on conditional requests.
+      cache: "force-cache",
       headers: { Accept: "text/html", ...headers },
     });
     return {
       cache: res.headers.get("X-Everunfold-Page-Cache"),
+      status: res.status,
       headers: res.headers,
       body: await res.text(),
     };
@@ -136,6 +149,59 @@ test("anonymous HTML is replayed only for the same version and locale", async (t
   assert.equal((await get()).cache, "MISS");
   page.version = "";
   assert.equal((await get()).cache, "BYPASS");
+});
+
+test("only verified public article hits allow revalidation and opt-in edge caching", async (t) => {
+  const { get, page } = await serve(t);
+  const name = "EVERUNFOLD_CLOUDFLARE_ARTICLE_TTL";
+  const saved = process.env[name];
+  t.after(() => {
+    if (saved === undefined) delete process.env[name];
+    else process.env[name] = saved;
+  });
+  delete process.env[name];
+  page.article = true;
+  const path = "/sample.html";
+  const edge = "cloudflare-cdn-cache-control";
+  const cold = await get(path);
+  assert.equal(cold.headers.get(edge), null);
+  const warm = await get(path);
+  assert.equal(warm.headers.get(edge), "no-store");
+  assert.match(warm.headers.get("cache-control")!, /private, no-cache/);
+  assert.match(warm.headers.get("vary")!, /Cookie/);
+  const etag = warm.headers.get("etag")!;
+  assert.ok(etag);
+  const conditional = { "If-None-Match": etag, "Cache-Control": "max-age=0" };
+  const same = await get(path, conditional);
+  assert.equal(same.status, 304);
+  assert.equal(same.body, "");
+  assert.equal(same.headers.get("etag"), etag);
+  process.env[name] = "30";
+  assert.equal(
+    (await get(path)).headers.get(edge),
+    "public, max-age=30, must-revalidate",
+  );
+  for (const extra of [
+    { Cookie: "session=test" },
+    { RSC: "1" },
+    { Authorization: "Bearer test" },
+    { "Cache-Control": "no-cache" },
+    { Range: "bytes=0-10" },
+  ] as Record<string, string>[]) {
+    const bypass = await get(path, { ...conditional, ...extra });
+    assert.equal(bypass.status, 200);
+    assert.equal(bypass.cache, "BYPASS");
+    assert.equal(bypass.headers.get(edge), null);
+  }
+  assert.equal((await get(path + "?preview=1", conditional)).cache, "BYPASS");
+  page.version = "2";
+  assert.equal((await get(path, conditional)).cache, "MISS");
+  const updated = await get(path, conditional);
+  assert.equal(updated.status, 200);
+  assert.notEqual(updated.body, warm.body);
+  assert.notEqual(updated.headers.get("etag"), etag);
+  process.env[name] = "61";
+  assert.equal((await get(path)).headers.get(edge), "no-store");
 });
 
 test("unsafe, incomplete and oversized responses never enter the cache", async (t) => {

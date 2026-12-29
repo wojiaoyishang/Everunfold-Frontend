@@ -1,8 +1,7 @@
-import type { CSSProperties } from "react";
+import { lazy, Suspense, type CSSProperties } from "react";
 import { themeProfile } from "@/core/settings/theme-options";
 import type { Site } from "@/core/content/types";
 import { publicHref } from "@/core/content/urls";
-import dynamic from "next/dynamic";
 import { AppLink } from "./navigation-link";
 import { TextLink } from "./ui/primitives";
 import { UiText } from "@/core/i18n/provider";
@@ -104,12 +103,17 @@ export function SiteHero({ site }: { site: Site }) {
   );
 }
 
-const CustomFooter = dynamic(() => import("./custom-footer"));
+const CustomFooter = lazy(() => import("./custom-footer"));
 
 export function SiteFooter({ site }: { site: Site }) {
   const footer = themeProfile(site.settings)?.footer;
   const source = footer?.html?.trim();
-  if (source) return <CustomFooter site={site} source={source} />;
+  if (source)
+    return (
+      <Suspense fallback={null}>
+        <CustomFooter site={site} source={source} />
+      </Suspense>
+    );
   const links = (footer?.links ?? []).filter(
     (link) => link.label.trim() && publicHref(link.href),
   );

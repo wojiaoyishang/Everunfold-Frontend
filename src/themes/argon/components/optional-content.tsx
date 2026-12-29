@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { lazy, Suspense, type ComponentProps } from "react";
 
 // Public routes share a theme registry. Split at the client boundary so a plain
 // post doesn't pay for the builder or access form. Direct visits still get SSR.
@@ -22,6 +23,15 @@ export const BuilderContent = dynamic(() =>
 export const ProtectedArticle = dynamic(() =>
   import("./protected-article").then((module) => module.ProtectedArticle),
 );
-export const CommentSection = dynamic(() =>
-  import("./comments/comment-section").then((module) => module.CommentSection),
-);
+// Resolve chunks through the actual import. The server preload manifest can
+// point to files absent from the client build for these shared components.
+const Comments = lazy(async () => ({
+  default: (await import("./comments/comment-section")).CommentSection,
+}));
+export function CommentSection(props: ComponentProps<typeof Comments>) {
+  return (
+    <Suspense fallback={null}>
+      <Comments {...props} />
+    </Suspense>
+  );
+}

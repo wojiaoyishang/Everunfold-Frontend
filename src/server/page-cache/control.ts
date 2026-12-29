@@ -1,9 +1,15 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { PageCacheAction, PageCacheStatus } from "@/core/nodes/local";
 
-type Entry = { html: string; link?: string; expires: number; bytes: number };
+type Entry = {
+  html: string;
+  link?: string;
+  expires: number;
+  bytes: number;
+  etag: string;
+};
 export const maxPageBytes = 1024 * 1024;
 const maxBytes = 12 * 1024 * 1024;
 const maxPages = 64;
@@ -61,7 +67,9 @@ class PageCache {
     const bytes = Buffer.byteLength(html) + Buffer.byteLength(link ?? "");
     if (!this.enabled || expires <= Date.now() || bytes > maxPageBytes) return;
     this.drop(key);
-    this.pages.set(key, { html, expires, link, bytes });
+    const etag =
+      'W/"' + createHash("sha256").update(html).digest("base64url") + '"';
+    this.pages.set(key, { html, expires, link, bytes, etag });
     this.bytes += bytes;
     while (this.pages.size > maxPages || this.bytes > maxBytes) {
       const oldest = this.pages.keys().next().value;

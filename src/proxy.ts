@@ -208,6 +208,7 @@ export async function proxy(request: NextRequest) {
           path,
           locale,
           ttl,
+          article: content?.kind === "article" && !termSlug,
           variant: termVariant,
         },
         publicHeaders,

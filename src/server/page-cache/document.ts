@@ -25,6 +25,7 @@ export function anonymousDocument(
   req: IncomingMessage,
   site: string | undefined,
   path: string,
+  article = false,
 ) {
   const h = req.headers;
   if (
@@ -51,13 +52,20 @@ export function anonymousDocument(
     (h["sec-fetch-dest"] && h["sec-fetch-dest"] !== "document")
   )
     return false;
-  if (/no-cache|no-store|max-age=0/i.test(h["cache-control"] ?? "") || h.pragma)
+  const revalidate = article && !!h["if-none-match"];
+  const control = h["cache-control"] ?? "";
+  if (
+    /no-cache|no-store/i.test(control) ||
+    h.pragma ||
+    (!revalidate && /max-age=0/i.test(control))
+  )
     return false;
-  return !Object.keys(h).some((name) =>
-    /^(cookie$|authorization$|proxy-authorization$|range$|if-|rsc$|next-|purpose$|sec-purpose$|x-nextjs-|x-middleware-|x-everunfold-|x-matched-path$|x-now-route-matches$|content-security-policy)/.test(
+  return !Object.keys(h).some((name) => {
+    if (revalidate && name === "if-none-match") return false;
+    return /^(cookie$|authorization$|proxy-authorization$|range$|if-|rsc$|next-|purpose$|sec-purpose$|x-nextjs-|x-middleware-|x-everunfold-|x-matched-path$|x-now-route-matches$|content-security-policy)/.test(
       name,
-    ),
-  );
+    );
+  });
 }
 
 // Tee only the uncompressed app stream. Never hold up the first byte, replay
@@ -137,6 +145,7 @@ type Page = {
   path: string;
   locale: string;
   ttl: number;
+  article?: boolean;
   variant?: unknown;
 };
 
@@ -158,7 +167,7 @@ export async function cachedDocument(page: Page, headers: Headers) {
     !cache.enabled ||
     !scope.version ||
     scope.skipCache ||
-    !anonymousDocument(request, page.site, page.path)
+    !anonymousDocument(request, page.site, page.path, page.article)
   ) {
     cache.bypasses++;
     return;
@@ -196,6 +205,39 @@ export async function cachedDocument(page: Page, headers: Headers) {
       "RSC, Next-Router-State-Tree, Next-Router-Prefetch, Next-Router-Segment-Prefetch, Accept-Encoding",
     );
     if (entry.link) headers.set("Link", entry.link);
+    if (page.article) {
+      // The verified snapshot and the complete cached HTML must both still exist.
+      headers.append("Vary", "Cookie, Authorization, Accept");
+      headers.set("Cache-Control", "private, no-cache, must-revalidate");
+      headers.set("ETag", entry.etag);
+      // Enable only after Cloudflare bypass rules isolate document requests.
+      const ttl = Number(process.env.EVERUNFOLD_CLOUDFLARE_ARTICLE_TTL);
+      const remaining = Math.floor((entry.expires - Date.now()) / 1000);
+      const share =
+        Number.isInteger(ttl) &&
+        ttl > 0 &&
+        ttl <= 60 &&
+        remaining > 0 &&
+        page.path.endsWith(".html");
+      headers.set(
+        "Cloudflare-CDN-Cache-Control",
+        share
+          ? `public, max-age=${Math.min(ttl, remaining)}, must-revalidate`
+          : "no-store",
+      );
+      const tags = request.headers["if-none-match"];
+      if (
+        tags?.split(",").some((tag) => {
+          const value = tag.trim();
+          return (
+            value === "*" ||
+            value === entry.etag ||
+            value === entry.etag.slice(2)
+          );
+        })
+      )
+        return new Response(null, { status: 304, headers });
+    }
     return new Response(entry.html, { headers });
   }
   headers.set(status, "MISS");

@@ -1,5 +1,35 @@
 # 公开首屏与浏览器动态数据设计
 
+## 2026-12-29 公开文章的浏览器复验和 Cloudflare 配置
+
+浏览器只有在前端命中已完整渲染的匿名公开文章时才会收到弱 ETag 和 `Cache-Control: private, no-cache, must-revalidate`。首次渲染仍直接输出，保留 Next.js 的 no-store。后续访问先经过发布、版本和权限检查，正文完全匹配时可返回 304。多进程或跨节点时，若生成的字节不同，将重新返回正文。带会话、授权、预览参数、RSC、预取、强制 no-cache 的请求不参与。普通站内跳转使用 RSC，无法用 HTML 命中率衡量。
+
+需要即时撤回的站点请保持默认设置。若接受短暂的旧内容窗口，先在 Cloudflare Cache Rules 中取消对所有请求的“缓存所有内容”，保留静态资源规则。按下列顺序增加两条规则。把域名改为公开站点主机，确认没有后续规则覆盖缓存资格或 TTL。
+
+1. 绕过该站点所有 HTML 后缀请求，表达式为 `(http.host eq "example.com" and ends_with(http.request.uri.path, ".html"))`。
+2. 仅对下面的请求选择“符合缓存条件”。边缘 TTL 选“使用缓存控制标头（如果存在），否则绕过缓存”，浏览器 TTL 尊重源站。保留默认缓存键。表达式应先在实际区域的规则编辑器里验证。
+
+```text
+(http.host eq "example.com"
+ and ends_with(http.request.uri.path, ".html")
+ and http.request.uri.query eq ""
+ and (http.request.method eq "PURGE" or (
+ http.request.method eq "GET"
+ and not http.request.headers.truncated
+ and any(http.request.headers["accept"][*] contains "text/html")
+ and any(http.request.headers["sec-fetch-dest"][*] eq "document")
+ and not any(lower(http.request.headers.names[*])[*] in {
+   "cookie" "authorization" "proxy-authorization" "range" "rsc"
+   "next-router-state-tree" "next-router-prefetch" "next-router-segment-prefetch"
+   "next-url" "next-action" "x-everunfold-navigation" "purpose" "sec-purpose"
+   "pragma" "cache-control"
+ }))))
+```
+
+保留 PURGE 分支供 Cloudflare 的单 URL 清除流程匹配。应用无需增加对外清除接口。两台前端进程设置 `EVERUNFOLD_CLOUDFLARE_ARTICLE_TTL=30` 后重启才启用。允许 1 至 60 秒，实际不超过本地缓存剩余时间，缺省及越界时发给 Cloudflare 的指令是 no-store。先直连节点确认命中时有 `Cloudflare-CDN-Cache-Control`，再从同一地区重复匿名打开，核对 `CF-Cache-Status` 和 `Age`。带 Cookie、RSC 和查询参数分别复测，不能命中 HTML。关闭时先移除两端环境变量并重启，清除相关 URL 并验证后停用第二条规则。
+
+若需更长 TTL，建议由后端在发布事件中记录新旧路径及各语言 URL。普通修改等对外服务的节点确认新版本后按 URL 清除。撤回或设密先清除，隔离尚未同步的来源，所有节点确认后再清除一次。任务按版本去重、失败重试，令牌只放后端。上线前实测单 URL 清除能否命中上述带方法与请求头限制的规则。此方案尚未实现。
+
 ## 2026-12-27 匿名页面缓存与按需加载
 
 生产环境通过项目自带的 HTTP 服务启动后，先由 `src/proxy.ts` 读取当前已校验的公开副本并判断路由，再由 `src/server/page-cache/` 决定是否重用该进程内的 HTML。首页最多保留 60 秒，归档、分类、标签、文章列表和术语目录 300 秒，公开文章与术语详情 600 秒。术语仍先向后端确认发布状态和内容，关联文章读取失败的结果不写入缓存。
