@@ -1,5 +1,8 @@
 "use client";
-import { trackPublication } from "@/core/content-management/publication-events";
+import {
+  trackPublication,
+  usePublicationPending,
+} from "@/core/content-management/publication-events";
 import { isEmbeddedEditor } from "@/core/preview/bridge";
 
 import { useEffect, useEffectEvent, useState } from "react";
@@ -109,6 +112,7 @@ export function ComponentDraftEditor({
   const resources = useEditorResources();
   const shortcodes = useAppliedShortcodes();
   const action = usePageAction(draftError);
+  const publishing = usePublicationPending(id);
   const report = useEffectEvent((error: unknown) =>
     action.notify(draftError(error)),
   );
@@ -136,7 +140,7 @@ export function ComponentDraftEditor({
       : null,
     {
       dirty,
-      busy: action.busy,
+      busy: action.busy || publishing,
       published: Boolean(detail?.published_revision),
     },
     {
@@ -197,7 +201,13 @@ export function ComponentDraftEditor({
     kind: "save" | "publish" | "schedule" | "cancel",
     navigate = true,
   ) {
-    if (!writable || action.busy || (kind !== "save" && !publishable)) return;
+    if (
+      !writable ||
+      publishing ||
+      action.busy ||
+      (kind !== "save" && !publishable)
+    )
+      return;
     const next: DraftFields = { ...fields };
     if (!detail && type.id === "article" && resources.defaults) {
       next.settings = {
@@ -329,7 +339,9 @@ export function ComponentDraftEditor({
   const saveDraft = (
     <Button
       className="admin-button"
-      disabled={!writable || action.busy || Boolean(detail && !dirty)}
+      disabled={
+        !writable || publishing || action.busy || Boolean(detail && !dirty)
+      }
       onClick={() => void save("save")}
     >
       <Icon name="save" />
@@ -340,7 +352,7 @@ export function ComponentDraftEditor({
     detail && publishable ? (
       <Button
         className="admin-button admin-button-primary"
-        disabled={action.busy}
+        disabled={action.busy || publishing}
         onClick={() => void save(choice.enabled ? "schedule" : "publish")}
       >
         <UiText text={choice.enabled ? "定时发布" : "发布"} />

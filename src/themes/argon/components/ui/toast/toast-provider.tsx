@@ -114,9 +114,14 @@ function ToastLane({
       return;
     const header = target.querySelector(".admin-header, [data-live-toolbar]");
     const toolbar = target.querySelector(".admin-page-editor-toolbar");
+    const controls = target.querySelector(".admin-header-dock-controls");
     const dock = header?.querySelector("[data-admin-header-dock]");
     const update = () => {
+      const buttons = controls?.getBoundingClientRect();
       const bottom = Math.max(
+        buttons && buttons.bottom < window.innerHeight * 0.4
+          ? buttons.bottom
+          : 0,
         header?.getBoundingClientRect().bottom ?? 0,
         dock?.getBoundingClientRect().bottom ?? 0,
         toolbar?.getBoundingClientRect().bottom ?? 0,
@@ -124,7 +129,7 @@ function ToastLane({
       lane.current?.style.setProperty("--toast-top", `${bottom + 8}px`);
     };
     const observer = new ResizeObserver(update);
-    for (const element of [header, dock, toolbar])
+    for (const element of [header, dock, toolbar, controls])
       if (element) observer.observe(element);
     window.addEventListener("scroll", update, true);
     update();
@@ -138,6 +143,10 @@ function ToastLane({
       ref={lane}
       className={styles.viewport}
       data-placement={placement}
+      data-publication={
+        entries.some((entry) => entry.id.startsWith("publication:")) ||
+        undefined
+      }
       aria-label="通知"
       tabIndex={-1}
     >
@@ -207,7 +216,7 @@ function Toast({ entry, store }: { entry: ToastEntry; store: ToastStore }) {
           setFocused(false);
       }}
     >
-      {fold && (
+      {fold && entry.placement !== "top-center" && (
         <div className={styles.fold} id={panelId} hidden={!expanded}>
           {expanded && entry.details}
         </div>
@@ -258,6 +267,18 @@ function Toast({ entry, store }: { entry: ToastEntry; store: ToastStore }) {
         >
           <Icon name="close" />
         </Button>
+      )}
+      {fold && entry.placement === "top-center" && (
+        <div
+          className={styles.drawer}
+          id={panelId}
+          inert={!expanded}
+          data-expanded={expanded}
+        >
+          <div>
+            <div className={styles.fold}>{entry.details}</div>
+          </div>
+        </div>
       )}
       {entry.progress !== undefined && (
         <div

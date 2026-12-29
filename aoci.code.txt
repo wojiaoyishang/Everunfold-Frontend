@@ -303,7 +303,7 @@ README.md[SG6L]: F:记录两个基线原件的出处、校验与双仓公共文�
 0208-plugin-package-metadata.md[SE8T]: F:记录前端发布清单仅保留元数据以及由启用代码建立运行目录的决定 | R:code:docs/development/frontend-plugins.md,code:src/core/plugins/runtime/types.ts | A:- | S:包协议升级到 3 后 SDK 仍为 2。内置包和自有包需要一起重编，保留原插件 ID。
 0209-admin-entry-affinity.md[SN8T]: F:规定同域 Tunnel 多副本如何保持标签页及其插件资源的目标节点 | R:code:src/server/admin-entry.ts,code:public/admin-entry-worker.js,code:deploy/README.md | A:- | S:先恢复标签页或浏览器选择再加载应用；不同标签页可管理不同节点。未登记的配对节点仍使用隔离工作区。
 0210-anonymous-render-cache.md[SP8T]: F:规定已验证版本的匿名渲染缓存、文章复验与可选短期边缘缓存 | R:code:docs/architecture/public-dynamic-data.md,code:src/proxy.ts,code:src/server/page-cache/document.ts,code:src/server/page-cache/control.ts | A:- | S:已知撤回时节点不能回退旧版。边缘复用 .html 可能额外延迟一个 TTL，要求显式隔离请求。术语逐次检查发布状态。
-0211-publication-feedback.md[SU5T]: F:说明可展开通知、后台上传和阅读器交互验证 | R:code:src/themes/argon/admin/layout/publication-toasts.tsx | A:- | S:-
+0211-publication-feedback.md[SU5T]: F:说明顶部发布通知和按内容禁用提交及后台上传与阅读器验证 | R:code:src/themes/argon/admin/layout/publication-toasts.tsx | A:- | S:-
 
 ===/<repository>/docs/design/===
 admin-reference-research.md[SU4T]: F:整理后台界面参考及各模块设计取舍 | R:code:docs/architecture/admin-ui.md | A:- | S:参考间距与排布是设计材料，不声称已经实现；后台主题独立，不为占位补造业务指标
@@ -370,7 +370,7 @@ render.py[XV5S]: F:将手册 JSON 中的步骤与分支生成可审阅 SVG | R:c
 
 ===/<repository>/docs/handoff/===
 AGENTS.md[SG7T]: F:保留跨仓协作规范、接手顺序与交付边界 | R:code:AGENTS.md,code:docs/handoff/STATUS.md,code:docs/development/protocol.md | A:- | S:根协作入口为本仓执行入口，后端规则不代表前端实现；不能用历史交接扩大当前授权
-STATUS.md[SG7L]: F:记录前端发布反馈、阅读器和缓存插件手动清理验收 | R:code:docs/handoff/optimization-todo.md,code:docs/architecture/public-dynamic-data.md,code:next.config.ts | A:- | S:移动端中文路径样本只在隔离 Chromium 验证，不能代表手机 Edge 公网的实际延迟或边缘缓存命中情况。
+STATUS.md[SG7L]: F:交接发布进度、重复提交防护和缓存插件验收 | R:code:docs/handoff/optimization-todo.md,code:docs/architecture/public-dynamic-data.md,code:next.config.ts | A:- | S:移动端中文路径样本只在隔离 Chromium 验证，不能代表手机 Edge 公网的实际延迟或边缘缓存命中情况。
 accounts-verification.md[SQ6T]: F:记录账号、个人头像、API Key 及缓存授权的阶段验证 | R:code:docs/development/accounts.md,code:docs/development/api-key-applications.md | A:- | S:记录当期实测，不能外推未跑浏览器和容量组合
 admin-cloud-manual-verification.md[SQ5T]: F:记录标签词云、后台导航和手动调度的真实验证 | R:code:docs/development/runtime-tasks.md,code:docs/architecture/admin-navigation.md | A:- | S:词云只读跳转；并发任务入队证据来自隔离进程，未重复后端全套
 admin-glossary-menu-verification.md[SQ5T]: F:记录术语管理导航权限筛选修复及其定向检查 | R:code:docs/development/glossary.md,code:docs/architecture/admin-navigation.md | A:- | S:菜单可见性单独核验权限，不等同公开术语或后台写授权
@@ -443,7 +443,7 @@ notification-html-template-verification.md[SQ6T]: F:记录通知 HTML 模板、�
 notification-policy-user-picker-verification.md[SQ5T]: F:记录用户选择器、事件快速导航及防重复刷新验证 | R:code:docs/development/notifications.md,code:docs/decisions/0118-account-user-picker-and-policy-navigation.md | A:- | S:无目录权限用稳定 ID 手填；渲染不能清空搜索或重发相同请求
 notifications-verification.md[SQ6T]: F:记录通知路由、模板、平台、投递和 Inbox 的阶段验收 | R:code:docs/development/notifications.md,code:docs/decisions/0113-notification-events-platforms-and-templates.md | A:- | S:隔离库核对幂等、邮件抑制和过期租约；未实际外发邮件
 operations-search-verification.md[SQ7T]: F:记录评论运营、索引投影、公开离线和管理隔离的真实验收 | R:code:docs/development/operations-and-search.md | A:- | S:评论提交不等于公开；暖缓存与无缓存停机行为各自独立验收
-optimization-todo.md[SG6S]: F:跟踪缓存清理、加载优化与待验证的边缘和移动端行为 | R:code:docs/handoff/STATUS.md,code:docs/architecture/public-dynamic-data.md | A:- | S:短期缓存上线前仍需验证按 URL 清除、撤回延迟与站内导航数据隔离。
+optimization-todo.md[SG6S]: F:跟踪发布交互、缓存清理和加载优化验收 | R:code:docs/handoff/STATUS.md,code:docs/architecture/public-dynamic-data.md | A:- | S:短期缓存上线前仍需验证按 URL 清除、撤回延迟与站内导航数据隔离。
 original-site-ui-audit.md[SQ5T]: F:记录原站交互的只读观察、差距和后续验证建议 | R:code:docs/handoff/frontend-fidelity-verification.md,code:docs/decisions/0004-reference-fidelity.md | A:- | S:不复述实例内容；观察 DOM、读源码不证明所有线上分支或实际手感
 page-comments-verification.md[SQ7T]: F:记录页面评论 SDK、受限读者回执、宿主插槽和发布行为验收 | R:code:docs/development/page-comments.md,code:docs/decisions/0096-managed-page-comments-and-plugin-sdk.md | A:- | S:凭据目标和代次绑定；预览不发互动，关闭提交仍保留历史评论
 page-languages-preview-verification.md[SQ7T]: F:记录自定义页语言组、资源菜单关联与实时预览的多进程检查 | R:code:docs/development/pages.md,code:docs/decisions/0074-page-languages-linked-navigation-and-live-preview.md | A:- | S:草稿改址不会影响应用菜单，重复写用原回执；后续应用才更新公开地址
@@ -958,7 +958,7 @@ merge-resume.ts[DR8T]: F:判断合并目标是否仍为原目标并恢复适用�
 metadata-patch.ts[DB7T]: F:从快编前后值构造仅含已修改目录元数据的补丁 | R:code:src/core/contracts/content-admin.ts,code:src/core/content-management/use-draft-catalog.ts | A:- | S:只比对白名单和集合项，不替换正在编辑的正文
 new-draft-backup.ts[PD7T]: F:在当前标签页暂存和恢复尚未创建的草稿、区块、设置与语种 | R:code:src/core/content-management/use-draft-editor.ts,code:src/core/contracts/content-admin.ts | A:readNewDraft,saveNewDraft | S:不保存访问口令。恢复只接受最多 128 个文本区块，数据无效时返回空，存储写入异常时返回失败。
 preview.ts[AB7T]: F:校验私有预览路由，将文章或说说草稿投影成带分类、媒体及阅读选项的展示模型 | R:code:src/core/content-management/use-content-preview.ts,code:src/core/contracts/content-admin.ts,code:src/core/content/types.ts | A:contentPreviewPath,isContentPreviewPath,previewContent | S:组件模式只输出组件文档，字数按原区块以双换行拼接后计 Unicode 码点。预览不写公开存储。
-publication-events.ts[AM7T]: F:汇集编辑器提交、确认及主动查看发布状态的事件 | R:code:src/core/content-management/use-draft-editor.ts | A:startPublication | S:-
+publication-events.ts[AM7S]: F:汇集编辑器发布事件，按内容标识订阅正在跟踪的任务 | R:code:src/core/content-management/use-draft-editor.ts | A:startPublication | S:-
 publication-receipts.ts[DB7T]: F:筛选已发布文章和说说的查询目标，匹配发布回执并归纳节点同步状态 | R:code:src/core/contracts/content-admin.ts,code:src/core/content-management/use-publication-receipts.ts | A:receiptTargets,currentReceipt,receiptStatus | S:内容标识与发布版本必须同时匹配。无接收节点不能算作全部应用，失败、未配置、待处理与未入队分别显示。
 registry.ts[FB7T]: F:登记文章与说说等内容类型的后端标识、编辑入口和缺省展示 | R:code:src/core/content-management/use-draft-catalog.ts,code:src/core/contracts/content-admin.ts | A:registeredContentTypes | S:前端登记不保证后端已启用，不能推断未知类型
 revision-pair.ts[CU5T]: F:解析、替换或交换版本比较的双端修订选择 | R:code:src/core/content-management/use-version-target.ts,code:src/core/content-management/use-draft-versions.ts | A:- | S:保留与比较两端无关的查询；当前头与实际编号分开
@@ -968,7 +968,7 @@ use-content-preview.ts[AI8T]: F:按类型及 ID 获取已授权的草稿前台�
 use-content-sync.ts[AR7T]: F:跟踪内容发布后同步状态及手动请求的结果 | R:code:src/core/contracts/content-admin.ts,code:src/core/content-management/use-content-cache.ts | A:useContentSync | S:读写可取消或去重，轮询结果与发布和节点投递结果分开
 use-draft-action.ts[AB7T]: F:执行指定草稿或语言内容组的回收和恢复 | R:code:src/core/accounts/use-action.ts,code:src/core/contracts/content-admin.ts | A:useDraftAction | S:单项与组的期望修订不同；动作回执不等于重新发布
 use-draft-catalog.ts[AB8M]: F:按账户和内容类型恢复目录查询，分别请求列表、类型校验和编辑筛选项 | R:code:src/core/content-management/catalog-query.ts,code:src/core/contracts/content-admin.ts,code:src/core/admin/account-context.tsx | A:useDraftCatalog | S:URL 优先于会话记录。仅同一站点账户、类型且未跨回收站边界时保留旧列表。编辑选项可独立重试，列表可读不代表类型校验通过。
-use-draft-editor.ts[AB9L]: F:协调草稿暂存、协作确认、发布进度与离开保护 | R:code:src/core/collaboration/session.ts,code:src/core/content-management/block-sources.ts,code:src/core/content-management/draft-revision.ts,code:src/core/content-management/new-draft-backup.ts | A:useDraftEditor | S:非嵌入新建页按后端、账号、类型隔离暂存，创建成功或主动丢弃后清理。协作提交以已确认序列为界，本地已删块仅在共享投影仍包含该块时附带源码补丁。未确认的写入重用操作标识。
+use-draft-editor.ts[AB9L]: F:协调草稿暂存、协作确认、发布期间的写入保护与离开提示 | R:code:src/core/collaboration/session.ts,code:src/core/content-management/block-sources.ts,code:src/core/content-management/draft-revision.ts,code:src/core/content-management/new-draft-backup.ts | A:useDraftEditor | S:非嵌入新建页按后端、账号、类型隔离暂存，创建成功或主动丢弃后清理。协作提交以已确认序列为界，本地已删块仅在共享投影仍包含该块时附带源码补丁。未确认的写入重用操作标识。
 use-draft-versions.ts[AR9L]: F:协调线上版本与本地分支、历史恢复、合并选项和完成回执 | R:code:src/core/content-management/merge-resume.ts,code:src/core/collaboration/branches.ts,code:src/core/collaboration/session.ts | A:useDraftVersions | S:合并完成后才清对应本地分支并依据 result_revision 刷新；当前正在编辑的分支不能直接删除
 use-editor-navigation.ts[AU6T]: F:拦截编辑或操作忙碌期间的普通页面离开并联动切换节点守卫 | R:code:src/core/admin/node-switch-guard.ts,code:src/core/preview/bridge.ts | A:useEditorNavigation | S:即使无脏草稿，忙碌也阻止离开；放过同页锚点、下载、新标签及修饰键操作，嵌入成功委托父级时不重复请求
 use-editor-resources.ts[AB6T]: F:加载编辑器选项与已应用设置并按规范名称解释分类标签输入 | R:code:src/core/contracts/content-admin.ts,code:src/core/content-management/taxonomy-options.ts | A:useEditorResources | S:资源分开读取，离开取消，按规范字面匹配已有项目
@@ -1608,12 +1608,12 @@ category-selector.tsx[AU6S]: F:选择或新建分类 | R:code:src/core/content-m
 collaboration-bar.module.css[FU4S]: F:协同栏样式 | R:code:src/themes/argon/admin/content/collaboration-bar.tsx | A:- | S:模块样式
 collaboration-bar.tsx[AU7M]: F:展示协同连接与参与者状态 | R:code:src/core/collaboration/session.ts | A:CollaborationBar | S:无会话或状态不渲染，广播不传身份凭据
 component-draft-editor.module.css[FU4T]: F:组件草稿编辑器样式 | R:code:src/themes/argon/admin/content/component-draft-editor.tsx | A:- | S:模块样式
-component-draft-editor.tsx[AU9L]: F:编排组件内容编辑与预览、发布及同步进度跟踪 | R:code:src/themes/argon/admin/content/publication-status.tsx,code:src/themes/argon/admin/content/editor-panels.tsx,code:src/core/accounts/permissions.ts | A:ComponentDraftEditor | S:已有内容读取完成且未回收才按所有者校验写入，发布另需发布权限。载入非组件模式草稿时即使字段未改也视为有待保存的模式转换。
+component-draft-editor.tsx[AU9L]: F:编排组件编辑与预览，在发布流程结束前阻止重复提交 | R:code:src/themes/argon/admin/content/publication-status.tsx,code:src/themes/argon/admin/content/editor-panels.tsx,code:src/core/accounts/permissions.ts | A:ComponentDraftEditor | S:已有内容读取完成且未回收才按所有者校验写入，发布另需发布权限。载入非组件模式草稿时即使字段未改也视为有待保存的模式转换。
 content-editor-status.tsx[AU6T]: F:按当前草稿记录显示创建、最近保存与发布状态 | R:code:src/themes/argon/admin/content/draft-editor.tsx,code:src/core/date-time.ts | A:ContentEditorStatus | S:未创建时省略发布时间与节点信息，已发布时可按权限跳转节点状态。
 content-sync.module.css[FU4T]: F:内容同步状态样式 | R:code:src/themes/argon/admin/content/content-sync.tsx | A:- | S:模块样式
 content-sync.tsx[AU6T]: F:展示全站公开内容的前端节点应用状态，并提供全站重试 | R:code:src/core/content-management/use-content-sync.ts | A:ContentSync | S:状态描述和重试按钮明示全站范围，草稿保存状态由编辑器独立表示。
 draft-action-dialog.tsx[AU6T]: F:确认草稿回收与恢复动作 | R:code:src/core/content-management/use-draft-action.ts | A:DraftActionDialog | S:明确确认才执行，不确定不回放
-draft-editor.tsx[AU9L]: F:协调文章与说说的区块编辑、专注模式、插图上传、预览和发布回执 | R:code:src/core/content-management/use-draft-editor.ts,code:src/core/content-management/use-inline-image-uploads.ts,code:src/themes/argon/admin/content/use-block-writing.ts,code:src/themes/argon/admin/content/publication-status.tsx | A:DraftEditor | S:上传绑定内容类型与草稿身份，有占位时禁止常规保存。专注限非嵌入的正文编辑区，预览保留编辑字段挂载。协作离开准备失败时停留并提示。
+draft-editor.tsx[AU9L]: F:协调文章与说说的区块编辑、预览与同步期间的操作禁用 | R:code:src/core/content-management/use-draft-editor.ts,code:src/core/content-management/use-inline-image-uploads.ts,code:src/themes/argon/admin/content/use-block-writing.ts,code:src/themes/argon/admin/content/publication-status.tsx | A:DraftEditor | S:上传绑定内容类型与草稿身份，有占位时禁止常规保存。专注限非嵌入的正文编辑区，预览保留编辑字段挂载。协作离开准备失败时停留并提示。
 draft-excerpt-field.tsx[AU6T]: F:编辑草稿摘要与受限行为 | R:code:src/core/content-management/draft-revision.ts | A:DraftExcerptField | S:受限摘要仅来自手工授权文本
 draft-list-row.tsx[AU7M]: F:显示内容主信息、发布和定时状态、节点同步进度与逐项操作 | R:code:src/themes/argon/admin/content/publication-status.tsx,code:src/themes/argon/admin/content/translation-menu.tsx,code:src/core/accounts/permissions.ts | A:DraftListRow | S:按行授权选择或编辑，无权写入时转至预览。仅在回收站外，为有已发布版本的文章和说说显示回执。
 draft-list.module.css[FU4L]: F:按列表容器宽度排布工具栏、桌面表格、窄栏摘要行、批量操作与页脚 | R:code:src/themes/argon/admin/content/draft-list.tsx,code:src/themes/argon/admin/content/draft-list-row.tsx | A:- | S:窄栏仅在多选模式显示行复选框；骨架沿用正式内容行的排版。触屏搜索输入使用至少 16px 字号。
@@ -1681,7 +1681,7 @@ glossary.module.css[FU4M]: F:设置后台术语列表和编辑区的面板布局
 hooks.module.css[FU4M]: F:术语挂钩样式 | R:code:src/themes/argon/admin/glossary/term-hooks.tsx | A:- | S:模块样式
 matching-rules.module.css[FU4S]: F:排布规则输入、测试文本和后端匹配结果及其占位 | R:code:src/themes/argon/admin/glossary/matching-rules.tsx | A:- | S:占位沿用结果区的宽度、字号和行距，以当前测试文本的换行预留行数。
 matching-rules.tsx[AU8M]: F:编辑术语匹配规则并调用后端预览选定测试文本的命中 | R:code:src/core/glossary/match.ts,code:src/themes/argon/components/ui/loading-skeleton.tsx,code:tools/verify-glossary-editor.mjs | A:MatchingRulesEditor | S:等待按测试文本预留结果区；仅渲染后端实际命中，失败与成功分别反馈。管理测试不保存词条。
-page.tsx[AB8L]: F:协调术语目录与编辑、标签建议、关联术语和文章、触发规则及发布 | R:code:src/core/glossary/term-draft.ts,code:src/themes/argon/admin/glossary/term-catalog.tsx,code:src/themes/argon/admin/glossary/term-relations.tsx,code:src/core/content-management/use-inline-image-uploads.ts | A:GlossaryAdminPage | S:切换前保护未保存内容，插图上传绑定词条标识或新建会话。先保存词条再确认页面触发，部分失败保留未确认项。搜索与分享独立于发布状态。
+page.tsx[AB8L]: F:协调术语编辑、关联与同步期间保存限制 | R:code:src/core/glossary/term-draft.ts,code:src/themes/argon/admin/glossary/term-catalog.tsx,code:src/themes/argon/admin/glossary/term-relations.tsx,code:src/core/content-management/use-inline-image-uploads.ts | A:GlossaryAdminPage | S:切换前保护未保存内容，插图上传绑定词条标识或新建会话。先保存词条再确认页面触发，部分失败保留未确认项。搜索与分享独立于发布状态。
 term-catalog.tsx[AU6M]: F:呈现术语目录、搜索及状态筛选，显示封面与标签并通知选中词条 | R:code:src/core/glossary/use-term-catalog.ts,code:src/themes/argon/admin/glossary/page.tsx | A:TermCatalog,statusMeta | S:搜索框输入先在本地保留，提交时应用。标签还支持失焦、非输入法组合期间回车和清空时应用。仅首轮无数据加载时显示骨架。
 term-hooks.tsx[AU8L]: F:编辑词条的选择器或脚本触发规则、适用页面与优先级，协调待发布和已持久化的触发 | R:code:src/core/glossary/term-draft.ts,code:src/core/contracts/glossary.ts,code:src/themes/argon/admin/glossary/discard-changes.tsx | A:GlossaryTermHooks | S:未建词条先暂存触发，已有词条可直接保存。响应未确认时锁定该行以便原样重试；校验拒绝的行允许修正并复用触发 ID。脚本方式只对管理员开放。
 term-relations.module.css[FU4T]: F:排列关系搜索结果、来源说明、排除列表与操作按钮 | R:code:src/themes/argon/admin/glossary/term-relations.tsx | A:- | S:搜索框结果独立滚动。窄屏把名称和说明分行并加大触区。
@@ -1704,7 +1704,7 @@ node-switcher.module.css[FU4T]: F:排版节点入口、紧凑单列选项及连�
 node-switcher.tsx[AU6S]: F:选择管理节点并呈现连接 IP、在线状态和带时区的检查时间 | R:code:src/core/admin/managed-node.tsx,code:src/core/date-time.ts,code:src/themes/argon/admin/layout/node-switcher.module.css | A:NodeSwitcher | S:状态点与节点名共享文本行，未知或陈旧状态仍显示节点名。远端工作区从父窗口辨认入口。
 plugin-page.tsx[AU6S]: F:按节点插件注册、权限及组件可用性呈现后台插件页面、缺页说明或权限提示 | R:code:src/core/plugins/runtime/context.tsx,code:src/core/plugins/runtime/optional-component.tsx,code:src/themes/argon/admin/components/route-state.tsx | A:AdminPluginPage | S:节点目录就绪才对缺少的注册执行提示及返回；无权分支保留入口账号地址。插件组件渲染错误局限于按插件、页面和构建标识隔离的边界。
 publication-toasts.module.css[FU4T]: F:排列发布节点状态和插件进度 | R:code:src/themes/argon/admin/layout/publication-toasts.tsx | A:- | S:-
-publication-toasts.tsx[AU7M]: F:监听发布操作并跟踪单次同步节点与可重试插件步骤 | R:code:src/core/content-management/publication-events.ts | A:PublicationToasts | S:-
+publication-toasts.tsx[AU7M]: F:跟踪发布节点和插件进度，控制重试及关闭通知后的操作锁 | R:code:src/core/content-management/publication-events.ts | A:PublicationToasts | S:-
 remote-workspace.module.css[CU4T]: F:布置远程工作区工具条、加载文案与待就绪的嵌入区域 | R:code:src/themes/argon/admin/layout/remote-workspace.tsx | A:- | S:就绪前不展示帧，减少动态时取消淡入；非交互的等待层不接管指针事件
 remote-workspace.tsx[AI8M]: F:管理远程工作区租约、等待和重试、历史路径以及草稿和插件动作桥接 | R:code:src/core/admin/workspace-bridge.tsx,code:src/core/admin/workspace-drafts.ts,code:src/core/admin/workspace-plugin-actions.ts,code:src/themes/argon/admin/settings/remote-plugin-action.tsx | A:WorkspaceSurface | S:只接受当前不透明来源帧的活动通道，并核对节点、就绪和入口权限；插件消息仅请求入口确认，不携带可执行的设置值，不为刷新清单重挂帧
 scroll-header-actions.tsx[AU7S]: F:按滚动位置在页面与顶栏之间移动操作控件，并更新吸顶高度变量 | R:code:src/themes/argon/admin/layout/admin-shell.tsx | A:ScrollHeaderActions | S:内容编辑页宽度不超过 800 像素时不移入顶栏。保持同一 Portal 容器以保留请求和焦点状态，回移留出 8 像素防抖。
@@ -1747,8 +1747,8 @@ code-fields.tsx[AS7S]: F:编辑页面代码字段 | R:code:src/core/pages/config
 configuration.tsx[AC6T]: F:编辑页面 JSON 配置 | R:code:src/core/pages/configuration.ts | A:PageConfigurationEditor | S:保留未知配置键
 content.tsx[AU4T]: F:渲染后台内容总览 | R:code:src/themes/argon/admin/pages/content.tsx | A:AdminContent | S:只做页面
 edit-mode.tsx[AU6T]: F:选择页面布局与编辑模式 | R:code:src/themes/argon/admin/pages/editor.tsx | A:PageEditOptions | S:模式切换不重挂预览
-editor.tsx[AU9L]: F:协调页面编辑、预览、发布状态跟踪与写作扩展 | R:code:src/core/pages/document.ts,code:src/core/pages/use-preview.ts,code:src/themes/argon/admin/pages/page-settings.tsx | A:ManagedPageEditor | S:写作来源按页面与语言区分，要求阅读验证时省略摘要与正文，仅自定义页面提供正文。整页预览使用当前编辑内容，需保存后进入实时编辑时保存失败关闭占位窗口。
-enabled-control.tsx[AU6S]: F:切换页面启用状态并跟踪同步 | R:code:src/themes/argon/admin/pages/editor.tsx | A:PageEnabledControl | S:启用不产生公开投影
+editor.tsx[AU9L]: F:协调页面编辑、预览及应用后的提交保护 | R:code:src/core/pages/document.ts,code:src/core/pages/use-preview.ts,code:src/themes/argon/admin/pages/page-settings.tsx | A:ManagedPageEditor | S:写作来源按页面与语言区分，要求阅读验证时省略摘要与正文，仅自定义页面提供正文。整页预览使用当前编辑内容，需保存后进入实时编辑时保存失败关闭占位窗口。
+enabled-control.tsx[AU6S]: F:切换页面启用状态并防止同步期间重复操作 | R:code:src/themes/argon/admin/pages/editor.tsx | A:PageEnabledControl | S:启用不产生公开投影
 feedback.ts[AU5T]: F:共享页面动作反馈 | R:code:src/core/pages/failure.ts | A:usePageFeedback,usePageErrorToast,usePageAction | S:失败映射可读提示
 language-menu.tsx[AU6T]: F:展示页面语言组成员菜单 | R:code:src/themes/argon/admin/pages/languages.tsx | A:PageLanguageMenu | S:只读菜单，不自行关联
 languages.tsx[AU9L]: F:编辑页面翻译组与语言关联 | R:code:src/core/contracts/pages.ts | A:PageLanguages,NewPageLanguage | S:冲突保留输入，确认后提交
@@ -2163,8 +2163,8 @@ math-field.tsx[AU8M]: F:管理 MathLive 编辑区的载入、输入同步、选�
 ===/<repository>/src/themes/argon/components/ui/toast/===
 feedback.ts[AU5T]: F:把动作结果接入吐司 | R:code:src/themes/argon/components/ui/toast/toast-provider.tsx | A:useToastFeedback,useToastAction | S:失败分类提示
 store.ts[AU6T]: F:维护通知详情、折叠能力及关闭回调 | R:code:src/themes/argon/components/ui/toast/toast-provider.tsx | A:ToastStore,ToastMessage | S:稳定 ID 更新原通知而不叠加。
-toast-provider.tsx[AU7M]: F:承载可展开通知及进度，处理对话框卸载后的通知迁移 | R:code:src/themes/argon/components/ui/toast/store.ts,code:src/themes/argon/components/ui/loading-ring.tsx | A:ToastProvider,useToast | S:自定义详情在原通知状态区展示，仍沿用主题进出场、操作和关闭计时。
-toast.module.css[FU4M]: F:布局折叠通知、进度条及操作区 | R:code:src/themes/argon/components/ui/toast/toast-provider.tsx,code:src/themes/argon/styles/ui-controls.css | A:- | S:进度弧线样式由共享控件提供，通知容器管理自身的过渡。
+toast-provider.tsx[AU7M]: F:定位顶部通知并承载向下展开的进度详情及对话框迁移 | R:code:src/themes/argon/components/ui/toast/store.ts,code:src/themes/argon/components/ui/loading-ring.tsx | A:ToastProvider,useToast | S:自定义详情在原通知状态区展示，仍沿用主题进出场、操作和关闭计时。
+toast.module.css[FU4M]: F:布局顶部发布通知和底部上传提示，适配展开动效与减少动态效果偏好 | R:code:src/themes/argon/components/ui/toast/toast-provider.tsx,code:src/themes/argon/styles/ui-controls.css | A:- | S:进度弧线样式由共享控件提供，通知容器管理自身的过渡。
 
 ===/<repository>/src/themes/argon/failure/===
 document.ts[AU5T]: F:生成自包含失败 HTML | R:code:src/themes/argon/failure/failure-surface.tsx | A:failureDocument | S:无快照、JS、chunk 或远程资源仍可用
@@ -2316,7 +2316,7 @@ verify-plugin-sdk.mjs[TE7S]: F:在浏览器中校验指定清单下的按需加�
 verify-production.mjs[TQ7S]: F:在独立临时目录构建生产宿主与插件，验收错误页和可选的运行时入口 | R:code:tools/verify-admin-runtime.mjs,code:tools/verify-reader-runtime.mjs,code:tools/verify-cdn-runtime.mjs,code:public/admin-entry-worker.js | A:- | S:隔离副本包含后台服务工作线程和工作区引导资源。构建及清理只涉及当前校验目录，避免覆盖正在运行的前端。
 verify-profile-email.mjs[TU6S]: F:在浏览器验证邮箱草稿、预填弹窗、挑战策略和验证码确认 | R:code:tools/fixtures/browser.mjs,code:src/themes/argon/account/email-verification.tsx,code:src/themes/argon/account/profile.tsx | A:- | S:模拟延迟的策略请求，未知期间禁止发送且无验证控件；覆盖无需挑战、失败重试和完成图形挑战后再发送。
 verify-public-http.mjs[TQ6M]: F:验证公开 HTTP 页面与内容 | R:code:src/proxy.ts | A:- | S:演示行不虚增计数
-verify-publication-toast.mjs[TU6T]: F:模拟发布后双节点同步回执及失败插件重试 | R:code:src/themes/argon/admin/layout/publication-toasts.tsx | A:- | S:-
+verify-publication-toast.mjs[TU6S]: F:验证双端发布通知位置、任务重试和关闭后仍按工作流禁用按钮 | R:code:src/themes/argon/admin/layout/publication-toasts.tsx | A:- | S:-
 verify-reader-runtime.mjs[TQ8L]: F:在隔离后端和前端实例测试真实阅读量、缓存命中、撤回和离线浏览 | R:code:src/themes/argon/components/shell.tsx,code:src/core/contracts/reader-metrics.ts | A:verifyReaderRuntime | S:使用临时副本构建，控制独立后端进程验证 warm/cold 行为，保留原开发环境和公开缓存。
 verify-remote-loading.mjs[TU7M]: F:验证节点选择器异步重排、工作区等待与重试、加载环和键盘行为 | R:code:tools/fixtures/browser.mjs,code:src/themes/argon/admin/layout/node-switcher.tsx,code:src/themes/argon/admin/layout/remote-workspace.tsx | A:- | S:在节点回包前展开并触发轮询，分别核对实际选中的底色和键盘焦点，覆盖触屏、鼠标和自定义字体。
 verify-remote-plugin-actions.mjs[TE8L]: F:跨真实沙箱边界验证节点插件的双向启停确认、阻拦、配置和通知反馈 | R:code:src/core/admin/workspace-plugin-actions.ts,code:src/themes/argon/admin/settings/remote-plugin-action.tsx,code:src/core/plugins/use-plugin-change.ts | A:- | S:入口复核最新构建及同名后端依赖；取消或被阻拦不会写入，启停全流程不请求使用统计。在窄屏与桌面检查焦点返回。

@@ -1,5 +1,5 @@
 "use client";
-import { startPublication } from "./publication-events";
+import { startPublication, usePublicationPending } from "./publication-events";
 import { useUnloadGuard } from "@/core/browser/use-unload-guard";
 import { readNewDraft, saveNewDraft } from "./new-draft-backup";
 import { randomUUID } from "@/core/browser/crypto";
@@ -133,6 +133,7 @@ export function useDraftEditor(type: ContentTypeDefinition, id: string | null) {
   };
   const [baseline, setBaseline] = useState(() => JSON.stringify(fields));
   const [loading, setLoading] = useState(id !== null);
+  const publishing = usePublicationPending(id);
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
   const preparing = useRef(false);
@@ -437,7 +438,8 @@ export function useDraftEditor(type: ContentTypeDefinition, id: string | null) {
       setError("你可以查看这篇内容，但没有编辑权限。");
       return null;
     }
-    if (inFlight.current || preparing.current || conflict) return null;
+    if (publishing || inFlight.current || preparing.current || conflict)
+      return null;
     const invalid =
       action === "cancel_schedule"
         ? ""
@@ -690,6 +692,7 @@ export function useDraftEditor(type: ContentTypeDefinition, id: string | null) {
     awaitingSources,
     allowNextUnload,
     loading,
+    publishing,
     busy,
     dirty,
     unsaved: detail

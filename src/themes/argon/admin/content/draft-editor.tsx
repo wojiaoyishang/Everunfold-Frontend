@@ -102,7 +102,7 @@ export function DraftEditor({
       : null,
     {
       dirty: editor.unsaved || editor.uncertain,
-      busy: editor.busy || uploading,
+      busy: editor.busy || editor.publishing || uploading,
       published: Boolean(editor.detail?.published_revision),
     },
   );
@@ -124,12 +124,12 @@ export function DraftEditor({
   const saveFocus = useRef<HTMLElement | null>(null);
   const [focusRequest, setFocusRequest] = useState(0);
   useEffect(() => {
-    if (!focusRequest || editor.busy) return;
+    if (!focusRequest || editor.busy || editor.publishing) return;
     const focused = saveFocus.current;
     saveFocus.current = null;
     if (focused?.isConnected && document.activeElement === document.body)
       focused.focus({ preventScroll: true });
-  }, [focusRequest, editor.busy]);
+  }, [focusRequest, editor.busy, editor.publishing]);
   const Fields = contentEditors[type.editor];
   const archived = editor.detail?.status === "trash";
   const blocked =
@@ -218,6 +218,7 @@ export function DraftEditor({
     editor.detail?.owner_id ?? account?.id ?? null,
   );
   const saveDisabled =
+    editor.publishing ||
     editor.awaitingSources ||
     uploading ||
     dragging ||

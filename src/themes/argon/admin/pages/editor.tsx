@@ -1,6 +1,7 @@
 "use client";
 import {
   trackPublication,
+  usePublicationPending,
   inspectPublication,
 } from "@/core/content-management/publication-events";
 import { AdminLoadingState } from "@/themes/argon/admin/components/loading-state";
@@ -121,6 +122,7 @@ export function ManagedPageEditor({
   const [draftId] = useState(randomUUID);
   const generatedTitle = useRef<string | null>(null);
   const previewId = id ?? draftId;
+  const publishing = usePublicationPending(previewId);
   const catalog = useLanguageCatalog();
   const shortcodes = useAppliedShortcodes();
   const resources = useEditorResources();
@@ -315,7 +317,7 @@ export function ManagedPageEditor({
     return () => controller.abort();
   }, [baseUrl, id, attempt]);
   const save = async (apply: boolean) => {
-    if (!ready) return false;
+    if (!ready || publishing) return false;
     if (saved && !value.title.trim()) {
       action.notify("请输入页面标题。");
       return false;
@@ -426,7 +428,7 @@ export function ManagedPageEditor({
     ready ? { type: "everunfold:page-preview", page: previewPage } : null,
     {
       dirty,
-      busy: action.busy,
+      busy: action.busy || publishing,
       published: Boolean(saved?.applied_revision && saved.enabled),
     },
     componentMode
@@ -498,6 +500,7 @@ export function ManagedPageEditor({
       "data-apply": apply || undefined,
       disabled:
         action.busy ||
+        publishing ||
         Boolean(optionsError) ||
         (apply
           ? source === "registered" && value.enabled && !available
@@ -580,7 +583,7 @@ export function ManagedPageEditor({
                 action.clearDialogError();
                 setConfirm("remove");
               }}
-              disabled={action.busy}
+              disabled={action.busy || publishing}
             >
               <Icon name="trash" />
               <UiText text="移到回收站" />

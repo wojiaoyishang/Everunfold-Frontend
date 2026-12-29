@@ -1,5 +1,8 @@
 "use client";
-import { trackPublication } from "@/core/content-management/publication-events";
+import {
+  trackPublication,
+  usePublicationPending,
+} from "@/core/content-management/publication-events";
 import { useState } from "react";
 import type { ManagedPageSummary } from "@/core/contracts/pages";
 import { setPageEnabled } from "@/core/contracts/pages";
@@ -25,6 +28,7 @@ export function PageEnabledControl({
     t = useT();
   const [confirm, setConfirm] = useState(false);
   const action = usePageAction();
+  const publishing = usePublicationPending(page.id);
   const needsApply = !page.enabled && !page.has_applied_snapshot;
   const run = () =>
     action.run(
@@ -62,6 +66,7 @@ export function PageEnabledControl({
           disabled={
             disabled ||
             action.busy ||
+            publishing ||
             page.archived ||
             !can(actor, "pages:publish") ||
             !can(actor, "pages:write") ||

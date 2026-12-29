@@ -8,8 +8,10 @@ import {
 } from "@/core/contracts/content-admin";
 import {
   observePublications,
+  setPublicationPending,
   type PublicationEvent,
 } from "@/core/content-management/publication-events";
+import { RequestError } from "@/core/http/request";
 import { useT } from "@/core/i18n/provider";
 import { useToast } from "../../components/ui/toast/toast-provider";
 import { cacheStatusLabels } from "../components/content-cache-card";
@@ -71,20 +73,37 @@ export function PublicationToasts() {
   const text = useEffectEvent((s: string) => translate(s));
   useEffect(() => {
     const jobs = new Map<string, AbortController>();
+    const reopen = new Map<string, () => void>();
     const stop = observePublications((event: PublicationEvent) => {
       const { id, state, query } = event;
-      if (
-        state !== "writing" &&
-        state !== "inspect" &&
-        jobs.get(id)?.signal.aborted
-      )
+      if (state === "inspect" && reopen.has(id)) {
+        reopen.get(id)?.();
         return;
+      }
       jobs.get(id)?.abort();
       const controller = new AbortController();
       const { signal } = controller;
       jobs.set(id, controller);
       const title = event.title || text("未命名");
-      const common = { id, title, onDismiss: () => controller.abort() };
+      let hidden = false;
+      const common = {
+        id,
+        title,
+        placement: "top-center" as const,
+        onDismiss: () => {
+          hidden = true;
+          if (!reopen.has(id)) controller.abort();
+        },
+      };
+      signal.addEventListener(
+        "abort",
+        () => {
+          setPublicationPending(id, false);
+          reopen.delete(id);
+          jobs.delete(id);
+        },
+        { once: true },
+      );
       if (state === "writing") {
         toast.show({
           ...common,
@@ -104,7 +123,7 @@ export function PublicationToasts() {
         return;
       }
       const heading =
-        state === "inspect" ? title : title + " · " + text(event.action) + " ✓";
+        state === "inspect" ? title : title + " · " + text(event.action);
       if (!query) {
         toast.show({
           ...common,
@@ -115,10 +134,38 @@ export function PublicationToasts() {
         return;
       }
       let errors = 0;
+      let reading = false;
+      let last: Parameters<typeof toast.show>[0];
+      const display = (message: typeof last) => {
+        last = message;
+        if (!hidden) toast.show(message);
+      };
+      const track = (pending: boolean) => {
+        setPublicationPending(id, pending);
+        if (pending)
+          reopen.set(id, () => {
+            hidden = false;
+            toast.show(last);
+          });
+        else {
+          reopen.delete(id);
+          if (hidden) controller.abort();
+        }
+      };
       let timer: ReturnType<typeof setTimeout>;
       const poll = async (step?: string) => {
+        if (reading || signal.aborted) return;
+        reading = true;
         clearTimeout(timer);
-        if (signal.aborted) return;
+        if (step || state === "committed" || query.workflow_id) track(true);
+        if (step)
+          display({
+            ...last,
+            tone: "loading",
+            progress: null,
+            actions: [],
+            description: text("正在重试"),
+          });
         try {
           const { data } = await (
             step ? retryPublicationStep : readPublicationWorkflow
@@ -138,7 +185,15 @@ export function PublicationToasts() {
           const active = steps.find(
             (s) => !["delivered", "skipped", "failed"].includes(s.status),
           );
-          const busy = pending || (!issue && !!active);
+          const busy =
+            pending ||
+            steps.some(
+              (s) =>
+                s.status === "running" ||
+                s.status === "retrying" ||
+                (!issue && s.status === "waiting"),
+            );
+          track(busy);
           const description = issue
             ? text(nodes.length ? "前端同步异常" : "未启用同步节点")
             : pending
@@ -148,7 +203,7 @@ export function PublicationToasts() {
                 : active
                   ? text(active.title) + " · " + text(statuses[active.status])
                   : text("前端已同步");
-          toast.show({
+          display({
             ...common,
             title: heading,
             description,
@@ -159,21 +214,26 @@ export function PublicationToasts() {
             progress: busy ? null : undefined,
             duration:
               issue || failed.length || busy || state === "inspect" ? 0 : 3000,
-            actions: data.can_retry
-              ? failed.map((s) => ({
-                  label: text("重试") + " · " + text(s.title),
-                  onClick: () => void poll(s.id),
-                }))
-              : [],
+            actions:
+              !busy && data.can_retry
+                ? failed.map((s) => ({
+                    label: text("重试") + " · " + text(s.title),
+                    onClick: () => void poll(s.id),
+                  }))
+                : [],
           });
           if (busy)
             timer = setTimeout(
               () => void poll(),
               document.hidden ? 10000 : 2000,
             );
-        } catch {
+        } catch (error) {
           if (signal.aborted) return;
-          toast.show({
+          const unavailable =
+            error instanceof RequestError &&
+            [401, 403, 404].includes(error.status ?? 0);
+          if (unavailable) track(false);
+          display({
             ...common,
             title: heading,
             tone: "info",
@@ -181,14 +241,19 @@ export function PublicationToasts() {
             description: text("同步待确认"),
             actions: [{ label: text("刷新状态"), onClick: () => void poll() }],
           });
-          if (!step && ++errors < 4)
-            timer = setTimeout(() => void poll(), 4000);
+          if (!unavailable && (reopen.has(id) || errors < 3))
+            timer = setTimeout(
+              () => void poll(),
+              Math.min(30000, 4000 * 2 ** Math.min(errors++, 3)),
+            );
+        } finally {
+          reading = false;
         }
       };
       signal.addEventListener("abort", () => clearTimeout(timer), {
         once: true,
       });
-      toast.show({
+      display({
         ...common,
         title: heading,
         description: text("确认同步中"),

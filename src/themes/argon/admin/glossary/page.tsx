@@ -1,4 +1,5 @@
 "use client";
+import { usePublicationPending } from "@/core/content-management/publication-events";
 import { TermCatalog, statusMeta } from "./term-catalog";
 
 import {
@@ -304,6 +305,7 @@ function GlossaryEditor() {
   const uploading = hasUploadMarkers(fields.body as DraftBlock[]);
   const fieldsDirty = JSON.stringify(fields) !== JSON.stringify(baselineFields);
   const dirty = fieldsDirty || pendingHooks.length > 0 || hookState.dirty;
+  const publishing = usePublicationPending(selected?.id);
   const busy = saving || hookState.busy;
   const selection = useGlossarySelection(dirty, busy || dragging);
   const reset = () => {
@@ -322,6 +324,7 @@ function GlossaryEditor() {
     if (
       !writable ||
       !dirty ||
+      publishing ||
       saveInFlight.current ||
       selecting ||
       busy ||
@@ -867,7 +870,7 @@ function GlossaryEditor() {
           <SettingsSaveBar
             dirty={writable && dirty && !selecting && !dragging}
             busy={busy}
-            invalid={uploading || hookState.dirty}
+            invalid={publishing || uploading || hookState.dirty}
             status={
               selected
                 ? t("已读取版本 {revision}", { revision: selected.revision })

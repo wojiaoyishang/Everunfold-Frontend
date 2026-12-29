@@ -76,6 +76,48 @@
   overflow: auto;
   overflow-wrap: anywhere;
 }
+.viewport[data-placement="top-center"][data-publication] {
+  width: min(380px, calc(100vw - 24px));
+}
+.viewport[data-placement="top-center"] .toast[data-fold] {
+  align-items: start;
+  row-gap: 0;
+}
+.drawer {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    grid-template-rows 200ms ease,
+    opacity 160ms ease,
+    visibility 0s 200ms;
+}
+.drawer[data-expanded="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  visibility: visible;
+  transition-delay: 0s;
+}
+.drawer > div {
+  min-height: 0;
+  overflow: hidden;
+}
+.drawer .fold {
+  margin: 10px 0 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  padding: 10px 4px 0 0;
+  overscroll-behavior: contain;
+}
+.viewport[data-placement="top-center"] .toggle svg {
+  transform: none;
+  transition: transform 180ms ease;
+}
+.viewport[data-placement="top-center"] .toggle[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
 .toast .toggle {
   display: flex;
   align-items: center;
@@ -243,6 +285,13 @@
   .toast[data-state="closing"] {
   animation: none;
 }
+:global([data-admin-motion="reduced"]) .viewport .drawer,
+:global([data-admin-motion="reduced"])
+  .viewport[data-placement="top-center"]
+  .toggle
+  svg {
+  transition: none;
+}
 :global([data-admin-motion="reduced"]) .countdown > span {
   animation-timing-function: steps(5, end);
 }
@@ -254,6 +303,10 @@
   transition: none;
 }
 @media (prefers-reduced-motion: reduce) {
+  .viewport .drawer,
+  .viewport[data-placement="top-center"] .toggle svg {
+    transition: none;
+  }
   :global([data-admin-motion="system"]) .toast,
   :global([data-admin-motion="system"])
     .viewport[data-placement="top-center"]

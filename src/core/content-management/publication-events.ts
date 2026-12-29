@@ -1,4 +1,28 @@
+import { useSyncExternalStore } from "react";
 import type { WorkflowQuery } from "@/core/contracts/content-admin";
+
+// A write response commits the content, but the workflow may still be running.
+const pending = new Set<string>();
+const subscriptions = new Set<() => void>();
+function subscribe(listener: () => void) {
+  subscriptions.add(listener);
+  return () => {
+    subscriptions.delete(listener);
+  };
+}
+export function setPublicationPending(key: string, value: boolean) {
+  if (pending.has(key) === value) return;
+  if (value) pending.add(key);
+  else pending.delete(key);
+  for (const notify of subscriptions) notify();
+}
+export function usePublicationPending(id?: string | null) {
+  return useSyncExternalStore(
+    subscribe,
+    () => !!id && pending.has("publication:" + id),
+    () => false,
+  );
+}
 
 export type PublicationEvent = {
   id: string;
