@@ -53,6 +53,7 @@ Thumbs.db
 !/src/plugins/book/
 !/src/plugins/captcha/
 !/src/plugins/cdn/
+!/src/plugins/cloudflare-cache/
 !/src/plugins/gallery/
 !/src/plugins/git-blog-sync/
 !/src/plugins/honors/

@@ -1,0 +1,29 @@
+.list {
+  display: grid;
+  gap: 8px;
+  font-size: 13px;
+}
+.list > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 3px 8px;
+}
+.list span,
+.list small,
+.node {
+  color: var(--muted);
+}
+.list small {
+  grid-column: 1/-1;
+  font-size: 12px;
+}
+.node {
+  padding-left: 14px;
+}
+.list [data-state="failed"] {
+  color: var(--admin-danger);
+}
+.list [data-state="applied"],
+.list [data-state="delivered"] {
+  color: var(--admin-positive);
+}

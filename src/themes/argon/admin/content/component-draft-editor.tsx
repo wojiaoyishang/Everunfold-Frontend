@@ -1,4 +1,5 @@
 "use client";
+import { trackPublication } from "@/core/content-management/publication-events";
 import { isEmbeddedEditor } from "@/core/preview/bridge";
 
 import { useEffect, useEffectEvent, useState } from "react";
@@ -263,19 +264,32 @@ export function ComponentDraftEditor({
                   csrfToken,
                   options,
                 )
-              : await (
-                  kind === "publish"
-                    ? publishComponentDraft
-                    : saveComponentDraft
-                )(
-                  baseUrl,
-                  {
-                    ...input,
-                    operation_id: action.operation({ ...input, kind }),
-                  },
-                  csrfToken,
-                  options,
-                );
+              : kind === "publish"
+                ? await trackPublication(
+                    detail.id,
+                    next.title ?? "",
+                    type.id,
+                    "发布",
+                    () =>
+                      publishComponentDraft(
+                        baseUrl,
+                        {
+                          ...input,
+                          operation_id: action.operation({ ...input, kind }),
+                        },
+                        csrfToken,
+                        options,
+                      ),
+                  )
+                : await saveComponentDraft(
+                    baseUrl,
+                    {
+                      ...input,
+                      operation_id: action.operation({ ...input, kind }),
+                    },
+                    csrfToken,
+                    options,
+                  );
         if (!signal.aborted) {
           applied(response.data);
           if (kind !== "save") setPublication(null);

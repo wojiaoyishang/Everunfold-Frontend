@@ -1,6 +1,7 @@
 "use client";
 import {
   useContext,
+  useRef,
   useEffect,
   useLayoutEffect,
   useState,
@@ -15,7 +16,8 @@ import {
   type MediaQueue,
 } from "@/core/media/media-library";
 import { watchMediaTransfers } from "@/core/media/transfer-session";
-import { uploadInProgress } from "@/core/media/upload-queue";
+import { useToast } from "../../components/ui/toast/toast-provider";
+import { uploadStages, uploadInProgress } from "@/core/media/upload-queue";
 import { useUploadEntries } from "@/core/media/use-upload-entries";
 import { useT, UiText } from "@/core/i18n/provider";
 import { Icon } from "../../components/icon";
@@ -70,11 +72,94 @@ function QueueOwner({
   return (
     <MediaQueueContext value={queue}>
       <TransferGuard queue={queue} />
+      <UploadToast queue={queue} />
       {children}
     </MediaQueueContext>
   );
 }
 
+function UploadToast({ queue }: { queue: MediaQueue }) {
+  const toast = useToast(),
+    t = useT();
+  const items = useUploadEntries(queue, undefined, false);
+  const seen = useRef(new Set<string>());
+  const previous = useRef("");
+  const hidden = useRef(false);
+  useEffect(() => {
+    const id = "media-library-upload";
+    if (!items.length) {
+      seen.current.clear();
+      previous.current = "";
+      toast.remove(id);
+      return;
+    }
+    const active = items.filter((item) => uploadInProgress(item.state));
+    if (items.some((item) => !seen.current.has(item.id)))
+      hidden.current = false;
+    seen.current = new Set(items.map((item) => item.id));
+    if (hidden.current) return;
+    const issue = items.filter(
+      (item) =>
+        !uploadInProgress(item.state) &&
+        (item.state !== "done" ||
+          uploadStages(item).some((s) => s.status === "warning")),
+    );
+    const signature = JSON.stringify(
+      items.map(({ id, state, steps, percent, error, workflowMessage }) => [
+        id,
+        state,
+        steps,
+        percent,
+        error,
+        workflowMessage,
+      ]),
+    );
+    if (signature === previous.current) return;
+    previous.current = signature;
+    const current = active[0] ?? issue[0] ?? items[items.length - 1];
+    const title = t(
+      active.length
+        ? "正在上传文件"
+        : issue.length
+          ? "部分上传需要处理"
+          : "上传完成",
+    );
+    toast.show({
+      id,
+      title,
+      description:
+        items.length === 1
+          ? current.name
+          : t("已完成") +
+            " " +
+            (items.length - active.length - issue.length) +
+            " / " +
+            items.length +
+            " · " +
+            current.name,
+      tone: active.length ? "loading" : issue.length ? "info" : "success",
+      progress: active.length
+        ? items.length === 1
+          ? current.percent
+          : null
+        : undefined,
+      expandable: true,
+      details: <UploadQueueView items={items} queue={queue} />,
+      duration: active.length || issue.length ? 0 : 3000,
+      onDismiss: () => {
+        hidden.current = true;
+      },
+    });
+  }, [items, queue, t, toast]);
+  useEffect(
+    () => () => {
+      toast.remove("media-library-upload");
+      previous.current = "";
+    },
+    [toast],
+  );
+  return null;
+}
 function TransferGuard({ queue }: { queue: MediaQueue }) {
   const items = useUploadEntries(queue, undefined, false);
   const sending = items.some(

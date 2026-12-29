@@ -1,3 +1,4 @@
+import { inspectPublication } from "../content-management/publication-events";
 import { RequestError } from "@/core/http/request";
 import { randomUUID } from "@/core/browser/crypto";
 import {
@@ -101,6 +102,12 @@ export async function saveTermFields(
           { ...payload, expected_revision: term.revision },
           csrfToken,
         );
+  if (result.data.workflow_id) {
+    inspectPublication(
+      { id: term.id, kind: "glossary", workflow_id: result.data.workflow_id },
+      fields.title,
+    );
+  }
   return result.data;
 }
 

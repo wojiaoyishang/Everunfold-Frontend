@@ -44,6 +44,7 @@ import { adminSidebarScrollKey } from "@/core/admin/sidebar-scroll";
 import { useSidebarScrollPosition } from "./use-sidebar-scroll-position";
 import { NodeSwitcher } from "./node-switcher";
 import { NotificationCenter } from "../notifications/center";
+import { PublicationToasts } from "./publication-toasts";
 import { MediaTransfers, TransferButton } from "./media-transfers";
 import { pluginAdminRoute } from "@/core/plugins/admin-routes";
 import { useAdminPluginRuntime } from "@/core/plugins/runtime/context";
@@ -349,6 +350,7 @@ export function AdminShell(props: Parameters<typeof AdminShellContent>[0]) {
   const node = useManagedNode()?.selected;
   return (
     <MediaTransfers>
+      <PublicationToasts />
       <GeneralDirectoryProvider key={`${props.user.id}:${node ?? ""}`}>
         <AdminShellContent {...props} />
       </GeneralDirectoryProvider>

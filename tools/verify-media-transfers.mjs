@@ -4,6 +4,7 @@ const fixture = await openBrowserFixture(`
 import { createRoot } from "react-dom/client";
 import { useState } from "react";
 import { AdminAccountContext,AdminRequestContext } from "@/core/admin/account-context";
+import { ToastProvider } from "@/themes/argon/components/ui/toast/toast-provider";
 import { MediaTransfers, TransferButton } from "@/themes/argon/admin/layout/media-transfers";
 import { EditorMediaDialog } from "@/themes/argon/admin/content/editor-media-dialog";
 import { useInlineImageUploads } from "@/core/content-management/use-inline-image-uploads";
@@ -42,7 +43,7 @@ function Editor(){
     </AdminRequestContext>
   </AdminAccountContext>
 }
-createRoot(document.querySelector("#root")).render(<Editor/>);
+createRoot(document.querySelector("#root")).render(<ToastProvider><Editor/></ToastProvider>);
 `);
 try {
   for (const width of [375, 1280]) {
@@ -151,6 +152,8 @@ try {
     });
     await page.locator('.admin-upload-entry[data-state="saving"]').waitFor();
     await button("关闭媒体选择器").click();
+    await button("展开").click();
+    await button("收起").click();
     await button("上传中，还剩 1 个文件").click();
     await page.locator('.admin-upload-entry[data-state="saving"]').waitFor();
     await button("关闭上传任务").click();

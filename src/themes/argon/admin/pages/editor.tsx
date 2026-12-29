@@ -1,4 +1,8 @@
 "use client";
+import {
+  trackPublication,
+  inspectPublication,
+} from "@/core/content-management/publication-events";
 import { AdminLoadingState } from "@/themes/argon/admin/components/loading-state";
 import { embeddedEditorSurface, isEmbeddedEditor } from "@/core/preview/bridge";
 import { usePluginRuntime } from "@/core/plugins/runtime/context";
@@ -354,12 +358,22 @@ export function ManagedPageEditor({
           language:
             source === "registered" ? undefined : (saved?.language ?? language),
         };
-        const response = await saveManagedPage(
-          baseUrl,
-          { ...input, operation_id: action.operation(input) },
-          csrfToken,
-          { signal },
-        );
+        const send = () =>
+          saveManagedPage(
+            baseUrl,
+            { ...input, operation_id: action.operation(input) },
+            csrfToken,
+            { signal },
+          );
+        const response = apply
+          ? await trackPublication(
+              input.id,
+              title,
+              "page",
+              value.enabled ? "应用页面" : "停用页面",
+              send,
+            )
+          : await send();
         if (!signal.aborted) {
           setSaved(response.data);
           setValue(response.data.value);
@@ -518,6 +532,19 @@ export function ManagedPageEditor({
               <UiText text="草稿版本" /> {saved.revision} ·{" "}
               <UiText text="应用版本" /> {saved.applied_revision ?? "—"}
             </span>
+          )}
+          {saved?.applied_revision && (
+            <Button
+              className="admin-button"
+              onClick={() =>
+                inspectPublication(
+                  { kind: "page", id: saved.id },
+                  saved.value.title,
+                )
+              }
+            >
+              <UiText text="查看同步状态" />
+            </Button>
           )}
           {saved?.archived && (
             <span className="admin-badge">

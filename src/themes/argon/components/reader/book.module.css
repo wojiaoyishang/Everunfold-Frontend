@@ -31,7 +31,15 @@
   --hint: #bdb6a7;
   --link: #dcb980;
 }
+.book :global(.glossary-tooltip) {
+  --glossary-accent: var(--link);
+  background: var(--sheet);
+  color: var(--ink);
+  border: 1px solid color-mix(in srgb, var(--link) 40%, var(--sheet));
+  box-shadow: 0 8px 28px rgb(0 0 0 / 18%);
+}
 .book:global(.reader-host) {
+  --brand-accent: var(--link);
   --text: var(--ink);
   --text-strong: var(--ink);
   --muted: var(--hint);

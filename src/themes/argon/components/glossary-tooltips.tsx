@@ -549,8 +549,12 @@ export default function GlossaryTooltips({
 
   useEffect(() => {
     if (!active) return;
-    const reposition = () => {
-      if (!active.trigger.isConnected) {
+    const reposition = (event?: Event) => {
+      if (
+        !active.trigger.isConnected ||
+        (event?.target instanceof Element &&
+          event.target.matches(".reader-host[popover] .reader-viewport"))
+      ) {
         close();
         return;
       }
@@ -606,7 +610,7 @@ export default function GlossaryTooltips({
   }, [active]);
 
   if (!active || typeof window === "undefined") return null;
-  const dialog = active.trigger.closest("dialog[open]");
+  const dialog = active.trigger.closest("dialog[open],.reader-host[popover]");
   const Panel = dialog ? Popover : "div";
   const viewport = document.documentElement.clientWidth;
   const width = Math.min(400, viewport - 24);

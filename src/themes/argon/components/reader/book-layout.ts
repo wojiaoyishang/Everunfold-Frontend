@@ -9,7 +9,7 @@ import {
 
 export type Progress = { index: number; last: number; scroll: boolean };
 const interactive =
-  'a,button,input,select,textarea,summary,video,audio,img,pre,.rich-table-scroll,[role="button"],[data-glossary-term],[data-glossary-popup],[contenteditable]';
+  'a,button,input,select,textarea,summary,video,audio,img,pre,.rich-table-scroll,[role="button"],[data-glossary-term],[data-glossary-popup],[data-glossary-interactive],[contenteditable]';
 const selected = () => window.getSelection()?.isCollapsed === false;
 
 export function mountBook(
@@ -282,6 +282,13 @@ export function mountBook(
   }
   function click(event: MouseEvent) {
     const target = event.target as Element;
+    if (
+      target.closest(
+        "[data-glossary-term],[data-glossary-popup],[data-glossary-interactive]",
+      ) ||
+      root.querySelector(".glossary-tooltip")
+    )
+      return;
     const link = target.closest("a");
     if (
       link?.hash &&
@@ -316,6 +323,52 @@ export function mountBook(
     if (scroll || (relative > 0.27 && relative < 0.73)) toggle();
     else turn(relative < 0.5 ? -1 : 1);
   }
+  let wheelLast = -Infinity,
+    wheelDelta = 0,
+    wheelLocked = false;
+  function wheel(event: WheelEvent) {
+    if (
+      scroll ||
+      down ||
+      selected() ||
+      event.defaultPrevented ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey ||
+      root.querySelector(".glossary-tooltip,[aria-expanded=true]") ||
+      (event.target as Element).closest(
+        "pre,textarea,input,select,.rich-table-scroll,[contenteditable],video,audio",
+      )
+    )
+      return;
+    const raw =
+      Math.abs(event.deltaY) >= Math.abs(event.deltaX)
+        ? event.deltaY
+        : event.deltaX;
+    if (!raw) return;
+    event.preventDefault();
+    const delta =
+      raw *
+      (event.deltaMode === 1
+        ? 18
+        : event.deltaMode === 2
+          ? viewport.clientHeight
+          : 1);
+    if (
+      event.timeStamp - wheelLast > 160 ||
+      (Math.sign(delta) !== Math.sign(wheelDelta) && Math.abs(delta) > 16)
+    ) {
+      wheelDelta = 0;
+      wheelLocked = false;
+    }
+    wheelLast = event.timeStamp;
+    if (wheelLocked) return;
+    wheelDelta += delta;
+    if (Math.abs(wheelDelta) >= 42) {
+      wheelLocked = true;
+      turn(Math.sign(wheelDelta));
+    }
+  }
   function onFocus(e: FocusEvent) {
     if (scroll || !(e.target instanceof HTMLElement)) return;
     const next = position(e.target.getBoundingClientRect());
@@ -336,6 +389,7 @@ export function mountBook(
   viewport.addEventListener("load", schedule, true);
   document.fonts.addEventListener("loadingdone", schedule);
   viewport.addEventListener("scroll", onScroll);
+  viewport.addEventListener("wheel", wheel, { passive: false });
   viewport.addEventListener("pointerdown", begin);
   viewport.addEventListener("pointermove", drag);
   viewport.addEventListener("pointerup", end);
@@ -358,6 +412,7 @@ export function mountBook(
       viewport.removeEventListener("load", schedule, true);
       document.fonts.removeEventListener("loadingdone", schedule);
       viewport.removeEventListener("scroll", onScroll);
+      viewport.removeEventListener("wheel", wheel);
       viewport.removeEventListener("pointerdown", begin);
       viewport.removeEventListener("pointermove", drag);
       viewport.removeEventListener("pointerup", end);

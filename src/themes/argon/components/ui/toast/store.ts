@@ -10,6 +10,8 @@ export interface ToastMessage {
   title: string;
   description?: string;
   details?: ReactNode;
+  expandable?: boolean;
+  onDismiss?: () => void;
   tone?: ToastTone;
   /** Undefined means no progress track; null means indeterminate. */
   progress?: number | null;
@@ -50,6 +52,7 @@ export class ToastStore {
     this.emit();
   };
   dismiss = (id: string) => {
+    this.entries.find((item) => item.id === id && !item.closing)?.onDismiss?.();
     this.entries = this.entries.map((item) =>
       item.id === id ? { ...item, closing: true } : item,
     );

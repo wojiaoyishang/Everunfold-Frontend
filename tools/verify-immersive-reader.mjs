@@ -4,6 +4,8 @@ import { openBrowserFixture } from "./fixtures/browser.mjs";
 const { browser, origin, close } = await openBrowserFixture(`
 import {createRoot} from "react-dom/client";
 import {ImmersiveProvider,ReaderArticle,ReaderButton} from "./src/themes/argon/components/reader/immersive";
+import GlossaryTooltips from "./src/themes/argon/components/glossary-tooltips";
+const termRoot={current:null};
 import {ArticleMedia} from "./src/themes/argon/components/article-media";
 import {ReadingStateProvider} from "./src/themes/argon/components/reading-state";
 import {FloatingTools} from "./src/themes/argon/components/floating-tools";
@@ -33,7 +35,8 @@ createRoot(document.getElementById("root")).render(
 <ReaderArticle id="story" revision="one" title={title} enabled={settings.show_reader}>
 <ArticleMedia><div className="article-content">
 {query.has('pdf')&&<figure data-inline-pdf/>}
-<p><a href="#bridge">桥边</a></p>
+<p ref={termRoot}><a href="#bridge">桥边</a> <span className="glossary-term" role="button" tabIndex={0} data-glossary-term="lake">西湖</span></p>
+<GlossaryTooltips root={termRoot} terms={[{id:'lake',title:'西湖',summary:'杭州的湖',aliases:[],body:[],path:"/glossary/lake",slug:'lake'}]}/>
 {Array.from({length:query.has('long')?2000:70},(_,i)=><div key={i}>{i===38&&<h2 id="bridge">桥边</h2>}<p>{text}</p></div>)}
 </div></ArticleMedia>
 </ReaderArticle>
@@ -113,6 +116,34 @@ try {
     await page.locator(".reader-title").waitFor();
     await progress.waitFor();
     assert.equal(await progress.inputValue(), "0");
+    const term = view.locator(".glossary-term");
+    if (mobile) await term.tap();
+    else await term.hover();
+    const tip = book.locator(".glossary-tooltip");
+    await tip.waitFor();
+    assert.equal(
+      await tip.evaluate((e) => getComputedStyle(e).backgroundColor),
+      "rgb(246, 234, 202)",
+    );
+    await tip.locator(".glossary-tooltip-close").click();
+    await tip.waitFor({ state: "detached" });
+    assert.equal(await progress.inputValue(), "0");
+    if (width === 1280) {
+      await view.hover();
+      await page.mouse.wheel(0, 120);
+      await page.waitForFunction(
+        () =>
+          document.querySelector(".reader-host input[type=range]").value ===
+          "1",
+      );
+      await page.waitForTimeout(300);
+      await page.mouse.wheel(0, -120);
+      await page.waitForFunction(
+        () =>
+          document.querySelector(".reader-host input[type=range]").value ===
+          "0",
+      );
+    }
     if (mobile) {
       const session = await page.context().newCDPSession(page);
       if (width === 390) {

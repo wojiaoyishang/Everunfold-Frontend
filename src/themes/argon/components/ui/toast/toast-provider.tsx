@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useLayoutEffect,
+  useId,
   useReducer,
   useRef,
   useState,
@@ -11,6 +12,7 @@ import {
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
+import { useT } from "@/core/i18n/provider";
 import { isEmbeddedEditor } from "@/core/preview/bridge";
 import { ToastStore, type ToastEntry } from "./store";
 import { afterDialogMotion } from "../../../hooks/dialog-motion";
@@ -41,12 +43,25 @@ function ToastViewport({ store }: { store: ToastStore }) {
   );
   const [, refresh] = useReducer((value: number) => value + 1, 0);
   const active = entries.length > 0;
+  const dialog =
+    active && typeof document !== "undefined"
+      ? Array.from(document.querySelectorAll("dialog[open]")).at(-1)
+      : undefined;
   useEffect(() => {
     if (!active) return;
     // Confirmation results can arrive before the native dialog exits.
+    // React may remove a dialog before its native close event bubbles to the document.
+    const observer = new MutationObserver(() => {
+      if (dialog && !dialog.isConnected) refresh();
+    });
+    if (dialog)
+      observer.observe(document.body, { childList: true, subtree: true });
     document.addEventListener("close", refresh, true);
-    return () => document.removeEventListener("close", refresh, true);
-  }, [active]);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener("close", refresh, true);
+    };
+  }, [active, dialog]);
   if (!entries.length || typeof document === "undefined") return null;
   const surface =
     document.querySelector(
@@ -62,7 +77,6 @@ function ToastViewport({ store }: { store: ToastStore }) {
       /* An unrelated parent cannot host private feedback. */
     }
   }
-  const dialog = Array.from(document.querySelectorAll("dialog[open]")).at(-1);
   return ([undefined, "top-center"] as const).map((placement) => {
     const placed = entries.filter((entry) => entry.placement === placement);
     if (!placed.length) return null;
@@ -141,6 +155,10 @@ function Toast({ entry, store }: { entry: ToastEntry; store: ToastStore }) {
   const tone = entry.tone ?? "info";
   const duration =
     entry.duration ?? (tone === "loading" || tone === "error" ? 0 : 4000);
+  const t = useT();
+  const panelId = useId();
+  const [expanded, setExpanded] = useState(false);
+  const fold = entry.expandable && !!entry.details;
   const remaining = useRef(duration);
   useEffect(() => {
     remaining.current = duration;
@@ -177,6 +195,7 @@ function Toast({ entry, store }: { entry: ToastEntry; store: ToastStore }) {
   return (
     <div
       className={styles.toast}
+      data-fold={fold || undefined}
       data-tone={tone}
       data-state={entry.closing ? "closing" : "open"}
       ref={element}
@@ -188,6 +207,11 @@ function Toast({ entry, store }: { entry: ToastEntry; store: ToastStore }) {
           setFocused(false);
       }}
     >
+      {fold && (
+        <div className={styles.fold} id={panelId} hidden={!expanded}>
+          {expanded && entry.details}
+        </div>
+      )}
       <span className={styles.mark} aria-hidden="true">
         {tone === "loading" ? (
           <LoadingRing size={17} />
@@ -203,7 +227,7 @@ function Toast({ entry, store }: { entry: ToastEntry; store: ToastStore }) {
         <div role={tone === "error" ? "alert" : "status"} aria-atomic="true">
           <strong>{entry.title}</strong>
           {entry.description && <p>{entry.description}</p>}
-          {entry.details}
+          {!fold && entry.details}
         </div>
         {!!entry.actions?.length && (
           <div className={styles.actions}>
@@ -215,6 +239,17 @@ function Toast({ entry, store }: { entry: ToastEntry; store: ToastStore }) {
           </div>
         )}
       </div>
+      {fold && (
+        <Button
+          className={styles.toggle}
+          aria-controls={panelId}
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
+        >
+          {t(expanded ? "收起" : "展开")}
+          <Icon name="chevron-down" />
+        </Button>
+      )}
       {entry.dismissible !== false && (
         <Button
           className={styles.close}

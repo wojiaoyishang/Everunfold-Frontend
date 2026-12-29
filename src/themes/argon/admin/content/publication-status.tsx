@@ -1,4 +1,5 @@
 "use client";
+import { inspectPublication } from "@/core/content-management/publication-events";
 
 import type {
   DraftDetail,
@@ -84,6 +85,20 @@ export function PublicationStatus({ detail }: { detail: DraftDetail | null }) {
           <>
             <div className={styles.heading}>
               <strong>{label}</strong>
+              <Button
+                onClick={() =>
+                  inspectPublication(
+                    {
+                      id: detail.id,
+                      kind:
+                        detail.type_id === "article" ? "article" : "shuoshuo",
+                    },
+                    detail.title,
+                  )
+                }
+              >
+                {t("发布记录")}
+              </Button>
               <Button
                 className="admin-icon-button"
                 aria-label={t("刷新状态")}

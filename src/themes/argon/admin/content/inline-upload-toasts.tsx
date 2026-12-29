@@ -17,6 +17,7 @@ export function InlineUploadToasts({
 }) {
   const toast = useToast();
   const t = useT();
+  const hidden = useRef(new Set<string>());
   const previous = useRef(new Map<string, string>());
   useEffect(() => {
     const current = new Set(
@@ -30,6 +31,7 @@ export function InlineUploadToasts({
     }
     for (const entry of uploads.entries) {
       const id = "inline-image:" + entry.id;
+      if (hidden.current.has(id)) continue;
       const stages = uploadStages(entry);
       const step = currentUploadStep(entry.steps);
       const warning = stages.some((stage) => stage.status === "warning");
@@ -97,7 +99,11 @@ export function InlineUploadToasts({
               ? "info"
               : "error",
         duration: done ? (warning ? 9000 : 3500) : 0,
-        dismissible: done,
+        expandable: true,
+        onDismiss: () => {
+          hidden.current.add(id);
+        },
+        progress: active ? (entry.percent ?? null) : undefined,
         actions: active
           ? [
               {

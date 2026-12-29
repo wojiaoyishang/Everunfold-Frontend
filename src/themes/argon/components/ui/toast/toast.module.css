@@ -54,6 +54,48 @@
     sans-serif;
   animation: toast-in 220ms var(--motion-ease, ease-out) both;
 }
+.toast[data-fold] {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  gap: 8px;
+  align-items: start;
+  padding: 14px 10px 14px 14px;
+}
+.toast[data-fold] .mark {
+  margin-top: 3px;
+}
+.toast[data-fold] .content {
+  overflow-wrap: anywhere;
+}
+.fold {
+  grid-column: 1/-1;
+  border-bottom: 1px solid var(--line);
+  padding: 0 4px 12px 0;
+  margin-bottom: 4px;
+  max-height: 34dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.toast .toggle {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 12px;
+  color: var(--accent);
+  background: transparent;
+  border: 0;
+  padding: 5px 2px;
+  min-height: 32px;
+  cursor: pointer;
+}
+.toggle svg {
+  width: 14px;
+  height: 14px;
+  transform: rotate(180deg);
+}
+.toggle[aria-expanded="true"] svg {
+  transform: none;
+}
 .toast[data-state="closing"] {
   animation: toast-out 170ms ease-in both;
   pointer-events: none;

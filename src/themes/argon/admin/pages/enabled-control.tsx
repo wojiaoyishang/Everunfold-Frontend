@@ -1,4 +1,5 @@
 "use client";
+import { trackPublication } from "@/core/content-management/publication-events";
 import { useState } from "react";
 import type { ManagedPageSummary } from "@/core/contracts/pages";
 import { setPageEnabled } from "@/core/contracts/pages";
@@ -34,11 +35,18 @@ export function PageEnabledControl({
           enabled: !page.enabled,
           apply_draft: needsApply,
         };
-        await setPageEnabled(
-          baseUrl,
-          { ...input, operation_id: action.operation(input) },
-          csrfToken,
-          { signal },
+        await trackPublication(
+          page.id,
+          page.title,
+          "page",
+          page.enabled ? "停用页面" : "启用页面",
+          () =>
+            setPageEnabled(
+              baseUrl,
+              { ...input, operation_id: action.operation(input) },
+              csrfToken,
+              { signal },
+            ),
         );
         onChanged();
       },

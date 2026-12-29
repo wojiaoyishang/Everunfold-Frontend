@@ -16,11 +16,11 @@
       "sha256": "23b7304fdbef4198dda58f06185295eaa2a4aeb2748d060a48ac9146c6ac376e"
     },
     "collaboration-v1.schema.json": {
-      "schema_version": "2.13.0",
+      "schema_version": "2.14.0",
       "source_repository": "https://github.com/wojiaoyishang/Everunfold-Backend",
       "source_path": "contracts/collaboration-v1.schema.json",
-      "source_commit": "df2cbc183bad6581ebe56706bd1e67879471fc61",
-      "sha256": "fccabc39861850b490f3ba25cdcf42b83847312e4115fd976c8f547abf271269"
+      "source_commit": "789ce41c203627996114613d0016833b08fdfc8c",
+      "sha256": "c76afa0e32d68e0608babcfb311c1e31762626699f79a5f40519aa0badc0078b"
     },
     "comment-likes-v0.1.schema.json": {
       "schema_version": "0.2.0",
@@ -37,18 +37,18 @@
       "sha256": "b5b2ceded305efac0862e6f79be9ba75623df347b2a63920ec638ecb625590f6"
     },
     "content-admin-v1.schema.json": {
-      "schema_version": "1.33.0",
+      "schema_version": "1.34.0",
       "source_repository": "https://github.com/wojiaoyishang/Everunfold-Backend",
       "source_path": "contracts/content-admin-v1.schema.json",
-      "source_commit": "07ae7436c75b38b726fd71402766b14cf026d622",
-      "sha256": "02bd8b14d34a003a0388441dd0ac6358b559fc3a47e7af6fcacf04553ef9920e"
+      "source_commit": "789ce41c203627996114613d0016833b08fdfc8c",
+      "sha256": "96c96778b711119f3bda949a3c9b34c3d68967cb7ebb1b10d690a3903340dcbb"
     },
     "pages-v1.schema.json": {
-      "schema_version": "1.18.0",
+      "schema_version": "1.19.0",
       "source_repository": "https://github.com/wojiaoyishang/Everunfold-Backend",
       "source_path": "contracts/pages-v1.schema.json",
-      "source_commit": "07ae7436c75b38b726fd71402766b14cf026d622",
-      "sha256": "6e75bf5aa31f7fcf1b6e2ee3f1727c1242a20c3ddd0a730b39426c5f673698f2"
+      "source_commit": "789ce41c203627996114613d0016833b08fdfc8c",
+      "sha256": "28718ef30f4a9ce7a314338fe3e248e1e62db7753a7c10eb9b9b5a7ecfb6f911"
     },
     "presentation-v0.2.schema.json": {
       "schema_version": "0.2.0-preview.11",
@@ -86,11 +86,11 @@
       "sha256": "71ed5c2b9fdf95ef13b7b6a9adfa7a3bc27c6d512322c74ed02b5fd6fa61f123"
     },
     "glossary-v1.schema.json": {
-      "schema_version": "3.13.0",
+      "schema_version": "3.14.0",
       "source_repository": "https://github.com/wojiaoyishang/Everunfold-Backend",
       "source_path": "contracts/glossary-v1.schema.json",
-      "source_commit": "07ae7436c75b38b726fd71402766b14cf026d622",
-      "sha256": "01da031f45546b167ced4fa4a23bdb5d619665488eb1a5d7480fe228c3d9ec4e"
+      "source_commit": "789ce41c203627996114613d0016833b08fdfc8c",
+      "sha256": "32f51203251bba18d682dcbd83eff7c1a4643d11fd93254542eb68aa43bf4f70"
     },
     "notifications-v1.schema.json": {
       "schema_version": "1.8.0",

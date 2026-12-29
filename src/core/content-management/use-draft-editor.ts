@@ -1,4 +1,5 @@
 "use client";
+import { startPublication } from "./publication-events";
 import { useUnloadGuard } from "@/core/browser/use-unload-guard";
 import { readNewDraft, saveNewDraft } from "./new-draft-backup";
 import { randomUUID } from "@/core/browser/crypto";
@@ -539,6 +540,19 @@ export function useDraftEditor(type: ContentTypeDefinition, id: string | null) {
     setBusy(true);
     setError("");
     setNotice("");
+    const change =
+      request.action === "collaboration"
+        ? request.input.action
+        : request.action;
+    const finish =
+      (change === "publish" || change === "withdraw") && currentDetail.current
+        ? startPublication(
+            currentDetail.current.id,
+            fields.title ?? "",
+            type.id,
+            change === "publish" ? "发布" : "撤回",
+          )
+        : null;
     try {
       const response =
         request.action === "collaboration"
@@ -573,6 +587,7 @@ export function useDraftEditor(type: ContentTypeDefinition, id: string | null) {
                   : request.action === "publish"
                     ? await publishDraft(baseUrl, request.input, csrfToken)
                     : await saveDraft(baseUrl, request.input, csrfToken);
+      finish?.(response.data);
       if (mounted.current) {
         const completedAction =
           request.action === "collaboration"
@@ -607,6 +622,7 @@ export function useDraftEditor(type: ContentTypeDefinition, id: string | null) {
       if (newKey && request.action === "create") saveNewDraft(newKey, null);
       return mounted.current ? response.data : null;
     } catch (reason) {
+      finish?.();
       if (mounted.current) {
         const unknown = uncertainWrite(reason);
         setUncertain(unknown);
