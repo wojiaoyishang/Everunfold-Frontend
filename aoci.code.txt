@@ -370,7 +370,7 @@ render.py[XV5S]: F:将手册 JSON 中的步骤与分支生成可审阅 SVG | R:c
 
 ===/<repository>/docs/handoff/===
 AGENTS.md[SG7T]: F:保留跨仓协作规范、接手顺序与交付边界 | R:code:AGENTS.md,code:docs/handoff/STATUS.md,code:docs/development/protocol.md | A:- | S:根协作入口为本仓执行入口，后端规则不代表前端实现；不能用历史交接扩大当前授权
-STATUS.md[SG7L]: F:记录前端发布反馈、阅读器交互及缓存诊断验收 | R:code:docs/handoff/optimization-todo.md,code:docs/architecture/public-dynamic-data.md,code:next.config.ts | A:- | S:移动端中文路径样本只在隔离 Chromium 验证，不能代表手机 Edge 公网的实际延迟或边缘缓存命中情况。
+STATUS.md[SG7L]: F:记录前端发布反馈、阅读器和缓存插件手动清理验收 | R:code:docs/handoff/optimization-todo.md,code:docs/architecture/public-dynamic-data.md,code:next.config.ts | A:- | S:移动端中文路径样本只在隔离 Chromium 验证，不能代表手机 Edge 公网的实际延迟或边缘缓存命中情况。
 accounts-verification.md[SQ6T]: F:记录账号、个人头像、API Key 及缓存授权的阶段验证 | R:code:docs/development/accounts.md,code:docs/development/api-key-applications.md | A:- | S:记录当期实测，不能外推未跑浏览器和容量组合
 admin-cloud-manual-verification.md[SQ5T]: F:记录标签词云、后台导航和手动调度的真实验证 | R:code:docs/development/runtime-tasks.md,code:docs/architecture/admin-navigation.md | A:- | S:词云只读跳转；并发任务入队证据来自隔离进程，未重复后端全套
 admin-glossary-menu-verification.md[SQ5T]: F:记录术语管理导航权限筛选修复及其定向检查 | R:code:docs/development/glossary.md,code:docs/architecture/admin-navigation.md | A:- | S:菜单可见性单独核验权限，不等同公开术语或后台写授权
@@ -443,7 +443,7 @@ notification-html-template-verification.md[SQ6T]: F:记录通知 HTML 模板、�
 notification-policy-user-picker-verification.md[SQ5T]: F:记录用户选择器、事件快速导航及防重复刷新验证 | R:code:docs/development/notifications.md,code:docs/decisions/0118-account-user-picker-and-policy-navigation.md | A:- | S:无目录权限用稳定 ID 手填；渲染不能清空搜索或重发相同请求
 notifications-verification.md[SQ6T]: F:记录通知路由、模板、平台、投递和 Inbox 的阶段验收 | R:code:docs/development/notifications.md,code:docs/decisions/0113-notification-events-platforms-and-templates.md | A:- | S:隔离库核对幂等、邮件抑制和过期租约；未实际外发邮件
 operations-search-verification.md[SQ7T]: F:记录评论运营、索引投影、公开离线和管理隔离的真实验收 | R:code:docs/development/operations-and-search.md | A:- | S:评论提交不等于公开；暖缓存与无缓存停机行为各自独立验收
-optimization-todo.md[SG6S]: F:区分已完成的文章复验和加载优化与待跟踪的边缘、移动端和部署验证 | R:code:docs/handoff/STATUS.md,code:docs/architecture/public-dynamic-data.md | A:- | S:短期缓存上线前仍需验证按 URL 清除、撤回延迟与站内导航数据隔离。
+optimization-todo.md[SG6S]: F:跟踪缓存清理、加载优化与待验证的边缘和移动端行为 | R:code:docs/handoff/STATUS.md,code:docs/architecture/public-dynamic-data.md | A:- | S:短期缓存上线前仍需验证按 URL 清除、撤回延迟与站内导航数据隔离。
 original-site-ui-audit.md[SQ5T]: F:记录原站交互的只读观察、差距和后续验证建议 | R:code:docs/handoff/frontend-fidelity-verification.md,code:docs/decisions/0004-reference-fidelity.md | A:- | S:不复述实例内容；观察 DOM、读源码不证明所有线上分支或实际手感
 page-comments-verification.md[SQ7T]: F:记录页面评论 SDK、受限读者回执、宿主插槽和发布行为验收 | R:code:docs/development/page-comments.md,code:docs/decisions/0096-managed-page-comments-and-plugin-sdk.md | A:- | S:凭据目标和代次绑定；预览不发互动，关闭提交仍保留历史评论
 page-languages-preview-verification.md[SQ7T]: F:记录自定义页语言组、资源菜单关联与实时预览的多进程检查 | R:code:docs/development/pages.md,code:docs/decisions/0074-page-languages-linked-navigation-and-live-preview.md | A:- | S:草稿改址不会影响应用菜单，重复写用原回执；后续应用才更新公开地址
@@ -2293,6 +2293,7 @@ verify-block-writing.mjs[TU7M]: F:验证 Markdown 与 HTML 专注写作的光标
 verify-builder-inspector.mjs[TU7S]: F:在真实编辑器和预览 iframe 验证字段、数值、媒体和源码编辑、键盘导航与撤销 | R:code:tools/fixtures/browser.mjs,code:src/themes/argon/admin/builder/inspector.tsx,code:src/themes/argon/admin/builder/live-canvas.tsx | A:- | S:从实际 iframe 阅读面检查变更可见，并以一步撤销恢复各字段的原值。
 verify-cdn-runtime.mjs[TN7M]: F:以隔离的生产前端和回环副本验证公开媒体、主题资源的 CDN 分发及回源 | R:code:src/server/cdn.ts,code:src/server/assets/resolver.ts,code:tools/verify-production.mjs | A:verifyCdnRuntime | S:同时验证启停、浏览器本机恢复入口和旧资源路径；CDN 开启时旧路径仍可直接回源，浏览器读取合成图片而不访问外部服务。
 verify-cdn-settings.mjs[TC6M]: F:验收 CDN 保存、回滚、确认和节点同步详情在保存栏中的交互 | R:code:src/themes/argon/admin/settings/cdn-global.tsx,code:src/core/admin/general-settings/save.tsx,code:src/themes/argon/admin/settings/node-status-dots.tsx | A:- | S:用八个节点验证展开详情时保存栏坐标与页面滚动位置不变，弹层可独立滚动。写入失败保留草稿和原版本。
+verify-cloudflare-cache.mjs[TU6S]: F:验证桌面与移动端缓存插件字段、诊断、多选清理及域名切换 | R:code:src/plugins/cloudflare-cache/manual-clear.tsx | A:- | S:-
 verify-content-markup.mjs[TU6M]: F:用 Chromium 检查两种正文入口的高亮、公式、可聚焦表格及术语请求 | R:code:tools/fixtures/browser.mjs,code:src/themes/argon/hooks/use-deferred-glossary.ts | A:- | S:控制空闲回调以分开观察停用、同一修订重新启用、仅脚注与卸载后的请求数。
 verify-draft-list.mjs[TU7M]: F:验证宽窄屏草稿列表的交互、权限、同步回执与筛选项独立加载 | R:code:tools/fixtures/browser.mjs,code:src/core/content-management/use-draft-catalog.ts,code:src/themes/argon/admin/content/catalog-filters.tsx | A:exercise | S:首次编辑选项请求延迟后失败，断言列表仍可见、重试不重复查列表，重复重置筛选不会卡在忙碌状态。
 verify-editor-plugin-updates.mjs[TE6S]: F:用手机浏览器夹具验证编辑器的插件重试、版本提示和未保存文字 | R:code:src/core/plugins/runtime/provider.tsx,code:tools/fixtures/browser.mjs | A:- | S:先模拟已声明资源返回 404，再依次提供同一构建、新构建和原构建，核对请求次数、重试查询参数及提示撤销。
@@ -2397,6 +2398,8 @@ document.ts[MP9M]: F:决定匿名文档复用资格、捕获完整响应并为�
 route.ts[EN7T]: F:从已发布副本和配置的后端地址处理封面缩略图 GET 请求 | R:code:src/core/content/snapshot.ts,code:src/server/assets/covers.ts,code:src/core/config/server.ts | A:GET | S:读取副本或配置失败时返回禁止缓存的 503，避免在公开状态未知时发送图片。
 
 ===/<repository>/src/plugins/cloudflare-cache/===
-components.tsx[IU6M]: F:编辑域名、区域及令牌并查看清理记录和测试指定路径 | R:code:src/plugins/cloudflare-cache/plugin.ts | A:- | S:-
+client.ts[IU6T]: F:封装缓存插件绑定、区域诊断、目标检索与清理接口 | R:code:src/plugins/cloudflare-cache/components.tsx | A:- | S:-
+components.tsx[IU6M]: F:配置域名、区域与令牌并调试连接和查看清理记录 | R:code:src/plugins/cloudflare-cache/plugin.ts | A:- | S:-
+manual-clear.tsx[AU6M]: F:按域名检索多选公开内容并预览与提交手动清理路径 | R:code:src/plugins/cloudflare-cache/client.ts | A:- | S:-
 plugin.ts[FE6T]: F:登记缓存管理页面与插件元数据 | R:code:src/plugins/cloudflare-cache/components.tsx | A:- | S:-
-settings.module.css[FU4T]: F:适配缓存配置表单和记录列表 | R:code:src/plugins/cloudflare-cache/components.tsx | A:- | S:-
+settings.module.css[FU4T]: F:适配域名配置、公开内容检索和清理结果的响应式排版 | R:code:src/plugins/cloudflare-cache/components.tsx | A:- | S:-

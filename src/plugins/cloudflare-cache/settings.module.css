@@ -1,7 +1,6 @@
 .root,
 .root fieldset,
-.grid,
-.grid label {
+.grid {
   display: grid;
   gap: 14px;
   min-width: 0;
@@ -20,8 +19,49 @@
 .grid {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
 }
-.grid label {
-  gap: 6px;
+.list {
+  display: grid;
+  max-height: 280px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--admin-border);
+  border-radius: 6px;
+}
+.entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+.choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: start;
+  padding: 10px 12px;
+  gap: 12px;
+  color: var(--admin-text);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.choice + .choice {
+  border-top: 1px solid var(--admin-border);
+}
+.choice small {
+  display: block;
+  color: var(--admin-muted);
+  font-size: 12px;
+}
+.choice > :last-child {
+  flex-shrink: 0;
+}
+button.choice:hover {
+  background: var(--admin-subtle);
+}
+.choice[aria-pressed="true"] {
+  background: var(--admin-accent-soft);
+}
+button.choice > :last-child {
+  color: var(--admin-accent);
 }
 .row {
   display: flex;
@@ -36,4 +76,15 @@
 .row time {
   color: var(--muted);
   margin: 0;
+}
+@media (max-width: 560px) {
+  .root fieldset {
+    padding: 14px;
+  }
+  .row {
+    gap: 8px;
+  }
+  .row strong {
+    flex-basis: 100%;
+  }
 }

@@ -1,7 +1,7 @@
 import { definePlugin } from "@everunfold/plugin-sdk";
 export default definePlugin({
   id: "core.cloudflare-cache",
-  version: "1.0.0",
+  version: "1.1.0",
   title: "Cloudflare 缓存清理",
   description: "为公开域名绑定 Cloudflare Zone，发布后自动清理页面缓存。",
   surface: "admin",

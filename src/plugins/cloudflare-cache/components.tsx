@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useId } from "react";
 import {
   useAdminRequest,
   useT,
@@ -8,58 +8,14 @@ import {
   useNodeSwitchGuard,
 } from "@everunfold/plugin-sdk/client";
 import styles from "./settings.module.css";
-type Binding = {
-  hostname: string;
-  zone: string;
-  zone_id: string;
-  enabled: boolean;
-  home: boolean;
-  token?: string;
-};
-type Config = {
-  revision: number;
-  bindings: Binding[];
-  history: {
-    date: string;
-    revision: number;
-    status: string;
-    message: string;
-  }[];
-};
+import { request, type Binding, type Config } from "./client";
+import { ManualClear } from "./manual-clear";
 const fields = {
   hostname: "公开域名",
   zone: "托管区域（Zone）",
   zone_id: "Zone ID",
   token: "API Token",
 };
-async function request<T>(
-  baseUrl: string,
-  csrf: string,
-  method: string,
-  input?: object,
-  signal?: AbortSignal,
-): Promise<T> {
-  const res = await fetch(
-    baseUrl.replace(/\/$/, "") +
-      "/v1/plugins/core.cloudflare-cache/" +
-      (method === "POST" ? "test" : "configuration"),
-    {
-      method,
-      signal: signal ?? AbortSignal.timeout(12000),
-      credentials: "include",
-      cache: "no-store",
-      redirect: "error",
-      headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
-      body: input ? JSON.stringify(input) : undefined,
-    },
-  );
-  const result = await res.json();
-  if (!res.ok || result.success !== true)
-    throw new Error(
-      result.msg || result.message || "请检查域名、Zone ID 和令牌权限",
-    );
-  return result.data;
-}
 function CloudflareSettings() {
   const { baseUrl, csrfToken } = useAdminRequest();
   const t = useT();
@@ -67,11 +23,13 @@ function CloudflareSettings() {
   const [busy, lock] = useState(false);
   const [dirty, mark] = useState(false);
   const [message, notify] = useState("");
-  const [path, changePath] = useState("/");
+  const uid = useId();
+  const [debugging, debug] = useState<number>();
+  const [result, report] = useState<{ index: number; message: string }>();
   useNodeSwitchGuard(dirty, busy);
   useEffect(() => {
     const ctrl = new AbortController();
-    request<Config>(baseUrl, csrfToken, "GET", undefined, ctrl.signal)
+    request<Config>(baseUrl, csrfToken, "configuration", undefined, ctrl.signal)
       .then((data) => {
         if (!ctrl.signal.aborted) set(data);
       })
@@ -85,22 +43,27 @@ function CloudflareSettings() {
   function edit(next: Binding[]) {
     set({ revision, bindings: next, history });
     mark(true);
+    report(undefined);
     notify("");
   }
-  async function run(binding?: Binding) {
+  async function run(index?: number) {
     lock(true);
+    debug(index);
     notify("");
+    report(undefined);
     try {
-      if (binding) {
-        await request(baseUrl, csrfToken, "POST", {
-          hostname: binding.hostname,
-          zone_id: binding.zone_id,
-          path,
-        });
-        notify("Cloudflare 已受理清理请求");
+      if (index !== undefined) {
+        const b = bindings[index];
+        const data = await request<{ message: string }>(
+          baseUrl,
+          csrfToken,
+          "debug",
+          { ...b, token: b.token || null },
+        );
+        report({ index, message: data.message });
       } else {
         set(
-          await request<Config>(baseUrl, csrfToken, "PUT", {
+          await request<Config>(baseUrl, csrfToken, "configuration", {
             revision,
             bindings: bindings.map((b) => ({ ...b, token: b.token || null })),
           }),
@@ -109,13 +72,16 @@ function CloudflareSettings() {
         notify("设置已保存");
       }
     } catch (e) {
-      notify(e instanceof Error ? e.message : "请求失败");
+      const detail = e instanceof Error ? e.message : "请求失败";
+      if (index !== undefined) report({ index, message: detail });
+      else notify(detail);
     } finally {
+      debug(undefined);
       lock(false);
     }
   }
   return (
-    <section className={styles.root}>
+    <section className={"admin-density-controls " + styles.root}>
       <h2>{t("Cloudflare 缓存清理")}</h2>
       <p>
         {t(
@@ -129,6 +95,13 @@ function CloudflareSettings() {
           <fieldset key={i} disabled={busy}>
             <div className={styles.row}>
               <strong>{b.hostname || t("新增域名")}</strong>
+              <Button
+                className="admin-button"
+                onClick={() => void run(i)}
+                disabled={!b.hostname || !b.zone || !b.zone_id}
+              >
+                {t(debugging === i ? "调试中…" : "调试连接")}
+              </Button>
               <Switch
                 aria-label={t("启用自动清理")}
                 checked={b.enabled}
@@ -143,9 +116,10 @@ function CloudflareSettings() {
             </div>
             <div className={styles.grid}>
               {(Object.keys(fields) as (keyof typeof fields)[]).map((k) => (
-                <label key={k}>
-                  {t(fields[k])}
+                <div className="admin-settings-field" key={k}>
+                  <label htmlFor={uid + i + k}>{t(fields[k])}</label>
                   <TextField
+                    id={uid + i + k}
                     type={k === "token" ? "password" : "text"}
                     autoComplete={k === "token" ? "new-password" : "off"}
                     spellCheck={false}
@@ -161,7 +135,7 @@ function CloudflareSettings() {
                             : "32 位区域 ID"
                     }
                   />
-                </label>
+                </div>
               ))}
             </div>
             <div className={styles.row}>
@@ -172,6 +146,7 @@ function CloudflareSettings() {
               />
               {t("同时清理首页")}
             </div>
+            {result?.index === i && <p role="status">{t(result.message)}</p>}
           </fieldset>
         );
       })}
@@ -202,29 +177,16 @@ function CloudflareSettings() {
           {t("保存设置")}
         </Button>
       </div>
-      <p role="status">{t(message)}</p>
-      {!!bindings.length && (
-        <fieldset disabled={dirty || busy}>
-          <strong>{t("按网址清理")}</strong>
-          <TextField
-            aria-label={t("页面路径")}
-            value={path}
-            onChange={(e) => changePath(e.target.value)}
-          />
-          <div className={styles.row}>
-            {bindings.map((b, i) => (
-              <Button
-                key={i}
-                className="admin-button"
-                onClick={() => void run(b)}
-              >
-                {t("清理")} {b.hostname} · {b.zone}
-              </Button>
-            ))}
-          </div>
-        </fieldset>
-      )}
-      <h3>{t("最近清理记录")}</h3>
+      {message && <p role="status">{t(message)}</p>}
+      <ManualClear
+        key={revision}
+        bindings={bindings}
+        revision={revision}
+        disabled={dirty || busy}
+        lock={lock}
+        dirty={dirty}
+      />
+      <h3>{t("最近自动清理记录")}</h3>
       {!history.length && <p>{t("暂无记录")}</p>}
       {history.map((row, i) => (
         <div className={styles.row} key={i}>
