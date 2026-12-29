@@ -31,6 +31,10 @@ const { settings: config, file } = readConfigurationFiles(root);
 const environment = configurationEnvironment(config);
 if (environment.EVERUNFOLD_LOG_FORMAT !== undefined)
   process.env.EVERUNFOLD_LOG_FORMAT = environment.EVERUNFOLD_LOG_FORMAT;
+// The document cache reads this opt-in from the worker process at runtime.
+if (environment.EVERUNFOLD_CLOUDFLARE_ARTICLE_TTL !== undefined)
+  process.env.EVERUNFOLD_CLOUDFLARE_ARTICLE_TTL =
+    environment.EVERUNFOLD_CLOUDFLARE_ARTICLE_TTL;
 const { host, port } = config.listener;
 const cluster = frontendClusterClient();
 const pluginRoutes = await nodePluginRuntime(root, config, cluster?.write);

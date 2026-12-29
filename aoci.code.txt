@@ -2271,7 +2271,7 @@ pinned-contract.mjs[LV7S]: F:按锁定版本读取并验签后端契约 | R:code
 prepare-contracts.mjs[LV6T]: F:从锁定契约生成前端客户端 | R:code:tools/pinned-contract.mjs | A:- | S:生成后比对摘要
 preview-navigation-network.mjs[FV5S]: F:本机导航网络演练 | R:code:src/core/navigation/transaction.ts | A:- | S:两个不同本地端口
 register-pages.mts[FV5T]: F:按当前前端节点已应用的启用选择构建清单，并通过标准输入调用后端安装器 | R:code:tools/plugins/inventory.mts,code:src/core/config/files.ts | A:- | S:指定的 node-id 须与前端配置相符。读取已编译包，启动后端安装器时传递其自己的配置文件。
-server.mts[OV7M]: F:启动前端 HTTP 服务，连接节点转发、工作区与已应用的站点设置 | R:code:src/server/admin-entry.ts,code:src/server/settings/runtime.ts,code:src/server/http.ts,code:src/server/workspace-relay.ts | A:- | S:只在引导页按需从本机快照读取品牌；服务工作线程禁用共享缓存，工作区与诊断仍在节点标记转发之前处理。
+server.mts[OV7M]: F:启动前端 HTTP 服务，连接节点转发、工作区与已应用的站点设置 | R:code:src/server/admin-entry.ts,code:src/server/settings/runtime.ts,code:src/server/http.ts,code:src/server/workspace-relay.ts,code:src/server/page-cache/document.ts | A:- | S:启动时将部署配置中的文章边缘缓存时限传给工作进程，不能把整个私有环境写入进程。服务工作线程禁用共享缓存，工作区与诊断先于节点标记转发。
 settings-contract-client.mjs[LV6S]: F:根据后端契约的操作声明生成具备请求构造、数据验证与表单写入类型的前端客户端 | R:code:src/core/contracts/contract-validator.ts,code:src/core/contracts/settings.ts | A:generateSettingsClient | S:端点和写入权限头从操作元数据生成。客户端使用统一的 JSON Schema 校验器，保证小数步长校验与设置投递一致。
 settings-receiver.mts[FV5T]: F:兼容接收入口共享端口 | R:code:src/server/settings/runtime.ts | A:- | S:共享 HOST 与 PORT
 sync-contract.mjs[MV8L]: F:检出并校验后端契约，生成前端类型和运行客户端并维护提交锁定 | R:code:contracts.lock.json,code:tools/pinned-contract.mjs,code:tools/settings-contract-client.mjs,code:src/core/contracts/reader-metrics.ts | A:- | S:普通同步要求文件内容与后端 HEAD 一致。锁定模式核对提交和散列。阅读指标客户端仅从声明的真实查询和写入生成，请求省略凭据。
