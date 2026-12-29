@@ -303,7 +303,7 @@ README.md[SG6L]: F:记录两个基线原件的出处、校验与双仓公共文�
 0208-plugin-package-metadata.md[SE8T]: F:记录前端发布清单仅保留元数据以及由启用代码建立运行目录的决定 | R:code:docs/development/frontend-plugins.md,code:src/core/plugins/runtime/types.ts | A:- | S:包协议升级到 3 后 SDK 仍为 2。内置包和自有包需要一起重编，保留原插件 ID。
 0209-admin-entry-affinity.md[SN8T]: F:规定同域 Tunnel 多副本如何保持标签页及其插件资源的目标节点 | R:code:src/server/admin-entry.ts,code:public/admin-entry-worker.js,code:deploy/README.md | A:- | S:先恢复标签页或浏览器选择再加载应用；不同标签页可管理不同节点。未登记的配对节点仍使用隔离工作区。
 0210-anonymous-render-cache.md[SP8T]: F:规定已验证版本的匿名渲染缓存、文章复验与可选短期边缘缓存 | R:code:docs/architecture/public-dynamic-data.md,code:src/proxy.ts,code:src/server/page-cache/document.ts,code:src/server/page-cache/control.ts | A:- | S:已知撤回时节点不能回退旧版。边缘复用 .html 可能额外延迟一个 TTL，要求显式隔离请求。术语逐次检查发布状态。
-0211-publication-feedback.md[SU5T]: F:说明顶部发布通知和按内容禁用提交及后台上传与阅读器验证 | R:code:src/themes/argon/admin/layout/publication-toasts.tsx | A:- | S:-
+0211-publication-feedback.md[SU5T]: F:记录发布锁、顶部任务通知、逐文件操作与分类图标扩展约定 | R:code:src/themes/argon/admin/layout/publication-toasts.tsx,code:src/themes/argon/components/ui/toast/store.ts | A:- | S:-
 
 ===/<repository>/docs/design/===
 admin-reference-research.md[SU4T]: F:整理后台界面参考及各模块设计取舍 | R:code:docs/architecture/admin-ui.md | A:- | S:参考间距与排布是设计材料，不声称已经实现；后台主题独立，不为占位补造业务指标
@@ -370,7 +370,7 @@ render.py[XV5S]: F:将手册 JSON 中的步骤与分支生成可审阅 SVG | R:c
 
 ===/<repository>/docs/handoff/===
 AGENTS.md[SG7T]: F:保留跨仓协作规范、接手顺序与交付边界 | R:code:AGENTS.md,code:docs/handoff/STATUS.md,code:docs/development/protocol.md | A:- | S:根协作入口为本仓执行入口，后端规则不代表前端实现；不能用历史交接扩大当前授权
-STATUS.md[SG7L]: F:交接发布进度、重复提交防护和缓存插件验收 | R:code:docs/handoff/optimization-todo.md,code:docs/architecture/public-dynamic-data.md,code:next.config.ts | A:- | S:移动端中文路径样本只在隔离 Chromium 验证，不能代表手机 Edge 公网的实际延迟或边缘缓存命中情况。
+STATUS.md[SG7L]: F:交接顶部任务通知的双端验证结果、发布同步和后台优化状态 | R:code:docs/handoff/optimization-todo.md | A:- | S:浏览器模拟接口验收不能替代生产节点联调。
 accounts-verification.md[SQ6T]: F:记录账号、个人头像、API Key 及缓存授权的阶段验证 | R:code:docs/development/accounts.md,code:docs/development/api-key-applications.md | A:- | S:记录当期实测，不能外推未跑浏览器和容量组合
 admin-cloud-manual-verification.md[SQ5T]: F:记录标签词云、后台导航和手动调度的真实验证 | R:code:docs/development/runtime-tasks.md,code:docs/architecture/admin-navigation.md | A:- | S:词云只读跳转；并发任务入队证据来自隔离进程，未重复后端全套
 admin-glossary-menu-verification.md[SQ5T]: F:记录术语管理导航权限筛选修复及其定向检查 | R:code:docs/development/glossary.md,code:docs/architecture/admin-navigation.md | A:- | S:菜单可见性单独核验权限，不等同公开术语或后台写授权
@@ -443,7 +443,7 @@ notification-html-template-verification.md[SQ6T]: F:记录通知 HTML 模板、�
 notification-policy-user-picker-verification.md[SQ5T]: F:记录用户选择器、事件快速导航及防重复刷新验证 | R:code:docs/development/notifications.md,code:docs/decisions/0118-account-user-picker-and-policy-navigation.md | A:- | S:无目录权限用稳定 ID 手填；渲染不能清空搜索或重发相同请求
 notifications-verification.md[SQ6T]: F:记录通知路由、模板、平台、投递和 Inbox 的阶段验收 | R:code:docs/development/notifications.md,code:docs/decisions/0113-notification-events-platforms-and-templates.md | A:- | S:隔离库核对幂等、邮件抑制和过期租约；未实际外发邮件
 operations-search-verification.md[SQ7T]: F:记录评论运营、索引投影、公开离线和管理隔离的真实验收 | R:code:docs/development/operations-and-search.md | A:- | S:评论提交不等于公开；暖缓存与无缓存停机行为各自独立验收
-optimization-todo.md[SG6S]: F:跟踪发布交互、缓存清理和加载优化验收 | R:code:docs/handoff/STATUS.md,code:docs/architecture/public-dynamic-data.md | A:- | S:短期缓存上线前仍需验证按 URL 清除、撤回延迟与站内导航数据隔离。
+optimization-todo.md[SG6S]: F:记录媒体二级展开、图标注册、缓存清理与性能优化的验收进度 | R:code:docs/handoff/STATUS.md | A:- | S:-
 original-site-ui-audit.md[SQ5T]: F:记录原站交互的只读观察、差距和后续验证建议 | R:code:docs/handoff/frontend-fidelity-verification.md,code:docs/decisions/0004-reference-fidelity.md | A:- | S:不复述实例内容；观察 DOM、读源码不证明所有线上分支或实际手感
 page-comments-verification.md[SQ7T]: F:记录页面评论 SDK、受限读者回执、宿主插槽和发布行为验收 | R:code:docs/development/page-comments.md,code:docs/decisions/0096-managed-page-comments-and-plugin-sdk.md | A:- | S:凭据目标和代次绑定；预览不发互动，关闭提交仍保留历史评论
 page-languages-preview-verification.md[SQ7T]: F:记录自定义页语言组、资源菜单关联与实时预览的多进程检查 | R:code:docs/development/pages.md,code:docs/decisions/0074-page-languages-linked-navigation-and-live-preview.md | A:- | S:草稿改址不会影响应用菜单，重复写用原回执；后续应用才更新公开地址
@@ -1141,7 +1141,7 @@ references.ts[DR5T]: F:在 media: 与 site://media/ 引用间转换并校验 ID 
 transfer-session.ts[IR7S]: F:校验并保存标签页中的未完成媒体传输记录，恢复时交回队列 | R:code:src/core/media/upload-queue.ts,code:src/core/admin/workspace-draft-client.ts | A:readCheckpoints,serializeCheckpoints,watchMediaTransfers | S:仅保存最多 256 项的文件描述、上下文及回执，不保存文件内容。隔离工作区经宿主访问存储。
 upload-diagnostics.ts[IO6T]: F:将上传观测转换为回执查询参数，并在图片无法读取时向对应的账号或管理回执接口上报一次 | R:code:src/core/http/request.ts,code:src/core/contracts/accounts.ts,code:src/core/contracts/settings.ts | A:uploadReceiptQuery,reportImageReadFailure | S:只编码有限的错误类别和合法字节计数。没有传输观测的轮询只含编号；本地读失败的查询不发送文件，不因诊断请求失败延迟用户重选。
 upload-limits.ts[IU6T]: F:读取媒体大小策略与插件步骤，向设置表单及文件准备阶段提供分类型限额 | R:code:src/core/contracts/settings.ts,code:src/core/media/image-upload-file.ts,code:src/themes/argon/admin/settings/site.tsx | A:defaultUploadLimits,maximumUploadLimits,UploadLimits,useMediaUploadLimits,checkUploadSize | S:每种策略至少允许 1 MiB，小文件跳过远端查询。同一后台并行请求共用结果；限额请求失败时服务端仍校验实际字节。
-upload-queue.ts[AW8L]: F:调度文件准备、上传、入库回执和恢复，提供进度、重试与取消 | R:code:src/core/media/upload-workflow.ts,code:src/core/media/transfer-session.ts,code:src/core/media/media-library.ts | A:UploadQueue,UploadCheckpoint,uploadStages,uploadInProgress,currentUploadStep,InvalidUpload | S:正常重试复用准备好的载荷。刷新后仅能查询既有回执，无回执的任务标为失败且不可直接重试，避免重复上传。
+upload-queue.ts[AW8L]: F:管理文件准备、传输、回执跟踪和重试，提供临时文件预览与阶段进度 | R:code:src/core/media/upload-workflow.ts,code:src/core/media/transfer-session.ts | A:UploadQueue,UploadCheckpoint,uploadStages,uploadProgressPercent,currentUploadStep,uploadInProgress | S:刷新仅能按原回执查询，不能重发文件。任务进度按阶段等权估计，字节发送完成仍需等待入库和后续步骤。
 upload-timing.ts[CC6T]: F:给浏览器和工作区中继提供同一个媒体上传空闲时限 | R:code:src/core/media/media-library.ts,code:src/server/workspace-relay.ts | A:mediaUploadIdleMs | S:120 秒同时用于有进度的传输和发完后的回执等待，入口另有接收整个请求的上限。
 upload-workflow.ts[AW8S]: F:按上传编号协调首次传输、带故障观测的回执查询、受限重传与处理进度轮询 | R:code:src/core/http/request.ts,code:src/core/media/upload-queue.ts,code:src/core/media/upload-diagnostics.ts,code:tests/upload-flow.test.ts | A:awaitUploadWorkflow,UploadWorkflowFailed,UploadStatusUnavailable | S:发现阶段连续三次收到后端 40432 才允许重传原 ID 一次。后端首次明确回执缺失后停止附带诊断；受理后只查回执，编号匹配且 ready 含资源才算成功。
 use-file-drop.ts[AU6T]: F:把文件拖放路由到选择器回调并拒绝文件夹 | R:code:src/core/media/upload-queue.ts | A:useFileDrop | S:只处理纯文件拖放，文本与块拖放原样放行
@@ -1629,7 +1629,7 @@ editor-registry.tsx[FE5T]: F:登记可执行的内容编辑器 | R:code:src/them
 editor-title.tsx[AU6T]: F:编辑草稿标题与语言路径 | R:code:src/core/content-management/use-draft-editor.ts | A:EditorTitle | S:标题派生固定链接，冲突由后端说明
 editor-workspace.module.css[FU6L]: F:排版编辑区和面板动作，控制专注写作的单块画布、移动工具栏和可选行号 | R:code:src/themes/argon/admin/content/draft-editor.tsx,code:src/themes/argon/admin/content/use-block-writing.ts,code:src/themes/argon/admin/content/editor-body.tsx | A:- | S:非目标区块隐藏但保持挂载。窄屏键盘展开且格式面板与查找均未展开时隐藏底栏，保留完整画布并在文末补可滚动空间，避免浏览器栏残留高度裁掉内容。
 frontend-preview-button.tsx[AU6T]: F:打开指定版本的前台预览、实时编辑或保存后预览 | R:code:src/core/content-management/use-draft-editor.ts | A:FrontendPreviewButton | S:点击时预留标签页，只读动作直接使用已保存版本，需要写入时等待确认，失败关闭占位窗口。
-inline-upload-toasts.tsx[AU6S]: F:将行内媒体上传进度投影为可展开的通知 | R:code:src/core/media/upload-queue.ts,code:src/core/content-management/use-inline-image-uploads.ts,code:src/themes/argon/components/ui/upload-progress.tsx | A:InlineUploadToasts | S:通知附着于队列项，更新使用稳定 ID；回执不可查时可继续查询，插件步骤状态及其回执通过结构化详情渲染。
+inline-upload-toasts.tsx[AU6S]: F:将行内图片队列按文件映射到顶部通知，展示处理步骤和占位操作 | R:code:src/core/media/upload-queue.ts,code:src/themes/argon/components/ui/upload-progress.tsx | A:InlineUploadToasts | S:稳定编号关联占位与任务，通知本身不负责传输或插入正文。
 language-trigger.tsx[AU5T]: F:切换编辑语言 | R:code:src/themes/argon/admin/content/editor-languages.tsx | A:LanguageTrigger | S:只跳转真实成员路径
 local-recovery.tsx[AU6T]: F:恢复已授权打开的本地草稿 | R:code:src/core/collaboration/recovery.ts | A:LocalDraftRecovery | S:只匹配原账号与当前路径
 management.module.css[FU4M]: F:排版快速编辑控件、批量编辑目标、候选标签及弹窗操作区域 | R:code:src/themes/argon/admin/content/batch-editor.tsx,code:src/themes/argon/admin/content/quick-editor.tsx | A:- | S:批量表单仅正文滚动，标题及提交区始终可见。待添加的标签另起一行，长文本可断行。
@@ -1695,8 +1695,8 @@ page.tsx[AU4T]: F:渲染图标库页面 | R:code:src/themes/argon/admin/icons/ic
 ===/<repository>/src/themes/argon/admin/layout/===
 admin-shell.tsx[AU8M]: F:按权限组装管理导航、设置、上传和发布通知 | R:code:src/core/admin/navigation.ts,code:src/core/admin/general-settings/page.tsx,code:src/themes/argon/admin/layout/media-transfers.tsx | A:AdminShell | S:上传队列位于按账号与节点重建的目录容器之外。远端工作区的账号管理要回入口站点，已授权预览沿用自己的公开外壳。
 brand-link.tsx[AU5T]: F:渲染带站点名称和图标的后台首页入口 | R:code:src/themes/argon/components/ui/route-link.tsx | A:AdminBrandLink | S:工作区内点击品牌复用菜单导航，并支持关闭移动导航。
-media-transfers.module.css[FU4T]: F:排版后台上传任务计数、弹窗、状态列表和窄屏操作按钮 | R:code:src/themes/argon/admin/layout/media-transfers.tsx | A:- | S:窄屏仅在顶栏有上传按钮时隐藏当前面包屑，任务区高度依可见视口受限。
-media-transfers.tsx[AU8M]: F:在后台托管媒体上传、断点恢复和共享任务通知 | R:code:src/core/media/media-library.ts,code:src/core/media/transfer-session.ts,code:src/core/admin/node-switch-guard.ts,code:src/themes/argon/components/ui/upload-queue.tsx | A:MediaTransfers,TransferButton | S:仅为可上传账号建队列，按接口地址与账号隔离，令牌更新不重建队列。关闭弹窗继续传输，字节已传完或处于确认阶段的任务不阻止离开。
+media-transfers.module.css[FU4S]: F:管理上传任务弹窗、文件缩略图行和二级展开动效 | R:code:src/themes/argon/admin/layout/media-transfers.tsx | A:- | S:减少动态偏好同时影响明细高度和箭头旋转。
+media-transfers.tsx[AU8M]: F:托管媒体传输队列，提供上传任务窗口、汇总通知、逐文件步骤及停止重试操作 | R:code:src/core/media/media-library.ts,code:src/core/media/transfer-session.ts,code:src/themes/argon/components/ui/upload-progress.tsx | A:MediaTransfers,TransferButton | S:按账号及接口地址隔离，令牌续期与关闭选择器不销毁任务。缩略图释放本地对象地址，恢复任务仅有回执时回退为图标。
 mobile-navigation.tsx[AU6T]: F:将后台导航放入适合触屏的原生模态抽屉，并提供可访问的触发及关闭控件 | R:code:src/themes/argon/admin/layout/navigation.tsx,code:src/themes/argon/hooks/use-modal-dialog.ts | A:AdminMobileNavigation | S:触发器声明对话框；目的地选择或恢复桌面宽度后关闭。抽屉与外壳共用已过滤菜单。
 navigation-flyout.tsx[AU6S]: F:渲染顶层导航飞出面板 | R:code:src/themes/argon/admin/layout/navigation.tsx | A:AdminNavigationFlyout | S:不改变侧栏高度
 navigation.tsx[AU7M]: F:根据授权目录渲染后台分组、子菜单与桌面折叠导航，按菜单行布局提示远程加载 | R:code:src/core/admin/navigation.ts,code:src/core/admin/general-settings/page.tsx,code:src/themes/argon/components/ui/route-link.tsx | A:AdminNavigation | S:固定远程节点后须等插件目录及设置目录均可用才展示菜单；目录失败提供对应重读，等待行不参与导航。
@@ -1704,7 +1704,7 @@ node-switcher.module.css[FU4T]: F:排版节点入口、紧凑单列选项及连�
 node-switcher.tsx[AU6S]: F:选择管理节点并呈现连接 IP、在线状态和带时区的检查时间 | R:code:src/core/admin/managed-node.tsx,code:src/core/date-time.ts,code:src/themes/argon/admin/layout/node-switcher.module.css | A:NodeSwitcher | S:状态点与节点名共享文本行，未知或陈旧状态仍显示节点名。远端工作区从父窗口辨认入口。
 plugin-page.tsx[AU6S]: F:按节点插件注册、权限及组件可用性呈现后台插件页面、缺页说明或权限提示 | R:code:src/core/plugins/runtime/context.tsx,code:src/core/plugins/runtime/optional-component.tsx,code:src/themes/argon/admin/components/route-state.tsx | A:AdminPluginPage | S:节点目录就绪才对缺少的注册执行提示及返回；无权分支保留入口账号地址。插件组件渲染错误局限于按插件、页面和构建标识隔离的边界。
 publication-toasts.module.css[FU4T]: F:排列发布节点状态和插件进度 | R:code:src/themes/argon/admin/layout/publication-toasts.tsx | A:- | S:-
-publication-toasts.tsx[AU7M]: F:跟踪发布节点和插件进度，控制重试及关闭通知后的操作锁 | R:code:src/core/content-management/publication-events.ts | A:PublicationToasts | S:-
+publication-toasts.tsx[AU7M]: F:汇总发布提交、节点确认及插件回执，驱动顶部通知和发布锁 | R:code:src/core/content-management/publication-events.ts,code:src/core/contracts/content-admin.ts | A:PublicationToasts | S:缓存仍在处理时保持发布禁用，失败终态允许重试，临时查询异常退避继续追踪。
 remote-workspace.module.css[CU4T]: F:布置远程工作区工具条、加载文案与待就绪的嵌入区域 | R:code:src/themes/argon/admin/layout/remote-workspace.tsx | A:- | S:就绪前不展示帧，减少动态时取消淡入；非交互的等待层不接管指针事件
 remote-workspace.tsx[AI8M]: F:管理远程工作区租约、等待和重试、历史路径以及草稿和插件动作桥接 | R:code:src/core/admin/workspace-bridge.tsx,code:src/core/admin/workspace-drafts.ts,code:src/core/admin/workspace-plugin-actions.ts,code:src/themes/argon/admin/settings/remote-plugin-action.tsx | A:WorkspaceSurface | S:只接受当前不透明来源帧的活动通道，并核对节点、就绪和入口权限；插件消息仅请求入口确认，不携带可执行的设置值，不为刷新清单重挂帧
 scroll-header-actions.tsx[AU7S]: F:按滚动位置在页面与顶栏之间移动操作控件，并更新吸顶高度变量 | R:code:src/themes/argon/admin/layout/admin-shell.tsx | A:ScrollHeaderActions | S:内容编辑页宽度不超过 800 像素时不移入顶栏。保持同一 Portal 容器以保留请求和焦点状态，回移留出 8 像素防抖。
@@ -2162,9 +2162,9 @@ math-field.tsx[AU8M]: F:管理 MathLive 编辑区的载入、输入同步、选�
 
 ===/<repository>/src/themes/argon/components/ui/toast/===
 feedback.ts[AU5T]: F:把动作结果接入吐司 | R:code:src/themes/argon/components/ui/toast/toast-provider.tsx | A:useToastFeedback,useToastAction | S:失败分类提示
-store.ts[AU6T]: F:维护通知详情、折叠能力及关闭回调 | R:code:src/themes/argon/components/ui/toast/toast-provider.tsx | A:ToastStore,ToastMessage | S:稳定 ID 更新原通知而不叠加。
-toast-provider.tsx[AU7M]: F:定位顶部通知并承载向下展开的进度详情及对话框迁移 | R:code:src/themes/argon/components/ui/toast/store.ts,code:src/themes/argon/components/ui/loading-ring.tsx | A:ToastProvider,useToast | S:自定义详情在原通知状态区展示，仍沿用主题进出场、操作和关闭计时。
-toast.module.css[FU4M]: F:布局顶部发布通知和底部上传提示，适配展开动效与减少动态效果偏好 | R:code:src/themes/argon/components/ui/toast/toast-provider.tsx,code:src/themes/argon/styles/ui-controls.css | A:- | S:进度弧线样式由共享控件提供，通知容器管理自身的过渡。
+store.ts[AU6T]: F:按稳定编号维护任务通知，并为类别注册可卸载图标组件 | R:code:src/themes/argon/components/ui/toast/toast-provider.tsx | A:ToastStore,ToastMessage,ToastIcon | S:注册限定在当前提供器，最后挂载者生效，移除注册不重置消息计时。
+toast-provider.tsx[AU7M]: F:将通知挂载到页面、预览或对话框，渲染类别图标、折叠详情与完成倒计时 | R:code:src/themes/argon/components/ui/toast/store.ts,code:src/themes/argon/hooks/dialog-motion.ts | A:ToastProvider,useToast | S:单条消息图标优先于类别。鼠标悬停及键盘焦点同时暂停关闭计时和动画，任务运行时不显示关闭图标。
+toast.module.css[FU4M]: F:设置顶部居中通知、半悬挂关闭按钮、折叠动效和底部进度倒计时 | R:code:src/themes/argon/components/ui/toast/toast-provider.tsx | A:- | S:外层留出关闭按钮空间，进度条单独裁切，减少动态时按步倒计时。
 
 ===/<repository>/src/themes/argon/failure/===
 document.ts[AU5T]: F:生成自包含失败 HTML | R:code:src/themes/argon/failure/failure-surface.tsx | A:failureDocument | S:无快照、JS、chunk 或远程资源仍可用
@@ -2304,7 +2304,7 @@ verify-immersive-reader.mjs[TU7M]: F:验证手势、滚轮翻页、术语弹层�
 verify-login-guard.mjs[TI6S]: F:验证登录防护编辑与保存、封禁清单加载替换及解除封禁 | R:code:tools/fixtures/browser.mjs,code:src/themes/argon/admin/users/login-guard.tsx,code:src/themes/argon/admin/users/access-list-skeleton.tsx | A:- | S:按首次读取延迟测试双视口行宽高、状态播报与不可聚焦占位；服务端策略生效才开始读清单，解除后重读空列表。
 verify-media-previews.mjs[TU6S]: F:在浏览器验证缩略图切换、媒体预览重试及 PDF 查询筛选 | R:code:src/themes/argon/components/reader/image-viewer.tsx,code:src/themes/argon/admin/media/media-preview.tsx,code:src/core/media/media-library.ts | A:- | S:首次请求故意中断，手动重试保留未保存资料，另测联网自动恢复。空查询和关键词查询都要求传递 PDF 类型。
 verify-media-sync.mjs[TQ8L]: F:使用桌面及窄屏夹具验证媒体镜像接收配置、补扫和全量同步反馈 | R:code:tools/fixtures/browser.mjs,code:src/themes/argon/admin/settings/mirror-sender.tsx,code:src/core/admin/use-media-mirror.ts | A:- | S:用受控的新旧契约与注册状态检查入队、接收确认、失败和跳过，不连接部署节点。
-verify-media-transfers.mjs[TU7M]: F:验证多图选择、后台上传通知、回收站隔离及粘贴会话 | R:code:tools/fixtures/browser.mjs,code:src/core/content-management/use-inline-image-uploads.ts,code:src/themes/argon/admin/layout/media-transfers.tsx | A:- | S:刷新后按原编号查询且只提交一次。续期不中断上传，后续提交携带新令牌，切换草稿后原上传不应改写新稿。
+verify-media-transfers.mjs[TU7M]: F:验证多选插入、逐文件键盘展开、停止等待后重试、刷新和切稿 | R:code:tools/fixtures/browser.mjs,code:src/themes/argon/admin/layout/media-transfers.tsx | A:- | S:确认回执恢复只提交一次，令牌续期对下一次上传生效。
 verify-not-found.mjs[TU7T]: F:在生产构建的两种视口验证缺失上传文件的全页 404、键盘焦点和返回首页 | R:code:src/app/not-found.tsx,code:src/app/not-found.css,code:tools/verify-admin-runtime.mjs | A:verifyNotFoundBrowser | S:既检查实际 HTTP 404，也核对错误页从视口原点铺满、无周边站点栏和横向溢出。Tab 后回车返回正常页面。
 verify-notification-savebar.mjs[TU6S]: F:使用真实模板编辑组件验证托管与独立保存栏的操作和草稿状态 | R:code:src/themes/argon/admin/notifications/templates.tsx,code:src/core/admin/general-settings/save.tsx | A:- | S:在桌面与手机视口检查单一操作栏，验证载入新版和撤销后按钮状态。
 verify-opaque-navigation.mjs[TQ7M]: F:用本地生产构建验证节点品牌标题和普通或沙箱环境中的导航 | R:code:src/server/settings/store.ts,code:src/app/(management)/admin/layout.tsx,code:tools/fixtures/chromium.mjs | A:- | S:从缺少设置开始，连续应用两个新版本验证工作台和媒体库标题，另校验登录回跳、退出与公开预取。
@@ -2316,7 +2316,7 @@ verify-plugin-sdk.mjs[TE7S]: F:在浏览器中校验指定清单下的按需加�
 verify-production.mjs[TQ7S]: F:在独立临时目录构建生产宿主与插件，验收错误页和可选的运行时入口 | R:code:tools/verify-admin-runtime.mjs,code:tools/verify-reader-runtime.mjs,code:tools/verify-cdn-runtime.mjs,code:public/admin-entry-worker.js | A:- | S:隔离副本包含后台服务工作线程和工作区引导资源。构建及清理只涉及当前校验目录，避免覆盖正在运行的前端。
 verify-profile-email.mjs[TU6S]: F:在浏览器验证邮箱草稿、预填弹窗、挑战策略和验证码确认 | R:code:tools/fixtures/browser.mjs,code:src/themes/argon/account/email-verification.tsx,code:src/themes/argon/account/profile.tsx | A:- | S:模拟延迟的策略请求，未知期间禁止发送且无验证控件；覆盖无需挑战、失败重试和完成图形挑战后再发送。
 verify-public-http.mjs[TQ6M]: F:验证公开 HTTP 页面与内容 | R:code:src/proxy.ts | A:- | S:演示行不虚增计数
-verify-publication-toast.mjs[TU6S]: F:验证双端发布通知位置、任务重试和关闭后仍按工作流禁用按钮 | R:code:src/themes/argon/admin/layout/publication-toasts.tsx | A:- | S:-
+verify-publication-toast.mjs[TU6S]: F:验证顶部通知布局、分类图标、插件重试和发布锁及倒计时退出 | R:code:src/themes/argon/admin/layout/publication-toasts.tsx,code:tools/fixtures/browser.mjs | A:- | S:模拟两个前端都确认但插件未完成，仍须禁止重复发布。
 verify-reader-runtime.mjs[TQ8L]: F:在隔离后端和前端实例测试真实阅读量、缓存命中、撤回和离线浏览 | R:code:src/themes/argon/components/shell.tsx,code:src/core/contracts/reader-metrics.ts | A:verifyReaderRuntime | S:使用临时副本构建，控制独立后端进程验证 warm/cold 行为，保留原开发环境和公开缓存。
 verify-remote-loading.mjs[TU7M]: F:验证节点选择器异步重排、工作区等待与重试、加载环和键盘行为 | R:code:tools/fixtures/browser.mjs,code:src/themes/argon/admin/layout/node-switcher.tsx,code:src/themes/argon/admin/layout/remote-workspace.tsx | A:- | S:在节点回包前展开并触发轮询，分别核对实际选中的底色和键盘焦点，覆盖触屏、鼠标和自定义字体。
 verify-remote-plugin-actions.mjs[TE8L]: F:跨真实沙箱边界验证节点插件的双向启停确认、阻拦、配置和通知反馈 | R:code:src/core/admin/workspace-plugin-actions.ts,code:src/themes/argon/admin/settings/remote-plugin-action.tsx,code:src/core/plugins/use-plugin-change.ts | A:- | S:入口复核最新构建及同名后端依赖；取消或被阻拦不会写入，启停全流程不请求使用统计。在窄屏与桌面检查焦点返回。
@@ -2326,7 +2326,7 @@ verify-settings-workspaces.mjs[TE7L]: F:验证主题工作区搜索、分区过�
 verify-theme-settings.mjs[TE7M]: F:在三档视口验证主题草稿、吸顶搜索和分页字体选择 | R:code:tools/fixtures/browser.mjs,code:src/themes/argon/admin/fonts/font-field.tsx,code:src/themes/argon/admin/settings/settings-search.tsx | A:- | S:用非整除的服务端批次检测预览请求仅覆盖当前卡片页，测试跨批次翻页、失败重试、取消、搜索保留选中项与保存重读。
 verify-translation-publish.mjs[TL7L]: F:验证翻译分批发布、进度口径、筛选和详情导航的浏览器行为 | R:code:src/core/settings/use-translations.ts,code:src/core/settings/use-translation-drafts.ts,code:src/themes/argon/admin/settings/translations.tsx | A:- | S:覆盖无站点译文时零填充、内置与跨语言回退、未翻译筛选；部分提交仅重试未完成项，沙箱详情切换保留草稿。
 verify-upload-source.mjs[TR6S]: F:用移动视口 Chromium 验证磁盘图片变化、断线重传与丢失回执的恢复 | R:code:tools/fixtures/browser.mjs,code:src/core/media/media-library.ts,code:src/core/media/image-upload-file.ts,code:src/core/media/upload-workflow.ts | A:- | S:夹具使用临时磁盘文件和拦截的接口，分别在读取前与传输期间删除文件，逐字节比较两次 POST 并核对上传编号。
-verify-upload-workflow.mjs[TW7M]: F:在桌面和窄屏 Chromium 验证媒体队列与正文上传通知的交互、回执恢复和插件反馈 | R:code:tools/fixtures/browser.mjs,code:src/core/media/media-library.ts,code:src/themes/argon/components/ui/upload-queue.tsx,code:src/themes/argon/admin/content/inline-upload-toasts.tsx | A:- | S:模拟初始响应丢失并核对回执查询使用同一编号。核对通知的逐步状态、同排节点回执颜色、进行中百分比、停止和关闭操作以及完成后隐藏进度条。
+verify-upload-workflow.mjs[TW7M]: F:验证媒体上传步骤和编辑器顶部通知展开后的回执、告警和失败反馈 | R:code:tools/fixtures/browser.mjs,code:src/themes/argon/admin/content/inline-upload-toasts.tsx,code:src/themes/argon/components/ui/upload-queue.tsx | A:- | S:模拟上传响应丢失后按原编号恢复。分别检查运行中的阶段百分比和完成后关闭操作。
 verify-workspace-queues.mjs[TQ6M]: F:使用隔离 Chromium 验证工作台真实目录请求、个人布局、只读权限与长品牌名 | R:code:tools/fixtures/browser.mjs,code:src/themes/argon/admin/workspace/workspace.tsx,code:src/themes/argon/admin/workspace/queues.tsx | A:- | S:只在回环地址提供数据，校验桌面和窄屏、逐语言混合归属、评论返回历史与工作区授权参数
 verify-workspace-relay.mts[TN7L]: F:以双节点浏览器夹具及可选生产构建验证工作区授权、菜单、资源、草稿和协作 | R:code:src/server/workspace-relay.ts,code:public/workspace-frame.js,code:src/core/admin/frontend-identity.ts,code:src/core/plugins/asset-urls.ts | A:--production | S:测试浏览器不能直达后端，远端菜单未返回时不得展示可导航的本地条目；加载行与随后返回的真实链接等高，受权资源不能作为顶层文档访问。
 write-artifact.mjs[PV4T]: F:保留未变 mtime 并原子写产物 | R:code:tools/generate-failure-pages.mts | A:writeArtifact | S:内容不变不重写

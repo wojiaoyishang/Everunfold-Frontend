@@ -3,7 +3,8 @@ import { openBrowserFixture } from "./fixtures/browser.mjs";
 const fixture = await openBrowserFixture(`
 import {createRoot} from "react-dom/client";
 import {AdminAccountContext,AdminRequestContext} from "@/core/admin/account-context";
-import {ToastProvider} from "@/themes/argon/components/ui/toast/toast-provider";
+import {useEffect} from "react";
+import {useToast,ToastProvider} from "@/themes/argon/components/ui/toast/toast-provider";
 import {PublicationToasts} from "@/themes/argon/admin/layout/publication-toasts";
 import {startPublication,usePublicationPending} from "@/core/content-management/publication-events";
 import "./src/app/globals.css";
@@ -12,10 +13,12 @@ import "./src/themes/argon/admin/admin.css";
 const id="a2ed9117-eecf-49c4-a1f1-94c8f3b87b12";
 function Publish(){
  const pending=usePublicationPending(id);
+ const toast=useToast();
+ useEffect(()=>toast.registerIcon("publication",({tone})=><span data-test-icon={tone}/>),[toast]);
  return <button disabled={pending} onClick={()=>startPublication(id,"测试文章","article","发布")({id,workflow_id:id})}>发布</button>;
 }
 createRoot(document.querySelector("#root")).render(<AdminAccountContext value={{id:"fixture"}}><AdminRequestContext value={{baseUrl:location.origin,csrfToken:"test"}}><ToastProvider><main data-surface="admin" className="admin-root">
-<PublicationToasts/><div className="admin-header-dock-controls" style={{height:64}}><Publish/></div>
+<PublicationToasts/><div className="admin-header-dock-controls" style={{height:64,marginTop:125}}><Publish/></div>
 </main></ToastProvider></AdminRequestContext></AdminAccountContext>);
 `);
 try {
@@ -68,7 +71,7 @@ try {
     const lane = page.locator('[data-placement="top-center"]');
     const box = await lane.boundingBox();
     assert(
-      box.y >= 64 && box.y < 150 && box.x >= 0 && box.x + box.width <= width,
+      box.y >= 0 && box.y < 25 && box.x >= 0 && box.x + box.width <= width,
     );
     await page.getByText("remote", { exact: true }).waitFor();
     const node = await page.getByText("remote", { exact: true }).boundingBox();
@@ -84,15 +87,28 @@ try {
     phase = "running";
     await publish.click();
     await page.getByText("缓存清理 · 执行中").waitFor();
-    await page.getByRole("button", { name: /关闭通知/ }).click();
-    await lane.waitFor({ state: "detached" });
+    const close = page.getByRole("button", { name: /关闭通知/ });
+    assert.equal(await close.count(), 0);
+    await lane
+      .locator('[data-test-icon="loading"]')
+      .waitFor({ state: "attached" });
+    assert(await lane.getByRole("progressbar").isVisible());
     assert(await publish.isDisabled());
     phase = "delivered";
     await page.waitForFunction(
       () =>
         !document.querySelector(".admin-header-dock-controls button").disabled,
     );
-    assert.equal(await lane.count(), 0);
+    await close.waitFor();
+    const corner = await close.boundingBox(),
+      card = await lane.locator('[data-category="publication"]').boundingBox();
+    assert(corner.y < card.y && corner.x + corner.width > card.x + card.width);
+    await lane
+      .locator('[data-test-icon="success"]')
+      .waitFor({ state: "attached" });
+    if (width === 375) await close.click();
+    else await page.mouse.move(4, 700);
+    await lane.waitFor({ state: "detached", timeout: 6200 });
     await page.close();
   }
 } finally {

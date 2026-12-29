@@ -3,7 +3,7 @@ import {
   createContext,
   useContext,
   useEffect,
-  useLayoutEffect,
+  createElement,
   useId,
   useReducer,
   useRef,
@@ -85,12 +85,7 @@ function ToastViewport({ store }: { store: ToastStore }) {
         ? (liveSurface ?? surface)
         : (dialog ?? surface);
     return createPortal(
-      <ToastLane
-        placement={placement}
-        entries={placed}
-        store={store}
-        target={target}
-      />,
+      <ToastLane placement={placement} entries={placed} store={store} />,
       target,
       placement ?? "default",
     );
@@ -101,51 +96,19 @@ function ToastLane({
   placement,
   entries,
   store,
-  target,
 }: {
   placement: ToastEntry["placement"];
   entries: ToastEntry[];
   store: ToastStore;
-  target: Element;
 }) {
-  const lane = useRef<HTMLElement>(null);
-  useLayoutEffect(() => {
-    if (placement !== "top-center" || !target.matches("[data-surface='admin']"))
-      return;
-    const header = target.querySelector(".admin-header, [data-live-toolbar]");
-    const toolbar = target.querySelector(".admin-page-editor-toolbar");
-    const controls = target.querySelector(".admin-header-dock-controls");
-    const dock = header?.querySelector("[data-admin-header-dock]");
-    const update = () => {
-      const buttons = controls?.getBoundingClientRect();
-      const bottom = Math.max(
-        buttons && buttons.bottom < window.innerHeight * 0.4
-          ? buttons.bottom
-          : 0,
-        header?.getBoundingClientRect().bottom ?? 0,
-        dock?.getBoundingClientRect().bottom ?? 0,
-        toolbar?.getBoundingClientRect().bottom ?? 0,
-      );
-      lane.current?.style.setProperty("--toast-top", `${bottom + 8}px`);
-    };
-    const observer = new ResizeObserver(update);
-    for (const element of [header, dock, toolbar, controls])
-      if (element) observer.observe(element);
-    window.addEventListener("scroll", update, true);
-    update();
-    return () => {
-      observer.disconnect();
-      window.removeEventListener("scroll", update, true);
-    };
-  }, [placement, target]);
   return (
     <section
-      ref={lane}
       className={styles.viewport}
       data-placement={placement}
-      data-publication={
-        entries.some((entry) => entry.id.startsWith("publication:")) ||
-        undefined
+      data-task={
+        entries.some(
+          (entry) => entry.expandable || entry.category === "publication",
+        ) || undefined
       }
       aria-label="通知"
       tabIndex={-1}
@@ -168,12 +131,18 @@ function Toast({ entry, store }: { entry: ToastEntry; store: ToastStore }) {
   const panelId = useId();
   const [expanded, setExpanded] = useState(false);
   const fold = entry.expandable && !!entry.details;
-  const remaining = useRef(duration);
+  const customIcon = store.iconFor(entry.category ?? tone);
+  const countdown = duration > 0 && (entry.countdown ?? !!entry.category);
+  const delay = countdown && entry.category ? 340 : 0;
+  const paused = hovered || focused || entry.closing;
+  const persistent =
+    entry.dismissible !== false && !duration && tone !== "loading";
+  const remaining = useRef(duration + delay);
   useEffect(() => {
-    remaining.current = duration;
-  }, [duration, tone, entry.version]);
+    remaining.current = duration + delay;
+  }, [duration, delay, tone, entry.version]);
   useEffect(() => {
-    if (!duration || entry.closing || hovered || focused) return;
+    if (!duration || paused) return;
     const started = performance.now();
     const timer = setTimeout(() => store.dismiss(entry.id), remaining.current);
     return () => {
@@ -183,16 +152,7 @@ function Toast({ entry, store }: { entry: ToastEntry; store: ToastStore }) {
         remaining.current - (performance.now() - started),
       );
     };
-  }, [
-    duration,
-    entry.id,
-    entry.version,
-    entry.closing,
-    hovered,
-    focused,
-    store,
-    tone,
-  ]);
+  }, [duration, entry.id, entry.version, paused, delay, store, tone]);
   useEffect(() => {
     if (entry.closing)
       return afterDialogMotion(
@@ -205,12 +165,13 @@ function Toast({ entry, store }: { entry: ToastEntry; store: ToastStore }) {
     <div
       className={styles.toast}
       data-fold={fold || undefined}
+      data-category={entry.category}
       data-tone={tone}
       data-state={entry.closing ? "closing" : "open"}
       ref={element}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      onFocusCapture={() => setFocused(true)}
+      onPointerEnter={(e) => setHovered(e.pointerType === "mouse")}
+      onPointerLeave={() => setHovered(false)}
+      onFocusCapture={(e) => setFocused(e.target.matches(":focus-visible"))}
       onBlurCapture={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget))
           setFocused(false);
@@ -222,15 +183,22 @@ function Toast({ entry, store }: { entry: ToastEntry; store: ToastStore }) {
         </div>
       )}
       <span className={styles.mark} aria-hidden="true">
-        {tone === "loading" ? (
-          <LoadingRing size={17} />
-        ) : (
-          <Icon
-            name={
-              tone === "success" ? "check" : tone === "error" ? "close" : "bell"
-            }
-          />
-        )}
+        {entry.icon ??
+          (customIcon ? (
+            createElement(customIcon, { tone, progress: entry.progress })
+          ) : tone === "loading" ? (
+            <LoadingRing size={17} />
+          ) : (
+            <Icon
+              name={
+                tone === "success"
+                  ? "check"
+                  : tone === "error"
+                    ? "close"
+                    : "bell"
+              }
+            />
+          ))}
       </span>
       <div className={styles.content}>
         <div role={tone === "error" ? "alert" : "status"} aria-atomic="true">
@@ -238,13 +206,18 @@ function Toast({ entry, store }: { entry: ToastEntry; store: ToastStore }) {
           {entry.description && <p>{entry.description}</p>}
           {!fold && entry.details}
         </div>
-        {!!entry.actions?.length && (
+        {(!!entry.actions?.length || persistent) && (
           <div className={styles.actions}>
-            {entry.actions.map((action) => (
+            {entry.actions?.map((action) => (
               <Button key={action.label} onClick={action.onClick}>
                 {action.label}
               </Button>
             ))}
+            {persistent && (
+              <Button onClick={() => store.dismiss(entry.id)}>
+                {t("关闭")}
+              </Button>
+            )}
           </div>
         )}
       </div>
@@ -259,7 +232,7 @@ function Toast({ entry, store }: { entry: ToastEntry; store: ToastStore }) {
           <Icon name="chevron-down" />
         </Button>
       )}
-      {entry.dismissible !== false && (
+      {entry.dismissible !== false && duration > 0 && (
         <Button
           className={styles.close}
           aria-label={`关闭通知：${entry.title}`}
@@ -273,6 +246,7 @@ function Toast({ entry, store }: { entry: ToastEntry; store: ToastStore }) {
           className={styles.drawer}
           id={panelId}
           inert={!expanded}
+          aria-hidden={!expanded}
           data-expanded={expanded}
         >
           <div>
@@ -280,35 +254,37 @@ function Toast({ entry, store }: { entry: ToastEntry; store: ToastStore }) {
           </div>
         </div>
       )}
-      {entry.progress !== undefined && (
+      {(entry.progress !== undefined || countdown) && (
         <div
           className={styles.progress}
-          role="progressbar"
-          aria-label={`${entry.title} 进度`}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={entry.progress ?? undefined}
-          data-indeterminate={entry.progress === null}
+          role={countdown ? undefined : "progressbar"}
+          aria-hidden={countdown || undefined}
+          aria-label={countdown ? undefined : entry.title}
+          aria-valuenow={countdown ? undefined : (entry.progress ?? undefined)}
+          data-indeterminate={!countdown && entry.progress === null}
         >
           <span
-            style={
-              entry.progress === null
-                ? undefined
-                : { width: `${Math.max(0, Math.min(100, entry.progress))}%` }
-            }
-          />
-        </div>
-      )}
-      {entry.countdown && duration > 0 && (
-        <div className={styles.countdown} aria-hidden="true">
-          <span
-            key={entry.version}
             style={{
-              animationDuration: `${duration}ms`,
-              animationPlayState:
-                hovered || focused || entry.closing ? "paused" : "running",
+              transform:
+                "scaleX(" +
+                (countdown
+                  ? 1
+                  : Math.max(0, Math.min(100, entry.progress ?? 0)) / 100) +
+                ")",
             }}
-          />
+          >
+            {countdown && (
+              <span
+                className={styles.countdown}
+                key={entry.version}
+                style={{
+                  animationDuration: duration + "ms",
+                  animationDelay: delay + "ms",
+                  animationPlayState: paused ? "paused" : "running",
+                }}
+              />
+            )}
+          </span>
         </div>
       )}
     </div>

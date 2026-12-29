@@ -90,6 +90,7 @@ export function PublicationToasts() {
         id,
         title,
         placement: "top-center" as const,
+        category: "publication",
         onDismiss: () => {
           hidden = true;
           if (!reopen.has(id)) controller.abort();
@@ -109,7 +110,7 @@ export function PublicationToasts() {
           ...common,
           description: text(event.action) + "…",
           tone: "loading",
-          progress: null,
+          progress: 5,
         });
         return;
       }
@@ -129,7 +130,7 @@ export function PublicationToasts() {
           ...common,
           title: heading,
           tone: "success",
-          duration: 3000,
+          duration: 4000,
         });
         return;
       }
@@ -211,9 +212,30 @@ export function PublicationToasts() {
             details: <Details data={data} action={event.action} />,
             tone:
               issue || failed.length ? "info" : busy ? "loading" : "success",
-            progress: busy ? null : undefined,
+            progress: busy
+              ? Math.min(
+                  98,
+                  (100 *
+                    (1 +
+                      applied +
+                      steps.reduce(
+                        (sum, step) =>
+                          sum +
+                          (["delivered", "skipped"].includes(step.status)
+                            ? 1
+                            : step.total > 0
+                              ? Math.max(
+                                  0,
+                                  Math.min(1, step.completed / step.total),
+                                )
+                              : 0),
+                        0,
+                      ))) /
+                    (1 + nodes.length + steps.length),
+                )
+              : undefined,
             duration:
-              issue || failed.length || busy || state === "inspect" ? 0 : 3000,
+              issue || failed.length || busy || state === "inspect" ? 0 : 4000,
             actions:
               !busy && data.can_retry
                 ? failed.map((s) => ({

@@ -6,6 +6,7 @@ import {
   currentUploadStep,
   uploadInProgress,
   uploadStages,
+  uploadProgressPercent,
 } from "@/core/media/upload-queue";
 import { useToast } from "../../components/ui/toast/toast-provider";
 import { UploadProgress } from "../../components/ui/upload-progress";
@@ -79,6 +80,8 @@ export function InlineUploadToasts({
       previous.current.set(id, signature);
       toast.show({
         id,
+        category: "inline-upload",
+        placement: "top-center",
         title,
         description,
         details: (
@@ -103,7 +106,7 @@ export function InlineUploadToasts({
         onDismiss: () => {
           hidden.current.add(id);
         },
-        progress: active ? (entry.percent ?? null) : undefined,
+        progress: active ? uploadProgressPercent(entry) : undefined,
         actions: active
           ? [
               {

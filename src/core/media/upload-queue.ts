@@ -144,6 +144,19 @@ export function uploadStages(
       ] satisfies DisplayUploadStep[])),
   ];
 }
+/** Each workflow stage gets one share. Transfer percent alone is not overall progress. */
+export function uploadProgressPercent(entry: UploadEntry<unknown>) {
+  if (entry.state === "done") return 100;
+  const stages = uploadStages(entry);
+  if (!stages.length) return entry.percent ?? 0;
+  const sum = stages.reduce((total, stage) => {
+    if (["succeeded", "warning", "skipped"].includes(stage.status))
+      return total + 100;
+    if (stage.status === "running") return total + (entry.percent ?? 0);
+    return total;
+  }, 0);
+  return Math.min(99, sum / stages.length);
+}
 /** Shared by every upload surface. Stable payloads survive retries; individual failures are isolated. */
 export class UploadQueue<T, P> {
   private entries: UploadEntry<T>[] = [];
@@ -159,6 +172,10 @@ export class UploadQueue<T, P> {
     this.handler.completed = callback;
   }
   snapshot = () => this.entries;
+  /** Only expose the local file while its job still owns the bytes. */
+  previewFile(id: string) {
+    return this.jobs.get(id)?.file;
+  }
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
     return () => {

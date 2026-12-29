@@ -1,6 +1,7 @@
 "use client";
 import {
   useContext,
+  useId,
   useRef,
   useEffect,
   useLayoutEffect,
@@ -17,12 +18,19 @@ import {
 } from "@/core/media/media-library";
 import { watchMediaTransfers } from "@/core/media/transfer-session";
 import { useToast } from "../../components/ui/toast/toast-provider";
-import { uploadStages, uploadInProgress } from "@/core/media/upload-queue";
+import {
+  uploadStages,
+  uploadInProgress,
+  uploadProgressPercent,
+  currentUploadStep,
+} from "@/core/media/upload-queue";
 import { useUploadEntries } from "@/core/media/use-upload-entries";
 import { useT, UiText } from "@/core/i18n/provider";
 import { Icon } from "../../components/icon";
 import { Modal } from "../../components/ui/modal";
 import { Button } from "../../components/ui/primitives";
+import { formatBytes } from "@/core/media/image-editor";
+import { UploadProgress } from "../../components/ui/upload-progress";
 import { UploadQueueView } from "../../components/ui/upload-queue";
 import styles from "./media-transfers.module.css";
 
@@ -127,6 +135,8 @@ function UploadToast({ queue }: { queue: MediaQueue }) {
     toast.show({
       id,
       title,
+      category: "media-upload",
+      placement: "top-center",
       description:
         items.length === 1
           ? current.name
@@ -139,13 +149,14 @@ function UploadToast({ queue }: { queue: MediaQueue }) {
             current.name,
       tone: active.length ? "loading" : issue.length ? "info" : "success",
       progress: active.length
-        ? items.length === 1
-          ? current.percent
-          : null
+        ? items.reduce((sum, item) => sum + uploadProgressPercent(item), 0) /
+          items.length
         : undefined,
       expandable: true,
-      details: <UploadQueueView items={items} queue={queue} />,
-      duration: active.length || issue.length ? 0 : 3000,
+      details: items.map((item) => (
+        <TransferRow key={item.id} item={item} queue={queue} />
+      )),
+      duration: active.length || issue.length ? 0 : 4000,
       onDismiss: () => {
         hidden.current = true;
       },
@@ -159,6 +170,150 @@ function UploadToast({ queue }: { queue: MediaQueue }) {
     [toast],
   );
   return null;
+}
+type TransferItem = ReturnType<MediaQueue["snapshot"]>[number];
+
+function TransferThumbnail({
+  item,
+  queue,
+}: {
+  item: TransferItem;
+  queue: MediaQueue;
+}) {
+  const image = useRef<HTMLImageElement>(null);
+  const file = queue.previewFile(item.id);
+  const url = item.result?.kind === "image" ? item.result.url : "";
+  useEffect(() => {
+    const element = image.current;
+    if (!element) return;
+    const local = file?.type.startsWith("image/")
+      ? URL.createObjectURL(file)
+      : undefined;
+    const source =
+      local ?? (/^https?:\/\//i.test(url) || /^\/(?!\/)/.test(url) ? url : "");
+    element.hidden = true;
+    if (source) element.src = source;
+    return () => {
+      element.removeAttribute("src");
+      if (local) URL.revokeObjectURL(local);
+    };
+  }, [file, url]);
+  return (
+    <span className={styles.thumb}>
+      <Icon name="image" />
+      {/* eslint-disable-next-line @next/next/no-img-element -- Local upload preview, released on unmount. */}
+      <img
+        ref={image}
+        hidden
+        loading="lazy"
+        alt=""
+        onLoad={(e) => {
+          e.currentTarget.hidden = false;
+        }}
+        onError={(e) => {
+          e.currentTarget.hidden = true;
+        }}
+      />
+    </span>
+  );
+}
+
+function TransferRow({
+  item,
+  queue,
+}: {
+  item: TransferItem;
+  queue: MediaQueue;
+}) {
+  const t = useT(),
+    id = useId();
+  const [open, setOpen] = useState(false);
+  const active = uploadInProgress(item.state);
+  const stages = uploadStages(item);
+  const warning = stages.some((stage) => stage.status === "warning");
+  const stopWaiting = item.transferred || item.state === "confirming";
+  const status =
+    item.state === "done"
+      ? warning
+        ? "上传完成，部分步骤失败"
+        : "已完成"
+      : item.state === "queued"
+        ? "等待上传"
+        : item.state === "confirming"
+          ? "等待服务器确认"
+          : item.state === "saving"
+            ? currentUploadStep(item.steps)?.label || "正在保存"
+            : item.state === "cancelled"
+              ? stopWaiting
+                ? "已停止等待，可继续查询"
+                : "已停止，可重试"
+              : item.state === "unconfirmed"
+                ? "暂时无法确认上传结果"
+                : item.state === "failed"
+                  ? "失败"
+                  : "正在上传";
+  const summary = item.error || item.workflowMessage;
+  return (
+    <div className={styles.row}>
+      <Button
+        className={styles.file}
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen(!open)}
+      >
+        <TransferThumbnail item={item} queue={queue} />
+        <span className={styles.filename}>
+          <bdi title={item.name}>{item.name}</bdi>
+          <small>{formatBytes(item.size)}</small>
+        </span>
+        <span
+          className={styles.status}
+          data-state={warning ? "warning" : item.state}
+        >
+          {item.state === "uploading" && item.percent !== null
+            ? item.percent + "%"
+            : t(status)}
+        </span>
+        <Icon name="chevron-down" />
+      </Button>
+      <div
+        id={id}
+        className={styles.stages}
+        inert={!open}
+        aria-hidden={!open}
+        data-open={open}
+      >
+        <div>
+          <div className={styles.inside}>
+            {summary && summary !== status && <div>{t(summary)}</div>}
+            <UploadProgress
+              name={item.name}
+              stages={stages}
+              summary={summary}
+              percent={active ? item.percent : undefined}
+            />
+            {active ? (
+              <Button
+                className="admin-upload-text-button"
+                onClick={() => queue.cancel(item.id)}
+              >
+                {t(stopWaiting ? "停止等待" : "停止上传")}
+              </Button>
+            ) : (
+              item.retryable && (
+                <Button
+                  className="admin-upload-text-button"
+                  onClick={() => queue.retry(item.id)}
+                >
+                  {t("重试")}
+                </Button>
+              )
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
 }
 function TransferGuard({ queue }: { queue: MediaQueue }) {
   const items = useUploadEntries(queue, undefined, false);

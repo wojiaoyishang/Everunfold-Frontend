@@ -37,3 +37,18 @@ test("toast exits retain their content until completion and retry can revive a c
   store.show({ id: "b", title: "完成" });
   assert.equal(updates, 5);
 });
+
+test("toast icon overrides stay local and unmount independently", () => {
+  const store = new ToastStore(),
+    other = new ToastStore();
+  const first = () => null,
+    second = () => null;
+  const remove = store.registerIcon("publication", first);
+  const undo = store.registerIcon("publication", second);
+  assert.equal(other.iconFor("publication"), undefined);
+  assert.equal(store.iconFor("publication"), second);
+  remove();
+  assert.equal(store.iconFor("publication"), second);
+  undo();
+  assert.equal(store.iconFor("publication"), undefined);
+});

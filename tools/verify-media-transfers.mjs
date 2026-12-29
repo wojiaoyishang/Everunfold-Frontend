@@ -29,6 +29,7 @@ function Editor(){
     <AdminRequestContext value={{baseUrl:location.origin,csrfToken:token}}>
       <main className="admin-root" data-surface="admin">
         <MediaTransfers>
+          <div style={{height:120}}/>
           <TransferButton />
           {location.search && <>
             <button onClick={()=>setToken("renewed")}>续期</button>
@@ -153,6 +154,27 @@ try {
     await page.locator('.admin-upload-entry[data-state="saving"]').waitFor();
     await button("关闭媒体选择器").click();
     await button("展开").click();
+    const notification = page.locator('[data-category="media-upload"]');
+    const row = notification.getByRole("button", { name: /upload.png/ });
+    const detail = notification.getByRole("list", { name: "上传步骤" });
+    assert.equal(await detail.count(), 0);
+    await row.press("Enter");
+    await detail.getByText("存入媒体库").waitFor();
+    await detail.getByText("生成资源链接").waitFor();
+    assert(
+      await notification.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+    );
+    await notification
+      .getByRole("button", { name: "停止等待", exact: true })
+      .click();
+    await notification
+      .getByRole("button", { name: "重试", exact: true })
+      .click();
+    await notification
+      .getByRole("button", { name: "停止等待", exact: true })
+      .waitFor();
+    await row.click();
+    assert.equal(await detail.count(), 0);
     await button("收起").click();
     await button("上传中，还剩 1 个文件").click();
     await page.locator('.admin-upload-entry[data-state="saving"]').waitFor();

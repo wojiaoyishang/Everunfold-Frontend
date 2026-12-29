@@ -105,7 +105,7 @@ const {
         const entries = useUploadEntries(queue, [mirror]);
         return (
           <main className="admin-root" data-surface="admin" data-admin-motion="system"
-            style={{ minHeight: "100dvh", maxWidth: 960, margin: "auto", padding: 16 }}>
+            style={{ minHeight: "100dvh", maxWidth: 960, margin: "auto", padding: 16, paddingTop: location.search ? 480 : 16 }}>
             <input type="file" aria-label="添加测试文件"
               onChange={(event) => queue.add(Array.from(event.currentTarget.files), "block")} />
             <button onClick={() => transfer.current?.()}>完成字节传输</button>
@@ -302,6 +302,7 @@ try {
     await page.goto(base + "/?editor");
     await upload(page, "warning.png");
     const toast = page.getByRole("region", { name: "通知" });
+    await toast.getByRole("button", { name: "展开" }).click();
     const toastStages = toast.getByRole("list", { name: "上传步骤" });
     const toastMirror = toastStages.getByRole("listitem").filter({
       hasText: "同步媒体资源",
@@ -328,6 +329,7 @@ try {
     await toast.waitFor({ state: "hidden" });
 
     await upload(page, "sync.png");
+    await toast.getByRole("button", { name: "展开" }).click();
     await toast.getByText("图片已插入", { exact: true }).waitFor();
     assert.deepEqual(
       await toastStages
